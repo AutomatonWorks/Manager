@@ -12,6 +12,7 @@
   import ClientsSection from './components/clients/ClientsSection.svelte';
   import ConfirmDialog from './components/modal/ConfirmDialog.svelte';
   import Toast from './components/modal/Toast.svelte';
+  import NotesSection from './components/notes/NotesSection.svelte';
   import { startCalendar } from './lib/calendar.svelte';
   import { dialog } from './lib/dialogs.svelte';
   import { live, startLive } from './lib/live.svelte';
@@ -54,6 +55,7 @@
 <div id="bootLoader"><span class="spinner" aria-hidden="true"></span><span>Loading the dashboard...</span></div>
 
 <main>
+  <NotesSection />
   <ClientsSection />
   <CalendarSection />
   <BannersSection />

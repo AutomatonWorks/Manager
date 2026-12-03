@@ -95,4 +95,5 @@
     >
   </button>
   <button class="primary" disabled={!client.online || (pick === '') || sending} onclick={run}>Run</button>
+  <button disabled title="The run queue is not ported yet (phase 6)">+ Queue</button>
 </div>

@@ -1,14 +1,15 @@
 <script lang="ts">
   /* One client's card (Ultra's clients/card.js + header.js): avatar, name, remove, automaton badges, the state
-     pill, the run facts, the Run pane and the row under it.
+     pill, the run facts, the Run / Queue / Schedules tabs and the row under them.
 
-     Later phases slot in where Ultra had them: the Wake PC button before the state pill (.meta), the
-     Run / Queue / Schedules tab bar above .client-panes with the Queue and Schedules panes beside the Run
-     pane, and in the row under it Start missing automaton, Stop, Close game, Watch and Log before Refresh. */
+     Not ported yet, so shown disabled or empty where Ultra has them: the Queue and Schedules panes, Stop and
+     Close game (phase 6), Watch (phase 7) and Log. Still to slot in: the Wake PC button before the state pill
+     (.meta) and Start missing automaton before Stop. */
   import { untrack } from 'svelte';
   import AutomatonBadges from './AutomatonBadges.svelte';
   import RunFacts from './RunFacts.svelte';
   import RunRow from './RunRow.svelte';
+  import PendingFeature from '../shell/PendingFeature.svelte';
   import { errorText, forgetClient, refusalText, sendCommand, type ClientInfo } from '../../lib/api';
   import { runFacts, statePill, type StageTarget } from '../../lib/clients';
   import { askConfirm, showMessage, toast } from '../../lib/dialogs.svelte';
@@ -21,6 +22,16 @@
   }
 
   let { client, onsettings, onstage }: Props = $props();
+
+  type CardTab = 'run' | 'queue' | 'sched';
+  const CARD_TABS: [CardTab, string][] = [
+    ['run', 'Run'],
+    ['queue', 'Queue'],
+    ['sched', 'Schedules'],
+  ];
+  const PHASE_6 = 'Not ported yet (phase 6)';
+
+  let tab = $state<CardTab>('run');
 
   let cardEl: HTMLDivElement | undefined = $state();
   let refreshing = $state(false);
@@ -89,13 +100,32 @@
     <RunFacts {facts} />
   {/if}
 
+  <div class="tabs card-tabs" role="tablist">
+    {#each CARD_TABS as [key, label] (key)}
+      <button type="button" class="tab-btn card-tab" class:active={tab === key} role="tab" aria-selected={tab === key} onclick={() => (tab = key)}>{label}</button>
+    {/each}
+  </div>
   <div class="client-panes">
-    <div class="client-pane active">
+    <div class="client-pane" class:active={tab === 'run'}>
       <RunRow client={shown} {onsettings} {onstage} />
+    </div>
+    <div class="client-pane" class:active={tab === 'queue'}>
+      <PendingFeature what="The run queue" phase="phase 6" />
+    </div>
+    <div class="client-pane" class:active={tab === 'sched'}>
+      <div class="queue-actions">
+        <button disabled title={PHASE_6}>Schedule run</button>
+        <button disabled title={PHASE_6}>Schedule queue</button>
+      </div>
+      <PendingFeature what="Schedules" phase="phase 6" />
     </div>
   </div>
 
   <div class="client-actions actions-row2">
+    <button class="danger" disabled title={PHASE_6}>Stop</button>
+    <button disabled title={PHASE_6}>Close game</button>
+    <button disabled title="Video is not ported yet (phase 7)">Watch</button>
+    <button disabled title="The run log is not ported yet (phase 6)">Log</button>
     <button
       class="icon btn-refresh"
       class:busy={refreshing}

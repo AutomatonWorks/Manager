@@ -16,6 +16,7 @@ test('enabling one game in Settings leaves only its cards', async ({ page }) => 
 
   await page.getByRole('button', { name: 'Settings', exact: true }).click();
   const dialog = page.locator('#settingsModal');
+  await dialog.getByRole('tab', { name: 'Games' }).click();
   await dialog.getByRole('button', { name: 'Move Honkai: Star Rail up' }).click();
   // the switch's checkbox is visually hidden, so the click goes to its track
   await dialog.locator('[data-game="hsr"] .track').click();
