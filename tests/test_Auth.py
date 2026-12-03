@@ -62,8 +62,10 @@ def test_SetupRefusesAShortPassword(fresh):
 
 
 def _DataFolderBytes(dataDir: Path) -> list[tuple[Path, bytes]]:
-    """Every file the manager wrote. Read after the app stopped: on Windows a running app keeps some open."""
-    return [(path, path.read_bytes()) for path in dataDir.rglob("*") if path.is_file()]
+    """Every file the manager wrote, read after the app stopped (on Windows a running app keeps some open). SQLite's
+    -shm is only a shared-memory index, never data, and the icon sync thread can still have it mapped."""
+    return [(path, path.read_bytes()) for path in dataDir.rglob("*")
+            if path.is_file() and not path.name.endswith("-shm")]
 
 
 def test_ThePasswordIsNotStoredInTheClear(tmp_path):
