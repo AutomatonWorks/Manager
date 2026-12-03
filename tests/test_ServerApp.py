@@ -2,9 +2,11 @@ import json
 
 import pytest
 from conftest import FAKE_CLIENT_ID, FAKE_CLIENT_NAME
+from fastapi.testclient import TestClient
 from starlette.websockets import WebSocketDisconnect
 
 from automaton_manager import VERSION
+from automaton_manager.server.App import CreateApp
 from automaton_manager.server.routes import AgentSocket
 from automaton_manager.shared import WireProtocol
 
@@ -32,15 +34,29 @@ def test_WrongTokenIsRefusedBeforeTheHandshake(client):
     assert refused.value.code == AgentSocket.CLOSE_BAD_TOKEN
 
 
-def test_HelloRegistersAndLeavingUnregisters(client):
+def test_HelloRegistersAndLeavingLeavesItOffline(client):
     with client.websocket_connect("/ws/agent", headers=AUTH) as socket:
         socket.send_text(_Hello())
         welcome = WireProtocol.Decode(socket.receive_text())
         assert welcome.verb == WireProtocol.WELCOME
         assert welcome.data["version"] == VERSION
         clients = client.get("/api/clients").json()["clients"]
-        assert [(entry["clientId"], entry["name"]) for entry in clients] == [(FAKE_CLIENT_ID, FAKE_CLIENT_NAME)]
-    assert client.get("/api/clients").json() == {"clients": []}
+        assert [(entry["clientId"], entry["name"], entry["online"]) for entry in clients] == \
+            [(FAKE_CLIENT_ID, FAKE_CLIENT_NAME, True)]
+    [left] = client.get("/api/clients").json()["clients"]
+    assert (left["clientId"], left["online"]) == (FAKE_CLIENT_ID, False)
+
+
+def test_AKnownClientSurvivesARestartAndCanBeForgotten(client, serverConfig, tmp_path):
+    with client.websocket_connect("/ws/agent", headers=AUTH) as socket:
+        socket.send_text(_Hello())
+        socket.receive_text()
+    with TestClient(CreateApp(serverConfig, tmp_path / "data", webDir=tmp_path / "no-web")) as restarted:
+        [known] = restarted.get("/api/clients").json()["clients"]
+        assert (known["name"], known["online"]) == (FAKE_CLIENT_NAME, False)
+        assert restarted.delete(f"/api/clients/{FAKE_CLIENT_ID}").json() == {"ok": True}
+        assert restarted.get("/api/clients").json() == {"clients": []}
+        assert restarted.delete(f"/api/clients/{FAKE_CLIENT_ID}").status_code == 404
 
 
 @pytest.mark.parametrize(("first", "code"), [

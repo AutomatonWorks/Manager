@@ -1,10 +1,25 @@
-"""The client agents connected right now. In memory only: a client that leaves is gone from the list."""
+"""The client agents the manager knows: the connected ones, and the ones seen before (known_clients.json in the
+data folder), so a PC that is asleep still shows on the dashboard, greyed, with what it had.
+
+Persisted per client: name, version, automatons and when it was last seen. Never anything the agent relays
+beyond that (no accounts, no tokens).
+"""
 
 from __future__ import annotations
 
+import json
+import logging
 import threading
 import time
 from dataclasses import asdict, dataclass, field
+from pathlib import Path
+
+from automaton_manager.shared.AtomicFile import WriteTextAtomic
+
+FILE_NAME = "known_clients.json"
+PERSISTED = ("name", "version", "automatons", "lastSeen")
+
+log = logging.getLogger("automaton_manager.server")
 
 
 @dataclass
@@ -19,15 +34,36 @@ class ClientRecord:
 
 
 class ClientRegistry:
-    def __init__(self) -> None:
+    def __init__(self, dataDir: Path | None = None) -> None:
         self._lock = threading.Lock()
+        self._path = None if (dataDir is None) else (dataDir / FILE_NAME)
         self._clients: dict[str, ClientRecord] = {}
+        self._known: dict[str, dict] = self._LoadKnown()
+
+    def _LoadKnown(self) -> dict[str, dict]:
+        if (self._path is None) or (not self._path.exists()):
+            return {}
+        try:
+            raw = json.loads(self._path.read_text(encoding="utf-8"))
+        except (OSError, UnicodeDecodeError, json.JSONDecodeError) as error:
+            # a list of past PCs is rebuilt by the next connections; the server must still start
+            log.warning("%s is unreadable, starting without the known clients: %s", self._path, error)
+            return {}
+        return raw if isinstance(raw, dict) else {}
+
+    def _Remember(self, record: ClientRecord) -> None:
+        self._known[record.clientId] = {key: getattr(record, key) for key in PERSISTED}
+        if self._path is not None:
+            WriteTextAtomic(self._path, json.dumps(self._known, ensure_ascii=False, indent=1) + "\n")
 
     def Connect(self, clientId: str, name: str, version: str) -> ClientRecord:
         now = time.time()
-        record = ClientRecord(clientId, name, version, connectedAt=now, lastSeen=now)
+        known = self._known.get(clientId, {})
+        record = ClientRecord(clientId, name, version, connectedAt=now, lastSeen=now,
+                              automatons=list(known.get("automatons", [])))
         with self._lock:
             self._clients[clientId] = record
+            self._Remember(record)
         return record
 
     def Touch(self, clientId: str) -> None:
@@ -41,14 +77,33 @@ class ClientRegistry:
             record = self._clients.get(clientId)
             if record is not None:
                 record.automatons = automatons
+                self._Remember(record)
 
     def Disconnect(self, record: ClientRecord) -> None:
         """Only removes this connection: a client that reconnected meanwhile keeps its new record."""
         with self._lock:
             if self._clients.get(record.clientId) is record:
                 del self._clients[record.clientId]
+                self._Remember(record)
+
+    def Forget(self, clientId: str) -> bool:
+        """Drops a known client from the dashboard; a connected one stays until it leaves."""
+        with self._lock:
+            if clientId not in self._known:
+                return False
+            del self._known[clientId]
+            if self._path is not None:
+                WriteTextAtomic(self._path, json.dumps(self._known, ensure_ascii=False, indent=1) + "\n")
+            return True
 
     def List(self) -> list[dict]:
+        """Every known client, connected or not: {clientId, name, version, online, connectedAt, lastSeen,
+        automatons}. An offline client keeps the automatons it last had; their state is only valid while online."""
         with self._lock:
-            records = sorted(self._clients.values(), key=lambda record: record.name.lower())
-            return [asdict(record) for record in records]
+            entries = [{**asdict(record), "online": True} for record in self._clients.values()]
+            for clientId, known in self._known.items():
+                if clientId not in self._clients:
+                    entries.append({"clientId": clientId, "name": known.get("name", ""),
+                                    "version": known.get("version", ""), "online": False, "connectedAt": None,
+                                    "lastSeen": known.get("lastSeen", 0), "automatons": known.get("automatons", [])})
+        return sorted(entries, key=lambda entry: str(entry["name"]).lower())

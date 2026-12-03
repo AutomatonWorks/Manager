@@ -25,7 +25,7 @@ def test_AgentConnectsAndShowsUpOnTheManager(liveServer):
         return names
 
     assert asyncio.run(Scenario()) == [FAKE_CLIENT_NAME]
-    _WaitFor(lambda: liveServer.Clients() == [])
+    _WaitFor(lambda: [entry["online"] for entry in liveServer.Clients()] == [False])
 
 
 def test_AgentWithAWrongTokenNeverConnects(liveServer):

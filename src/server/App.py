@@ -20,7 +20,7 @@ WEB_DIR = Path(__file__).resolve().parent.parent / "webui"
 
 def CreateApp(config: ServerConfig, dataDir: Path, webDir: Path = WEB_DIR) -> FastAPI:
     app = FastAPI(title="Automaton Manager", version=VERSION)
-    app.state.context = ServerContext(config=config, registry=ClientRegistry(), links=AgentLinks(),
+    app.state.context = ServerContext(config=config, registry=ClientRegistry(dataDir), links=AgentLinks(),
                                       dataDir=dataDir)
     app.include_router(Health.router)
     app.include_router(Clients.router)
