@@ -135,6 +135,12 @@ function writesAndRuns(seen: Seen): { kind: string; data: Record<string, unknown
     .map((command) => (command.action === 'run' ? { kind: 'run', data: command.data } : { kind: 'write', data: { ...command.data.request } }));
 }
 
+// The dashboard keeps polling /api/clients, so a route.fetch can still be in flight when the test ends and
+// the closing page rejects it; ignoreErrors drops those callbacks instead of reporting them as failures.
+test.afterEach(async ({ page }) => {
+  await page.unrouteAll({ behavior: 'ignoreErrors' });
+});
+
 async function openCard(page: Page, seen: Seen, automatons: Record<string, unknown>[]): Promise<Locator> {
   await withAutomatons(page, seen, automatons);
   await page.goto('/');

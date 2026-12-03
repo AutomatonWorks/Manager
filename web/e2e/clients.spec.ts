@@ -4,6 +4,11 @@ import { expect, test, type Page, type Route } from '@playwright/test';
 // testing, not element.click(). A button hidden under another element fails here like it would for a user.
 // The manager runs in standalone mode with no automatons: the local PC is the one online client.
 
+// Same teardown race as stage.spec.ts: a polled /api/clients route.fetch can outlive the page.
+test.afterEach(async ({ page }) => {
+  await page.unrouteAll({ behavior: 'ignoreErrors' });
+});
+
 test('the shell shows the manager and the local client', async ({ page }) => {
   await page.goto('/');
   await expect(page.getByText('manager online')).toBeVisible({ timeout: 15_000 });
