@@ -3,13 +3,18 @@
      Save sends every loaded tab, Cancel drops them. Tabs not ported yet show what they will hold. */
   import { onMount } from 'svelte';
   import GamesTab, { type GameDraft } from './GamesTab.svelte';
+  import LinksTab from './LinksTab.svelte';
   import ThresholdsTab from './ThresholdsTab.svelte';
+  import LinkEditorModal from '../links/LinkEditorModal.svelte';
   import Modal from '../modal/Modal.svelte';
   import PendingFeature from '../shell/PendingFeature.svelte';
   import { errorText } from '../../lib/api';
   import { reloadCalendar } from '../../lib/calendar.svelte';
   import { fetchGames, setGameLayout } from '../../lib/calendarApi';
   import { toast } from '../../lib/dialogs.svelte';
+  import { loadStyle, reloadLinks, revertStyle, saveStyle } from '../../lib/links.svelte';
+  import { createLink, deleteLink, fetchLinks, orderLinks, updateLink, type IconSettings, type LinkFields } from '../../lib/linksApi';
+  import { applyDraft, beginDraft, putLink, type DraftLink, type LinksDraft, type LinksWriter } from '../../lib/linksDraft';
   import { clampedTable, fetchThresholds, saveThresholds, type ThresholdData } from '../../lib/thresholdsApi';
 
   let { onclose }: { onclose: () => void } = $props();
@@ -26,30 +31,43 @@
   // the tabs not ported yet, and where they land
   const PENDING: Partial<Record<Tab, [string, string]>> = {
     general: ['Refresh intervals, the video pipeline and backups', 'being ported'],
-    links: ['Header links', 'being ported'],
     access: ['The dashboard password', 'phase 4'],
     debug: ['Debug exports', 'being ported'],
   };
+  const LINKS_WRITER: LinksWriter = { remove: deleteLink, create: createLink, update: updateLink, order: orderLinks };
 
   let tab = $state<Tab>('general');
   let games = $state<GameDraft[] | null>(null);
   let thresholds = $state<ThresholdData | null>(null);
+  let links = $state<LinksDraft | null>(null);
+  let linkStyle = $state<IconSettings | null>(null);
+  let linkTypes = $state<Record<string, string>>({});
+  let defaultLinkType = $state('');
+  // the link editor: undefined while closed, null while adding
+  let editing = $state<DraftLink | null | undefined>(undefined);
   let error = $state('');
   let saving = $state(false);
+  const ready = $derived((games !== null) && (thresholds !== null) && (links !== null) && (linkStyle !== null));
 
   onMount(() => {
-    Promise.all([fetchGames(), fetchThresholds()])
-      .then(([list, table]) => {
+    Promise.all([fetchGames(), fetchThresholds(), fetchLinks(), loadStyle()])
+      .then(([list, table, linkPayload, style]) => {
         games = list.map((game) => ({ key: game.key, label: game.label, enabled: game.enabled }));
         thresholds = table;
+        links = beginDraft(linkPayload.links);
+        linkTypes = linkPayload.types;
+        defaultLinkType = linkPayload.defaultType;
+        linkStyle = style;
       })
       .catch((failure: unknown) => {
         error = `Couldn't load the settings: ${errorText(failure)}`;
       });
+    // the size and restyle preview live on the header; leaving without Save puts the saved ones back
+    return revertStyle;
   });
 
   async function save(): Promise<void> {
-    if ((games === null) || (thresholds === null)) {
+    if ((games === null) || (thresholds === null) || (links === null) || (linkStyle === null)) {
       return;
     }
     saving = true;
@@ -57,6 +75,8 @@
     try {
       await setGameLayout(games.map((game) => ({ key: game.key, enabled: game.enabled })));
       await saveThresholds(clampedTable($state.snapshot(thresholds.thresholds)));
+      await saveStyle($state.snapshot(linkStyle));
+      await applyDraft(links, LINKS_WRITER);
     } catch (failure) {
       error = `Failed: ${errorText(failure)}`;
       return;
@@ -65,7 +85,14 @@
     }
     toast('settings saved');
     onclose();
-    await reloadCalendar();
+    await Promise.all([reloadCalendar(), reloadLinks()]);
+  }
+
+  async function stageLink(fields: LinkFields): Promise<boolean> {
+    if (links !== null) {
+      putLink(links, editing?.id ?? null, fields);
+    }
+    return true;
   }
 </script>
 
@@ -81,22 +108,28 @@
     {/each}
   </div>
   <div class="modal-body">
-    {#if (games === null) || (thresholds === null)}
+    {#if (games === null) || (thresholds === null) || (links === null) || (linkStyle === null)}
       <div class="empty">{error || 'Loading...'}</div>
     {:else if tab === 'games'}
       <GamesTab bind:games />
     {:else if tab === 'thresholds'}
       <ThresholdsTab bind:data={thresholds} />
+    {:else if tab === 'links'}
+      <LinksTab bind:draft={links} bind:style={linkStyle} types={linkTypes} onedit={(link) => (editing = link)} />
     {:else}
       {@const [what, phase] = PENDING[tab] ?? ['This tab', 'being ported']}
       <PendingFeature {what} {phase} />
     {/if}
-    {#if (games !== null) && (thresholds !== null)}
+    {#if ready}
       <p class="rem-error" role="alert">{error}</p>
     {/if}
   </div>
   {#snippet foot()}
     <button class="quiet" onclick={onclose}>Cancel</button>
-    <button class="primary" disabled={saving || (games === null) || (thresholds === null)} onclick={() => void save()}>Save</button>
+    <button class="primary" disabled={saving || !ready} onclick={() => void save()}>Save</button>
   {/snippet}
 </Modal>
+
+{#if editing !== undefined}
+  <LinkEditorModal link={editing} types={linkTypes} defaultType={defaultLinkType} onsave={stageLink} onclose={() => (editing = undefined)} />
+{/if}

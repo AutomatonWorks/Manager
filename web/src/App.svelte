@@ -15,6 +15,7 @@
   import NotesSection from './components/notes/NotesSection.svelte';
   import { startCalendar } from './lib/calendar.svelte';
   import { dialog } from './lib/dialogs.svelte';
+  import { startLinks } from './lib/links.svelte';
   import { live, startLive } from './lib/live.svelte';
   import { closeTopmost } from './lib/modalStack';
   import { installSheetSwipe, installTapTips, installViewportHeight } from './lib/touch';
@@ -30,7 +31,7 @@
   }
 
   onMount(() => {
-    const teardowns = [startLive(), startCalendar(), installTapTips(), installViewportHeight(), installSheetSwipe()];
+    const teardowns = [startLive(), startCalendar(), startLinks(), installTapTips(), installViewportHeight(), installSheetSwipe()];
     return () => {
       for (const teardown of teardowns) {
         teardown();

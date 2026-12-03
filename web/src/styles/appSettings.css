@@ -10,6 +10,12 @@
   padding: 0 20px;
 }
 
+.settings-sep {
+  border: none;
+  border-top: 2px solid var(--line2);
+  margin: 0 0 14px;
+}
+
 .subtabs {
   display: flex;
   gap: 8px;

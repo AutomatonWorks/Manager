@@ -1,0 +1,254 @@
+/* The custom links (Ultra's header.css .hdr-link* and the link rows of modals.css): the icon strip after the status,
+   its per-game menus, and the Settings > Links list. Flat like the rest: no shadows. */
+
+/* Icon-only by design, so a colourful favicon reads as one more header glyph; the name shows as a tooltip, or as
+   the menu title for a per-game link. No overflow here: overflow-x other than visible clips overflow-y too, which
+   would cut the menu off. The strip wraps instead. --hdr-link-icon-size is set on the strip by the component. */
+.hdr-links {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-left: 50px;
+}
+
+.hdr-link {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: calc(var(--hdr-link-icon-size, 20px) + 14px);
+  height: calc(var(--hdr-link-icon-size, 20px) + 14px);
+  border-radius: var(--radius);
+  background: var(--panel2);
+  border: 1px solid var(--line2);
+  cursor: pointer;
+  padding: 0;
+  transition:
+    background 0.12s,
+    border-color 0.12s,
+    transform 0.06s;
+}
+
+.hdr-link:hover {
+  background: var(--panel3);
+  border-color: var(--accent-line);
+  transform: translateY(-1px);
+}
+
+/* the add tile: the links' size and rhythm, but dashed and faint, so it reads as an affordance; always last */
+.hdr-link-add {
+  background: none;
+  border-style: dashed;
+  color: var(--faint);
+}
+
+.hdr-link-add:hover {
+  background: var(--panel2);
+  border-style: solid;
+  border-color: var(--accent-line);
+  color: var(--accent);
+}
+
+/* an inline SVG, so the favicon filter below (on img only) leaves it to currentColor */
+.hdr-link-add svg {
+  width: calc(var(--hdr-link-icon-size, 20px) * 0.8);
+  height: calc(var(--hdr-link-icon-size, 20px) * 0.8);
+  display: block;
+}
+
+.hdr-link img {
+  width: var(--hdr-link-icon-size, 20px);
+  height: var(--hdr-link-icon-size, 20px);
+  border-radius: 3px;
+  display: block;
+}
+
+/* restyled (the default): favicons flattened to grayscale, tuned per theme */
+.hdr-links:not(.no-restyle) .hdr-link img {
+  filter: grayscale(1) contrast(1.15) brightness(1.05);
+  opacity: 0.85;
+  transition:
+    opacity 0.12s,
+    filter 0.12s;
+}
+
+.hdr-links:not(.no-restyle) .hdr-link:hover img {
+  opacity: 1;
+  filter: grayscale(1) contrast(1.2) brightness(1.15);
+}
+
+:root[data-theme='light'] .hdr-links:not(.no-restyle) .hdr-link img {
+  filter: grayscale(1) contrast(1.25) brightness(0.55);
+}
+
+:root[data-theme='light'] .hdr-links:not(.no-restyle) .hdr-link:hover img {
+  filter: grayscale(1) contrast(1.3) brightness(0.4);
+}
+
+.hdr-links.no-restyle .hdr-link img {
+  opacity: 1;
+}
+
+.hdr-link-group {
+  position: relative;
+}
+
+.hdr-link-group.open .hdr-link {
+  background: var(--panel3);
+  border-color: var(--accent-line);
+}
+
+/* Opened and closed by the component (enter / leave with a grace period, click for touch): :hover alone cannot
+   wait before closing, and display cannot fade. visibility flips only after the fade, so the menu is not
+   clickable while invisible. */
+.hdr-link-menu {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  z-index: 40;
+  background: var(--panel);
+  border: 1px solid var(--line2);
+  border-radius: var(--radius);
+  padding: 6px;
+  min-width: 150px;
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transition:
+    opacity 0.4s ease,
+    visibility 0s linear 0.4s;
+}
+
+.hdr-link-group.open .hdr-link-menu {
+  opacity: 1;
+  visibility: visible;
+  pointer-events: auto;
+  transition: opacity 0.4s ease;
+}
+
+.hdr-link-menu-title {
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  color: var(--faint);
+  font-weight: 700;
+  padding: 4px 8px 6px;
+}
+
+.hdr-link-menu-item {
+  display: block;
+  padding: 7px 8px;
+  border-radius: var(--radius);
+  font-size: 13px;
+  color: var(--fg);
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.hdr-link-menu-item:hover {
+  background: var(--panel2);
+}
+
+/* narrow: the links join the status on the header's second row (see shell.css) */
+@media (max-width: 900px) {
+  .hdr-links {
+    order: 5;
+    margin-left: 0;
+  }
+}
+
+/* Phone: the menu spans the row instead of hanging off its icon, which would leave the screen under the first or
+   the last link. */
+@media (max-width: 640px) {
+  .hdr-link {
+    min-height: 0;
+  }
+
+  .hdr-link-menu {
+    position: fixed;
+    left: 12px;
+    right: 12px;
+    top: auto;
+    margin-top: 6px;
+    min-width: 0;
+  }
+
+  .hdr-link-menu-item {
+    padding: 11px 10px;
+  }
+}
+
+/* ---------- Settings > Links ---------- */
+.sched-form {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  flex-wrap: wrap;
+  margin-bottom: 0;
+}
+
+.links-list {
+  margin-top: 6px;
+}
+
+.sched-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.sched-row:last-child {
+  border-bottom: none;
+}
+
+.sched-row .when img {
+  width: 16px;
+  height: 16px;
+  vertical-align: middle;
+  border-radius: 3px;
+  display: block;
+}
+
+.sched-row .info {
+  flex: 1;
+  font-size: 12.5px;
+  color: var(--dim);
+}
+
+.sched-row .link-name {
+  color: var(--fg);
+  font-size: 13px;
+}
+
+/* a link's games, as the badge a client card uses for its automatons */
+.sched-row .link-games {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 4px;
+}
+
+.sched-row .link-games .tag {
+  margin: 0;
+}
+
+.sched-row .link-type {
+  flex: none;
+  font-size: 12px;
+  color: var(--dim);
+  text-align: right;
+  white-space: nowrap;
+  padding-right: 6px;
+}
+
+.cal-del {
+  padding: 4px 6px;
+}
+
+.cal-del:hover {
+  color: var(--danger);
+  border-color: var(--danger);
+}

@@ -1,0 +1,49 @@
+/* How a header link shows: its icon, its per-game entries in dashboard order, and the pull trackers a game has. */
+
+import type { HeaderLink } from './linksApi';
+
+export const DEFAULT_ICON_SIZE = 20;
+export const MIN_ICON_SIZE = 10;
+export const MAX_ICON_SIZE = 64;
+
+/** The manager's own copy; the remote favicon only while that copy has not landed yet. */
+export function iconSrc(link: Pick<HeaderLink, 'icon' | 'favicon'>): string {
+  return link.icon || link.favicon;
+}
+
+/** A typed size clamped to the allowed range; anything unreadable is the default. */
+export function clampIconSize(value: string | number): number {
+  const parsed = parseInt(String(value), 10);
+  if (Number.isNaN(parsed)) {
+    return DEFAULT_ICON_SIZE;
+  }
+  return Math.max(MIN_ICON_SIZE, Math.min(MAX_ICON_SIZE, parsed));
+}
+
+/** Game keys in dashboard order (gameOrder), then any the dashboard does not know, as they come. */
+export function sortGameKeys(keys: string[], gameOrder: string[]): string[] {
+  const known = gameOrder.filter((key) => keys.includes(key));
+  return [...known, ...keys.filter((key) => !gameOrder.includes(key))];
+}
+
+/** A link's per-game [game, url] entries in dashboard order. */
+export function linkGameEntries(link: Pick<HeaderLink, 'gameLinks'>, gameOrder: string[]): [string, string][] {
+  return sortGameKeys(Object.keys(link.gameLinks), gameOrder).map((key) => [key, link.gameLinks[key]]);
+}
+
+/** Links typed "Pull tracker" that apply to this game: its own per-game URL, or the general one for a tracker that
+    was never split per game. */
+export function pullTrackers(links: HeaderLink[], game: string): { name: string; url: string }[] {
+  const found: { name: string; url: string }[] = [];
+  for (const link of links) {
+    if (link.type !== 'pull_tracker') {
+      continue;
+    }
+    const perGame = link.gameLinks;
+    const url = perGame[game] || (Object.keys(perGame).length ? '' : link.url);
+    if (url) {
+      found.push({ name: link.name, url });
+    }
+  }
+  return found;
+}

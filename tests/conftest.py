@@ -15,6 +15,7 @@ import uvicorn
 from fastapi.testclient import TestClient
 
 from automaton_manager.eventcalendar.sources.SourceFetch import CalendarSources
+from automaton_manager.headerlinks.PageFetch import FetchedPage
 from automaton_manager.server.App import CreateApp
 from automaton_manager.server.ServerConfig import ServerConfig
 
@@ -28,6 +29,10 @@ OFFLINE_SOURCES = CalendarSources(fetchEnnead=_Offline, fetchAutomatonWorks=_Off
 
 
 def OfflineIcons(url: str, limit: int) -> bytes | None:
+    return None
+
+
+def OfflinePages(url: str, limit: int) -> FetchedPage | None:
     return None
 
 # invented values: never a real hostname, token or id
@@ -49,7 +54,8 @@ def serverConfig() -> ServerConfig:
 @pytest.fixture
 def client(serverConfig: ServerConfig, tmp_path: Path) -> Iterator[TestClient]:
     with TestClient(CreateApp(serverConfig, tmp_path / "data", webDir=tmp_path / "no-web",
-                              calendarSources=OFFLINE_SOURCES, iconFetcher=OfflineIcons)) as testClient:
+                              calendarSources=OFFLINE_SOURCES, iconFetcher=OfflineIcons,
+                              pageFetcher=OfflinePages)) as testClient:
         yield testClient
 
 

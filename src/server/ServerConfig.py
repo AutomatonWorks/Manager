@@ -25,6 +25,11 @@ class ServerConfig:
     games: dict[str, dict] = field(default_factory=Games.DefaultGameSettings)
     # {game: {line: {field: value}}}: only the alert thresholds the user changed; see alerts.Thresholds
     thresholds: dict[str, dict] = field(default_factory=dict)
+    # the header's custom links, in display order: [{id, name, url, favicon, type, gameLinks}]; see routes.HeaderLinks
+    customLinks: list[dict] = field(default_factory=list)
+    # the header link icons' size in px, and whether they are flattened to grayscale
+    linkIconSize: int = 20
+    linkIconRestyle: bool = True
 
     @classmethod
     def Load(cls, dataDir: Path) -> ServerConfig:
