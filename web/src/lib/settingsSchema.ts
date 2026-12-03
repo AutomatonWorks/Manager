@@ -75,7 +75,7 @@ export function readSchema(raw: Record<string, unknown> | undefined): { schema: 
     return { problem: 'Nothing configurable for this game yet.' };
   }
   if (raw.version !== SCHEMA_VERSION) {
-    return { problem: `Settings schema version ${String(raw.version)} is not supported by this Manager.` };
+    return { problem: `Settings schema version ${String(raw.version)} is not supported by this Automaton Manager.` };
   }
   if (!Array.isArray(raw.groups)) {
     return { problem: 'The automaton sent a settings schema without groups.' };

@@ -65,7 +65,7 @@ async def AgentSocket(socket: WebSocket) -> None:
         return
     if hello.data.get("protocol") != WireProtocol.PROTOCOL_VERSION:
         await _Reject(socket, CLOSE_PROTOCOL, f"protocol {hello.data.get('protocol')} is not "
-                      f"{WireProtocol.PROTOCOL_VERSION}; update the Manager on this PC")
+                      f"{WireProtocol.PROTOCOL_VERSION}; update Automaton Manager on this PC")
         return
     await _Serve(socket, context, hello.data)
 

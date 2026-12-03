@@ -3,7 +3,7 @@ its versions, its launch modes and macros, the account settings the manager may 
 listens. The manager only knows an automaton through this file; it never reads the automaton's other files.
 
 Accepted versions: SUPPORTED_VERSIONS. Anything else is refused with the reason, so the dashboard can say "update
-the automaton" (or "update the Manager") instead of showing an empty automaton.
+the automaton" (or "update Automaton Manager") instead of showing an empty automaton.
 """
 
 from __future__ import annotations
@@ -111,7 +111,7 @@ def Parse(raw) -> Manifest:
         raise ManifestError("not a JSON object")
     version = raw.get("manifest_version")
     if version not in SUPPORTED_VERSIONS:
-        raise ManifestError(f"manifest version {version} is not supported (this Manager reads "
+        raise ManifestError(f"manifest version {version} is not supported (this Automaton Manager reads "
                             f"{', '.join(str(supported) for supported in SUPPORTED_VERSIONS)})")
     settings = raw.get("remote_settings")
     return Manifest(

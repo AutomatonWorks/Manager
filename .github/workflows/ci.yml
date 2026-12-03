@@ -127,7 +127,7 @@ jobs:
           context: .
           push: true
           tags: |
-            ghcr.io/automatonworks/manager:latest
-            ghcr.io/automatonworks/manager:${{ steps.version.outputs.version }}
+            ghcr.io/automatonworks/automaton-manager:latest
+            ghcr.io/automatonworks/automaton-manager:${{ steps.version.outputs.version }}
           cache-from: type=gha
           cache-to: type=gha,mode=max

@@ -51,6 +51,6 @@
   {:else if field.type === 'stage'}
     <StageSelect id={controlId} {stages} value={(value as StagePick | null) ?? null} {disabled} {onchange} />
   {:else if !EDITABLE_TYPES.has(field.type)}
-    <span class="desc">This Manager cannot edit a "{field.type}" setting.</span>
+    <span class="desc">This Automaton Manager cannot edit a "{field.type}" setting.</span>
   {/if}
 </div>

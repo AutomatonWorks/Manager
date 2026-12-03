@@ -49,7 +49,7 @@
 
 <AppHeader />
 
-<div id="staleBar" role="status">{live.refreshing ? 'Refreshing...' : 'Manager unreachable'}</div>
+<div id="staleBar" role="status">{live.refreshing ? 'Refreshing...' : 'Automaton Manager unreachable'}</div>
 
 <div id="bootLoader"><span class="spinner" aria-hidden="true"></span><span>Loading the dashboard...</span></div>
 

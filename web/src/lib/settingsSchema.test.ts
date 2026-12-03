@@ -35,7 +35,7 @@ describe('readSchema', () => {
   it('says why it cannot show a schema', () => {
     expect(readSchema({})).toEqual({ problem: 'Nothing configurable for this game yet.' });
     expect(readSchema({ version: 2, groups: [] })).toEqual({
-      problem: 'Settings schema version 2 is not supported by this Manager.',
+      problem: 'Settings schema version 2 is not supported by this Automaton Manager.',
     });
     expect(readSchema({ version: 1, groups: [{ title: 'Empty', fields: [] }] })).toEqual({
       problem: 'Nothing configurable for this game yet.',

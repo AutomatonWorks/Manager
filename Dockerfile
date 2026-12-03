@@ -11,7 +11,8 @@ COPY src/VERSION ../src/VERSION
 RUN pnpm build
 
 FROM python:3.14-slim
-LABEL org.opencontainers.image.source="https://github.com/AutomatonWorks/Manager"
+LABEL org.opencontainers.image.source="https://github.com/AutomatonWorks/Manager" \
+      org.opencontainers.image.title="Automaton Manager"
 COPY --from=ghcr.io/astral-sh/uv:0.13.10 /uv /bin/uv
 ENV UV_COMPILE_BYTECODE=1 \
     UV_LINK_MODE=copy \

@@ -8,7 +8,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-TASK_NAME = "AutomatonWorksManager"
+TASK_NAME = "Automaton Manager"
 NO_WINDOW = 0x08000000
 
 
