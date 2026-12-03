@@ -1,0 +1,91 @@
+<script lang="ts">
+  /* Events & Reminders (Ultra's #eventsSection): one card per game, the month view, the sources report with each
+     game's server region, and Refresh, which fetches every source now. Owns the calendar's modals and the one
+     snooze picker. */
+  import Icon from '../icons/Icon.svelte';
+  import CompletedModal from './CompletedModal.svelte';
+  import EventCard from './EventCard.svelte';
+  import MonthModal from './MonthModal.svelte';
+  import SnoozePicker from './SnoozePicker.svelte';
+  import SourcesModal from './SourcesModal.svelte';
+  import UpcomingModal from './UpcomingModal.svelte';
+  import { calendar, gameInfo, refreshNow } from '../../lib/calendar.svelte';
+  import type { CalendarRow, GameKey } from '../../lib/calendarTypes';
+  import { snoozePicker } from '../../lib/snoozePicker.svelte';
+
+  /** What the item modal (create / edit) opens on: item null is a new item for the game. An edit target always
+      carries the stored key, also for a preview row (see editTarget). */
+  interface ItemTarget {
+    game: GameKey;
+    item: CalendarRow | null;
+  }
+
+  let completedGame = $state<GameKey | null>(null);
+  let upcomingGame = $state<GameKey | null>(null);
+  let monthOpen = $state(false);
+  let sourcesOpen = $state(false);
+  let itemTarget = $state<ItemTarget | null>(null);
+
+  function rowsOf(game: GameKey): CalendarRow[] {
+    return calendar.payload?.items[game] ?? [];
+  }
+
+  function oncreate(game: GameKey): void {
+    itemTarget = { game, item: null };
+  }
+
+  function onedit(row: CalendarRow): void {
+    itemTarget = { game: row.game, item: row };
+  }
+</script>
+
+<section id="eventsSection">
+  <div class="section-head">
+    <h2>Events &amp; Reminders</h2>
+    <span class="spacer"></span>
+    <button title="Each game's server region, and where the two sources disagree" onclick={() => (sourcesOpen = true)}>Sources</button>
+    <button title="Month view of every event and challenge" disabled={calendar.payload === null} onclick={() => (monthOpen = true)}>Calendar</button>
+    <button class="btn-refresh" class:busy={calendar.refreshing} disabled={calendar.refreshing} onclick={() => void refreshNow()}
+      ><Icon glyph="refresh" size="15px" /> Refresh</button
+    >
+  </div>
+  <div id="events">
+    {#if calendar.payload === null}
+      <div class="empty">{calendar.loaded ? `Couldn't load the calendar: ${calendar.error}` : 'Loading...'}</div>
+    {:else}
+      {#each calendar.payload.games as game (game.key)}
+        <EventCard
+          {game}
+          rows={rowsOf(game.key)}
+          oncompleted={() => (completedGame = game.key)}
+          onupcoming={() => (upcomingGame = game.key)}
+          oncreate={() => oncreate(game.key)}
+          onmonth={() => (monthOpen = true)}
+          {onedit}
+        />
+      {/each}
+    {/if}
+  </div>
+</section>
+
+{#if completedGame !== null}
+  <CompletedModal label={gameInfo(completedGame)?.label ?? completedGame} rows={rowsOf(completedGame)} {onedit} onclose={() => (completedGame = null)} />
+{/if}
+{#if upcomingGame !== null}
+  <UpcomingModal label={gameInfo(upcomingGame)?.label ?? upcomingGame} rows={rowsOf(upcomingGame)} {onedit} onclose={() => (upcomingGame = null)} />
+{/if}
+{#if monthOpen && (calendar.payload !== null)}
+  <MonthModal payload={calendar.payload} onclose={() => (monthOpen = false)} />
+{/if}
+{#if sourcesOpen}
+  <SourcesModal onclose={() => (sourcesOpen = false)} />
+{/if}
+{#if itemTarget !== null}
+  <!-- The calendar item modal (create / edit) plugs in here:
+       <CalendarItemModal game={itemTarget.game} item={itemTarget.item} onclose={() => (itemTarget = null)} /> -->
+{/if}
+{#if (snoozePicker.row !== null) && (snoozePicker.anchor !== null)}
+  {#key snoozePicker.anchor}
+    <SnoozePicker row={snoozePicker.row} anchor={snoozePicker.anchor} />
+  {/key}
+{/if}

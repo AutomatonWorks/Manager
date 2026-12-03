@@ -1,0 +1,103 @@
+import { expect, test, type Page } from '@playwright/test';
+
+// The calendar against the real manager. A user item is seeded through the API: whatever Ennead or the
+// AutomatonWorks API add (if the network is up) is left alone, the test only looks at its own item.
+
+const KEY = 'zzz:file:manual:UserE2eChore';
+const NAME = 'E2E chore';
+const HOUR = 3600;
+const DAY = 86400;
+
+async function seed(page: Page): Promise<void> {
+  const now = Math.floor(Date.now() / 1000);
+  const response = await page.request.post('/api/calendar/items', {
+    data: { game: 'zzz', key: KEY, category: 'reminder', name: NAME, startTime: now - HOUR, endTime: now + (3 * DAY) },
+  });
+  expect(response.ok()).toBeTruthy();
+  // a rerun against the same data folder starts from the same state
+  await page.request.post('/api/calendar/done', { data: { key: KEY, done: false } });
+  await page.request.post('/api/calendar/snooze', { data: { key: KEY, until: null } });
+}
+
+function zzzCard(page: Page) {
+  return page.locator('[data-testid="event-card"][data-game="zzz"]');
+}
+
+function cardRow(page: Page) {
+  return zzzCard(page).locator(`[data-testid="cal-row"][data-key="${KEY}"]`);
+}
+
+test.beforeEach(async ({ page }) => {
+  await seed(page);
+  await page.goto('/');
+  await expect(cardRow(page)).toBeVisible({ timeout: 15_000 });
+});
+
+test('a seeded item shows on its game card with its countdown and window', async ({ page }) => {
+  const row = cardRow(page);
+  await expect(row).toContainText(NAME);
+  await expect(row.locator('.val')).toHaveText(/^ends in 2d 23h$/);
+  await expect(row.locator('.val')).toHaveAttribute('data-tip', /^Starts .+ {2}- {2}Ends .+$/);
+  await expect(page.getByRole('heading', { name: 'Current Banners' })).toBeVisible();
+  await expect(page.getByTestId('banner-card')).toHaveCount(3);
+});
+
+test('marking it done moves it to Completed, and Restore brings it back', async ({ page }) => {
+  await cardRow(page).getByRole('button', { name: 'Mark completed' }).click();
+  await expect(cardRow(page)).toHaveCount(0);
+
+  await zzzCard(page).getByRole('button', { name: 'Completed', exact: true }).click();
+  const dialog = page.getByRole('dialog', { name: 'Completed: Zenless Zone Zero' });
+  const row = dialog.locator(`[data-testid="cal-modal-row"][data-key="${KEY}"]`);
+  await expect(row).toContainText(NAME);
+  await row.getByRole('button', { name: 'Restore' }).click();
+  await expect(row).toHaveCount(0);
+  await page.keyboard.press('Escape');
+  await expect(dialog).toHaveCount(0);
+  await expect(cardRow(page)).toBeVisible();
+});
+
+test('snoozing moves it to Upcoming, and Unsnooze brings it back', async ({ page }) => {
+  await cardRow(page).getByRole('button', { name: 'Snooze' }).click();
+  const picker = page.getByTestId('snooze-picker');
+  await expect(picker).toBeVisible();
+  await picker.getByRole('button', { name: 'Snooze' }).click();
+  await expect(picker).toHaveCount(0);
+  await expect(cardRow(page)).toHaveCount(0);
+
+  await zzzCard(page).getByRole('button', { name: 'Upcoming', exact: true }).click();
+  const dialog = page.getByRole('dialog', { name: 'Upcoming: Zenless Zone Zero' });
+  const row = dialog.locator(`[data-testid="cal-modal-row"][data-key="${KEY}"]`);
+  await expect(row.locator('.cal-tag')).toHaveText('snoozed');
+  await expect(row.locator('.snooze-pill')).toContainText('snoozed for');
+  await row.getByRole('button', { name: 'Unsnooze' }).click();
+  await expect(row).toHaveCount(0);
+  await page.keyboard.press('Escape');
+  await expect(cardRow(page)).toBeVisible();
+});
+
+test('Escape closes the snooze picker before anything under it', async ({ page }) => {
+  await cardRow(page).getByRole('button', { name: 'Snooze' }).click();
+  await expect(page.getByTestId('snooze-picker')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.getByTestId('snooze-picker')).toHaveCount(0);
+  await expect(cardRow(page)).toBeVisible();
+});
+
+test('the month view opens on this month and filters by game', async ({ page }) => {
+  await page.getByRole('button', { name: 'Calendar', exact: true }).click();
+  const dialog = page.getByRole('dialog', { name: 'Calendar' });
+  const month = new Date().toLocaleString('en-GB', { month: 'long', year: 'numeric' });
+  await expect(dialog.getByTestId('cal-month')).toHaveText(month);
+  const zzz = dialog.getByRole('group', { name: 'Filter by game' }).getByRole('button', { name: 'ZZZ' });
+  await zzz.click();
+  await expect(zzz).toHaveAttribute('aria-pressed', 'true');
+  await expect(dialog.locator('.cal-chip.g-genshin')).toHaveCount(0);
+});
+
+test('the sources report shows each game with its server region', async ({ page }) => {
+  await page.getByRole('button', { name: 'Sources' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Calendar sources' });
+  await expect(dialog.locator('.line-group')).toHaveCount(3);
+  await expect(dialog.getByLabel('Server region').first()).toHaveValue('europe');
+});

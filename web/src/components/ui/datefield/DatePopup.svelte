@@ -1,0 +1,72 @@
+<script lang="ts" module>
+  /* One floating popup at a time: opening one closes whichever other was open. */
+  let closeCurrent: (() => void) | null = null;
+
+  const EDGE = 8;
+  const GAP = 4;
+
+  function place(anchor: HTMLElement, panel: HTMLElement): void {
+    const anchorBox = anchor.getBoundingClientRect();
+    const panelBox = panel.getBoundingClientRect();
+    const spaceBelow = window.innerHeight - anchorBox.bottom;
+    const below = (spaceBelow >= (panelBox.height + EDGE)) || (spaceBelow >= anchorBox.top);
+    const top = below ? (anchorBox.bottom + GAP) : (anchorBox.top - panelBox.height - GAP);
+    const centred = (anchorBox.left + (anchorBox.width / 2)) - (panelBox.width / 2);
+    const left = Math.max(EDGE, Math.min(centred, window.innerWidth - panelBox.width - EDGE));
+    panel.style.top = `${Math.max(EDGE, top)}px`;
+    panel.style.left = `${left}px`;
+  }
+</script>
+
+<script lang="ts">
+  /* A floating panel portalled to <body>, so a modal's own scroll area can never clip or drag it along. Closes on
+     a press outside it and its anchor, and on Escape (which must not also reach the dialog underneath). */
+  import { onMount, type Snippet } from 'svelte';
+
+  interface Props {
+    anchor: HTMLElement;
+    cls: string;
+    onclose: () => void;
+    children: Snippet;
+  }
+
+  let { anchor, cls, onclose, children }: Props = $props();
+
+  let panel: HTMLDivElement;
+
+  onMount(() => {
+    document.body.append(panel);
+    place(anchor, panel);
+    const previous = closeCurrent;
+    closeCurrent = onclose;
+    previous?.();
+
+    const onOutside = (event: PointerEvent): void => {
+      const target = event.target as Node;
+      if (!panel.contains(target) && !anchor.contains(target)) {
+        onclose();
+      }
+    };
+    const onKey = (event: KeyboardEvent): void => {
+      if (event.key === 'Escape') {
+        event.stopPropagation();
+        onclose();
+      }
+    };
+    // capture: the press must be seen before the anchor's own click would reopen what this just closed
+    document.addEventListener('pointerdown', onOutside, true);
+    document.addEventListener('keydown', onKey, true);
+    return () => {
+      document.removeEventListener('pointerdown', onOutside, true);
+      document.removeEventListener('keydown', onKey, true);
+      if (closeCurrent === onclose) {
+        closeCurrent = null;
+      }
+    };
+  });
+</script>
+
+<!-- mousedown is cancelled so a press on a cell never moves focus off the field it belongs to -->
+<div class="datefield-popup {cls}" bind:this={panel} role="presentation" onmousedown={(event) => event.preventDefault()}>
+  {@render children()}
+</div>

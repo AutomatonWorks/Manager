@@ -1,0 +1,487 @@
+/* Events & Reminders: the game cards' rows, the Completed / Upcoming lists, the tags and the snooze picker, from
+   Ultra's calendar.css and cards.css. Flat: the pills are square-cornered boxes and nothing casts a shadow. */
+
+:root,
+:root[data-theme='dark'] {
+  --normal: #e2e6ee;
+  --snooze: #7dcfff;
+}
+
+:root[data-theme='light'] {
+  --normal: #23272f;
+  --snooze: #0e7d96;
+}
+
+#eventsSection {
+  grid-area: events;
+  min-width: 0;
+}
+
+#events {
+  display: grid;
+  gap: 18px;
+  grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr));
+}
+
+/* ---------- lines: severity dot, label, value ---------- */
+.note-body {
+  margin-top: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.line {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+
+.line .txt {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+
+.line .cal-lead::before {
+  content: '';
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  flex: none;
+  align-self: center;
+  background: var(--faint);
+  margin-right: 4px;
+}
+
+.line .lbl {
+  font-weight: 650;
+  color: var(--fg);
+}
+
+.line.normal .val {
+  color: var(--normal);
+}
+
+.line.done .val {
+  color: var(--done);
+}
+
+.line.warn .val {
+  color: var(--warn);
+  font-weight: 600;
+}
+
+.line.urgent .val {
+  color: var(--urgent);
+  font-weight: 600;
+}
+
+/* Severity is shape-coded as well as coloured: a red and a green dot are the same picture to a red-green
+   colourblind reader. done is a ring, warn a square, urgent a diamond. */
+.line.done .cal-lead::before {
+  background: var(--done);
+  box-shadow: inset 0 0 0 1.5px var(--panel);
+}
+
+.line.warn .cal-lead::before {
+  background: var(--warn);
+  border-radius: 1px;
+}
+
+.line.urgent .cal-lead::before {
+  background: var(--urgent);
+  border-radius: 1px;
+  transform: rotate(45deg);
+}
+
+/* ---------- compact card rows ---------- */
+.cal-row {
+  flex-direction: row;
+  align-items: center;
+  gap: 6px;
+}
+
+.cal-row .txt {
+  flex: 1;
+  min-width: 0;
+  justify-content: space-between;
+}
+
+.cal-row .txt .lbl {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cal-row .txt .val {
+  flex: none;
+  white-space: nowrap;
+}
+
+/* keep the multiplier and tags against the name instead of letting the name stretch them to the countdown */
+.cal-row .txt .lbl:has(+ .mult-badge, + .cal-tag) {
+  flex: 0 1 auto;
+}
+
+.cal-row .txt .val {
+  margin-left: auto;
+}
+
+/* a notice reads as passive FYI text, framed together so it is not missed among the rest */
+.cal-row.notice .lbl {
+  font-weight: 500;
+}
+
+.notice-group {
+  border: 1px solid var(--accent-line);
+  background: var(--accent-bg);
+  border-radius: var(--radius);
+  margin: 2px 0;
+}
+
+.cal-row.notice {
+  padding: 5px 8px;
+}
+
+.cal-row.notice .cal-lead::before {
+  display: none;
+}
+
+.cal-section {
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 1px;
+  color: var(--faint);
+  font-weight: 700;
+  margin: 6px 0 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.cal-section:first-child {
+  margin-top: 0;
+}
+
+/* a game card with nothing active: centred in the height the row gives it, a deliberate state */
+.note-body.is-empty {
+  flex: 1;
+  align-items: center;
+  justify-content: center;
+}
+
+.cal-empty {
+  color: var(--faint);
+  font-size: 13px;
+  text-align: center;
+  text-wrap: balance;
+  padding: 12px 6px;
+}
+
+.link-btn {
+  background: none;
+  border: none;
+  padding: 0;
+  font: inherit;
+  color: var(--accent);
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.link-btn:hover {
+  filter: brightness(1.15);
+}
+
+/* reserved box: an icon that has not loaded yet must not shift the label */
+.lbl-icon {
+  flex: none;
+  align-self: center;
+  color: var(--dim);
+}
+
+/* ---------- buttons ---------- */
+.cal-lead {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex: none;
+}
+
+.cal-lead.void button,
+.cal-snooze.void {
+  visibility: hidden;
+}
+
+.cal-done {
+  padding: 4px 7px;
+  color: color-mix(in srgb, var(--done) 75%, var(--fg));
+  background: color-mix(in srgb, var(--done) 14%, transparent);
+  border-color: color-mix(in srgb, var(--done) 45%, transparent);
+}
+
+.cal-done:hover {
+  background: color-mix(in srgb, var(--done) 24%, transparent);
+  border-color: color-mix(in srgb, var(--done) 65%, transparent);
+}
+
+.cal-done.active {
+  color: var(--done);
+  border-color: color-mix(in srgb, var(--done) 55%, transparent);
+  background: color-mix(in srgb, var(--done) 18%, transparent);
+}
+
+.cal-snooze:hover {
+  color: var(--snooze);
+  border-color: var(--snooze);
+}
+
+.cal-snooze.active {
+  color: var(--snooze);
+  border-color: color-mix(in srgb, var(--snooze) 55%, transparent);
+  background: color-mix(in srgb, var(--snooze) 18%, transparent);
+}
+
+.cal-plus {
+  color: var(--accent);
+  border-color: var(--accent-line);
+  padding: 4px 6px;
+}
+
+.cal-edit,
+.cal-revert {
+  padding: 4px 6px;
+  flex: none;
+}
+
+.cal-revert:hover,
+.cal-undo:hover {
+  color: var(--accent);
+  border-color: var(--accent);
+}
+
+.cal-undo {
+  padding: 5px 7px;
+  flex: none;
+}
+
+#eventsSection .btn-refresh.busy svg {
+  animation: spin 0.8s linear infinite;
+}
+
+/* ---------- tags and countdowns ---------- */
+.cal-tag,
+.mult-badge {
+  flex: none;
+  font-size: 11px;
+  font-weight: 600;
+  white-space: nowrap;
+  border-radius: var(--radius);
+  padding: 1px 6px;
+}
+
+.cal-tag {
+  color: var(--snooze);
+  border: 1px solid color-mix(in srgb, var(--snooze) 45%, transparent);
+}
+
+.cal-tag.cal-edited {
+  color: var(--warn);
+  border-color: color-mix(in srgb, var(--warn) 45%, transparent);
+}
+
+/* x2/x3 drop bonus (the AutomatonWorks API's bounties) */
+.mult-badge {
+  color: var(--accent);
+  border: 1px solid color-mix(in srgb, var(--accent) 45%, transparent);
+}
+
+.cal-recurring {
+  display: inline-flex;
+  flex: none;
+  align-self: center;
+  color: var(--faint);
+}
+
+.line .timer {
+  font-size: 12px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.line .timer-end {
+  line-height: 1;
+  padding: 3px 8px;
+  border-radius: var(--radius);
+  background: color-mix(in srgb, currentColor 14%, transparent);
+}
+
+.snooze-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  color: var(--panel);
+  background: var(--snooze);
+  border-radius: var(--radius);
+  padding: 3px 8px;
+}
+
+/* ---------- Completed / Upcoming lists ---------- */
+.cal-list .cal-section {
+  margin-top: 22px;
+}
+
+.cal-list .cal-section:first-child {
+  margin-top: 0;
+}
+
+.compl-row {
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 7px 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.compl-row:last-child {
+  border-bottom: none;
+}
+
+.compl-left {
+  min-width: 0;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.compl-status {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+/* only as wide as its text, so hovering the empty rest of the line opens nothing */
+.compl-date {
+  font-size: 11.5px;
+  width: fit-content;
+}
+
+/* the bubble grows rightwards from where the text starts */
+.compl-date[data-tip]::after {
+  left: 0;
+  right: auto;
+}
+
+.compl-date[data-tip]::before {
+  left: 12px;
+  right: auto;
+}
+
+/* ---------- the snooze picker, drawn outside every modal ---------- */
+.snooze-pop {
+  position: fixed;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 6px;
+  background: var(--panel);
+  border: 1px solid var(--line2);
+  border-radius: var(--radius);
+}
+
+button.snooze-go {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 12px;
+  margin-right: 4px;
+  background: var(--snooze);
+  border-color: var(--snooze);
+  color: var(--panel);
+  font-weight: 600;
+}
+
+button.snooze-go:hover {
+  border-color: var(--snooze);
+  filter: brightness(1.12);
+}
+
+button.snooze-nav {
+  padding: 5px 9px;
+}
+
+.snooze-at {
+  min-width: 7.5em;
+  text-align: center;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+/* ---------- the sources report ---------- */
+.disc-summary {
+  margin: 8px 0;
+}
+
+.disc-item {
+  display: flex;
+  flex-direction: column;
+  padding: 5px 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.disc-item:last-child {
+  border-bottom: none;
+}
+
+.disc-name {
+  font-weight: 600;
+}
+
+/* a narrow card: the value drops to its own line rather than the label wrapping mid-word */
+@container (max-width: 340px) {
+  .line .txt {
+    flex-wrap: wrap;
+  }
+
+  .line .val {
+    flex: none;
+    font-size: 12.5px;
+  }
+
+  .cal-row .txt .lbl {
+    white-space: normal;
+    overflow: visible;
+    text-overflow: clip;
+  }
+}
+
+@media (max-width: 640px) {
+  .compl-row {
+    flex-wrap: wrap;
+  }
+
+  /* a phone line has room for three words: let the name use two lines instead of ellipsing what identifies it */
+  .cal-row {
+    align-items: flex-start;
+  }
+
+  .cal-row .txt {
+    align-items: flex-start;
+  }
+
+  .cal-row .txt .lbl {
+    white-space: normal;
+    overflow: visible;
+    text-overflow: clip;
+  }
+}

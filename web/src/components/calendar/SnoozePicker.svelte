@@ -1,0 +1,86 @@
+<script lang="ts">
+  /* Ultra's seelie-style one-line snooze picker: the stops are every server reset from the next one up to the
+     row's snoozeMax, plus snoozeMax itself; < > step a day, << >> jump to either end. Escape (through the dialog
+     stack, above any modal), a press outside, a scroll or a resize close it. */
+  import { onMount } from 'svelte';
+  import Icon from '../icons/Icon.svelte';
+  import { offsetHours, snooze } from '../../lib/calendar.svelte';
+  import { snoozeLabel, snoozeStops } from '../../lib/calendarSnooze';
+  import type { CalendarRow } from '../../lib/calendarTypes';
+  import { clock } from '../../lib/live.svelte';
+  import { registerDialog } from '../../lib/modalStack';
+  import { closeSnoozePicker } from '../../lib/snoozePicker.svelte';
+
+  interface Props {
+    row: CalendarRow;
+    anchor: HTMLElement;
+  }
+
+  let { row, anchor }: Props = $props();
+
+  // the picker's own layer: above the modals (30) and below the confirm dialog (60)
+  const LAYER = 50;
+  const GAP = 4;
+  const EDGE = 8;
+
+  const stops = $derived(snoozeStops(row.snoozeMax, offsetHours(row.game), Date.now() / 1000));
+  let index = $state(0);
+  let pop: HTMLDivElement;
+  let goButton: HTMLButtonElement;
+  let top = $state(0);
+  let left = $state(0);
+
+  function place(): void {
+    const at = anchor.getBoundingClientRect();
+    const size = pop.getBoundingClientRect();
+    const below = (window.innerHeight - at.bottom) >= (size.height + EDGE);
+    top = Math.max(EDGE, below ? (at.bottom + GAP) : (at.top - size.height - GAP));
+    left = Math.max(EDGE, Math.min(at.left, window.innerWidth - size.width - EDGE));
+  }
+
+  function onOutside(event: PointerEvent): void {
+    const target = event.target as Node;
+    if (!pop.contains(target) && !anchor.contains(target)) {
+      closeSnoozePicker();
+    }
+  }
+
+  onMount(() => {
+    place();
+    goButton.focus({ preventScroll: true });
+    const unregister = registerDialog(LAYER, closeSnoozePicker);
+    document.addEventListener('pointerdown', onOutside, true);
+    // a scroll that brought the button into view before the press is only dispatched on the next frame, ahead of
+    // its animation callbacks: listening from there on closes the picker on later scrolls only
+    const frame = requestAnimationFrame(() => window.addEventListener('scroll', closeSnoozePicker, true));
+    window.addEventListener('resize', closeSnoozePicker);
+    return () => {
+      unregister();
+      cancelAnimationFrame(frame);
+      document.removeEventListener('pointerdown', onOutside, true);
+      window.removeEventListener('scroll', closeSnoozePicker, true);
+      window.removeEventListener('resize', closeSnoozePicker);
+    };
+  });
+
+  function step(to: number): void {
+    index = Math.max(0, Math.min(stops.length - 1, to));
+  }
+
+  function pick(): void {
+    // read before closing: closing clears the store the props come from
+    const target = row;
+    const until = stops[index];
+    closeSnoozePicker();
+    void snooze(target, until);
+  }
+</script>
+
+<div class="snooze-pop" bind:this={pop} style:top="{top}px" style:left="{left}px" style:z-index={LAYER} data-testid="snooze-picker">
+  <button type="button" class="snooze-go" bind:this={goButton} onclick={pick}><Icon glyph="snooze" size="15px" /><span>Snooze</span></button>
+  <button type="button" class="snooze-nav" title="Soonest" disabled={index === 0} onclick={() => step(0)}>&lt;&lt;</button>
+  <button type="button" class="snooze-nav" title="One day less" disabled={index === 0} onclick={() => step(index - 1)}>&lt;</button>
+  <span class="snooze-at">{snoozeLabel(stops[index], clock.now)}</span>
+  <button type="button" class="snooze-nav" title="One day more" disabled={index === stops.length - 1} onclick={() => step(index + 1)}>&gt;</button>
+  <button type="button" class="snooze-nav" title="Until it ends" disabled={index === stops.length - 1} onclick={() => step(stops.length - 1)}>&gt;&gt;</button>
+</div>

@@ -1,0 +1,206 @@
+/* The calendar API's shapes (server/routes/Calendar.py, CalendarBodies.py, eventcalendar/Rendering.py), camelCase as
+   the server sends them. Field names are converted, values never are: editedFields and serverFields hold the
+   store's own snake_case names ("start_time"). */
+
+export type GameKey = 'genshin' | 'zzz' | 'hsr';
+export type Category = 'notice' | 'challenge' | 'event' | 'reminder';
+export type Region = 'america' | 'europe' | 'asia' | 'tw_hk_mo';
+/** where an item came from: "api" is Ennead (Ultra's value, kept for imported items) */
+export type Origin = 'api' | 'automatonworks' | 'user';
+export type Level = 'normal' | 'done' | 'warn' | 'urgent';
+
+/** What a source said about an item when it was last fetched; an edited item can be reverted to it. */
+export interface UpstreamFields {
+  category: Category;
+  name: string;
+  startTime: number;
+  endTime: number;
+  multiplier: number;
+}
+
+/** One stored item, as calendar_items.json keeps it. */
+export interface StoredItem {
+  key: string;
+  game: GameKey;
+  origin: Origin;
+  category: Category;
+  name: string;
+  startTime: number;
+  endTime: number;
+  done: boolean;
+  doneOccurrence: number | null;
+  redH: number | null;
+  amberH: number | null;
+  leadH: number | null;
+  repeatDays: number;
+  repeatMonthlyDay: number;
+  daysPerWeek: number;
+  doneCount: number;
+  doneWeek: number | null;
+  remindAt: number | null;
+  reminderDueAt: number | null;
+  snoozedUntil: number | null;
+  /** "prefix:name", "emoji:<code points>" or "" */
+  icon: string;
+  userEdited: boolean;
+  multiplier: number;
+  upstream: UpstreamFields | null;
+  serverFields: string[];
+  supersededBy: string | null;
+}
+
+/** One row of GET /api/calendar: an item's current occurrence, or a read-only preview of the next one. */
+export interface CalendarRow extends StoredItem {
+  /** the stored key; a preview's own key ends in ":next" and does not exist in the store */
+  fileKey: string;
+  /** the stored window; startTime/endTime are the occurrence's */
+  baseStart: number;
+  baseEnd: number;
+  level: Level;
+  /** close enough to its start (lead_h) to show on the compact card */
+  soon: boolean;
+  preview: boolean;
+  pending: boolean;
+  snoozed: boolean;
+  /** the latest a snooze may run to */
+  snoozeMax: number;
+  recurring: boolean;
+  reminderDue: boolean;
+  /** store field names ("start_time") that no longer match the source */
+  editedFields: string[];
+  revertable: boolean;
+}
+
+export interface GameInfo {
+  key: GameKey;
+  label: string;
+  shortLabel: string;
+  order: number;
+  region: Region;
+  resetUtcOffsetHours: number;
+  enneadFetched: number;
+  awFetched: number;
+  /** the AutomatonWorks API's last document, as published */
+  awDocument: unknown;
+  /** Ennead challenge type -> days between two windows */
+  challengeCadenceDays: Record<string, number>;
+  defaultChallengeCadenceDays: number;
+}
+
+export interface RegionInfo {
+  key: Region;
+  label: string;
+  utcOffsetHours: number;
+}
+
+export interface BannerCharacter {
+  name: string;
+  element: string;
+}
+
+export interface SpecialBanner {
+  name: string;
+  endTime: number | null;
+  characters: BannerCharacter[];
+  weapons: string[];
+}
+
+export interface BannerSpan {
+  name: string;
+  startTime: number;
+  endTime: number;
+}
+
+/** The banners running now in one game (eventcalendar/sources/EnneadBanners.py) with the game's thresholds. */
+export interface GameBanners {
+  version: string;
+  endTime: number | null;
+  characters: { five: BannerCharacter[]; four: string[] };
+  weapons: { five: string[] };
+  special: SpecialBanner | null;
+  calendar: BannerSpan[];
+  redH: number;
+  amberH: number;
+}
+
+export interface CalendarPayload {
+  now: number;
+  games: GameInfo[];
+  regions: RegionInfo[];
+  categories: Category[];
+  categoryLabels: Record<Category, string>;
+  items: Partial<Record<GameKey, CalendarRow[]>>;
+  /** null, not missing, for a game with nothing running */
+  banners: Partial<Record<GameKey, GameBanners | null>>;
+}
+
+/** The editable fields of an item, as POST and PUT /api/calendar/items take them. */
+export interface ItemFields {
+  category?: Category;
+  name: string;
+  startTime: number;
+  endTime: number;
+  redH?: number | null;
+  amberH?: number | null;
+  leadH?: number | null;
+  repeatDays?: number;
+  /** 1-31: that day of each month; 0 is off */
+  repeatMonthlyDay?: number;
+  /** 0 one-shot, 7 every day, 1-6 a weekly cap */
+  daysPerWeek?: number;
+  icon?: string;
+  multiplier?: number;
+}
+
+export interface CreateItemBody extends ItemFields {
+  game: GameKey;
+  /** chosen by the client so a retried create does not add a second item */
+  key?: string;
+}
+
+export interface EditItemBody extends ItemFields {
+  key: string;
+}
+
+export interface DoneBody {
+  key: string;
+  done: boolean;
+  /** the occurrence's start, for a recurring item */
+  occurrence?: number | null;
+  /** repeatable items: days used within doneWeek (the Monday reset it belongs to); both or neither */
+  doneCount?: number | null;
+  doneWeek?: number | null;
+}
+
+export interface CreatedItem {
+  key: string;
+  created: boolean;
+}
+
+export interface EditedItem {
+  key: string;
+  changed: boolean;
+}
+
+export interface DeletedItem {
+  /** a user item is removed; any other is only marked done, since its source would bring it back */
+  action: 'deleted' | 'done';
+}
+
+export interface ItemBrief {
+  key: string;
+  name: string;
+  startTime: number;
+  endTime: number;
+}
+
+export interface GameDiscrepancies {
+  checkedAt: number;
+  matched: number;
+  differentDates: { ennead: ItemBrief; api: ItemBrief }[];
+  onlyEnnead: ItemBrief[];
+  onlyApi: ItemBrief[];
+}
+
+/** null for a game whose two sources have not both been fetched yet */
+export type Discrepancies = Partial<Record<GameKey, GameDiscrepancies | null>>;

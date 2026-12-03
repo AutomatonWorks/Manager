@@ -6,6 +6,9 @@ import './styles/shell.css';
 import './styles/clients.css';
 import './styles/modals.css';
 import './styles/stage.css';
+import './styles/calendar.css';
+import './styles/calendarMonth.css';
+import './styles/banners.css';
 
 const target = document.getElementById('app');
 if (target === null) {

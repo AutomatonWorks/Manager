@@ -22,6 +22,11 @@ const GLYPHS = {
   plus: { strokeWidth: 2, body: '<path d="M12 5v14M5 12h14"/>' },
   undo: { strokeWidth: 1.8, body: '<path d="M9 14 4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-2"/>' },
   snooze: { strokeWidth: 2, body: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>' },
+  // a recurring item (#10)
+  repeat: {
+    strokeWidth: 1.8,
+    body: '<path d="m17 2 4 4-4 4"/><path d="M3 11v-1a4 4 0 0 1 4-4h14"/><path d="m7 22-4-4 4-4"/><path d="M21 13v1a4 4 0 0 1-4 4H3"/>',
+  },
   date: { strokeWidth: 1.8, body: '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>' },
   // the paired two-arrow refresh loop
   refresh: {

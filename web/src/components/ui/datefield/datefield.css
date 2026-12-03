@@ -1,0 +1,285 @@
+/* Split date/time field (components/ui/datefield), from Ultra's css/datefield.css. ALWAYS one line: D M Y, a
+   calendar button, a gap, H : M, then whatever buttons a caller put in the dateActions / timeActions slots.
+   Desktop: each of D/M/Y/H/MI is a typeable input that opens a floating grid popup (portalled to <body>);
+   touch: each is a real <select>, the OS's own picker. */
+
+/* --df-scale grows every part of the row by the same factor, so the controls get bigger without changing
+   shape. Width comes from em (relative to each control's own scaled font-size) and height from --datefield-h;
+   the phone block below resets it to 1, where the row is already tight. */
+.datefield-row {
+  --df-scale: 1.22;
+  --df-fs: calc(13px * var(--df-scale));
+  --df-pad-y: calc(5px * var(--df-scale));
+  --datefield-h: calc(34px * var(--df-scale));
+  display: flex;
+  align-items: center;
+  gap: calc(4px * var(--df-scale));
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  /* room for a pressed button's 1px sink: without it that pixel overflows, and since overflow-x:auto scrolls
+     both axes, a held button sprouted two scrollbars */
+  padding-block: 2px;
+}
+
+.datefield-label {
+  color: var(--faint);
+  font-size: calc(11px * var(--df-scale));
+  user-select: none;
+  flex: none;
+}
+
+.datefield-sep {
+  color: var(--faint);
+  user-select: none;
+  flex: none;
+}
+
+/* splits the date half (D/M/Y + calendar + any date-acting button) from the time half (H:M + any time-acting
+   button); the margin is deliberately much wider than the row's own gap, so the halves read as two groups */
+.datefield-divider {
+  width: 1px;
+  height: calc(20px * var(--df-scale));
+  background: var(--line2);
+  flex: none;
+  margin: 0 calc(12px * var(--df-scale));
+}
+
+.datefield-half {
+  display: flex;
+  align-items: center;
+  gap: calc(4px * var(--df-scale));
+  flex: none;
+  min-width: 0;
+}
+
+.datefield-slot {
+  display: flex;
+  align-items: center;
+  gap: calc(4px * var(--df-scale));
+  flex: none;
+}
+
+.datefield-sel {
+  min-width: 2.6em;
+  text-align: center;
+  padding: var(--df-pad-y) calc(6px * var(--df-scale));
+  font-size: var(--df-fs);
+  flex: none;
+}
+
+.datefield-sel-year {
+  min-width: 4.2em;
+}
+
+/* every control on the row is the same height: the selects' own padding left them ragged against the buttons */
+.datefield-row .datefield-sel,
+.datefield-row .datefield-seg,
+.datefield-row .datefield-year,
+.datefield-row .datefield-cal-btn,
+.datefield-row .datefield-btn {
+  height: var(--datefield-h);
+  padding-top: 0;
+  padding-bottom: 0;
+}
+
+/* Narrow screens: the TIME half wraps onto its own line instead of letting the row scroll sideways. The divider
+   becomes a full-width zero-height item, which forces the line break. One max-content column: the grid sizes it
+   to the wider (date) half and each half parks its trailing button at that shared right edge. */
+@media (max-width: 640px) {
+  .datefield-row {
+    --df-scale: 1;
+    --datefield-h: 38px;
+    display: grid;
+    grid-template-columns: max-content;
+    overflow-x: visible;
+    row-gap: 8px;
+  }
+
+  .datefield-divider {
+    width: 100%;
+    height: 0;
+    background: none;
+    margin: 0;
+  }
+
+  .datefield-half-date .datefield-cal-btn {
+    margin-left: auto;
+  }
+
+  .datefield-half-time {
+    justify-content: flex-end;
+  }
+}
+
+/* input[type='text'] is tag + attribute (0,1,1) and beats a single class, so the overrides stay scoped through
+   the row (0,2,0) */
+.datefield-row .datefield-seg {
+  width: 2.6em;
+  text-align: center;
+  padding: var(--df-pad-y) calc(4px * var(--df-scale));
+  font-size: var(--df-fs);
+  flex: none;
+  cursor: pointer;
+}
+
+.datefield-row .datefield-year {
+  width: 3.6em;
+  text-align: center;
+  padding: var(--df-pad-y) calc(4px * var(--df-scale));
+  font-size: var(--df-fs);
+  flex: none;
+}
+
+.datefield-cal-btn {
+  padding: var(--df-pad-y) calc(7px * var(--df-scale));
+  flex: none;
+}
+
+.datefield-row .datefield-cal-btn svg {
+  display: block;
+  width: calc(15px * var(--df-scale));
+  height: calc(15px * var(--df-scale));
+}
+
+.datefield-btn {
+  font-size: calc(12px * var(--df-scale));
+  padding: var(--df-pad-y) calc(10px * var(--df-scale));
+  white-space: nowrap;
+  flex: none;
+}
+
+/* the small vertical +/-1 pair: every grid popup's fine-adjust */
+.datefield-arrows {
+  display: inline-flex;
+  flex-direction: column;
+  border: 1px solid var(--line2);
+  border-radius: var(--radius);
+  overflow: hidden;
+  flex: none;
+}
+
+.datefield-arrow {
+  background: var(--panel3);
+  border: none;
+  border-radius: 0;
+  color: var(--dim);
+  width: 34px;
+  height: 28px;
+  min-height: 0;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+}
+
+.datefield-arrow:hover {
+  color: var(--fg);
+  background: var(--line2);
+}
+
+.datefield-arrow:active {
+  background: var(--accent-bg);
+  color: var(--accent);
+}
+
+.datefield-arrows .datefield-arrow:first-child {
+  border-bottom: 1px solid var(--line2);
+}
+
+/* the floating popup itself: fixed position (placed in script), portalled to <body> */
+.datefield-popup {
+  position: fixed;
+  z-index: 70;
+  background: var(--panel);
+  border: 1px solid var(--line2);
+  border-radius: var(--radius);
+  padding: 10px;
+}
+
+/* the arrows sit to the RIGHT of the grid, not stacked underneath it */
+.datefield-grid-popup {
+  display: flex;
+  flex-direction: row;
+  gap: 10px;
+  align-items: center;
+}
+
+.datefield-grid {
+  display: grid;
+  grid-template-columns: repeat(var(--datefield-cols), 1fr);
+  gap: 4px;
+}
+
+.datefield-cell {
+  width: 30px;
+  height: 26px;
+  min-height: 0;
+  border: 1px solid var(--line2);
+  border-radius: var(--radius);
+  background: var(--panel2);
+  color: var(--fg);
+  font-size: 12.5px;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+}
+
+.datefield-cell:hover {
+  border-color: var(--accent-line);
+  background: var(--panel3);
+}
+
+.datefield-cell.active {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #fff;
+  font-weight: 600;
+}
+
+/* month names and 4-digit years do not fit a 30px number cell */
+.datefield-grid-m .datefield-cell {
+  width: 44px;
+}
+
+.datefield-grid-y .datefield-cell {
+  width: 52px;
+}
+
+/* weekday names over the two month-shaped grids (Day, and the calendar popup) */
+.datefield-dow {
+  font-size: 10px;
+  font-weight: 600;
+  color: var(--faint);
+  text-align: center;
+  line-height: 1;
+  padding-bottom: 2px;
+}
+
+/* the calendar-month popup: a real Monday-first week grid */
+.datefield-cal-popup {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 220px;
+}
+
+.datefield-cal-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.datefield-cal-grid {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 4px;
+}
+
+.datefield-cal-grid .datefield-cell {
+  width: auto;
+}

@@ -1,0 +1,126 @@
+/* Current Banners (Ultra's gacha banner card in calendar.css): up to three cards across, one per game. */
+
+:root,
+:root[data-theme='dark'] {
+  --five: #e0a83e;
+  --four: #b18cd9;
+}
+
+:root[data-theme='light'] {
+  --five: #b07213;
+  --four: #7d4fa0;
+}
+
+#bannersSection {
+  grid-area: banners;
+  min-width: 0;
+}
+
+#banners {
+  display: grid;
+  gap: 18px;
+  grid-template-columns: repeat(var(--bcols, 3), minmax(0, 1fr));
+}
+
+.banner-ver {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--accent);
+  background: var(--accent-bg);
+  border: 1px solid var(--accent-line);
+  border-radius: var(--radius);
+  padding: 2px 9px;
+  white-space: nowrap;
+}
+
+/* the empty-state placeholder claims the height the grid's equal-height stretch gives the card */
+.banner-empty {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  min-height: 88px;
+  color: var(--faint);
+  font-size: 13px;
+}
+
+.banner-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 3px 8px;
+  align-items: center;
+  margin: 5px 0;
+}
+
+.banner-row .ball {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  flex: none;
+  margin-right: 2px;
+}
+
+.banner-row.tier-5 .ball {
+  background: var(--five);
+}
+
+.banner-row.tier-4 .ball {
+  background: var(--four);
+}
+
+.banner-name {
+  color: var(--fg);
+}
+
+.banner-row.tier-5 .banner-name {
+  font-weight: 650;
+}
+
+.banner-row.tier-4 .banner-name {
+  font-weight: 500;
+  color: var(--dim);
+}
+
+.banner-sep {
+  color: var(--faint);
+  font-weight: 400;
+  margin: 0 2px;
+}
+
+.banner-timer {
+  font-size: 12px;
+  font-weight: 600;
+  border-radius: var(--radius);
+  padding: 2px 9px;
+  white-space: nowrap;
+  text-transform: none;
+  letter-spacing: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+/* the special banner's own countdown, right of its heading */
+.cal-section .banner-timer {
+  margin-left: auto;
+}
+
+.banner-timer.green {
+  color: var(--done);
+  background: color-mix(in srgb, var(--done) 14%, transparent);
+}
+
+.banner-timer.amber {
+  color: var(--warn);
+  background: color-mix(in srgb, var(--warn) 14%, transparent);
+}
+
+.banner-timer.red {
+  color: var(--urgent);
+  background: color-mix(in srgb, var(--urgent) 14%, transparent);
+}
+
+@media (max-width: 720px) {
+  #banners {
+    grid-template-columns: 1fr;
+  }
+}

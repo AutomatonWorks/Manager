@@ -4,12 +4,15 @@
        #notesSection   Game notes (HoYoLAB)        left of the clients, 3fr : 2fr
        #eventsSection  Events & Reminders          full row under them
        #bannersSection Current Banners (gacha)     full row at the bottom
-     Only #clientsSection exists for now; styles/shell.css has the one-area grid. */
+     #notesSection is still to come; styles/shell.css stacks the other three in one column. */
   import { onMount } from 'svelte';
   import AppHeader from './components/shell/AppHeader.svelte';
+  import BannersSection from './components/calendar/BannersSection.svelte';
+  import CalendarSection from './components/calendar/CalendarSection.svelte';
   import ClientsSection from './components/clients/ClientsSection.svelte';
   import ConfirmDialog from './components/modal/ConfirmDialog.svelte';
   import Toast from './components/modal/Toast.svelte';
+  import { startCalendar } from './lib/calendar.svelte';
   import { dialog } from './lib/dialogs.svelte';
   import { live, startLive } from './lib/live.svelte';
   import { closeTopmost } from './lib/modalStack';
@@ -26,7 +29,7 @@
   }
 
   onMount(() => {
-    const teardowns = [startLive(), installTapTips(), installViewportHeight(), installSheetSwipe()];
+    const teardowns = [startLive(), startCalendar(), installTapTips(), installViewportHeight(), installSheetSwipe()];
     return () => {
       for (const teardown of teardowns) {
         teardown();
@@ -52,6 +55,8 @@
 
 <main>
   <ClientsSection />
+  <CalendarSection />
+  <BannersSection />
 </main>
 
 <Toast />
