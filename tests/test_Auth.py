@@ -61,11 +61,16 @@ def test_SetupRefusesAShortPassword(fresh):
     assert fresh.get("/api/auth").json()["setupRequired"] is True
 
 
-def test_ThePasswordIsNotStoredInTheClear(fresh, tmp_path):
-    _Setup(fresh)
-    for path in (tmp_path / "data").rglob("*"):
-        if path.is_file():
-            assert TEST_PASSWORD.encode() not in path.read_bytes(), path
+def _DataFolderBytes(dataDir: Path) -> list[tuple[Path, bytes]]:
+    """Every file the manager wrote. Read after the app stopped: on Windows a running app keeps some open."""
+    return [(path, path.read_bytes()) for path in dataDir.rglob("*") if path.is_file()]
+
+
+def test_ThePasswordIsNotStoredInTheClear(tmp_path):
+    with TestClient(_App(tmp_path / "data")) as testClient:
+        _Setup(testClient)
+    for path, content in _DataFolderBytes(tmp_path / "data"):
+        assert TEST_PASSWORD.encode() not in content, path
 
 
 def test_SessionCookieIsHttpOnlyAndStrict(fresh):
@@ -131,11 +136,11 @@ def test_SessionsSurviveARestart(tmp_path):
         assert second.get("/api/calendar").status_code == 200
 
 
-def test_SessionTokensAreNotStoredInTheClear(fresh, tmp_path):
-    token = _Setup(fresh).cookies[COOKIE]
-    for path in (tmp_path / "data").rglob("*"):
-        if path.is_file():
-            assert token.encode() not in path.read_bytes(), path
+def test_SessionTokensAreNotStoredInTheClear(tmp_path):
+    with TestClient(_App(tmp_path / "data")) as testClient:
+        token = _Setup(testClient).cookies[COOKIE]
+    for path, content in _DataFolderBytes(tmp_path / "data"):
+        assert token.encode() not in content, path
 
 
 def test_AWriteFromAnotherOriginIsRefused(client):
