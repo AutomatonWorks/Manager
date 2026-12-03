@@ -1,0 +1,119 @@
+"""The server.json parts of a backup: the alert threshold overrides, the games' order / enabled / region and the
+calendar refresh interval. What a bundle holds is held to the same limits the settings routes enforce; anything
+outside them is skipped with a warning instead of refusing the whole restore (Ultra's sanitize_thresholds and
+sanitize_prefs).
+"""
+
+from __future__ import annotations
+
+from automaton_manager.alerts import Thresholds
+from automaton_manager.backups.BundleFormat import IsInt, IsNumber
+from automaton_manager.eventcalendar import CalendarRefresh, Games
+from automaton_manager.server.ServerContext import ServerContext
+
+GAME_FIELDS = ("order", "enabled", "region")
+
+
+def CollectThresholds(context: ServerContext) -> dict:
+    return {"thresholds": {game: {line: dict(values) for line, values in lines.items()}
+                           for game, lines in context.config.thresholds.items()}}
+
+
+def _ValidThreshold(game: str, line: str, field: str, value: object) -> bool:
+    defaults = Thresholds.DEFAULT_THRESHOLDS.get(game, {}).get(line, {})
+    if (field not in defaults) or (field not in Thresholds.FIELD_RANGES) or not IsNumber(value):
+        return False
+    low, high = Thresholds.FIELD_RANGES[field]
+    return low <= value <= high
+
+
+def _SanitizedThresholds(submitted: dict) -> tuple[dict, int]:
+    """(the valid overrides, how many entries were skipped)"""
+    kept: dict[str, dict] = {}
+    skipped = 0
+    for game, lines in submitted.items():
+        if not isinstance(lines, dict):
+            skipped += 1
+            continue
+        for line, values in lines.items():
+            if not isinstance(values, dict):
+                skipped += 1
+                continue
+            for field, value in values.items():
+                if _ValidThreshold(game, line, field, value):
+                    kept.setdefault(game, {}).setdefault(line, {})[field] = value
+                else:
+                    skipped += 1
+    return Thresholds.Overrides(kept), skipped
+
+
+def ApplyThresholds(context: ServerContext, section: dict, dryRun: bool) -> tuple[dict, list[str]]:
+    overrides, skipped = _SanitizedThresholds(section.get("thresholds") or {})
+    warnings = [f"{skipped} alert threshold(s) skipped: unknown line or field, or a value out of range"] if skipped else []
+    if not dryRun:
+        # in place: the calendar holds this same dict
+        context.config.thresholds.clear()
+        context.config.thresholds.update(overrides)
+        context.config.Save(context.dataDir)
+    return {"set": sum(len(values) for lines in overrides.values() for values in lines.values())}, warnings
+
+
+def CollectGames(context: ServerContext) -> dict:
+    return {"games": {game: {field: entry[field] for field in GAME_FIELDS}
+                      for game, entry in context.config.games.items()}}
+
+
+def _ValidGameField(field: str, value: object) -> bool:
+    if field == "order":
+        return IsInt(value)
+    if field == "enabled":
+        return isinstance(value, bool)
+    return (field == "region") and (value in Games.REGION_UTC_OFFSETS)
+
+
+def _SanitizedGames(submitted: dict) -> tuple[dict[str, dict], list[str]]:
+    games: dict[str, dict] = {}
+    warnings: list[str] = []
+    for game, entry in submitted.items():
+        if (game not in Games.GAME_KEYS) or not isinstance(entry, dict):
+            warnings.append(f"game {game!r} skipped: not a game this manager knows")
+            continue
+        games[game] = {field: value for field, value in entry.items() if _ValidGameField(field, value)}
+        bad = sorted(field for field in entry if field not in games[game])
+        if bad:
+            warnings.append(f"game {game!r}: {', '.join(bad)} skipped, not a valid value")
+    return games, warnings
+
+
+def ApplyGames(context: ServerContext, section: dict, dryRun: bool) -> tuple[dict, list[str]]:
+    games, warnings = _SanitizedGames(section.get("games") or {})
+    if not dryRun:
+        current = context.config.games
+        merged = {game: {**current[game], **games.get(game, {})} for game in current}
+        layout = [(game, merged[game]["enabled"]) for game in Games.OrderedGames(merged)]
+        calendar = context.calendar
+        calendar.SetGameLayout(layout)
+        for game in Games.GAME_KEYS:
+            if merged[game]["region"] != current[game]["region"]:
+                calendar.SetRegion(game, merged[game]["region"])
+    return {"set": len(games)}, warnings
+
+
+def CollectPrefs(context: ServerContext) -> dict:
+    return {"calendarPollHours": context.config.calendarPollHours}
+
+
+def ClampPollHours(hours: float) -> float:
+    return max(CalendarRefresh.MIN_POLL_HOURS, min(CalendarRefresh.MAX_POLL_HOURS, hours))
+
+
+def ApplyPrefs(context: ServerContext, section: dict, dryRun: bool) -> tuple[dict, list[str]]:
+    if "calendarPollHours" not in section:
+        return {"set": 0}, []
+    hours = section["calendarPollHours"]
+    if not IsNumber(hours):
+        return {"set": 0}, [f"pref 'calendarPollHours' skipped: {hours!r} is not a valid value"]
+    if not dryRun:
+        context.config.calendarPollHours = ClampPollHours(hours)
+        context.config.Save(context.dataDir)
+    return {"set": 1}, []

@@ -1,6 +1,7 @@
 """The calendar's background task, run from the app's lifespan: every TICK_SECONDS one CalendarService.Tick in a
 worker thread (network and file I/O stay off the event loop). The sources themselves are fetched only when due
-(every 6 h, ~10 min after a failure), so the short tick is what keeps reminders and pruning on time."""
+(every calendarPollHours of server.json, 6 h by default; ~10 min after a failure), so the short tick is what keeps
+reminders and pruning on time."""
 
 from __future__ import annotations
 

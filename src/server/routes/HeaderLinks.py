@@ -26,6 +26,7 @@ from pydantic import BaseModel, Field
 
 from automaton_manager.headerlinks import FaviconProbe, LinkIconCache
 from automaton_manager.headerlinks.LinkIconFill import IconFiller
+from automaton_manager.headerlinks.LinkTypes import DEFAULT_LINK_TYPE, LINK_TYPE_LABELS, MAX_ICON_SIZE, MIN_ICON_SIZE
 from automaton_manager.headerlinks.PageFetch import IsSafeUrl
 from automaton_manager.server import ServerContext
 
@@ -33,12 +34,6 @@ log = logging.getLogger("automaton_manager.server")
 
 router = APIRouter()
 
-# What a link is. The key is stored, the label only shown, so a label can be reworded without touching a saved link.
-LINK_TYPE_LABELS = {"pull_tracker": "Pull tracker", "map": "Map", "information": "Information",
-                    "content_creator": "Content creator", "social_network": "Social network"}
-DEFAULT_LINK_TYPE = "information"
-MIN_ICON_SIZE = 10
-MAX_ICON_SIZE = 64
 # a third-party SVG opened directly must not run script as the dashboard
 ICON_HEADERS = {
     "Cache-Control": "max-age=86400",

@@ -19,18 +19,21 @@ from automaton_manager.eventcalendar.sources.SourceFetch import CalendarSources
 
 log = logging.getLogger("automaton_manager.calendar")
 
-POLL_HOURS = 6
+# how often the sources are fetched unless server.json says otherwise (calendarPollHours)
+DEFAULT_POLL_HOURS = 6
+MIN_POLL_HOURS = 1
+MAX_POLL_HOURS = 168
 RETRY_SECONDS = 600
 HOUR = 3600
 
 
-def _IsDue(lastFetched: float, now: float, force: bool) -> bool:
-    return force or ((now - lastFetched) >= (POLL_HOURS * HOUR))
+def _IsDue(lastFetched: float, now: float, force: bool, pollHours: float) -> bool:
+    return force or ((now - lastFetched) >= (pollHours * HOUR))
 
 
-def _RetrySoon(now: float) -> float:
-    """A fetched time that makes the next poll retry in RETRY_SECONDS instead of waiting POLL_HOURS."""
-    return now - (POLL_HOURS * HOUR) + RETRY_SECONDS
+def _RetrySoon(now: float, pollHours: float) -> float:
+    """A fetched time that makes the next poll retry in RETRY_SECONDS instead of waiting pollHours."""
+    return now - (pollHours * HOUR) + RETRY_SECONDS
 
 
 def _TryFetch(fetch, source: str, game: str) -> object | None:
@@ -47,7 +50,8 @@ def ApplyRegions(data: dict, settings: dict[str, dict]) -> bool:
     return any(changes)
 
 
-def _MergeEnnead(data: dict, game: str, payload: object, settings: dict[str, dict], now: float) -> None:
+def _MergeEnnead(data: dict, game: str, payload: object, settings: dict[str, dict], now: float,
+                 pollHours: float) -> None:
     entry = GameEntry(data, game)
     try:
         items = Ennead.ParseItems(game, payload)
@@ -56,7 +60,7 @@ def _MergeEnnead(data: dict, game: str, payload: object, settings: dict[str, dic
     except Exception as error:
         log.warning("Ennead sent %s a calendar it cannot read, retrying in %d min: %s", game, RETRY_SECONDS // 60,
                     error)
-        entry["fetched"] = _RetrySoon(now)
+        entry["fetched"] = _RetrySoon(now, pollHours)
         return
     shift = Games.EnneadShiftSeconds(settings, game)
     for item in items:
@@ -104,12 +108,12 @@ def _MergeAutomatonWorks(data: dict, game: str, document: object, settings: dict
 
 
 def Refresh(store: CalendarStore, sources: CalendarSources, settings: dict[str, dict], now: float,
-            force: bool = False) -> None:
+            force: bool = False, pollHours: float = DEFAULT_POLL_HOURS) -> None:
     with store.Transaction() as (data, mark):
         if ApplyRegions(data, settings):
             mark()
-        enneadDue = [game for game in Games.GAME_KEYS if _IsDue(GameEntry(data, game)["fetched"], now, force)]
-        awDue = [game for game in Games.GAME_KEYS if _IsDue(GameEntry(data, game)["aw_fetched"], now, force)]
+        enneadDue = [game for game in Games.GAME_KEYS if _IsDue(GameEntry(data, game)["fetched"], now, force, pollHours)]
+        awDue = [game for game in Games.GAME_KEYS if _IsDue(GameEntry(data, game)["aw_fetched"], now, force, pollHours)]
     if not (enneadDue or awDue):
         return
     enneadPayloads = {game: _TryFetch(sources.fetchEnnead, "Ennead", game) for game in enneadDue}
@@ -119,12 +123,12 @@ def Refresh(store: CalendarStore, sources: CalendarSources, settings: dict[str, 
         ApplyRegions(data, settings)
         for game, payload in enneadPayloads.items():
             if payload is None:
-                GameEntry(data, game)["fetched"] = _RetrySoon(now)
+                GameEntry(data, game)["fetched"] = _RetrySoon(now, pollHours)
             else:
-                _MergeEnnead(data, game, payload, settings, now)
+                _MergeEnnead(data, game, payload, settings, now, pollHours)
         for game, document in awDocuments.items():
             if document is None:
-                GameEntry(data, game)["aw_fetched"] = _RetrySoon(now)
+                GameEntry(data, game)["aw_fetched"] = _RetrySoon(now, pollHours)
             else:
                 _MergeAutomatonWorks(data, game, document, settings, now)
         mark()

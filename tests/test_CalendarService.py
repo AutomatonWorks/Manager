@@ -7,7 +7,7 @@ import pytest
 from FakeCalendarSources import DAY, HOUR, NOW, AwDocument, EnneadPayload, FakeSources
 
 from automaton_manager.eventcalendar import Games, ItemEdits
-from automaton_manager.eventcalendar.CalendarRefresh import POLL_HOURS, RETRY_SECONDS
+from automaton_manager.eventcalendar.CalendarRefresh import DEFAULT_POLL_HOURS, RETRY_SECONDS
 from automaton_manager.eventcalendar.CalendarService import CalendarService
 from automaton_manager.eventcalendar.CalendarStore import StoreUnreadable
 
@@ -92,7 +92,7 @@ def test_AFailedFetchRetriesInTenMinutes(service, fakes):
     fakes.ennead = {}
     service.Refresh()
     entry = service.store.Load()["games"]["zzz"]
-    assert entry["fetched"] == NOW - (POLL_HOURS * HOUR) + RETRY_SECONDS
+    assert entry["fetched"] == NOW - (DEFAULT_POLL_HOURS * HOUR) + RETRY_SECONDS
     fakes.calls.clear()
     service.Refresh(now=NOW + RETRY_SECONDS)
     assert ("ennead", "zzz") in fakes.calls
@@ -105,6 +105,20 @@ def test_AFreshCacheSkipsTheNetworkUnlessForced(service, fakes):
     assert fakes.calls == []
     service.Refresh(force=True, now=NOW + 20)
     assert len(fakes.calls) == 6
+
+
+def test_TheRefreshIntervalIsReadOnEveryRefresh(dataDir, fakes):
+    pollHours = [DEFAULT_POLL_HOURS]
+    service = CalendarService(dataDir, Games.DefaultGameSettings(), lambda: None, fakes.Sources(),
+                              clock=lambda: NOW, pollHours=lambda: pollHours[0])
+    service.Refresh()
+    fakes.calls.clear()
+    service.Refresh(now=NOW + (2 * HOUR))
+    # genshin and hsr have no fake data, so they are retried either way
+    assert ("ennead", "zzz") not in fakes.calls
+    pollHours[0] = 1
+    service.Refresh(now=NOW + (2 * HOUR))
+    assert ("ennead", "zzz") in fakes.calls
 
 
 def test_AnUnknownSchemaIsRefusedAndNotRetriedAtOnce(service, fakes):

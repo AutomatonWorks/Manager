@@ -4,12 +4,14 @@
   import { onMount } from 'svelte';
   import DebugTab from './DebugTab.svelte';
   import GamesTab, { type GameDraft } from './GamesTab.svelte';
+  import GeneralTab, { type GeneralDraft } from './GeneralTab.svelte';
   import LinksTab from './LinksTab.svelte';
   import ThresholdsTab from './ThresholdsTab.svelte';
   import LinkEditorModal from '../links/LinkEditorModal.svelte';
   import Modal from '../modal/Modal.svelte';
   import PendingFeature from '../shell/PendingFeature.svelte';
   import { errorText } from '../../lib/api';
+  import { fetchPollHours, fetchSchedule, savePollHours, saveSchedule } from '../../lib/backupsApi';
   import { reloadCalendar } from '../../lib/calendar.svelte';
   import { fetchGames, setGameLayout } from '../../lib/calendarApi';
   import { toast } from '../../lib/dialogs.svelte';
@@ -31,12 +33,12 @@
   ];
   // the tabs not ported yet, and where they land
   const PENDING: Partial<Record<Tab, [string, string]>> = {
-    general: ['Refresh intervals, the video pipeline and backups', 'being ported'],
     access: ['The dashboard password', 'phase 4'],
   };
   const LINKS_WRITER: LinksWriter = { remove: deleteLink, create: createLink, update: updateLink, order: orderLinks };
 
   let tab = $state<Tab>('general');
+  let general = $state<GeneralDraft | null>(null);
   let games = $state<GameDraft[] | null>(null);
   let thresholds = $state<ThresholdData | null>(null);
   let links = $state<LinksDraft | null>(null);
@@ -47,11 +49,12 @@
   let editing = $state<DraftLink | null | undefined>(undefined);
   let error = $state('');
   let saving = $state(false);
-  const ready = $derived((games !== null) && (thresholds !== null) && (links !== null) && (linkStyle !== null));
+  const ready = $derived((general !== null) && (games !== null) && (thresholds !== null) && (links !== null) && (linkStyle !== null));
 
   onMount(() => {
-    Promise.all([fetchGames(), fetchThresholds(), fetchLinks(), loadStyle()])
-      .then(([list, table, linkPayload, style]) => {
+    Promise.all([fetchGames(), fetchThresholds(), fetchLinks(), loadStyle(), fetchPollHours(), fetchSchedule()])
+      .then(([list, table, linkPayload, style, pollHours, schedule]) => {
+        general = { pollHours, backupAuto: schedule.auto, backupIntervalHours: schedule.intervalHours, backupKeep: schedule.keep };
         games = list.map((game) => ({ key: game.key, label: game.label, enabled: game.enabled }));
         thresholds = table;
         links = beginDraft(linkPayload.links);
@@ -67,12 +70,14 @@
   });
 
   async function save(): Promise<void> {
-    if ((games === null) || (thresholds === null) || (links === null) || (linkStyle === null)) {
+    if ((general === null) || (games === null) || (thresholds === null) || (links === null) || (linkStyle === null)) {
       return;
     }
     saving = true;
     error = '';
     try {
+      await savePollHours(general.pollHours);
+      await saveSchedule({ auto: general.backupAuto, intervalHours: general.backupIntervalHours, keep: general.backupKeep });
       await setGameLayout(games.map((game) => ({ key: game.key, enabled: game.enabled })));
       await saveThresholds(clampedTable($state.snapshot(thresholds.thresholds)));
       await saveStyle($state.snapshot(linkStyle));
@@ -108,8 +113,10 @@
     {/each}
   </div>
   <div class="modal-body">
-    {#if (games === null) || (thresholds === null) || (links === null) || (linkStyle === null)}
+    {#if (general === null) || (games === null) || (thresholds === null) || (links === null) || (linkStyle === null)}
       <div class="empty">{error || 'Loading...'}</div>
+    {:else if tab === 'general'}
+      <GeneralTab bind:draft={general} />
     {:else if tab === 'games'}
       <GamesTab bind:games />
     {:else if tab === 'thresholds'}

@@ -1,0 +1,67 @@
+"""Back up and restore everything the user built by hand in the manager as one JSON bundle (Ultra's backup.py).
+
+Apply always REPLACES each selected section wholesale (see CalendarSection for what that means for calendar items:
+the source cache under the user's edits survives). Clearing a section is Apply with EmptyBundle, not its own code.
+"""
+
+from __future__ import annotations
+
+import time
+from collections.abc import Callable
+
+from automaton_manager import VERSION as MANAGER_VERSION
+from automaton_manager.backups import CalendarSection, LinksSection, SettingsSections
+from automaton_manager.backups.BundleFormat import KIND, SECTIONS, VERSION, NewerVersionWarnings, ValidateBundle
+from automaton_manager.eventcalendar import Games
+from automaton_manager.server.ServerConfig import ServerConfig
+from automaton_manager.server.ServerContext import ServerContext
+
+type Applier = Callable[[ServerContext, dict, bool], tuple[dict, list[str]]]
+
+_COLLECTORS: dict[str, Callable[[ServerContext], dict]] = {
+    "calendar": lambda context: CalendarSection.Collect(context.calendar),
+    "links": LinksSection.Collect,
+    "thresholds": SettingsSections.CollectThresholds,
+    "games": SettingsSections.CollectGames,
+    "prefs": SettingsSections.CollectPrefs,
+}
+
+_APPLIERS: dict[str, Applier] = {
+    "calendar": lambda context, section, dryRun: CalendarSection.Apply(context.calendar, section, dryRun),
+    "links": LinksSection.Apply,
+    "thresholds": SettingsSections.ApplyThresholds,
+    "games": SettingsSections.ApplyGames,
+    "prefs": SettingsSections.ApplyPrefs,
+}
+
+
+def Collect(context: ServerContext, sections: list[str] | tuple[str, ...] = SECTIONS) -> dict:
+    return {"kind": KIND, "version": VERSION, "exportedAt": time.time(), "managerVersion": MANAGER_VERSION,
+            "sections": {name: _COLLECTORS[name](context) for name in SECTIONS if name in sections}}
+
+
+def EmptyBundle() -> dict:
+    """What every section holds on a fresh install."""
+    defaults = ServerConfig()
+    return {"kind": KIND, "version": VERSION, "sections": {
+        "calendar": {"items": []},
+        "links": {"customLinks": [], "linkIconSize": defaults.linkIconSize,
+                  "linkIconRestyle": defaults.linkIconRestyle},
+        "thresholds": {"thresholds": {}},
+        "games": {"games": {game: {field: entry[field] for field in SettingsSections.GAME_FIELDS}
+                            for game, entry in Games.DefaultGameSettings().items()}},
+        "prefs": {"calendarPollHours": defaults.calendarPollHours},
+    }}
+
+
+def Apply(context: ServerContext, bundle: object, sections: list[str], dryRun: bool = False) -> dict:
+    """{counts: {section: {...}}, warnings: [text]}. A malformed bundle raises BadBundle before anything is
+    written."""
+    bundleSections = ValidateBundle(bundle, sections)
+    counts: dict[str, dict] = {}
+    warnings = NewerVersionWarnings(bundle)
+    for name in SECTIONS:
+        if name in sections:
+            counts[name], sectionWarnings = _APPLIERS[name](context, bundleSections.get(name) or {}, dryRun)
+            warnings += sectionWarnings
+    return {"counts": counts, "warnings": warnings}

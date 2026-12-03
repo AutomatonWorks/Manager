@@ -8,7 +8,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from automaton_manager.alerts import Thresholds
-from automaton_manager.eventcalendar import Games
+from automaton_manager.eventcalendar import CalendarRefresh, Games
 from automaton_manager.shared.JsonConfig import ConfigUnreadable, ReadConfig, WriteConfig
 
 FILE_NAME = "server.json"
@@ -30,6 +30,15 @@ class ServerConfig:
     # the header link icons' size in px, and whether they are flattened to grayscale
     linkIconSize: int = 20
     linkIconRestyle: bool = True
+    # hours between fetches of the calendar's sources (Ennead, the AutomatonWorks API)
+    calendarPollHours: float = CalendarRefresh.DEFAULT_POLL_HOURS
+    # scheduled backups into <data>/backups; see backups.BackupSchedule
+    backupAuto: bool = True
+    backupIntervalHours: float = 12
+    # how many scheduled backups to keep; manual ones are never pruned
+    backupKeep: int = 14
+    # epoch of the last successful scheduled backup, so one missed while the manager was off runs at the next start
+    backupAutoLast: float = 0.0
 
     @classmethod
     def Load(cls, dataDir: Path) -> ServerConfig:

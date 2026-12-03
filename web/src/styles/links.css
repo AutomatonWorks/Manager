@@ -204,6 +204,13 @@
   border-bottom: none;
 }
 
+.sched-row .when {
+  color: var(--accent);
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+  font-size: 15px;
+}
+
 .sched-row .when img {
   width: 16px;
   height: 16px;

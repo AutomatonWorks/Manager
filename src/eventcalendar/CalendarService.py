@@ -20,8 +20,11 @@ from automaton_manager.eventcalendar.sources.SourceFetch import CalendarSources
 class CalendarService:
     def __init__(self, dataDir: Path, gameSettings: dict[str, dict], saveSettings: Callable[[], None],
                  sources: CalendarSources, clock: Callable[[], float] = time.time,
-                 thresholdOverrides: dict | None = None) -> None:
+                 thresholdOverrides: dict | None = None,
+                 pollHours: Callable[[], float] = lambda: CalendarRefresh.DEFAULT_POLL_HOURS) -> None:
         self.store = CalendarStore(dataDir)
+        # read on every refresh, so a change in Settings applies without a restart
+        self._pollHours = pollHours
         # the live "games" of server.json: a region change made through SetRegion is seen at once
         self.gameSettings = gameSettings
         self._saveSettings = saveSettings
@@ -42,7 +45,7 @@ class CalendarService:
 
     def Refresh(self, force: bool = False, now: float | None = None) -> None:
         CalendarRefresh.Refresh(self.store, self._sources, self.gameSettings,
-                                self._clock() if (now is None) else now, force)
+                                self._clock() if (now is None) else now, force, self._pollHours())
 
     def Tick(self, now: float | None = None) -> list[str]:
         """One poller cycle: refresh what is due, prune, and turn reminders that came due into due ones. Returns the

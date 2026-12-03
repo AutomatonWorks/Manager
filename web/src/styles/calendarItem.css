@@ -51,6 +51,15 @@
   color: #fff;
 }
 
+.seg-btn:disabled {
+  cursor: default;
+  opacity: 0.6;
+}
+
+.seg-btn:disabled:not(.active):hover {
+  color: var(--dim);
+}
+
 .field-row {
   display: flex;
   gap: 12px;

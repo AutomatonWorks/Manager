@@ -11,6 +11,7 @@ from fastapi import FastAPI
 from fastapi.staticfiles import StaticFiles
 
 from automaton_manager import VERSION
+from automaton_manager.backups import BackupSchedule
 from automaton_manager.eventcalendar import CalendarPoller
 from automaton_manager.eventcalendar.CalendarService import CalendarService
 from automaton_manager.eventcalendar.sources.SourceFetch import CalendarSources, NetworkSources
@@ -23,6 +24,7 @@ from automaton_manager.server.ClientRegistry import ClientRegistry
 from automaton_manager.server.routes import (
     AgentSocket,
     AlertThresholds,
+    Backups,
     Calendar,
     Clients,
     Commands,
@@ -44,10 +46,12 @@ async def _Lifespan(app: FastAPI) -> AsyncIterator[None]:
     context = app.state.context
     iconSync = IconUpdater.StartWeeklySync(context.dataDir, app.state.iconFetcher)
     poller = asyncio.create_task(CalendarPoller.RunPoller(context.calendar))
+    backups = asyncio.create_task(BackupSchedule.RunBackups(context))
     try:
         yield
     finally:
         poller.cancel()
+        backups.cancel()
         iconSync.Stop()
 
 
@@ -56,7 +60,8 @@ def CreateApp(config: ServerConfig, dataDir: Path, webDir: Path = WEB_DIR,
               pageFetcher: PageFetcher = FetchPage) -> FastAPI:
     app = FastAPI(title="Automaton Manager", version=VERSION, lifespan=_Lifespan)
     calendar = CalendarService(dataDir, config.games, lambda: config.Save(dataDir),
-                               calendarSources or NetworkSources(), thresholdOverrides=config.thresholds)
+                               calendarSources or NetworkSources(), thresholdOverrides=config.thresholds,
+                               pollHours=lambda: config.calendarPollHours)
     app.state.context = ServerContext(config=config, registry=ClientRegistry(dataDir), links=AgentLinks(),
                                       dataDir=dataDir, calendar=calendar)
     app.state.iconFetcher = iconFetcher
@@ -71,6 +76,7 @@ def CreateApp(config: ServerConfig, dataDir: Path, webDir: Path = WEB_DIR,
     app.include_router(Icons.router)
     app.include_router(HeaderLinks.router)
     app.include_router(Debug.router)
+    app.include_router(Backups.router)
     if webDir.is_dir():
         app.mount("/", StaticFiles(directory=webDir, html=True), name="web")
     return app

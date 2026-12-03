@@ -18,6 +18,8 @@ eventcalendar.Rendering for what a row adds).
                                             onlyApi} | null}
   GET    /api/calendar/games           -> {games: [...]}
   PUT    /api/calendar/games/{game}/region  RegionBody -> {games: [...]}
+  GET    /api/calendar/interval        -> {hours}: how often the sources are fetched
+  PUT    /api/calendar/interval        IntervalBody -> {hours}
 """
 
 from __future__ import annotations
@@ -37,6 +39,7 @@ from automaton_manager.server.routes.CalendarBodies import (
     EditItemBody,
     GameKey,
     GameLayoutBody,
+    IntervalBody,
     KeyBody,
     RegionBody,
     ReminderBody,
@@ -169,3 +172,17 @@ def SetGameLayout(body: GameLayoutBody, request: Request) -> dict:
         raise HTTPException(422, str(error)) from error
     log.info("games set to %s", ", ".join(f"{entry.key}{'' if entry.enabled else ' (off)'}" for entry in body.games))
     return Camel({"games": _Calendar(request).GameList()})
+
+
+@router.get("/api/calendar/interval")
+def GetInterval(request: Request) -> dict:
+    return {"hours": ServerContext.FromRequest(request).config.calendarPollHours}
+
+
+@router.put("/api/calendar/interval")
+def SetInterval(body: IntervalBody, request: Request) -> dict:
+    context = ServerContext.FromRequest(request)
+    context.config.calendarPollHours = body.hours
+    context.config.Save(context.dataDir)
+    log.info("calendar refresh interval set to %sh", body.hours)
+    return {"hours": body.hours}

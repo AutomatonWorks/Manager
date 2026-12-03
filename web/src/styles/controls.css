@@ -37,6 +37,17 @@ button.primary:hover {
   filter: brightness(1.1);
 }
 
+button.danger-solid {
+  background: var(--danger);
+  border-color: var(--danger);
+  color: #fff;
+  font-weight: 600;
+}
+
+button.danger-solid:hover {
+  filter: brightness(1.1);
+}
+
 button.quiet {
   background: transparent;
   border-color: transparent;

@@ -7,6 +7,7 @@ from typing import Literal, Self
 
 from pydantic import BaseModel, Field, field_validator, model_validator
 
+from automaton_manager.eventcalendar.CalendarRefresh import MAX_POLL_HOURS, MIN_POLL_HOURS
 from automaton_manager.icons.IconValue import CleanIcon
 
 GameKey = Literal["genshin", "zzz", "hsr"]
@@ -100,3 +101,7 @@ class GameLayoutEntry(BaseModel):
 class GameLayoutBody(BaseModel):
     # every game once, in the new dashboard order
     games: list[GameLayoutEntry]
+
+
+class IntervalBody(BaseModel):
+    hours: float = Field(ge=MIN_POLL_HOURS, le=MAX_POLL_HOURS)
