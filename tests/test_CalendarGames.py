@@ -26,17 +26,20 @@ def test_AFileWithoutGamesGetsTheDefaults(dataDir):
 def test_SavedSettingsAreKeptAndMissingFieldsFilled(dataDir):
     _Write(dataDir, {"agentToken": "kept", "games": {"hsr": {"region": "asia", "order": -1}}})
     config = ServerConfig.Load(dataDir)
-    assert config.games["hsr"] == {"label": "Honkai: Star Rail", "order": -1, "region": "asia", "enabled": False}
+    assert config.games["hsr"] == {"label": "Honkai: Star Rail", "order": -1, "region": "asia", "enabled": True}
     assert Games.OrderedGames(config.games)[0] == "hsr"
     assert Games.EnneadShiftSeconds(config.games, "hsr") == 0
     assert Games.EnneadShiftSeconds(config.games, "zzz") == 7 * 3600
 
 
-def test_EveryGameShowsUntilOneIsEnabled():
+def test_OnlyEnabledGamesShowAndAllStartEnabled():
     settings = Games.DefaultGameSettings()
     assert Games.VisibleGames(settings) == ["genshin", "zzz", "hsr"]
-    settings["hsr"]["enabled"] = True
-    assert Games.VisibleGames(settings) == ["hsr"]
+    settings["zzz"]["enabled"] = False
+    assert Games.VisibleGames(settings) == ["genshin", "hsr"]
+    for game in settings.values():
+        game["enabled"] = False
+    assert Games.VisibleGames(settings) == []
 
 
 @pytest.mark.parametrize("games", [[], {"wuwa": {}}, {"zzz": "europe"}, {"zzz": {"region": "moon"}},

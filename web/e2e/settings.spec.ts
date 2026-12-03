@@ -1,9 +1,9 @@
 import { expect, test } from '@playwright/test';
 
-// Settings > Games against the real manager. The other specs expect every game card, so the layout goes back to
-// "none enabled" (which shows all of them) whatever happens here.
+// Settings > Games against the real manager. The other specs expect every game card, so every game is enabled
+// again whatever happens here.
 
-const DEFAULT_LAYOUT = ['genshin', 'zzz', 'hsr'].map((key) => ({ key, enabled: false }));
+const DEFAULT_LAYOUT = ['genshin', 'zzz', 'hsr'].map((key) => ({ key, enabled: true }));
 
 test.afterEach(async ({ page }) => {
   await page.request.put('/api/calendar/games', { data: { games: DEFAULT_LAYOUT } });
@@ -12,7 +12,7 @@ test.afterEach(async ({ page }) => {
   await page.request.put('/api/thresholds', { data: { thresholds: table.thresholds } });
 });
 
-test('enabling one game in Settings leaves only its cards', async ({ page }) => {
+test('disabling a game in Settings removes its cards', async ({ page }) => {
   await page.goto('/');
   const cards = page.getByTestId('event-card');
   await expect(cards).toHaveCount(3, { timeout: 15_000 });
@@ -22,9 +22,8 @@ test('enabling one game in Settings leaves only its cards', async ({ page }) => 
   await dialog.getByRole('tab', { name: 'Games' }).click();
   await dialog.getByRole('button', { name: 'Move Honkai: Star Rail up' }).click();
   // the switch's checkbox is visually hidden, so the click goes to its track
-  await dialog.locator('[data-game="hsr"] .track').click();
-  await dialog.locator('[data-game="genshin"] .track').click();
-  await expect(dialog.getByLabel('Enable Honkai: Star Rail')).toBeChecked();
+  await dialog.locator('[data-game="zzz"] .track').click();
+  await expect(dialog.getByLabel('Enable Zenless Zone Zero')).not.toBeChecked();
   await dialog.getByRole('button', { name: 'Save' }).click();
   await expect(dialog).toHaveCount(0);
 

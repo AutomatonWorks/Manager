@@ -1,5 +1,5 @@
 """The three games the calendar knows: label, order, server region and whether the user enabled it, kept in
-server.json under "games". With none enabled every game shows; once one is, only the enabled ones do.
+server.json under "games". Every game starts enabled; only the enabled ones show.
 
 The region is the server the player is on. It gives the daily reset (04:00 server time) and the weekly one (Monday
 04:00), converts the AutomatonWorks API's server times to UTC, and sets how far Ennead's times are shifted.
@@ -29,7 +29,7 @@ class BadGameSettings(ValueError):
 
 
 def DefaultGameSettings() -> dict[str, dict]:
-    return {game: {"label": GAME_LABELS[game], "order": order, "region": DEFAULT_REGION, "enabled": False}
+    return {game: {"label": GAME_LABELS[game], "order": order, "region": DEFAULT_REGION, "enabled": True}
             for order, game in enumerate(GAME_KEYS)}
 
 
@@ -65,10 +65,8 @@ def OrderedGames(settings: dict[str, dict]) -> list[str]:
 
 
 def VisibleGames(settings: dict[str, dict]) -> list[str]:
-    """The games the dashboard shows, in order: the enabled ones, or all of them while none is."""
-    ordered = OrderedGames(settings)
-    enabled = [game for game in ordered if settings[game]["enabled"]]
-    return enabled or ordered
+    """The games the dashboard shows: the enabled ones, in order."""
+    return [game for game in OrderedGames(settings) if settings[game]["enabled"]]
 
 
 def SetOrderAndEnabled(settings: dict[str, dict], layout: list[tuple[str, bool]]) -> None:

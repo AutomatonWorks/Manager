@@ -61,7 +61,7 @@ export function makePayload(rows: CalendarRow[], banners: CalendarPayload['banne
         shortLabel: 'ZZZ',
         order: 1,
         region: 'europe',
-        enabled: false,
+        enabled: true,
         eventThresholds: { urgentPct: 15, warnPct: 40, leadH: 36 },
         resetUtcOffsetHours: 1,
         enneadFetched: 0,

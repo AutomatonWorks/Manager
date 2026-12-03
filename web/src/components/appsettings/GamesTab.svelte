@@ -10,7 +10,7 @@
 
 <script lang="ts">
   /* Settings > Games (Ultra's Games tab): the three games in dashboard order with up / down, and a switch each.
-     With none enabled every game shows; once one is, only the enabled ones do. Edits a draft the modal saves. */
+     Every game starts enabled; only the enabled ones show. Edits a draft the modal saves. */
   let { games = $bindable() }: { games: GameDraft[] } = $props();
 
   function move(index: number, delta: number): void {
@@ -21,7 +21,7 @@
 </script>
 
 <p class="sub settings-intro">
-  Games you track, in dashboard order. While none is enabled every game shows; once one is, only the enabled ones do.
+  Games you track and the display order from left to right
 </p>
 {#each games as game, index (game.key)}
   <div class="settings-row" data-game={game.key}>

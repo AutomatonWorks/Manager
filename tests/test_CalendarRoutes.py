@@ -131,7 +131,7 @@ def test_TheRegionIsSavedAndValidated(client, serverConfig):
     assert client.get("/api/calendar/games").json()["games"][2]["resetUtcOffsetHours"] == -5
 
 
-def test_OnlyEnabledGamesShowOnceOneIsEnabled(client, serverConfig):
+def test_OnlyEnabledGamesShow(client, serverConfig):
     layout = [{"key": "hsr", "enabled": True}, {"key": "genshin", "enabled": False}, {"key": "zzz", "enabled": True}]
     response = client.put("/api/calendar/games", json={"games": layout})
     assert [(game["key"], game["enabled"]) for game in response.json()["games"]] == [
