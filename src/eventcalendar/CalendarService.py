@@ -61,11 +61,15 @@ class CalendarService:
             if CalendarRefresh.ApplyRegions(data, self.gameSettings):
                 mark()
 
+    def SetGameLayout(self, layout: list[tuple[str, bool]]) -> None:
+        Games.SetOrderAndEnabled(self.gameSettings, layout)
+        self._saveSettings()
+
     def _GameInfo(self, data: dict, game: str, cadence: dict[str, float]) -> dict:
         entry = GameEntry(data, game)
         settings = self.gameSettings[game]
         return {"key": game, "label": settings["label"], "short_label": Games.GAME_SHORT_LABELS[game],
-                "order": settings["order"], "region": settings["region"],
+                "order": settings["order"], "region": settings["region"], "enabled": settings["enabled"],
                 "reset_utc_offset_hours": Games.RegionOffsetHours(self.gameSettings, game),
                 "ennead_fetched": entry["fetched"], "aw_fetched": entry["aw_fetched"],
                 "aw_document": entry["aw_document"], "challenge_cadence_days": cadence,
@@ -78,7 +82,7 @@ class CalendarService:
 
     def Payload(self, now: float | None = None) -> dict:
         now = self._clock() if (now is None) else now
-        games = Games.OrderedGames(self.gameSettings)
+        games = Games.VisibleGames(self.gameSettings)
         tzByGame = {game: Games.ServerTimezone(self.gameSettings, game) for game in games}
         with self.store.Transaction() as (data, _mark):
             items = ItemsFor(data, games, now, Levels.DEFAULT_EVENT_THRESHOLDS, tzByGame)

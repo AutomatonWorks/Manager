@@ -28,7 +28,7 @@ from collections.abc import Callable
 
 from fastapi import APIRouter, HTTPException, Request
 
-from automaton_manager.eventcalendar import ItemEdits
+from automaton_manager.eventcalendar import Games, ItemEdits
 from automaton_manager.eventcalendar.CalendarService import CalendarService
 from automaton_manager.server import ServerContext
 from automaton_manager.server.routes.CalendarBodies import (
@@ -36,6 +36,7 @@ from automaton_manager.server.routes.CalendarBodies import (
     DoneBody,
     EditItemBody,
     GameKey,
+    GameLayoutBody,
     KeyBody,
     RegionBody,
     ReminderBody,
@@ -156,4 +157,15 @@ def ListGames(request: Request) -> dict:
 def SetRegion(game: GameKey, body: RegionBody, request: Request) -> dict:
     _Calendar(request).SetRegion(game, body.region)
     log.info("%s server region set to %s", game, body.region)
+    return Camel({"games": _Calendar(request).GameList()})
+
+
+@router.put("/api/calendar/games")
+def SetGameLayout(body: GameLayoutBody, request: Request) -> dict:
+    """The Settings Games tab: every game's order and enabled flag at once."""
+    try:
+        _Calendar(request).SetGameLayout([(entry.key, entry.enabled) for entry in body.games])
+    except Games.BadGameSettings as error:
+        raise HTTPException(422, str(error)) from error
+    log.info("games set to %s", ", ".join(f"{entry.key}{'' if entry.enabled else ' (off)'}" for entry in body.games))
     return Camel({"games": _Calendar(request).GameList()})

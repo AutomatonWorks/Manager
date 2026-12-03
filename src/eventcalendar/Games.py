@@ -1,4 +1,5 @@
-"""The three games the calendar knows: label, order and server region, kept in server.json under "games".
+"""The three games the calendar knows: label, order, server region and whether the user enabled it, kept in
+server.json under "games". With none enabled every game shows; once one is, only the enabled ones do.
 
 The region is the server the player is on. It gives the daily reset (04:00 server time) and the weekly one (Monday
 04:00), converts the AutomatonWorks API's server times to UTC, and sets how far Ennead's times are shifted.
@@ -28,7 +29,7 @@ class BadGameSettings(ValueError):
 
 
 def DefaultGameSettings() -> dict[str, dict]:
-    return {game: {"label": GAME_LABELS[game], "order": order, "region": DEFAULT_REGION}
+    return {game: {"label": GAME_LABELS[game], "order": order, "region": DEFAULT_REGION, "enabled": False}
             for order, game in enumerate(GAME_KEYS)}
 
 
@@ -55,10 +56,28 @@ def _CheckEntry(game: str, entry: dict) -> None:
         raise BadGameSettings(f"games.{game}.order: not an integer")
     if entry["region"] not in REGION_UTC_OFFSETS:
         raise BadGameSettings(f"games.{game}.region: unknown region {entry['region']!r}")
+    if not isinstance(entry["enabled"], bool):
+        raise BadGameSettings(f"games.{game}.enabled: not a boolean")
 
 
 def OrderedGames(settings: dict[str, dict]) -> list[str]:
     return sorted(settings, key=lambda game: (settings[game]["order"], game))
+
+
+def VisibleGames(settings: dict[str, dict]) -> list[str]:
+    """The games the dashboard shows, in order: the enabled ones, or all of them while none is."""
+    ordered = OrderedGames(settings)
+    enabled = [game for game in ordered if settings[game]["enabled"]]
+    return enabled or ordered
+
+
+def SetOrderAndEnabled(settings: dict[str, dict], layout: list[tuple[str, bool]]) -> None:
+    """Applies the Games tab: layout lists every game once, in its new order, with its enabled flag."""
+    if sorted(game for game, _enabled in layout) != sorted(settings):
+        raise BadGameSettings("the games list must name every game exactly once")
+    for order, (game, enabled) in enumerate(layout):
+        settings[game]["order"] = order
+        settings[game]["enabled"] = enabled
 
 
 def RegionOffsetHours(settings: dict[str, dict], game: str) -> int:

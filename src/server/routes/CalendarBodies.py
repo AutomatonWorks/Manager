@@ -90,3 +90,13 @@ class ReminderBody(BaseModel):
 
 class RegionBody(BaseModel):
     region: Region
+
+
+class GameLayoutEntry(BaseModel):
+    key: GameKey
+    enabled: bool
+
+
+class GameLayoutBody(BaseModel):
+    # every game once, in the new dashboard order
+    games: list[GameLayoutEntry]

@@ -131,6 +131,23 @@ def test_TheRegionIsSavedAndValidated(client, serverConfig):
     assert client.get("/api/calendar/games").json()["games"][2]["resetUtcOffsetHours"] == -5
 
 
+def test_OnlyEnabledGamesShowOnceOneIsEnabled(client, serverConfig):
+    layout = [{"key": "hsr", "enabled": True}, {"key": "genshin", "enabled": False}, {"key": "zzz", "enabled": True}]
+    response = client.put("/api/calendar/games", json={"games": layout})
+    assert [(game["key"], game["enabled"]) for game in response.json()["games"]] == [
+        ("hsr", True), ("genshin", False), ("zzz", True)]
+    assert serverConfig.games["genshin"]["order"] == 1
+    body = client.get("/api/calendar").json()
+    assert [game["key"] for game in body["games"]] == ["hsr", "zzz"]
+    assert sorted(body["banners"]) == ["hsr", "zzz"]
+
+
+def test_TheGamesLayoutMustNameEveryGameOnce(client):
+    twice = [{"key": "zzz", "enabled": True}, {"key": "zzz", "enabled": True}, {"key": "hsr", "enabled": True}]
+    assert client.put("/api/calendar/games", json={"games": twice}).status_code == 422
+    assert client.put("/api/calendar/games", json={"games": [{"key": "wuwa", "enabled": True}]}).status_code == 422
+
+
 def test_OfflineSourcesLeaveTheCalendarUsable(tmp_path):
     with TestClient(CreateApp(ServerConfig(agentToken="test-token"), tmp_path / "data", webDir=tmp_path / "w",
                               calendarSources=OFFLINE_SOURCES, iconFetcher=OfflineIcons)) as offline:

@@ -78,3 +78,9 @@ export async function setRegion(game: GameKey, region: Region): Promise<GameInfo
   });
   return body.games;
 }
+
+/** Every game once, in the new dashboard order, with its enabled flag. */
+export async function setGameLayout(games: { key: GameKey; enabled: boolean }[]): Promise<GameInfo[]> {
+  const body = await send<{ games: GameInfo[] }>('/api/calendar/games', 'PUT', { games });
+  return body.games;
+}

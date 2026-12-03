@@ -77,6 +77,8 @@ export interface GameInfo {
   shortLabel: string;
   order: number;
   region: Region;
+  /** with none enabled every game shows; once one is, only the enabled ones do */
+  enabled: boolean;
   resetUtcOffsetHours: number;
   enneadFetched: number;
   awFetched: number;

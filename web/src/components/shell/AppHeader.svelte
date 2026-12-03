@@ -1,12 +1,13 @@
 <script lang="ts">
-  /* Ultra's header: brand + version, the manager status, and the action icons on the right.
+  /* Ultra's header: brand + version, the manager status, and the action icons on the right, ending in Settings.
      Later phases slot in here, in Ultra's order: the custom links strip (.hdr-links) after the status, and in
-     .hdr-actions the push-notifications bell before the theme toggle and the Settings button after the
-     busy spinner. */
+     .hdr-actions the push-notifications bell before the theme toggle. */
+  import SettingsModal from '../appsettings/SettingsModal.svelte';
   import { live } from '../../lib/live.svelte';
   import { currentTheme, toggleTheme, type Theme } from '../../lib/theme';
 
   let theme = $state<Theme>(currentTheme());
+  let settingsOpen = $state(false);
 </script>
 
 <header>
@@ -40,9 +41,22 @@
         {/if}
       </button>
       <span class="spinner hdr-busy" class:show={live.busy} role="status" aria-label="Refreshing" title="Refreshing..."></span>
+      <button class="icon quiet" title="Settings" aria-label="Settings" onclick={() => (settingsOpen = true)}>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"
+          ><line x1="4" y1="7" x2="20" y2="7" /><circle cx="9.5" cy="7" r="2.1" /><line x1="4" y1="17" x2="20" y2="17" /><circle
+            cx="14.5"
+            cy="17"
+            r="2.1"
+          /></svg
+        >
+      </button>
     </div>
   </div>
 </header>
+
+{#if settingsOpen}
+  <SettingsModal onclose={() => (settingsOpen = false)} />
+{/if}
 
 <style>
   /* The slot is always present and only its visibility toggles, so appearing never shifts the icons. */
