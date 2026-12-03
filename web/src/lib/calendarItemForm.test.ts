@@ -1,0 +1,162 @@
+import { describe, expect, it } from 'vitest';
+import { makeRow } from './calendarFixture';
+import { buildFields, itemForm, notifyDays, placeholders, recurringEnd, settledEnd, snapToReset } from './calendarItemForm';
+import { applyImported, itemJson, parseItemJson } from './calendarItemJson';
+import { NOTICE_ICON } from './iconsValue';
+
+const DAY = 86400;
+const HOUR = 3600;
+const utc = (...parts: [number, number, number, number?, number?]): number => Date.UTC(...parts) / 1000;
+const NOW = utc(2026, 5, 10, 12);
+const LABELS = { zzz: 'Zenless Zone Zero', hsr: 'Honkai: Star Rail' };
+
+describe('itemForm', () => {
+  it('opens a new item on the next full game day', () => {
+    const form = itemForm(null, 1, NOW);
+    expect(form.start).toBe(utc(2026, 5, 11, 3));
+    expect(form.end).toBe(form.start + DAY - 60);
+    expect(form.category).toBe('reminder');
+  });
+
+  it('opens an item on its stored window with thresholds in days', () => {
+    const row = makeRow({ baseStart: 1_000_000, baseEnd: 1_000_000 + (10 * DAY), startTime: 5, redH: 36, leadH: 12 });
+    const form = itemForm(row, 1, NOW);
+    expect([form.start, form.end]).toEqual([1_000_000, 1_000_000 + (10 * DAY)]);
+    expect([form.redDays, form.amberDays, form.leadDays]).toEqual(['1.5', '', '0.5']);
+  });
+
+  it('gives a notice with no icon the notice icon', () => {
+    expect(itemForm(makeRow({ category: 'notice' }), 1, NOW).icon).toBe(NOTICE_ICON);
+  });
+
+  it('shows a short recurring window as its duration and a full one as blank', () => {
+    const start = utc(2026, 5, 1, 3);
+    const short = makeRow({ repeatDays: 7, baseStart: start, baseEnd: start + (3 * DAY) - 1 });
+    const full = makeRow({ repeatDays: 7, baseStart: start, baseEnd: start + (7 * DAY) - 1 });
+    expect(itemForm(short, 1, NOW).durationDays).toBe('3');
+    expect(itemForm(full, 1, NOW).durationDays).toBe('');
+  });
+
+  it('shows a reminder as whole days from now, at least one', () => {
+    expect(itemForm(makeRow({ remindAt: NOW + (2.4 * DAY) }), 1, NOW).notifyDays).toBe('2');
+    expect(itemForm(makeRow({ remindAt: NOW + HOUR }), 1, NOW).notifyDays).toBe('1');
+  });
+});
+
+describe('end rules', () => {
+  const base = itemForm(null, 1, NOW);
+
+  it('derives a recurring end from the duration, capped at the cycle', () => {
+    expect(recurringEnd({ ...base, recurring: true, cadenceDays: 7, durationDays: '2' })).toBe(base.start + (2 * DAY) - 1);
+    expect(recurringEnd({ ...base, recurring: true, cadenceDays: 7, durationDays: '30' })).toBe(base.start + (7 * DAY) - 1);
+    expect(recurringEnd({ ...base, recurring: true, cadenceDays: 7, durationDays: '' })).toBe(base.start + (7 * DAY) - 1);
+  });
+
+  it('uses the month that starts at start for a monthly item', () => {
+    const start = utc(2026, 1, 1, 3);
+    expect(recurringEnd({ ...base, start, recurring: true, monthly: true, durationDays: '' })).toBe(start + (28 * DAY) - 1);
+  });
+
+  it('only nudges a one-shot end that the start caught up with', () => {
+    expect(settledEnd({ ...base, start: 100, end: 500 })).toBe(500);
+    expect(settledEnd({ ...base, start: 600, end: 500 })).toBe(660);
+  });
+
+  it('snaps to the daily reset on the same server date', () => {
+    // 23:30 server (UTC+8) on June 10 is 15:30 UTC; the reset that day is 04:00 server = 20:00 UTC June 9
+    expect(snapToReset(utc(2026, 5, 10, 15, 30), 8, 0)).toBe(utc(2026, 5, 9, 20));
+    expect(snapToReset(utc(2026, 5, 10, 15, 30), 8, -1)).toBe(utc(2026, 5, 9, 19, 59));
+  });
+
+  it('scales the urgent and warn placeholders to the window', () => {
+    expect(placeholders(0, 10 * DAY)).toEqual({ red: '1.5', amber: '4.0', lead: '1.5' });
+  });
+});
+
+describe('buildFields', () => {
+  it('sends an untouched item back exactly as stored', () => {
+    const row = makeRow({ redH: 10, amberH: 30, leadH: 7, icon: 'mdi:sword', multiplier: 2, daysPerWeek: 3 });
+    const form = itemForm(row, 1, NOW);
+    expect(buildFields(form, form, row)).toEqual({
+      category: 'reminder', name: 'Invented chore', icon: 'mdi:sword', startTime: row.baseStart, endTime: row.baseEnd,
+      redH: 10, amberH: 30, leadH: 7, repeatDays: 0, repeatMonthlyDay: 0, daysPerWeek: 3, multiplier: 2,
+    });
+  });
+
+  it('turns typed days into hours and a blank into the default', () => {
+    const row = makeRow({ redH: 10 });
+    const initial = itemForm(row, 1, NOW);
+    const fields = buildFields({ ...initial, redDays: '', amberDays: '2' }, initial, row);
+    expect(fields).toMatchObject({ redH: null, amberH: 48 });
+  });
+
+  it('sends the cadence or the monthly day, never both', () => {
+    const form = itemForm(null, 1, NOW);
+    const named = { ...form, name: 'x', recurring: true };
+    expect(buildFields({ ...named, cadenceDays: 14 }, form, null)).toMatchObject({ repeatDays: 14, repeatMonthlyDay: 0 });
+    expect(buildFields({ ...named, monthly: true, monthlyDay: 40 }, form, null)).toMatchObject({ repeatDays: 0, repeatMonthlyDay: 31 });
+  });
+
+  it('refuses a missing name or an end before the start', () => {
+    const form = itemForm(null, 1, NOW);
+    expect(buildFields({ ...form, name: '  ' }, form, null)).toBe('Message is required.');
+    expect(buildFields({ ...form, name: 'x', end: form.start }, form, null)).toBe('End must be after start.');
+    expect(buildFields({ ...form, name: 'x', start: 0 }, form, null)).toBe('Start and end are required.');
+  });
+
+  it('sends Notify only when touched, and 0 or blank clears it', () => {
+    const form = itemForm(makeRow({ remindAt: NOW + (3 * DAY) }), 1, NOW);
+    expect(notifyDays(form, form)).toBeUndefined();
+    expect(notifyDays({ ...form, notifyDays: '0' }, form)).toBeNull();
+    expect(notifyDays({ ...form, notifyDays: '' }, form)).toBeNull();
+    expect(notifyDays({ ...form, notifyDays: '5' }, form)).toBe(5);
+  });
+});
+
+describe('item JSON', () => {
+  const start = NOW + DAY;
+  const valid = { game: 'zzz', category: 'event', name: ' Trial ', start_time: start, end_time: start + DAY, red_h: 12 };
+
+  it('exports the stored window in Ultra snake_case', () => {
+    const row = makeRow({ baseStart: 10, baseEnd: 20, startTime: 99, remindAt: NOW + (2 * DAY) });
+    expect(itemJson(row, NOW)).toMatchObject({ game: 'zzz', start_time: 10, end_time: 20, notify_days: 2 });
+  });
+
+  it('imports a valid item and ignores fields it does not know', () => {
+    const result = parseItemJson(JSON.stringify({ ...valid, key: 'zzz:other', done: true }), 'zzz', LABELS, NOW);
+    expect(result).toEqual({
+      ok: true,
+      data: {
+        category: 'event', name: 'Trial', icon: '', start_time: start, end_time: start + DAY,
+        red_h: 12, amber_h: null, lead_h: null, repeat_days: 0, repeat_monthly_day: 0,
+      },
+    });
+  });
+
+  it('refuses another game, bad JSON and broken fields with the reason', () => {
+    const error = (raw: string): string => {
+      const result = parseItemJson(raw, 'zzz', LABELS, NOW);
+      return result.ok ? '' : result.error;
+    };
+    expect(error(JSON.stringify({ ...valid, game: 'hsr' }))).toContain('for Honkai: Star Rail, not Zenless Zone Zero');
+    expect(error('{')).toContain('Invalid JSON');
+    expect(error('[]')).toBe('Expected a JSON object.');
+    expect(error(JSON.stringify({ ...valid, category: 'quest' }))).toContain('category must be');
+    expect(error(JSON.stringify({ ...valid, end_time: start }))).toBe('end_time must be after start_time.');
+    expect(error(JSON.stringify({ ...valid, start_time: 0 }))).toContain('sane range');
+    expect(error(JSON.stringify({ ...valid, lead_h: 5000 }))).toBe('lead_h must be null or a number 0-999.');
+    expect(error(JSON.stringify({ ...valid, repeat_monthly_day: 1.5 }))).toBe('repeat_monthly_day must be an integer 0-31.');
+  });
+
+  it('lays an import over the form, recurrence included', () => {
+    const form = itemForm(null, 1, NOW);
+    const next = applyImported({ ...form, notifyDays: '4' }, {
+      category: 'notice', name: 'Patch', icon: '', start_time: start, end_time: start + (2 * DAY) - 1,
+      red_h: 24, amber_h: null, lead_h: null, repeat_days: 7, repeat_monthly_day: 0,
+    });
+    expect(next).toMatchObject({
+      category: 'notice', name: 'Patch', icon: NOTICE_ICON, redDays: '1', recurring: true, cadenceDays: 7,
+      durationDays: '2', notifyDays: '4',
+    });
+  });
+});

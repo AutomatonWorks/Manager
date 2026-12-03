@@ -5,6 +5,7 @@
   import Icon from '../icons/Icon.svelte';
   import CompletedModal from './CompletedModal.svelte';
   import EventCard from './EventCard.svelte';
+  import CalendarItemModal from './item/CalendarItemModal.svelte';
   import MonthModal from './MonthModal.svelte';
   import SnoozePicker from './SnoozePicker.svelte';
   import SourcesModal from './SourcesModal.svelte';
@@ -74,15 +75,15 @@
 {#if upcomingGame !== null}
   <UpcomingModal label={gameInfo(upcomingGame)?.label ?? upcomingGame} rows={rowsOf(upcomingGame)} {onedit} onclose={() => (upcomingGame = null)} />
 {/if}
-{#if monthOpen && (calendar.payload !== null)}
-  <MonthModal payload={calendar.payload} onclose={() => (monthOpen = false)} />
-{/if}
 {#if sourcesOpen}
   <SourcesModal onclose={() => (sourcesOpen = false)} />
 {/if}
 {#if itemTarget !== null}
-  <!-- The calendar item modal (create / edit) plugs in here:
-       <CalendarItemModal game={itemTarget.game} item={itemTarget.item} onclose={() => (itemTarget = null)} /> -->
+  <CalendarItemModal game={itemTarget.game} item={itemTarget.item} onmonth={() => (monthOpen = true)} onclose={() => (itemTarget = null)} />
+{/if}
+<!-- after the item modal: the month view opens over it, so a half-filled item survives a look at the month -->
+{#if monthOpen && (calendar.payload !== null)}
+  <MonthModal payload={calendar.payload} onclose={() => (monthOpen = false)} />
 {/if}
 {#if (snoozePicker.row !== null) && (snoozePicker.anchor !== null)}
   {#key snoozePicker.anchor}
