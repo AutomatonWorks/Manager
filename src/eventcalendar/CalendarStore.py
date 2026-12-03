@@ -1,0 +1,72 @@
+"""The calendar's file, calendar_items.json in the data folder: one JSON object, one lock for every load, change and
+save. A missing file is a fresh install; one that cannot be read raises and is never saved over."""
+
+from __future__ import annotations
+
+import json
+import threading
+from collections.abc import Callable, Iterator
+from contextlib import contextmanager
+from pathlib import Path
+
+from automaton_manager.shared.AtomicFile import WriteTextAtomic
+
+FILE_NAME = "calendar_items.json"
+STORE_VERSION = 2
+
+
+class StoreUnreadable(Exception):
+    pass
+
+
+def GameEntry(store: dict, game: str) -> dict:
+    """One game's part of the store, created on first use. fetched/api_shift/banners are Ennead's, aw_* the
+    AutomatonWorks API's."""
+    entry = store["games"].setdefault(game, {})
+    entry.setdefault("fetched", 0)
+    entry.setdefault("banners", None)
+    entry.setdefault("api_shift", 0)
+    entry.setdefault("aw_fetched", 0)
+    entry.setdefault("aw_offset", None)
+    entry.setdefault("aw_document", None)
+    entry.setdefault("challenges", [])
+    entry.setdefault("discrepancies", None)
+    entry.setdefault("items", {})
+    return entry
+
+
+class CalendarStore:
+    def __init__(self, dataDir: Path) -> None:
+        self.path = dataDir / FILE_NAME
+        # reentrant: a transaction may call code that opens another one
+        self.lock = threading.RLock()
+
+    def Load(self) -> dict:
+        try:
+            text = self.path.read_text(encoding="utf-8")
+        except FileNotFoundError:
+            text = "{}"
+        except OSError as error:
+            raise StoreUnreadable(f"{self.path}: {error}") from error
+        try:
+            store = json.loads(text)
+        except (UnicodeDecodeError, json.JSONDecodeError) as error:
+            raise StoreUnreadable(f"{self.path}: {error}") from error
+        if not isinstance(store, dict):
+            raise StoreUnreadable(f"{self.path}: not a JSON object")
+        store.setdefault("version", STORE_VERSION)
+        store.setdefault("games", {})
+        return store
+
+    def Save(self, store: dict) -> None:
+        WriteTextAtomic(self.path, json.dumps(store, indent=2, ensure_ascii=False) + "\n")
+
+    @contextmanager
+    def Transaction(self) -> Iterator[tuple[dict, Callable[[], None]]]:
+        """Load, let the body change it, save once if the body called mark()."""
+        with self.lock:
+            store = self.Load()
+            marks: list[bool] = []
+            yield store, lambda: marks.append(True)
+            if marks:
+                self.Save(store)

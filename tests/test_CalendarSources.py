@@ -1,0 +1,143 @@
+"""The two sources' parsers and the matcher that pairs their items, on invented payloads."""
+
+import pytest
+from FakeCalendarSources import DAY, HOUR, NOW, AwDocument
+
+from automaton_manager.eventcalendar.ChallengeCadence import ChallengeCadenceDays
+from automaton_manager.eventcalendar.SourceMatcher import DiscrepancyReport, MatchItems, NormalizedTitle
+from automaton_manager.eventcalendar.sources import AutomatonWorksApi, Ennead, EnneadBanners
+
+
+def _Raw(itemId, name, start=NOW, end=NOW + DAY, **extra):
+    return {"id": itemId, "name": name, "start_time": start, "end_time": end, **extra}
+
+
+def test_EnneadItemsKeepUltrasKeysAndSkipUndatedOnes():
+    payload = {"events": [_Raw(1, "Invented Event"), _Raw(2, "Not dated", 0, 0)],
+               "challenges": [_Raw(3, "Abyssal Moon Spire")]}
+    items = Ennead.ParseItems("hsr", payload)
+    assert [(item["key"], item["category"], item["name"]) for item in items] == [
+        ("hsr:events:1:Invented Event", "event", "Invented Event"),
+        ("hsr:challenges:3:Abyssal Moon Spire", "challenge", "Spiral Abyss")]
+
+
+def test_GenshinDropsLuckyCoinFillerAndSplitsStygian():
+    payload = {"events": [_Raw(1, "Coin Shop", special_reward={"name": "Lucky Coin"}),
+                          _Raw(2, "Stygian Onslaught", end=NOW + (30 * DAY)),
+                          _Raw(3, "Hard Thing", type_name="ActTypeHardChallenge")],
+               "challenges": []}
+    items = {item["key"]: item for item in Ennead.ParseItems("genshin", payload)}
+    assert set(items) == {"genshin:challenges:2:Stygian Onslaught",
+                          "genshin:challenges:2:Stygian Onslaught Disturbance Outbreak",
+                          "genshin:challenges:3:Hard Thing"}
+    assert items["genshin:challenges:2:Stygian Onslaught Disturbance Outbreak"]["end_time"] == NOW + (10 * DAY)
+
+
+def test_RunningBannersCollapseIntoPhases():
+    now = 1_000_000
+    banners = [
+        {"name": "Character Event Wish", "version": "5.0", "start_time": now - 100, "end_time": now + 500,
+         "characters": [{"name": "A", "rarity": 5, "element": "Pyro"}, {"name": "B", "rarity": 4}]},
+        {"name": "Character Event Wish-2", "start_time": now - 50, "end_time": now + 900,
+         "characters": [{"name": "C", "rarity": 5, "element": "Cryo"}, {"name": "B", "rarity": 4}]},
+        {"name": "Weapon Event Wish", "start_time": now - 100, "end_time": now + 500,
+         "weapons": [{"name": "W", "rarity": 5}]},
+        {"name": "Character Event Wish-3", "start_time": now + 100, "end_time": now + 900,
+         "characters": [{"name": "Later", "rarity": 5}]},
+    ]
+    result = EnneadBanners.ParseBanners("genshin", {"banners": banners}, now)
+    assert result["end_time"] == now + 500
+    assert [character["name"] for character in result["characters"]["five"]] == ["C", "A"]
+    assert (result["characters"]["four"], result["weapons"]["five"]) == (["B"], ["W"])
+    assert result["calendar"] == [{"name": "Limited banner", "start_time": now - 100, "end_time": now + 500}]
+
+
+def test_ZzzBannersUseTheirStateAndLetterTiers():
+    banners = [{"state": "GACHA_STATE_IN_PROGRESS", "banner_type": "GACHA_TYPE_CHARACTER_UP", "version": "2.0",
+                "start_time": 1, "end_time": 2, "agents": [{"name": "Agent S", "rarity": "S"},
+                                                           {"name": "Agent A", "rarity": "A"}]},
+               {"state": "GACHA_STATE_ENDED", "banner_type": "GACHA_TYPE_WEAPON_UP", "w_engines": []}]
+    result = EnneadBanners.ParseBanners("zzz", {"banners": banners}, NOW)
+    assert (result["characters"]["five"][0]["name"], result["characters"]["four"]) == ("Agent S", ["Agent A"])
+    assert EnneadBanners.ParseBanners("zzz", {"banners": banners[1:]}, NOW) is None
+
+
+def test_ServerTimesUseTheRegionOffsetAndUtcTimesDoNot():
+    # the README's example: 03:59 on Europe is 02:59 UTC
+    assert AutomatonWorksApi.ToUtc({"server": "2026-11-30T03:59"}, 1) == (1_796_007_540, True)
+    assert AutomatonWorksApi.ToUtc({"server": "2026-11-30T03:59"}, -5) == (1_796_007_540 + (6 * HOUR), True)
+    assert AutomatonWorksApi.ToUtc({"utc": 5}, 8) == (5, False)
+
+
+def test_TheDocumentMapsToEventsAndNotices():
+    document = AwDocument(
+        upcoming={"version": "10.0", "name": "Next", "start": NOW + (40 * DAY), "maintenance_hours": 5,
+                  "predownload": {"start": NOW + (38 * DAY), "end": NOW + (40 * DAY)}},
+        new_stages=[{"type": "notorious_hunt", "name": "Invented Boss", "text": "..."}],
+        burnout=[{"stage": 17, "agents": [1], "start": {"utc": NOW}, "end": {"server": "2026-12-01T12:00"}}],
+        store=[{"id": "outfit", "title": "Invented Outfit", "start": {"utc": NOW}, "end": {"utc": NOW + DAY}}])
+    items = {item["key"]: item for item in AutomatonWorksApi.ParseDocument("zzz", document, 1)}
+    assert {key: item["category"] for key, item in items.items()} == {
+        "zzz:aw:events:test-festival": "event", "zzz:aw:store:outfit": "event",
+        "zzz:aw:bounties:DataBounty": "event", "zzz:aw:patch:9.9": "notice",
+        "zzz:aw:predownload:9.9": "notice", "zzz:aw:maintenance:9.9": "notice",
+        "zzz:aw:predownload:10.0": "notice", "zzz:aw:maintenance:10.0": "notice",
+        "zzz:aw:new_stages:notorious_hunt:invented-boss": "notice", "zzz:aw:burnout:17": "notice"}
+    bounty = items["zzz:aw:bounties:DataBounty"]
+    assert (bounty["multiplier"], bounty["server_fields"]) == (2, ["start_time", "end_time"])
+    maintenance = items["zzz:aw:maintenance:10.0"]
+    assert maintenance["end_time"] - maintenance["start_time"] == 5 * HOUR
+
+
+@pytest.mark.parametrize(("game", "document"), [
+    ("zzz", AwDocument(schema=3)),
+    ("zzz", AwDocument(game="hsr")),
+    ("genshin", AwDocument(game="genshin")),
+    ("zzz", AwDocument(events=[{"id": "x", "title": "X", "start": {"local": 1}, "end": {"utc": 2}}])),
+    ("zzz", AwDocument(events=[{"id": "x"}])),
+    ("zzz", []),
+])
+def test_AnUnknownOrMalformedDocumentIsRefused(game, document):
+    with pytest.raises(AutomatonWorksApi.UnsupportedDocument):
+        AutomatonWorksApi.ParseDocument(game, document, 1)
+
+
+def test_GenshinsFileIsCalledGi():
+    assert AutomatonWorksApi.ParseDocument("genshin", AwDocument(game="gi"), 1)
+    assert AutomatonWorksApi.UrlFor("genshin").endswith("/gi-calendar.json")
+
+
+def _Item(key, name, start, end, category="event"):
+    return {"key": key, "name": name, "category": category, "start_time": start, "end_time": end}
+
+
+def test_TitlesMatchIgnoringCaseAndPunctuation():
+    assert NormalizedTitle('Archon Quest "Hour of Ruin"') == NormalizedTitle("archon quest - hour of ruin")
+
+
+def test_MatchingNeedsCategoryTitleAndOverlap():
+    ennead = [_Item("e1", "Test Festival", 0, 100), _Item("e2", "Later Festival", 500, 600),
+              _Item("e3", "Trial", 0, 100, "challenge")]
+    api = [_Item("a1", "test festival!", 50, 150), _Item("a2", "Later Festival", 0, 100),
+           _Item("a3", "Trial", 0, 100)]
+    assert [(enneadItem["key"], apiItem["key"]) for enneadItem, apiItem in MatchItems(ennead, api)] == [("e1", "a1")]
+
+
+def test_TheReportListsDateDifferencesAndLoneItems():
+    ennead = [_Item("e1", "Same", 0, 10 * DAY), _Item("e2", "Moved", 0, 10 * DAY),
+              _Item("e3", "Ennead only", 0, 10 * DAY), _Item("e4", "Ended", 0, 10)]
+    api = [_Item("zzz:aw:events:same", "Same", 60, 10 * DAY), _Item("zzz:aw:events:moved", "Moved", 0, 12 * DAY),
+           _Item("zzz:aw:events:lone", "Api only", 0, DAY), _Item("zzz:aw:bounties:B", "Bounty", 0, DAY)]
+    report = DiscrepancyReport(ennead, api, 100)
+    assert report["matched"] == 2
+    assert [pair["ennead"]["key"] for pair in report["different_dates"]] == ["e2"]
+    assert [item["key"] for item in report["only_ennead"]] == ["e3"]
+    assert [item["key"] for item in report["only_api"]] == ["zzz:aw:events:lone"]
+
+
+def test_ChallengeCadenceComesFromEnneadsWindows():
+    challenges = [{"type": "ChallengeTypeChasm", "start_time": 42 * DAY, "end_time": 84 * DAY},
+                  {"type": "ChallengeTypeChasm", "start_time": 0, "end_time": 42 * DAY},
+                  {"type": "ChallengeTypeStory", "start_time": 0, "end_time": 14 * DAY}]
+    assert ChallengeCadenceDays(challenges) == {"ChallengeTypeChasm": 42, "ChallengeTypeStory": 14}
+    assert ChallengeCadenceDays([]) == {}

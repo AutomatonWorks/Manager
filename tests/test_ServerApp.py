@@ -1,7 +1,7 @@
 import json
 
 import pytest
-from conftest import FAKE_CLIENT_ID, FAKE_CLIENT_NAME
+from conftest import FAKE_CLIENT_ID, FAKE_CLIENT_NAME, OFFLINE_SOURCES, OfflineIcons
 from fastapi.testclient import TestClient
 from starlette.websockets import WebSocketDisconnect
 
@@ -51,7 +51,8 @@ def test_AKnownClientSurvivesARestartAndCanBeForgotten(client, serverConfig, tmp
     with client.websocket_connect("/ws/agent", headers=AUTH) as socket:
         socket.send_text(_Hello())
         socket.receive_text()
-    with TestClient(CreateApp(serverConfig, tmp_path / "data", webDir=tmp_path / "no-web")) as restarted:
+    with TestClient(CreateApp(serverConfig, tmp_path / "data", webDir=tmp_path / "no-web",
+                              calendarSources=OFFLINE_SOURCES, iconFetcher=OfflineIcons)) as restarted:
         [known] = restarted.get("/api/clients").json()["clients"]
         assert (known["name"], known["online"]) == (FAKE_CLIENT_NAME, False)
         assert restarted.delete(f"/api/clients/{FAKE_CLIENT_ID}").json() == {"ok": True}

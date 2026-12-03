@@ -1,0 +1,47 @@
+/* The calendar's own button glyphs, from Ultra's calendar/icons.js: line icons on a 24 grid that take their colour
+   from the text around them. They are page furniture, never stored on an item. */
+
+export interface BuiltinGlyph {
+  strokeWidth: number;
+  /** SVG shapes, trusted markup written here */
+  body: string;
+}
+
+const GLYPHS = {
+  check: { strokeWidth: 2.4, body: '<path d="M20 6 9 17l-5-5"/>' },
+  pencil: { strokeWidth: 1.8, body: '<path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/>' },
+  trash: { strokeWidth: 1.8, body: '<path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14"/>' },
+  share: {
+    strokeWidth: 1.8,
+    body: '<path d="M12 16V4M7 9l5-5 5 5"/><path d="M5 14v4a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-4"/>',
+  },
+  import: {
+    strokeWidth: 1.8,
+    body: '<path d="M12 4v12M7 11l5 5 5-5"/><path d="M5 14v4a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-4"/>',
+  },
+  plus: { strokeWidth: 2, body: '<path d="M12 5v14M5 12h14"/>' },
+  undo: { strokeWidth: 1.8, body: '<path d="M9 14 4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-2"/>' },
+  snooze: { strokeWidth: 2, body: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>' },
+  date: { strokeWidth: 1.8, body: '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>' },
+  // the paired two-arrow refresh loop
+  refresh: {
+    strokeWidth: 1.9,
+    body: '<path d="M21 5v6h-6"/><path d="M3 19v-6h6"/><path d="M19.4 11a7.5 7.5 0 0 0-12.6-3.3L3 11"/>'
+      + '<path d="M4.6 13a7.5 7.5 0 0 0 12.6 3.3L21 13"/>',
+  },
+  // the empty state of the "choose an icon" button
+  face: {
+    strokeWidth: 1.7,
+    body: '<circle cx="12" cy="12" r="9"/><path d="M8.5 14.5a4.5 4.5 0 0 0 7 0"/>'
+      + '<circle cx="9" cy="9.8" r=".9" fill="currentColor" stroke="none"/>'
+      + '<circle cx="15" cy="9.8" r=".9" fill="currentColor" stroke="none"/>',
+  },
+} satisfies Record<string, BuiltinGlyph>;
+
+export type BuiltinName = keyof typeof GLYPHS;
+
+export const BUILTIN_NAMES = Object.keys(GLYPHS) as BuiltinName[];
+
+export function builtinGlyph(name: BuiltinName): BuiltinGlyph {
+  return GLYPHS[name];
+}

@@ -1,0 +1,123 @@
+"""The AutomatonWorks API (schema 2): one JSON per game scraped from the patch notes, published on GitHub.
+
+Mapping into calendar items:
+  - events, store and battlepass are events; bounties are events with their drop multiplier;
+  - banners are left out: Ennead's banner cards already cover them;
+  - patch, pre-download and maintenance (of the current version and of the upcoming one), new_stages and burnout
+    are notices.
+Each time is {"utc": unix} or {"server": "YYYY-MM-DDTHH:MM"} in the player's server time; the second is converted
+with the region's offset and remembered in the item's server_fields, so a later region change can move it. These
+times carry no CN shift: that is Ennead's quirk alone.
+"""
+
+from __future__ import annotations
+
+import re
+from datetime import UTC, datetime
+
+URL_TEMPLATE = "https://raw.githubusercontent.com/AutomatonWorks/API/refs/heads/main/{file}-calendar.json"
+FILE_KEYS = {"genshin": "gi", "zzz": "zzz", "hsr": "hsr"}
+SUPPORTED_SCHEMA = 2
+SERVER_TIME_FORMAT = "%Y-%m-%dT%H:%M"
+HOUR = 3600
+
+EVENT_LISTS = ("events", "store", "battlepass", "bounties")
+STAGE_TYPE_LABELS = {"notorious_hunt": "Notorious Hunt", "expert_challenge": "Expert Challenge",
+                     "area_patrol": "Area Patrol"}
+
+
+class UnsupportedDocument(ValueError):
+    pass
+
+
+def UrlFor(game: str) -> str:
+    return URL_TEMPLATE.format(file=FILE_KEYS[game])
+
+
+def _Slug(text: str) -> str:
+    return re.sub(r"[^a-z0-9]+", "-", text.lower()).strip("-")
+
+
+def ToUtc(value: object, offsetHours: int) -> tuple[int, bool]:
+    """(unix time, whether it was given in server time)."""
+    if isinstance(value, int) and not isinstance(value, bool):
+        return value, False
+    if isinstance(value, dict) and isinstance(value.get("utc"), int):
+        return value["utc"], False
+    if isinstance(value, dict) and isinstance(value.get("server"), str):
+        try:
+            local = datetime.strptime(value["server"], SERVER_TIME_FORMAT).replace(tzinfo=UTC)
+        except ValueError as error:
+            raise UnsupportedDocument(f"bad server time {value['server']!r}") from error
+        return int(local.timestamp()) - (offsetHours * HOUR), True
+    raise UnsupportedDocument(f"bad time {value!r}")
+
+
+def _Timed(key: str, category: str, name: str, start: object, end: object, offsetHours: int) -> dict:
+    startTime, startIsServer = ToUtc(start, offsetHours)
+    endTime, endIsServer = ToUtc(end, offsetHours)
+    serverFields = [field for field, isServer in (("start_time", startIsServer), ("end_time", endIsServer))
+                    if isServer]
+    return {"key": key, "category": category, "name": name, "start_time": startTime, "end_time": endTime,
+            "server_fields": serverFields}
+
+
+def _EventItems(game: str, document: dict, offsetHours: int) -> list[dict]:
+    items = []
+    for listName in EVENT_LISTS:
+        for raw in document.get(listName) or []:
+            item = _Timed(f"{game}:aw:{listName}:{raw['id']}", "event", raw["title"], raw["start"], raw["end"],
+                          offsetHours)
+            if listName == "bounties":
+                item["multiplier"] = raw.get("multiplier") or 0
+            items.append(item)
+    return items
+
+
+def _VersionNotices(game: str, version: str, patch: dict, offsetHours: int) -> list[dict]:
+    notices = []
+    predownload = patch.get("predownload")
+    if predownload:
+        notices.append(_Timed(f"{game}:aw:predownload:{version}", "notice", f"Version {version} pre-download",
+                              predownload["start"], predownload["end"], offsetHours))
+    hours = patch.get("maintenance_hours") or 0
+    if hours:
+        start, _ = ToUtc(patch["start"], offsetHours)
+        notices.append(_Timed(f"{game}:aw:maintenance:{version}", "notice", f"Version {version} maintenance",
+                              start, start + (hours * HOUR), offsetHours))
+    return notices
+
+
+def _PatchNotices(game: str, document: dict, offsetHours: int) -> list[dict]:
+    version = str(document["version"])
+    patch = document["patch"]
+    notices = [_Timed(f"{game}:aw:patch:{version}", "notice", f"Version {version}: {document.get('name', '')}",
+                      patch["start"], patch["end"], offsetHours)]
+    notices += _VersionNotices(game, version, patch, offsetHours)
+    upcoming = document.get("upcoming")
+    if upcoming:
+        notices += _VersionNotices(game, str(upcoming["version"]), upcoming, offsetHours)
+    for stage in document.get("new_stages") or []:
+        label = STAGE_TYPE_LABELS.get(stage["type"], stage["type"])
+        notices.append(_Timed(f"{game}:aw:new_stages:{stage['type']}:{_Slug(stage['name'])}", "notice",
+                              f"New {label}: {stage['name']}", patch["start"], patch["end"], offsetHours))
+    for phase in document.get("burnout") or []:
+        notices.append(_Timed(f"{game}:aw:burnout:{phase['stage']}", "notice",
+                              f"Burnout: Expert Challenge {phase['stage']}", phase["start"], phase["end"],
+                              offsetHours))
+    return notices
+
+
+def ParseDocument(game: str, document: object, offsetHours: int) -> list[dict]:
+    """The document's calendar items. Raises UnsupportedDocument for an unknown schema, another game's file or a
+    malformed entry."""
+    if not isinstance(document, dict):
+        raise UnsupportedDocument("not a JSON object")
+    if document.get("schema") != SUPPORTED_SCHEMA:
+        raise UnsupportedDocument(f"unknown schema {document.get('schema')!r}")
+    if document.get("game") != FILE_KEYS[game]:
+        raise UnsupportedDocument(f"a {document.get('game')!r} file, not {FILE_KEYS[game]!r}")
+    try:
+        return _EventItems(game, document, offsetHours) + _PatchNotices(game, document, offsetHours)
+    except (KeyError, TypeError) as error:
+        raise UnsupportedDocument(f"malformed document: {error!r}") from error

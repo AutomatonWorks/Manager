@@ -1,0 +1,130 @@
+/* The icon picker, from Ultra's index.html / cards.css, flat. The grid and pager sit in the modal body. */
+
+.emoji-icon {
+  display: inline-block;
+  line-height: 1;
+  text-align: center;
+  font-family: 'Segoe UI Emoji', 'Apple Color Emoji', 'Noto Color Emoji', sans-serif;
+}
+
+.library-icon {
+  display: inline-block;
+  flex: none;
+  vertical-align: middle;
+}
+
+.library-icon svg,
+.icon-glyph {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.icon-glyph {
+  flex: none;
+}
+
+.icon-toolbar {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.icon-toolbar input {
+  flex: 1;
+  min-width: 0;
+}
+
+.icon-toolbar select {
+  flex: none;
+  width: 190px;
+}
+
+.icon-toolbar button {
+  flex: none;
+  font-size: 12.5px;
+}
+
+.icon-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(44px, 1fr));
+  gap: 6px;
+  margin-top: 12px;
+  max-height: 260px;
+  overflow-y: auto;
+}
+
+.icon-grid button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  aspect-ratio: 1;
+  padding: 0;
+  font-size: 21px;
+  color: var(--fg);
+}
+
+.icon-grid button.sel {
+  color: var(--accent);
+  border-color: var(--accent);
+  background: var(--accent-bg);
+}
+
+.icon-pager {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 10px;
+  flex-wrap: wrap;
+}
+
+.icon-pager-nav {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: auto;
+}
+
+.icon-pager select,
+.icon-pager button {
+  font-size: 11.5px;
+  padding: 4px 9px;
+  color: var(--dim);
+}
+
+.icon-pager select {
+  width: auto;
+  min-width: 0;
+}
+
+.icon-pager-at {
+  font-size: 11.5px;
+  color: var(--dim);
+  white-space: nowrap;
+}
+
+/* the button that opens the picker, showing the current icon */
+.icon-pick {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 38px;
+  color: var(--dim);
+}
+
+.icon-pick.set {
+  color: var(--accent);
+  border-color: var(--accent-line);
+}
+
+@media (max-width: 560px) {
+  .icon-toolbar {
+    flex-wrap: wrap;
+  }
+
+  .icon-toolbar select {
+    width: 100%;
+    order: 3;
+  }
+}

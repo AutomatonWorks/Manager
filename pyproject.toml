@@ -68,6 +68,6 @@ class-const-rgx = "^_*[A-Z][A-Z0-9_]*$"
 module-rgx = "^(_*[A-Z][a-zA-Z0-9]*|__init__|__main__|conftest|test_[A-Z][a-zA-Z0-9]*)$"
 good-names = ["_", "tmp_path", "monkeypatch", "capsys", "caplog", "request",
     # package folders (src/ is the package root)
-    "automaton_manager", "src", "agent", "routes", "server", "shared",
+    "automaton_manager", "src", "agent", "routes", "server", "shared", "icons",
     # pytest fixtures: camelCase, since the tests take them as parameters
-    "dataDir", "serverConfig", "client", "liveServer", "wired", "window", "seeded"]
+    "dataDir", "serverConfig", "client", "liveServer", "wired", "window", "seeded", "registry", "root", "synced"]

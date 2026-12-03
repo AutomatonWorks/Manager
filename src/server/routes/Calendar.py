@@ -1,0 +1,159 @@
+"""The calendar's routes. Every response is camelCase; items keep the stored item's fields (see
+eventcalendar.Rendering for what a row adds).
+
+  GET    /api/calendar                 -> {now, games: [{key, label, shortLabel, order, region,
+                                            resetUtcOffsetHours, enneadFetched, awFetched, awDocument,
+                                            challengeCadenceDays}], regions: [{key, label, utcOffsetHours}],
+                                            categories, categoryLabels, items: {game: [row]},
+                                            banners: {game: {...} | null}}
+  POST   /api/calendar/refresh         -> the same, after fetching every source now
+  POST   /api/calendar/items           CreateItemBody -> {key, created}
+  PUT    /api/calendar/items           EditItemBody   -> {key, changed}
+  DELETE /api/calendar/items           {key}          -> {action: "deleted" | "done"}
+  POST   /api/calendar/done            DoneBody       -> {ok}
+  POST   /api/calendar/snooze          SnoozeBody     -> {ok}
+  PUT    /api/calendar/reminder        ReminderBody   -> {ok}
+  POST   /api/calendar/revert          {key}          -> {ok}
+  GET    /api/calendar/discrepancies   -> {game: {checkedAt, matched, differentDates: [{ennead, api}], onlyEnnead,
+                                            onlyApi} | null}
+  GET    /api/calendar/games           -> {games: [...]}
+  PUT    /api/calendar/games/{game}/region  RegionBody -> {games: [...]}
+"""
+
+from __future__ import annotations
+
+import logging
+import re
+from collections.abc import Callable
+
+from fastapi import APIRouter, HTTPException, Request
+
+from automaton_manager.eventcalendar import ItemEdits
+from automaton_manager.eventcalendar.CalendarService import CalendarService
+from automaton_manager.server import ServerContext
+from automaton_manager.server.routes.CalendarBodies import (
+    CreateItemBody,
+    DoneBody,
+    EditItemBody,
+    GameKey,
+    KeyBody,
+    RegionBody,
+    ReminderBody,
+    SnoozeBody,
+)
+
+log = logging.getLogger("automaton_manager.server")
+
+router = APIRouter()
+
+SNAKE_NAME = re.compile(r"^[a-z][a-z0-9]*(?:_[a-z0-9]+)+$")
+
+
+def _CamelName(name: str) -> str:
+    if not SNAKE_NAME.match(name):
+        return name
+    first, *rest = name.split("_")
+    return first + "".join(part.capitalize() for part in rest)
+
+
+def Camel(value: object) -> object:
+    """The store's snake_case field names as the API's camelCase, at every depth."""
+    if isinstance(value, dict):
+        return {_CamelName(key) if isinstance(key, str) else key: Camel(inner) for key, inner in value.items()}
+    if isinstance(value, list):
+        return [Camel(inner) for inner in value]
+    return value
+
+
+def _Calendar(request: Request) -> CalendarService:
+    return ServerContext.FromRequest(request).calendar
+
+
+def _Edit[Result](request: Request, change: Callable[[dict], Result]) -> Result:
+    try:
+        return _Calendar(request).Edit(change)
+    except ItemEdits.ItemNotFound as error:
+        raise HTTPException(404, f"no calendar item {error.args[0]!r}") from error
+    except ItemEdits.ItemRefused as error:
+        raise HTTPException(409, str(error)) from error
+
+
+@router.get("/api/calendar")
+def GetCalendar(request: Request) -> dict:
+    return Camel(_Calendar(request).Payload())
+
+
+@router.post("/api/calendar/refresh")
+def RefreshCalendar(request: Request) -> dict:
+    log.info("calendar refresh requested")
+    _Calendar(request).Refresh(force=True)
+    return Camel(_Calendar(request).Payload())
+
+
+@router.post("/api/calendar/items")
+def CreateItem(body: CreateItemBody, request: Request) -> dict:
+    key, created = _Edit(request, lambda data: ItemEdits.CreateUserItem(data, body.game, body.Stored(), body.key))
+    if created:
+        log.info("calendar item created: %s", key)
+    return {"key": key, "created": created}
+
+
+@router.put("/api/calendar/items")
+def EditItem(body: EditItemBody, request: Request) -> dict:
+    changed = _Edit(request, lambda data: ItemEdits.UpdateItem(data, body.key, body.Stored()))
+    return {"key": body.key, "changed": changed}
+
+
+@router.delete("/api/calendar/items")
+def DeleteItem(body: KeyBody, request: Request) -> dict:
+    action = _Edit(request, lambda data: ItemEdits.DeleteItem(data, body.key))
+    log.info("calendar item %s: %s", action, body.key)
+    return {"action": action}
+
+
+@router.post("/api/calendar/done")
+def SetDone(body: DoneBody, request: Request) -> dict:
+    if (body.doneWeek is None) != (body.doneCount is None):
+        raise HTTPException(422, "doneCount and doneWeek go together")
+    quota = {"done_count": body.doneCount, "done_week": body.doneWeek} if (body.doneWeek is not None) else None
+    _Edit(request, lambda data: ItemEdits.SetDone(data, body.key, body.done, body.occurrence, quota))
+    return {"ok": True}
+
+
+@router.post("/api/calendar/snooze")
+def Snooze(body: SnoozeBody, request: Request) -> dict:
+    """Its own route rather than a field of the edit: an edit pins the item, and a pinned source item stops taking
+    its source's corrections."""
+    _Edit(request, lambda data: ItemEdits.SetSnooze(data, body.key, body.until))
+    return {"ok": True}
+
+
+@router.put("/api/calendar/reminder")
+def SetReminder(body: ReminderBody, request: Request) -> dict:
+    now = _Calendar(request).Now()
+    _Edit(request, lambda data: ItemEdits.SetReminder(data, body.key, body.days, now))
+    return {"ok": True}
+
+
+@router.post("/api/calendar/revert")
+def Revert(body: KeyBody, request: Request) -> dict:
+    _Edit(request, lambda data: ItemEdits.RevertItem(data, body.key))
+    log.info("calendar item reverted to its source: %s", body.key)
+    return {"ok": True}
+
+
+@router.get("/api/calendar/discrepancies")
+def Discrepancies(request: Request) -> dict:
+    return Camel(_Calendar(request).Discrepancies())
+
+
+@router.get("/api/calendar/games")
+def ListGames(request: Request) -> dict:
+    return Camel({"games": _Calendar(request).GameList()})
+
+
+@router.put("/api/calendar/games/{game}/region")
+def SetRegion(game: GameKey, body: RegionBody, request: Request) -> dict:
+    _Calendar(request).SetRegion(game, body.region)
+    log.info("%s server region set to %s", game, body.region)
+    return Camel({"games": _Calendar(request).GameList()})

@@ -4,10 +4,11 @@ a fresh agent token."""
 from __future__ import annotations
 
 import secrets
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 
-from automaton_manager.shared.JsonConfig import ReadConfig, WriteConfig
+from automaton_manager.eventcalendar import Games
+from automaton_manager.shared.JsonConfig import ConfigUnreadable, ReadConfig, WriteConfig
 
 FILE_NAME = "server.json"
 DEFAULT_PORT = 8420
@@ -19,10 +20,16 @@ class ServerConfig:
     port: int = DEFAULT_PORT
     # what client agents present to connect; generated on the first start
     agentToken: str = ""
+    # {game: {label, order, region}}; see eventcalendar.Games
+    games: dict[str, dict] = field(default_factory=Games.DefaultGameSettings)
 
     @classmethod
     def Load(cls, dataDir: Path) -> ServerConfig:
         config = ReadConfig(cls, dataDir / FILE_NAME)
+        try:
+            config.games = Games.NormalizeGameSettings(config.games)
+        except Games.BadGameSettings as error:
+            raise ConfigUnreadable(f"{dataDir / FILE_NAME}: {error}") from error
         if config.agentToken == "":
             config.agentToken = secrets.token_urlsafe(32)
             config.Save(dataDir)

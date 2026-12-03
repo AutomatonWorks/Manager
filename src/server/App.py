@@ -2,15 +2,23 @@
 
 from __future__ import annotations
 
+import asyncio
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
 from pathlib import Path
 
 from fastapi import FastAPI
 from fastapi.staticfiles import StaticFiles
 
 from automaton_manager import VERSION
+from automaton_manager.eventcalendar import CalendarPoller
+from automaton_manager.eventcalendar.CalendarService import CalendarService
+from automaton_manager.eventcalendar.sources.SourceFetch import CalendarSources, NetworkSources
+from automaton_manager.icons import IconUpdater
+from automaton_manager.icons.NpmSource import Fetch, Fetcher
 from automaton_manager.server.AgentLinks import AgentLinks
 from automaton_manager.server.ClientRegistry import ClientRegistry
-from automaton_manager.server.routes import AgentSocket, Clients, Commands, Health, Zzz
+from automaton_manager.server.routes import AgentSocket, Calendar, Clients, Commands, Health, Icons, Zzz
 from automaton_manager.server.ServerConfig import ServerConfig
 from automaton_manager.server.ServerContext import ServerContext
 
@@ -18,15 +26,33 @@ from automaton_manager.server.ServerContext import ServerContext
 WEB_DIR = Path(__file__).resolve().parent.parent / "webui"
 
 
-def CreateApp(config: ServerConfig, dataDir: Path, webDir: Path = WEB_DIR) -> FastAPI:
-    app = FastAPI(title="Automaton Manager", version=VERSION)
+@asynccontextmanager
+async def _Lifespan(app: FastAPI) -> AsyncIterator[None]:
+    context = app.state.context
+    iconSync = IconUpdater.StartWeeklySync(context.dataDir, app.state.iconFetcher)
+    poller = asyncio.create_task(CalendarPoller.RunPoller(context.calendar))
+    try:
+        yield
+    finally:
+        poller.cancel()
+        iconSync.Stop()
+
+
+def CreateApp(config: ServerConfig, dataDir: Path, webDir: Path = WEB_DIR,
+              calendarSources: CalendarSources | None = None, iconFetcher: Fetcher = Fetch) -> FastAPI:
+    app = FastAPI(title="Automaton Manager", version=VERSION, lifespan=_Lifespan)
+    calendar = CalendarService(dataDir, config.games, lambda: config.Save(dataDir),
+                               calendarSources or NetworkSources())
     app.state.context = ServerContext(config=config, registry=ClientRegistry(dataDir), links=AgentLinks(),
-                                      dataDir=dataDir)
+                                      dataDir=dataDir, calendar=calendar)
+    app.state.iconFetcher = iconFetcher
     app.include_router(Health.router)
     app.include_router(Clients.router)
     app.include_router(AgentSocket.router)
     app.include_router(Commands.router)
     app.include_router(Zzz.router)
+    app.include_router(Calendar.router)
+    app.include_router(Icons.router)
     if webDir.is_dir():
         app.mount("/", StaticFiles(directory=webDir, html=True), name="web")
     return app

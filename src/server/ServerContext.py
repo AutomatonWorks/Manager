@@ -7,6 +7,7 @@ from pathlib import Path
 
 from fastapi import Request, WebSocket
 
+from automaton_manager.eventcalendar.CalendarService import CalendarService
 from automaton_manager.server.AgentLinks import AgentLinks
 from automaton_manager.server.ClientRegistry import ClientRegistry
 from automaton_manager.server.ServerConfig import ServerConfig
@@ -19,6 +20,7 @@ class ServerContext:
     links: AgentLinks
     # where the server keeps its files (server.json, the settings audit, the stores)
     dataDir: Path
+    calendar: CalendarService
 
 
 def FromRequest(request: Request) -> ServerContext:

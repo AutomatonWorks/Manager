@@ -14,8 +14,21 @@ import pytest
 import uvicorn
 from fastapi.testclient import TestClient
 
+from automaton_manager.eventcalendar.sources.SourceFetch import CalendarSources
 from automaton_manager.server.App import CreateApp
 from automaton_manager.server.ServerConfig import ServerConfig
+
+
+def _Offline(game: str) -> object:
+    raise OSError(f"tests never reach the network ({game})")
+
+
+# the calendar's sources for every app a test builds: a fetch fails as if offline
+OFFLINE_SOURCES = CalendarSources(fetchEnnead=_Offline, fetchAutomatonWorks=_Offline)
+
+
+def OfflineIcons(url: str, limit: int) -> bytes | None:
+    return None
 
 # invented values: never a real hostname, token or id
 FAKE_TOKEN = "test-agent-token"
@@ -35,7 +48,8 @@ def serverConfig() -> ServerConfig:
 
 @pytest.fixture
 def client(serverConfig: ServerConfig, tmp_path: Path) -> Iterator[TestClient]:
-    with TestClient(CreateApp(serverConfig, tmp_path / "data", webDir=tmp_path / "no-web")) as testClient:
+    with TestClient(CreateApp(serverConfig, tmp_path / "data", webDir=tmp_path / "no-web",
+                              calendarSources=OFFLINE_SOURCES, iconFetcher=OfflineIcons)) as testClient:
         yield testClient
 
 
@@ -50,7 +64,8 @@ class LiveServer:
         self.port = _FreePort()
         self.baseUrl = f"http://127.0.0.1:{self.port}"
         self.agentUrl = f"ws://127.0.0.1:{self.port}/ws/agent"
-        self._server = uvicorn.Server(uvicorn.Config(CreateApp(config, dataDir, webDir=webDir), host="127.0.0.1",
+        self._server = uvicorn.Server(uvicorn.Config(CreateApp(config, dataDir, webDir=webDir,
+                                                               calendarSources=OFFLINE_SOURCES, iconFetcher=OfflineIcons), host="127.0.0.1",
                                                      port=self.port, log_level="warning"))
         self._thread = threading.Thread(target=lambda: asyncio.run(self._server.serve()), daemon=True)
 

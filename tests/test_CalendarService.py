@@ -1,0 +1,195 @@
+"""The calendar service with injected sources: refresh scheduling and locking, the region shift at ingest, Ennead
+winning a matched pair, reminders and the store file. Ported from Ultra's refresh-lock, reminder and store tests."""
+
+import threading
+
+import pytest
+from FakeCalendarSources import DAY, HOUR, NOW, AwDocument, EnneadPayload, FakeSources
+
+from automaton_manager.eventcalendar import Games, ItemEdits
+from automaton_manager.eventcalendar.CalendarRefresh import POLL_HOURS, RETRY_SECONDS
+from automaton_manager.eventcalendar.CalendarService import CalendarService
+from automaton_manager.eventcalendar.CalendarStore import StoreUnreadable
+
+ENNEAD_KEY = "zzz:events:101:Test Festival"
+AW_KEY = "zzz:aw:events:test-festival"
+BOUNTY_KEY = "zzz:aw:bounties:DataBounty"
+
+
+@pytest.fixture(name="fakes")
+def FakesFixture():
+    return FakeSources(ennead={"zzz": EnneadPayload()}, automatonWorks={"zzz": AwDocument()})
+
+
+@pytest.fixture(name="service")
+def ServiceFixture(dataDir, fakes):
+    saved = []
+    calendar = CalendarService(dataDir, Games.DefaultGameSettings(), lambda: saved.append(True), fakes.Sources(),
+                               clock=lambda: NOW)
+    calendar.saved = saved
+    return calendar
+
+
+def _Items(service, game="zzz"):
+    return service.store.Load()["games"][game]["items"]
+
+
+def _LockFreeFromAnotherThread(lock) -> bool:
+    """The lock is reentrant, so it has to be probed from another thread."""
+    result = []
+
+    def Probe():
+        acquired = lock.acquire(timeout=0.5)
+        result.append(acquired)
+        if acquired:
+            lock.release()
+
+    thread = threading.Thread(target=Probe)
+    thread.start()
+    thread.join()
+    return result[0]
+
+
+def test_FetchesRunWithoutTheStoreLock(service, fakes):
+    seen = []
+    fakes.onFetch = lambda: seen.append(_LockFreeFromAnotherThread(service.store.lock))
+    service.Refresh()
+    assert seen
+    assert all(seen)
+
+
+def test_EnneadTimesGetTheCnShiftAndApiTimesDoNot(service):
+    service.Refresh()
+    items = _Items(service)
+    europeShift = 7 * HOUR
+    assert items["zzz:challenges:7:Trial Tower"]["start_time"] == NOW - (5 * DAY) + europeShift
+    # "2026-11-20T04:00" Europe is 03:00 UTC
+    assert items[BOUNTY_KEY]["start_time"] == 1_795_143_600
+    assert items[BOUNTY_KEY]["multiplier"] == 2
+
+
+def test_EnneadWinsAMatchedPairAndTheTwinIsHidden(service, fakes):
+    # the API's festival only comes in before Ennead lists it
+    fakes.ennead["zzz"] = EnneadPayload(events=[])
+    service.Refresh()
+    assert _Items(service)[AW_KEY]["superseded_by"] is None
+    fakes.ennead["zzz"] = EnneadPayload()
+    service.Refresh(force=True)
+    assert _Items(service)[AW_KEY]["superseded_by"] == ENNEAD_KEY
+    rows = {row["key"] for row in service.Payload()["items"]["zzz"]}
+    assert (ENNEAD_KEY in rows) and (AW_KEY not in rows) and (BOUNTY_KEY in rows)
+
+
+def test_TheDiscrepancyReportComparesBothSources(service):
+    service.Refresh()
+    report = service.Discrepancies()["zzz"]
+    assert report["matched"] == 1
+    assert report["only_api"] == []
+    assert service.Discrepancies()["hsr"] is None
+
+
+def test_AFailedFetchRetriesInTenMinutes(service, fakes):
+    fakes.ennead = {}
+    service.Refresh()
+    entry = service.store.Load()["games"]["zzz"]
+    assert entry["fetched"] == NOW - (POLL_HOURS * HOUR) + RETRY_SECONDS
+    fakes.calls.clear()
+    service.Refresh(now=NOW + RETRY_SECONDS)
+    assert ("ennead", "zzz") in fakes.calls
+
+
+def test_AFreshCacheSkipsTheNetworkUnlessForced(service, fakes):
+    service.Refresh()
+    fakes.calls.clear()
+    service.Refresh(now=NOW + 10)
+    assert fakes.calls == []
+    service.Refresh(force=True, now=NOW + 20)
+    assert len(fakes.calls) == 6
+
+
+def test_AnUnknownSchemaIsRefusedAndNotRetriedAtOnce(service, fakes):
+    fakes.automatonWorks["zzz"] = AwDocument(schema=3)
+    service.Refresh()
+    entry = service.store.Load()["games"]["zzz"]
+    assert "unknown schema" in entry["aw_document"]["error"]
+    assert BOUNTY_KEY not in entry["items"]
+
+
+def test_ChangingTheRegionMovesStoredItemsOnce(service):
+    service.Refresh()
+    before = _Items(service)
+    service.SetRegion("zzz", "asia")
+    after = _Items(service)
+    assert service.saved == [True]
+    assert after[ENNEAD_KEY]["start_time"] == before[ENNEAD_KEY]["start_time"] - (7 * HOUR)
+    assert after[BOUNTY_KEY]["start_time"] == before[BOUNTY_KEY]["start_time"] - (7 * HOUR)
+    assert after["zzz:aw:patch:9.9"]["end_time"] == before["zzz:aw:patch:9.9"]["end_time"]
+    service.Refresh(force=True)
+    assert _Items(service)[ENNEAD_KEY]["start_time"] == after[ENNEAD_KEY]["start_time"]
+
+
+def test_AnUnknownRegionIsRefused(service):
+    with pytest.raises(Games.BadGameSettings):
+        service.SetRegion("zzz", "moon")
+
+
+def _Reminded(service, remindAt, **fields):
+    def Create(data):
+        key, _ = ItemEdits.CreateUserItem(data, "zzz", {"name": "Invented reminder", "start_time": NOW - HOUR,
+                                                        "end_time": NOW + (2 * DAY), "remind_at": remindAt,
+                                                        **fields})
+        return key
+    return service.Edit(Create)
+
+
+def test_ADueReminderStaysDueUntilCleared(service):
+    key = _Reminded(service, NOW - 1)
+    assert service.Tick() == [key]
+    [row] = [row for row in service.Payload()["items"]["zzz"] if row["key"] == key]
+    assert (row["reminder_due"], row["remind_at"]) == (True, None)
+    service.Edit(lambda data: ItemEdits.SetReminder(data, key, None, NOW))
+    assert _Items(service)[key]["reminder_due_at"] is None
+
+
+def test_AReminderDueWhileSnoozedIsDropped(service):
+    key = _Reminded(service, NOW - 1, snoozed_until=NOW + DAY)
+    assert service.Tick() == []
+    item = _Items(service)[key]
+    assert (item["remind_at"], item["reminder_due_at"]) == (None, None)
+
+
+def test_AFutureReminderWaits(service):
+    key = _Reminded(service, NOW + HOUR)
+    assert service.Tick() == []
+    assert _Items(service)[key]["remind_at"] == NOW + HOUR
+
+
+def test_TheTickPrunes(service):
+    service.Edit(lambda data: ItemEdits.CreateUserItem(data, "zzz", {"name": "Old", "start_time": NOW - (200 * DAY),
+                                                                     "end_time": NOW - (100 * DAY)}, "zzz:old"))
+    service.Tick()
+    assert "zzz:old" not in _Items(service)
+
+
+def test_AnUnreadableStoreIsNeverSavedOver(service):
+    service.store.path.parent.mkdir(parents=True, exist_ok=True)
+    service.store.path.write_text("{ truncated", encoding="utf-8")
+    with pytest.raises(StoreUnreadable):
+        service.Tick()
+    assert service.store.path.read_text(encoding="utf-8") == "{ truncated"
+
+
+def test_AMissingStoreIsAFreshInstall(service):
+    assert service.store.Load()["games"] == {}
+
+
+def test_ThePayloadOrdersGamesAndCarriesBannerThresholds(service, fakes):
+    fakes.ennead["zzz"] = EnneadPayload(banners=[
+        {"state": "GACHA_STATE_IN_PROGRESS", "banner_type": "GACHA_TYPE_CHARACTER_UP", "version": "9.9",
+         "start_time": NOW - DAY, "end_time": NOW + DAY, "agents": [{"name": "Invented Agent", "rarity": "S"}]}])
+    service.Refresh()
+    payload = service.Payload()
+    assert [game["key"] for game in payload["games"]] == ["genshin", "zzz", "hsr"]
+    assert payload["games"][1]["reset_utc_offset_hours"] == 1
+    assert payload["games"][1]["challenge_cadence_days"] == {"ChallengeTypeChasm": 42}
+    assert (payload["banners"]["zzz"]["red_h"], payload["banners"]["genshin"]) == (24, None)

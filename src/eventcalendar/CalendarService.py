@@ -1,0 +1,103 @@
+"""The calendar as the server uses it: the store, its sources and the game settings behind one object, shared by the
+routes and the background poller."""
+
+from __future__ import annotations
+
+import time
+from collections.abc import Callable
+from pathlib import Path
+
+from automaton_manager.eventcalendar import CalendarRefresh, Games, Levels
+from automaton_manager.eventcalendar.CalendarStore import CalendarStore, GameEntry
+from automaton_manager.eventcalendar.ChallengeCadence import DEFAULT_CHALLENGE_CADENCE_DAYS
+from automaton_manager.eventcalendar.ItemEdits import PopDueReminders
+from automaton_manager.eventcalendar.ItemShape import CATEGORIES, CATEGORY_LABELS, PruneExpired
+from automaton_manager.eventcalendar.Rendering import ItemsFor
+from automaton_manager.eventcalendar.sources.SourceFetch import CalendarSources
+
+
+class CalendarService:
+    def __init__(self, dataDir: Path, gameSettings: dict[str, dict], saveSettings: Callable[[], None],
+                 sources: CalendarSources, clock: Callable[[], float] = time.time) -> None:
+        self.store = CalendarStore(dataDir)
+        # the live "games" of server.json: a region change made through SetRegion is seen at once
+        self.gameSettings = gameSettings
+        self._saveSettings = saveSettings
+        self._sources = sources
+        self._clock = clock
+
+    def Now(self) -> float:
+        return self._clock()
+
+    def Edit[Result](self, change: Callable[[dict], Result]) -> Result:
+        """Run one change on the store under its lock and save it."""
+        with self.store.Transaction() as (data, mark):
+            result = change(data)
+            mark()
+        return result
+
+    def Refresh(self, force: bool = False, now: float | None = None) -> None:
+        CalendarRefresh.Refresh(self.store, self._sources, self.gameSettings,
+                                self._clock() if (now is None) else now, force)
+
+    def Tick(self, now: float | None = None) -> list[str]:
+        """One poller cycle: refresh what is due, prune, and turn reminders that came due into due ones. Returns the
+        keys of the reminders that just came due."""
+        now = self._clock() if (now is None) else now
+        self.Refresh(now=now)
+        with self.store.Transaction() as (data, mark):
+            pruned = PruneExpired(data, now)
+            popped, changed = PopDueReminders(data, now)
+            if pruned or changed:
+                mark()
+        return popped
+
+    def SetRegion(self, game: str, region: str) -> None:
+        if region not in Games.REGION_UTC_OFFSETS:
+            raise Games.BadGameSettings(f"unknown region {region!r}")
+        self.gameSettings[game]["region"] = region
+        self._saveSettings()
+        with self.store.Transaction() as (data, mark):
+            if CalendarRefresh.ApplyRegions(data, self.gameSettings):
+                mark()
+
+    def _GameInfo(self, data: dict, game: str, cadence: dict[str, float]) -> dict:
+        entry = GameEntry(data, game)
+        settings = self.gameSettings[game]
+        return {"key": game, "label": settings["label"], "short_label": Games.GAME_SHORT_LABELS[game],
+                "order": settings["order"], "region": settings["region"],
+                "reset_utc_offset_hours": Games.RegionOffsetHours(self.gameSettings, game),
+                "ennead_fetched": entry["fetched"], "aw_fetched": entry["aw_fetched"],
+                "aw_document": entry["aw_document"], "challenge_cadence_days": cadence,
+                "default_challenge_cadence_days": DEFAULT_CHALLENGE_CADENCE_DAYS}
+
+    def GameList(self) -> list[dict]:
+        with self.store.Transaction() as (data, _mark):
+            cadence = CalendarRefresh.CadenceByGame(data)
+            return [self._GameInfo(data, game, cadence[game]) for game in Games.OrderedGames(self.gameSettings)]
+
+    def Payload(self, now: float | None = None) -> dict:
+        now = self._clock() if (now is None) else now
+        games = Games.OrderedGames(self.gameSettings)
+        tzByGame = {game: Games.ServerTimezone(self.gameSettings, game) for game in games}
+        with self.store.Transaction() as (data, _mark):
+            items = ItemsFor(data, games, now, Levels.DEFAULT_EVENT_THRESHOLDS, tzByGame)
+            banners = {game: GameEntry(data, game)["banners"] for game in games}
+            cadence = CalendarRefresh.CadenceByGame(data)
+            gameInfo = [self._GameInfo(data, game, cadence[game]) for game in games]
+        return {
+            "now": int(now),
+            "games": gameInfo,
+            "regions": [{"key": region, "label": Games.REGION_LABELS[region], "utc_offset_hours": offset}
+                        for region, offset in Games.REGION_UTC_OFFSETS.items()],
+            "categories": list(CATEGORIES),
+            "category_labels": CATEGORY_LABELS,
+            "items": items,
+            # null, not missing, for a game with nothing running: the web keeps a card for it
+            "banners": {game: ({**banners[game], **Levels.DEFAULT_BANNER_THRESHOLDS[game]} if banners[game] else None)
+                        for game in games},
+        }
+
+    def Discrepancies(self) -> dict:
+        with self.store.Transaction() as (data, _mark):
+            return {game: GameEntry(data, game)["discrepancies"] for game in Games.OrderedGames(self.gameSettings)}
