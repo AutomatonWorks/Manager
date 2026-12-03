@@ -20,14 +20,24 @@ from automaton_manager.server.ServerConfig import ServerConfig
 LOCAL_HOST = "127.0.0.1"
 
 
-async def RunStandalone(dataDir: Path, port: int | None = None) -> None:
+def Build(dataDir: Path, port: int | None = None) -> tuple[uvicorn.Server, Agent]:
     serverConfig = ServerConfig.Load(dataDir)
     agentConfig = AgentConfig.Load(dataDir)
     listenPort = serverConfig.port if port is None else port
+    # log_config=None: the app's own logging (and the desktop window's log box) gets uvicorn's lines too
     server = uvicorn.Server(uvicorn.Config(CreateApp(serverConfig, dataDir), host=LOCAL_HOST, port=listenPort,
-                                           log_level="info"))
+                                           log_config=None))
     agent = Agent(f"ws://{LOCAL_HOST}:{listenPort}/ws/agent", serverConfig.agentToken, agentConfig.clientId,
                   agentConfig.name, LocalAutomatons(agentConfig.automatons))
+    return server, agent
+
+
+def DashboardUrl(dataDir: Path) -> str:
+    return f"http://{LOCAL_HOST}:{ServerConfig.Load(dataDir).port}/"
+
+
+async def RunStandalone(dataDir: Path, port: int | None = None) -> None:
+    server, agent = Build(dataDir, port)
     agentTask = asyncio.create_task(agent.Run())
     try:
         await server.serve()

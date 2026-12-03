@@ -42,6 +42,8 @@ class Agent:
         # None: a PC with no automatons configured (and the tests of the link itself)
         self.automatons = automatons
         self.connected = asyncio.Event()
+        # the automatons as last sent to the manager (the desktop window shows them too)
+        self.snapshot: list[dict] = []
 
     async def Run(self) -> None:
         """Runs until cancelled."""
@@ -89,6 +91,7 @@ class Agent:
             if snapshot != sent:
                 await socket.send(WireProtocol.Encode(WireProtocol.AUTOMATONS, snapshot))
                 sent = snapshot
+                self.snapshot = snapshot
             await asyncio.sleep(STATUS_SECONDS)
 
     async def _Listen(self, socket: ClientConnection) -> None:

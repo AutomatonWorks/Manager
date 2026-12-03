@@ -1,7 +1,7 @@
 """The client agent's settings, in agent.json inside the data folder.
 
-clientId is generated once and never changes. managerUrl and agentToken point at a remote manager; standalone mode
-ignores them and connects to its own server, without writing that local address here.
+clientId is generated once and never changes. managerUrl and agentToken point at a remote manager (mode
+"server"); standalone mode ignores them and connects to its own server, without writing that local address here.
 """
 
 from __future__ import annotations
@@ -14,10 +14,14 @@ from pathlib import Path
 from automaton_manager.shared.JsonConfig import ReadConfig, WriteConfig
 
 FILE_NAME = "agent.json"
+# standalone: this PC hosts the manager and is its only client; server: this PC is a client of managerUrl
+STANDALONE = "standalone"
+SERVER = "server"
 
 
 @dataclass
 class AgentConfig:
+    mode: str = STANDALONE
     clientId: str = ""
     # shown on the dashboard; the PC's name until the user sets one
     name: str = ""

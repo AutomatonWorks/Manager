@@ -3,6 +3,7 @@
   serve        server mode: the manager for every client of the house (the Pi today)
   standalone   this PC hosts the manager and is its only client
   agent        this PC is a client of a remote manager (managerUrl and agentToken in agent.json)
+  desktop      the Windows tray client: standalone or agent, as chosen in its window
 """
 
 from __future__ import annotations
@@ -20,6 +21,7 @@ from automaton_manager.agent.Agent import Agent
 from automaton_manager.agent.AgentConfig import AgentConfig
 from automaton_manager.agent.LocalAutomatons import LocalAutomatons
 from automaton_manager.agent.Standalone import RunStandalone
+from automaton_manager.desktop.Desktop import RunDesktop
 from automaton_manager.server.App import CreateApp
 from automaton_manager.server.ServerConfig import ServerConfig
 from automaton_manager.shared.DataDir import DefaultDataDir
@@ -36,6 +38,8 @@ def _Arguments(argv: list[str] | None) -> argparse.Namespace:
     standalone = modes.add_parser("standalone", help="host the manager here, with this PC as its only client")
     standalone.add_argument("--port", type=int, default=None, help="listen port (server.json port by default)")
     modes.add_parser("agent", help="connect this PC to a remote manager")
+    desktop = modes.add_parser("desktop", help="the Windows tray client (standalone or connected to a server)")
+    desktop.add_argument("--minimized", action="store_true", help="start in the tray, without the window")
     return parser.parse_args(argv)
 
 
@@ -66,6 +70,8 @@ def Main(argv: list[str] | None = None) -> int:
         if arguments.mode == "standalone":
             asyncio.run(RunStandalone(dataDir, arguments.port))
             return 0
+        if arguments.mode == "desktop":
+            return RunDesktop(dataDir, arguments.minimized, sys.argv[1:] if (argv is None) else argv)
         return _RunAgent(dataDir)
     except ConfigUnreadable as error:
         print(f"Cannot read the settings, fix or delete the file: {error}", file=sys.stderr)
