@@ -1,0 +1,78 @@
+"""Shared fixtures: a throwaway data folder, an app on it, and a real server on a free port for agent tests."""
+
+from __future__ import annotations
+
+import asyncio
+import socket
+import threading
+import time
+from collections.abc import Iterator
+from pathlib import Path
+
+import httpx
+import pytest
+import uvicorn
+from fastapi.testclient import TestClient
+
+from automaton_manager.server.App import CreateApp
+from automaton_manager.server.ServerConfig import ServerConfig
+
+# invented values: never a real hostname, token or id
+FAKE_TOKEN = "test-agent-token"
+FAKE_CLIENT_ID = "0123456789abcdef0123456789abcdef"
+FAKE_CLIENT_NAME = "TEST-PC-01"
+
+
+@pytest.fixture
+def dataDir(tmp_path: Path) -> Path:
+    return tmp_path / "data"
+
+
+@pytest.fixture
+def serverConfig() -> ServerConfig:
+    return ServerConfig(agentToken=FAKE_TOKEN)
+
+
+@pytest.fixture
+def client(serverConfig: ServerConfig, tmp_path: Path) -> Iterator[TestClient]:
+    with TestClient(CreateApp(serverConfig, webDir=tmp_path / "no-web")) as testClient:
+        yield testClient
+
+
+def _FreePort() -> int:
+    with socket.socket() as probe:
+        probe.bind(("127.0.0.1", 0))
+        return probe.getsockname()[1]
+
+
+class LiveServer:
+    def __init__(self, config: ServerConfig, webDir: Path) -> None:
+        self.port = _FreePort()
+        self.baseUrl = f"http://127.0.0.1:{self.port}"
+        self.agentUrl = f"ws://127.0.0.1:{self.port}/ws/agent"
+        self._server = uvicorn.Server(uvicorn.Config(CreateApp(config, webDir=webDir), host="127.0.0.1",
+                                                     port=self.port, log_level="warning"))
+        self._thread = threading.Thread(target=lambda: asyncio.run(self._server.serve()), daemon=True)
+
+    def Start(self) -> None:
+        self._thread.start()
+        deadline = time.monotonic() + 10
+        while not self._server.started:
+            if time.monotonic() > deadline:
+                raise TimeoutError("test server did not start")
+            time.sleep(0.02)
+
+    def Stop(self) -> None:
+        self._server.should_exit = True
+        self._thread.join(timeout=10)
+
+    def Clients(self) -> list[dict]:
+        return httpx.get(f"{self.baseUrl}/api/clients").json()["clients"]
+
+
+@pytest.fixture
+def liveServer(serverConfig: ServerConfig, tmp_path: Path) -> Iterator[LiveServer]:
+    server = LiveServer(serverConfig, tmp_path / "no-web")
+    server.Start()
+    yield server
+    server.Stop()

@@ -1,0 +1,47 @@
+"""Manager <-> client agent WebSocket protocol: the verbs and the JSON envelope.
+
+Envelope: {"verb": str, "data": any, "id": any}. "data" and "id" are optional; "id" pairs a request with its reply.
+Each verb's direction is a convention, not something this module checks.
+"""
+
+from __future__ import annotations
+
+import json
+from typing import Any, NamedTuple
+
+PROTOCOL_VERSION = 1
+
+# client agent -> manager
+HELLO = "hello"  # first message: {protocol, clientId, name, version}
+HEARTBEAT = "heartbeat"
+
+# manager -> client agent
+WELCOME = "welcome"  # reply to HELLO: {protocol, serverTime, version}
+REJECTED = "rejected"  # the manager refuses the client: {reason}; the socket closes right after
+
+
+class Message(NamedTuple):
+    verb: str
+    data: Any
+    requestId: Any
+
+
+def Encode(verb: str, data: Any = None, requestId: Any = None) -> str:
+    message: dict[str, Any] = {"verb": verb}
+    if data is not None:
+        message["data"] = data
+    if requestId is not None:
+        message["id"] = requestId
+    return json.dumps(message)
+
+
+def Decode(raw: str | bytes) -> Message:
+    """Malformed input raises ValueError: not JSON, not an object, or without a string verb. One exception type, so
+    a caller handles every malformed message with one except, the same one json's errors already hit."""
+    message = json.loads(raw)
+    if not isinstance(message, dict):
+        raise ValueError("message is not a JSON object")  # noqa: TRY004
+    verb = message.get("verb")
+    if not isinstance(verb, str):
+        raise ValueError("message has no verb")  # noqa: TRY004
+    return Message(verb, message.get("data"), message.get("id"))

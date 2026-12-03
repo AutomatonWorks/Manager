@@ -1,0 +1,19 @@
+__pycache__/
+*.pyc
+.venv/
+.pytest_cache/
+.ruff_cache/
+.complexipy_cache/
+# setuptools build output
+build/
+*.egg-info/
+# runtime data (configs, tokens, logs, stores) never goes in the repo; test fixtures are fake data
+data/
+*.log
+# internal tools stay out of the repo
+.tools/
+# the web app: dependencies, build output (served from src/webui) and Playwright reports
+web/node_modules/
+src/webui/
+web/test-results/
+web/playwright-report/

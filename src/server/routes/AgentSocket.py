@@ -1,0 +1,91 @@
+"""The socket client agents dial into: token in the Authorization header, then HELLO, then heartbeats.
+
+Close codes: 4401 bad token, 4400 bad or missing HELLO, 4426 protocol version the manager does not speak.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import logging
+import secrets
+import time
+
+from fastapi import APIRouter, WebSocket, WebSocketDisconnect
+
+from automaton_manager import VERSION
+from automaton_manager.server import ServerContext
+from automaton_manager.server.ClientRegistry import ClientRegistry
+from automaton_manager.shared import WireProtocol
+
+HELLO_TIMEOUT_SECONDS = 10
+CLOSE_BAD_TOKEN = 4401
+CLOSE_BAD_HELLO = 4400
+CLOSE_PROTOCOL = 4426
+
+log = logging.getLogger("automaton_manager.server")
+router = APIRouter()
+
+
+def _HasToken(socket: WebSocket, expected: str) -> bool:
+    presented = socket.headers.get("authorization", "").removeprefix("Bearer ")
+    return secrets.compare_digest(presented.encode(), expected.encode())
+
+
+def _HelloProblem(hello: WireProtocol.Message) -> str:
+    if hello.verb != WireProtocol.HELLO or not isinstance(hello.data, dict):
+        return "the first message must be hello"
+    for key in ("clientId", "name", "version"):
+        value = hello.data.get(key)
+        if not isinstance(value, str) or value == "":
+            return f"hello is missing {key}"
+    return ""
+
+
+async def _Reject(socket: WebSocket, code: int, reason: str) -> None:
+    log.warning("agent rejected: %s", reason)
+    await socket.send_text(WireProtocol.Encode(WireProtocol.REJECTED, {"reason": reason}))
+    await socket.close(code=code)
+
+
+@router.websocket("/ws/agent")
+async def AgentSocket(socket: WebSocket) -> None:
+    context = ServerContext.FromSocket(socket)
+    if not _HasToken(socket, context.config.agentToken):
+        log.warning("agent refused: wrong token")
+        await socket.close(code=CLOSE_BAD_TOKEN)
+        return
+    await socket.accept()
+    try:
+        hello = WireProtocol.Decode(await asyncio.wait_for(socket.receive_text(), HELLO_TIMEOUT_SECONDS))
+    except (TimeoutError, ValueError) as error:
+        await _Reject(socket, CLOSE_BAD_HELLO, f"no valid hello: {error}")
+        return
+    problem = _HelloProblem(hello)
+    if problem != "":
+        await _Reject(socket, CLOSE_BAD_HELLO, problem)
+        return
+    if hello.data.get("protocol") != WireProtocol.PROTOCOL_VERSION:
+        await _Reject(socket, CLOSE_PROTOCOL, f"protocol {hello.data.get('protocol')} is not "
+                      f"{WireProtocol.PROTOCOL_VERSION}; update the Manager on this PC")
+        return
+    await _Serve(socket, context.registry, hello.data)
+
+
+async def _Serve(socket: WebSocket, registry: ClientRegistry, hello: dict) -> None:
+    record = registry.Connect(hello["clientId"], hello["name"], hello["version"])
+    log.info("agent %s (%s) connected", record.name, record.clientId)
+    welcome = {"protocol": WireProtocol.PROTOCOL_VERSION, "serverTime": time.time(), "version": VERSION}
+    try:
+        await socket.send_text(WireProtocol.Encode(WireProtocol.WELCOME, welcome))
+        while True:
+            message = WireProtocol.Decode(await socket.receive_text())
+            if message.verb == WireProtocol.HEARTBEAT:
+                registry.Touch(record.clientId)
+    except WebSocketDisconnect:
+        pass
+    except ValueError as error:
+        log.warning("agent %s sent a malformed message: %s", record.name, error)
+        await socket.close(code=CLOSE_BAD_HELLO)
+    finally:
+        registry.Disconnect(record)
+        log.info("agent %s (%s) left", record.name, record.clientId)

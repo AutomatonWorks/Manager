@@ -1,0 +1,71 @@
+[project]
+name = "automaton-manager"
+dynamic = ["version"]
+description = "Runs, schedules and watches the automatons from one dashboard, alone on a PC or as a server for several"
+requires-python = ">=3.14"
+dependencies = [
+    "fastapi>=0.120",
+    "uvicorn>=0.38",
+    "websockets>=15",
+]
+
+[project.scripts]
+automaton-manager = "automaton_manager.Main:Main"
+
+[build-system]
+requires = ["setuptools>=80"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.dynamic]
+version = { file = "src/VERSION" }
+
+[tool.setuptools.package-data]
+# webui/ is the built web app (pnpm build in web/)
+automaton_manager = ["VERSION", "webui/**/*"]
+
+[dependency-groups]
+dev = [
+    "complexipy>=9.0.0",
+    "httpx>=0.28",
+    "pylint>=4.0",
+    "pytest>=8",
+    "ruff>=0.8",
+]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["tests"]
+addopts = "--import-mode=importlib"
+
+[tool.ruff]
+line-length = 120
+target-version = "py314"
+
+[tool.ruff.lint]
+# catch-all excepts are deliberate
+# module files are PascalCase, like the rest of AutomatonWorks
+extend-ignore = ["BLE001", "N999"]
+
+[tool.ruff.lint.isort]
+# src/ is mapped to the package name, so ruff cannot find the package on its own
+known-first-party = ["automaton_manager"]
+
+# Same naming as the rest of AutomatonWorks: PascalCase classes, functions, methods and modules, camelCase
+# variables, parameters and attributes, UPPER_CASE constants. CI checks only these names (invalid-name).
+[tool.pylint.basic]
+class-rgx = "^_*[A-Z][a-zA-Z0-9]*$"
+function-rgx = "^(_*[A-Z][a-zA-Z0-9]*|test_[A-Z][a-zA-Z0-9]*|pytest_\\w+|__\\w+__)$"
+method-rgx = "^(_*[A-Z][a-zA-Z0-9]*|test_[A-Z][a-zA-Z0-9]*|__\\w+__)$"
+attr-rgx = "^(_*[a-z][a-zA-Z0-9]*|_*[A-Z][A-Z0-9_]*)$"
+argument-rgx = "^_*[a-z][a-zA-Z0-9]*$"
+variable-rgx = "^(_*[a-z][a-zA-Z0-9]*|_*[A-Z][A-Z0-9_]*)$"
+inlinevar-rgx = "^_*[a-z][a-zA-Z0-9]*$"
+const-rgx = "^(_*[A-Z][A-Z0-9_]*|_*[a-z][a-zA-Z0-9]*|__\\w+__)$"
+class-attribute-rgx = "^(_*[A-Z][A-Z0-9_]*|_*[a-z][a-zA-Z0-9]*)$"
+class-const-rgx = "^_*[A-Z][A-Z0-9_]*$"
+module-rgx = "^(_*[A-Z][a-zA-Z0-9]*|__init__|__main__|conftest|test_[A-Z][a-zA-Z0-9]*)$"
+good-names = ["_", "tmp_path", "monkeypatch", "capsys", "caplog", "request",
+    # package folders (src/ is the package root)
+    "automaton_manager", "src", "agent", "routes", "server", "shared",
+    # pytest fixtures: camelCase, since the tests take them as parameters
+    "dataDir", "serverConfig", "client", "liveServer"]

@@ -1,0 +1,34 @@
+"""Standalone mode: this PC hosts the manager and its own agent connects to it as the only client.
+
+Same server, same protocol and same web UI as the server mode; nothing here is standalone-only beyond wiring the
+two together. The server listens on localhost only.
+"""
+
+from __future__ import annotations
+
+import asyncio
+from pathlib import Path
+
+import uvicorn
+
+from automaton_manager.agent.Agent import Agent
+from automaton_manager.agent.AgentConfig import AgentConfig
+from automaton_manager.server.App import CreateApp
+from automaton_manager.server.ServerConfig import ServerConfig
+
+LOCAL_HOST = "127.0.0.1"
+
+
+async def RunStandalone(dataDir: Path, port: int | None = None) -> None:
+    serverConfig = ServerConfig.Load(dataDir)
+    agentConfig = AgentConfig.Load(dataDir)
+    listenPort = serverConfig.port if port is None else port
+    server = uvicorn.Server(uvicorn.Config(CreateApp(serverConfig), host=LOCAL_HOST, port=listenPort,
+                                           log_level="info"))
+    agent = Agent(f"ws://{LOCAL_HOST}:{listenPort}/ws/agent", serverConfig.agentToken, agentConfig.clientId,
+                  agentConfig.name)
+    agentTask = asyncio.create_task(agent.Run())
+    try:
+        await server.serve()
+    finally:
+        agentTask.cancel()
