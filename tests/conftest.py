@@ -35,6 +35,10 @@ def OfflineIcons(url: str, limit: int) -> bytes | None:
 def OfflinePages(url: str, limit: int) -> FetchedPage | None:
     return None
 
+
+def OfflinePush(endpoint: str, body: bytes, headers: dict[str, str]) -> int:
+    raise OSError("tests never reach the network (push)")
+
 # invented values: never a real hostname, token or id
 FAKE_TOKEN = "test-agent-token"
 FAKE_CLIENT_ID = "0123456789abcdef0123456789abcdef"
@@ -64,7 +68,7 @@ def serverConfig() -> ServerConfig:
 def client(serverConfig: ServerConfig, tmp_path: Path) -> Iterator[TestClient]:
     with TestClient(CreateApp(serverConfig, tmp_path / "data", webDir=tmp_path / "no-web",
                               calendarSources=OFFLINE_SOURCES, iconFetcher=OfflineIcons,
-                              pageFetcher=OfflinePages)) as testClient:
+                              pageFetcher=OfflinePages, pushPost=OfflinePush)) as testClient:
         yield LogIn(testClient)
 
 
@@ -80,7 +84,7 @@ class LiveServer:
         self.baseUrl = f"http://127.0.0.1:{self.port}"
         self.agentUrl = f"ws://127.0.0.1:{self.port}/ws/agent"
         self._server = uvicorn.Server(uvicorn.Config(CreateApp(config, dataDir, webDir=webDir,
-                                                               calendarSources=OFFLINE_SOURCES, iconFetcher=OfflineIcons), host="127.0.0.1",
+                                                               calendarSources=OFFLINE_SOURCES, iconFetcher=OfflineIcons, pushPost=OfflinePush), host="127.0.0.1",
                                                      port=self.port, log_level="warning"))
         self._thread = threading.Thread(target=lambda: asyncio.run(self._server.serve()), daemon=True)
 

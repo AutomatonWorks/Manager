@@ -1,10 +1,11 @@
 <script lang="ts">
   /* Ultra's header: brand + version, the manager status, the custom links strip, and the action icons on the right,
-     ending in Settings. Later phases slot in here, in Ultra's order: in .hdr-actions the push-notifications bell
-     before the theme toggle. The modals sit outside <header>: its backdrop-filter would pin a fixed child to it. */
+     in Ultra's order: the push-notifications bell, the theme toggle, the busy spinner, Settings. The modals sit
+     outside <header>: its backdrop-filter would pin a fixed child to it. */
   import SettingsModal from '../appsettings/SettingsModal.svelte';
   import HeaderLinks from '../links/HeaderLinks.svelte';
   import LinkEditorModal from '../links/LinkEditorModal.svelte';
+  import PushBell from './PushBell.svelte';
   import { errorText } from '../../lib/api';
   import { showMessage, toast } from '../../lib/dialogs.svelte';
   import { headerLinks, reloadLinks } from '../../lib/links.svelte';
@@ -43,6 +44,7 @@
     </span>
     <HeaderLinks onadd={() => (addingLink = true)} />
     <div class="hdr-actions">
+      <PushBell />
       <button
         class="icon quiet"
         title="Toggle light / dark"

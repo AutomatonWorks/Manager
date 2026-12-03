@@ -54,4 +54,13 @@ export default tseslint.config(
       'max-lines': ['error', { max: 800, ...lineCount }],
     },
   },
+  {
+    // the service worker: plain JS served as-is, outside the TypeScript project
+    files: ['public/**/*.js'],
+    languageOptions: {
+      globals: { ...globals.serviceworker },
+      parserOptions: { ...tseslint.configs.disableTypeChecked.languageOptions.parserOptions },
+    },
+    rules: { ...tseslint.configs.disableTypeChecked.rules },
+  },
 );

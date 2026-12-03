@@ -13,6 +13,7 @@ from automaton_manager.eventcalendar.CalendarService import CalendarService
 from automaton_manager.server.AgentLinks import AgentLinks
 from automaton_manager.server.ClientRegistry import ClientRegistry
 from automaton_manager.server.ServerConfig import ServerConfig
+from automaton_manager.webpush.PushSender import PushSender
 
 
 @dataclass
@@ -26,6 +27,8 @@ class ServerContext:
     # dashboard logins; see server.AuthGate and routes.Auth
     sessions: SessionStore
     throttle: LoginThrottle
+    # browser push notifications; see webpush.PushSender and routes.Push
+    push: PushSender
 
 
 def FromRequest(request: Request) -> ServerContext:

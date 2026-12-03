@@ -36,10 +36,12 @@ from automaton_manager.server.routes import (
     HeaderLinks,
     Health,
     Icons,
+    Push,
     Zzz,
 )
 from automaton_manager.server.ServerConfig import ServerConfig
 from automaton_manager.server.ServerContext import ServerContext
+from automaton_manager.webpush.PushSender import PostToPushService, PushPost, PushSender
 
 # the built web app (pnpm build in web/); absent in a checkout that never built it
 WEB_DIR = Path(__file__).resolve().parent.parent / "webui"
@@ -49,7 +51,7 @@ WEB_DIR = Path(__file__).resolve().parent.parent / "webui"
 async def _Lifespan(app: FastAPI) -> AsyncIterator[None]:
     context = app.state.context
     iconSync = IconUpdater.StartWeeklySync(context.dataDir, app.state.iconFetcher)
-    poller = asyncio.create_task(CalendarPoller.RunPoller(context.calendar))
+    poller = asyncio.create_task(CalendarPoller.RunPoller(context.calendar, context.push.Notify))
     backups = asyncio.create_task(BackupSchedule.RunBackups(context))
     try:
         yield
@@ -61,7 +63,7 @@ async def _Lifespan(app: FastAPI) -> AsyncIterator[None]:
 
 def CreateApp(config: ServerConfig, dataDir: Path, webDir: Path = WEB_DIR,
               calendarSources: CalendarSources | None = None, iconFetcher: Fetcher = Fetch,
-              pageFetcher: PageFetcher = FetchPage) -> FastAPI:
+              pageFetcher: PageFetcher = FetchPage, pushPost: PushPost = PostToPushService) -> FastAPI:
     # no /docs or /openapi.json: they would sit outside the login
     app = FastAPI(title="Automaton Manager", version=VERSION, lifespan=_Lifespan, docs_url=None, redoc_url=None,
                   openapi_url=None)
@@ -70,7 +72,7 @@ def CreateApp(config: ServerConfig, dataDir: Path, webDir: Path = WEB_DIR,
                                pollHours=lambda: config.calendarPollHours)
     app.state.context = ServerContext(config=config, registry=ClientRegistry(dataDir), links=AgentLinks(),
                                       dataDir=dataDir, calendar=calendar, sessions=SessionStore(dataDir),
-                                      throttle=LoginThrottle())
+                                      throttle=LoginThrottle(), push=PushSender(dataDir, pushPost))
     app.state.iconFetcher = iconFetcher
     app.state.linkIcons = IconFiller(dataDir, pageFetcher)
     app.middleware("http")(AuthGate)
@@ -86,6 +88,7 @@ def CreateApp(config: ServerConfig, dataDir: Path, webDir: Path = WEB_DIR,
     app.include_router(HeaderLinks.router)
     app.include_router(Debug.router)
     app.include_router(Backups.router)
+    app.include_router(Push.router)
     if webDir.is_dir():
         app.mount("/", StaticFiles(directory=webDir, html=True), name="web")
     return app

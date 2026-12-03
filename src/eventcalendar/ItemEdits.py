@@ -112,7 +112,8 @@ def RevertItem(data: dict, key: str) -> None:
 
 def PopDueReminders(data: dict, now: float) -> tuple[list[str], bool]:
     """Turn every reminder whose time has come into a due one, shown until the user clears it. One that comes due
-    while snoozed is dropped. Returns (keys now due, whether anything changed)."""
+    while snoozed is dropped. One re-armed because its push reached nobody (ReminderPush) keeps its first due time.
+    Returns (keys now due, whether anything changed)."""
     popped = []
     changed = False
     for entry in data["games"].values():
@@ -123,6 +124,6 @@ def PopDueReminders(data: dict, now: float) -> tuple[list[str], bool]:
             item["remind_at"] = None
             changed = True
             if not IsSnoozed(item, now):
-                item["reminder_due_at"] = remindAt
+                item["reminder_due_at"] = item.get("reminder_due_at") or remindAt
                 popped.append(key)
     return popped, changed
