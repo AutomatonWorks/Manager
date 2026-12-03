@@ -14,10 +14,12 @@ import tempfile
 from pathlib import Path
 
 from automaton_manager.agent.windows import UnelevatedProcess
+from automaton_manager.shared import StagePick
 
 SETTINGS_ARG = "--remote-settings"
 EXPORT_MANIFEST_ARG = "--export-manifest"
 RUN_ARGS = {"launch": "--remote-launch", "macro": "--remote-macro"}
+PICK_ARG = "--remote-pick"
 RUN_ID_PATTERN = re.compile(r"^[A-Za-z0-9_.-]{1,64}$")
 DEFAULT_TIMEOUT_SECONDS = 60
 
@@ -50,16 +52,22 @@ def ExportManifest(exe: str, timeoutSeconds: float = DEFAULT_TIMEOUT_SECONDS) ->
     UnelevatedProcess.Run([str(exePath), EXPORT_MANIFEST_ARG], cwd=str(exePath.parent), timeoutSeconds=timeoutSeconds)
 
 
-def StartRun(exe: str, kind: str, target: str, runId: str) -> int:
-    """Starts the automaton detached for a launch mode or a macro; returns its pid."""
+def StartRun(exe: str, kind: str, target: str, runId: str, pick: dict[str, int] | None = None) -> int:
+    """Starts the automaton detached for a launch mode or a macro; returns its pid. A stage pick rides after the
+    macro's run id as --remote-pick."""
     exePath = _CheckedExe(exe)
     if kind not in RUN_ARGS:
         raise ValueError(f"unknown run kind: {kind!r}")
     for label, value in (("target", target), ("run id", runId)):
         if not RUN_ID_PATTERN.fullmatch(value):
             raise ValueError(f"invalid {label}: {value!r}")
+    pickArgs = []
+    if pick is not None:
+        if kind != "macro":
+            raise ValueError("invalid pick: only a macro takes one")
+        pickArgs = [PICK_ARG, StagePick.ToArgument(pick)]
     process = subprocess.Popen(
-        [str(exePath), RUN_ARGS[kind], target, runId], cwd=str(exePath.parent),
+        [str(exePath), RUN_ARGS[kind], target, runId, *pickArgs], cwd=str(exePath.parent),
         creationflags=(subprocess.DETACHED_PROCESS | subprocess.CREATE_NEW_PROCESS_GROUP),
         stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     return process.pid

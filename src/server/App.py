@@ -10,7 +10,7 @@ from fastapi.staticfiles import StaticFiles
 from automaton_manager import VERSION
 from automaton_manager.server.AgentLinks import AgentLinks
 from automaton_manager.server.ClientRegistry import ClientRegistry
-from automaton_manager.server.routes import AgentSocket, Clients, Commands, Health
+from automaton_manager.server.routes import AgentSocket, Clients, Commands, Health, Zzz
 from automaton_manager.server.ServerConfig import ServerConfig
 from automaton_manager.server.ServerContext import ServerContext
 
@@ -26,6 +26,7 @@ def CreateApp(config: ServerConfig, dataDir: Path, webDir: Path = WEB_DIR) -> Fa
     app.include_router(Clients.router)
     app.include_router(AgentSocket.router)
     app.include_router(Commands.router)
+    app.include_router(Zzz.router)
     if webDir.is_dir():
         app.mount("/", StaticFiles(directory=webDir, html=True), name="web")
     return app

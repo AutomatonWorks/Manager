@@ -5,6 +5,7 @@ import './styles/controls.css';
 import './styles/shell.css';
 import './styles/clients.css';
 import './styles/modals.css';
+import './styles/stage.css';
 
 const target = document.getElementById('app');
 if (target === null) {

@@ -61,6 +61,7 @@ const AUTOMATON = {
     macros: [
       { id: 'claim_mail', label: 'Claim Mail', section: 'Individual macros', needsGui: false, stagePicker: null },
       { id: 'farm', label: 'Farm', section: 'Individual macros', needsGui: true, stagePicker: 'combat' },
+      { id: 'watch', label: 'Watch', section: 'Individual macros', needsGui: true, stagePicker: null },
     ],
     remoteOps: ['accounts', 'schema', 'read', 'write', 'status', 'launch', 'macro'],
     remoteSettings: {
@@ -117,7 +118,8 @@ test('a run refusal shows the automaton reason', async ({ page }) => {
   await expect(picker).toBeEnabled({ timeout: 15_000 });
 
   await expect(picker.locator('option', { hasText: 'Launch menu' })).toHaveCount(0);
-  await expect(picker.locator('option', { hasText: 'Farm (needs someone at the PC)' })).toHaveAttribute('disabled', '');
+  await expect(picker.locator('option', { hasText: 'Watch (needs someone at the PC)' })).toHaveAttribute('disabled', '');
+  await expect(picker.locator('option', { hasText: 'Farm' })).not.toHaveAttribute('disabled', '');
   await picker.selectOption({ label: 'Do dailies' });
   await card.getByRole('button', { name: 'Run' }).click();
 

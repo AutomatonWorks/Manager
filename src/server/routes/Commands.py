@@ -1,6 +1,7 @@
 """POST /api/clients/{clientId}/command: the dashboard's orders for one PC, the same route and reply shape as Ultra.
 
-  {"action": "run", "data": {"automaton": <app>, "mode": <key>} | {"automaton": <app>, "macro": <id>}}
+  {"action": "run", "data": {"automaton": <app>, "mode": <key>} | {"automaton": <app>, "macro": <id>, "pick": {...}}}
+  pick (macros only, optional): a flat object of up to 8 named whole numbers, ZZZ: typeId, stageId, amount, espresso
   {"action": "settings", "data": {"automaton": <app>, "request": {"op": ..., ...}}}
   {"action": "refresh"}
 -> {"ok": true, "result": <the agent's reply>}; 409 when the PC is not connected, 504 when it never answers.
@@ -18,6 +19,7 @@ from pydantic import BaseModel
 from automaton_manager.server import ServerContext
 from automaton_manager.server.AgentLinks import ClientOffline
 from automaton_manager.server.SettingsAudit import RecordWrite
+from automaton_manager.shared import StagePick
 
 log = logging.getLogger("automaton_manager.server")
 router = APIRouter()
@@ -36,15 +38,27 @@ def _Text(data: dict, key: str) -> str:
     return value
 
 
+def _RunOrder(data: dict) -> dict:
+    automaton = _Text(data, "automaton")
+    runId = uuid.uuid4().hex[:16]
+    if "mode" in data:
+        if "pick" in data:
+            raise HTTPException(422, "only a macro takes a pick")
+        return {"order": "run", "automaton": automaton, "kind": "launch", "target": _Text(data, "mode"),
+                "runId": runId}
+    order = {"order": "run", "automaton": automaton, "kind": "macro", "target": _Text(data, "macro"), "runId": runId}
+    if "pick" in data:
+        try:
+            order["pick"] = StagePick.Check(data["pick"])
+        except StagePick.BadPick as error:
+            raise HTTPException(422, str(error)) from error
+    return order
+
+
 def _Order(body: CommandRequest) -> dict:
     data = body.data
     if body.action == "run":
-        automaton = _Text(data, "automaton")
-        if "mode" in data:
-            return {"order": "run", "automaton": automaton, "kind": "launch", "target": _Text(data, "mode"),
-                    "runId": uuid.uuid4().hex[:16]}
-        return {"order": "run", "automaton": automaton, "kind": "macro", "target": _Text(data, "macro"),
-                "runId": uuid.uuid4().hex[:16]}
+        return _RunOrder(data)
     if body.action == "settings":
         request = data.get("request")
         if not isinstance(request, dict):

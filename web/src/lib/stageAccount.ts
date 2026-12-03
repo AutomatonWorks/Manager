@@ -1,0 +1,100 @@
+/* The account side of the stage modals: which account's settings they read and write, the preset stage and the
+   max cards per run in them, and the preset flow's two steps (write the stage, then launch).
+
+   An account is the automaton's own idea, and the manager is not told which one a run will use: the modals
+   take the first, and the preset modal offers a choice when there are several. */
+
+import { errorText, type AutomatonEntry } from './api';
+import { dispatchRun } from './runCommand';
+import { showMessage } from './dialogs.svelte';
+import {
+  readSchema,
+  stageType,
+  type FieldDef,
+  type SettingsSchema,
+  type SettingValues,
+  type StageCatalog,
+  type StagePick,
+} from './settingsSchema';
+import { loadAccounts, readAccount, writeAccount, type Account } from './settingsSession';
+
+const MAX_CARDS_KEY = 'max_cards_per_run';
+const CARDS_MIN = 1;
+const CARDS_MAX = 5;
+
+export function entrySchema(entry: AutomatonEntry | undefined): SettingsSchema | undefined {
+  const parsed = readSchema(entry?.manifest?.remoteSettings);
+  return 'schema' in parsed ? parsed.schema : undefined;
+}
+
+function findField(schema: SettingsSchema | undefined, match: (field: FieldDef) => boolean): FieldDef | undefined {
+  return schema?.groups.flatMap((group) => group.fields).find(match);
+}
+
+/** The setting the preset launch modes farm. */
+export function presetStageField(schema: SettingsSchema | undefined): FieldDef | undefined {
+  return findField(schema, (field) => field.type === 'stage');
+}
+
+export function maxCardsField(schema: SettingsSchema | undefined): FieldDef | undefined {
+  return findField(schema, (field) => field.key.toLowerCase() === MAX_CARDS_KEY);
+}
+
+/** The account's preset stage, or null when none is set or the catalog no longer has it. */
+export function savedStage(values: SettingValues, key: string, catalog?: StageCatalog): StagePick | null {
+  const value = values[key] as Partial<StagePick> | null | undefined;
+  if ((typeof value?.type !== 'number') || (typeof value.stage !== 'number')) {
+    return null;
+  }
+  const inCatalog = (catalog === undefined) || (stageType(catalog, value.type)?.stages.some((stage) => stage.id === value.stage) === true);
+  return inCatalog ? { type: value.type, stage: value.stage } : null;
+}
+
+/** The cards a run takes: the account's setting when it is a card count, else the most (the game's own cap). */
+export function savedCards(values: SettingValues, key: string | undefined): number {
+  const value = key === undefined ? undefined : values[key];
+  return (typeof value === 'number') && (value >= CARDS_MIN) && (value <= CARDS_MAX) ? value : CARDS_MAX;
+}
+
+export interface StageAccounts {
+  accounts: Account[];
+  account: string;
+  values: SettingValues;
+}
+
+export async function loadStageAccounts(clientId: string, automaton: string): Promise<StageAccounts> {
+  const accounts = await loadAccounts(clientId, automaton);
+  if (accounts.length === 0) {
+    return { accounts, account: '', values: {} };
+  }
+  const read = await readAccount(clientId, automaton, accounts[0].id);
+  return { accounts, account: accounts[0].id, values: read.values };
+}
+
+/** Writes the account's max cards per run. Optimize can change it, and a macro reads it from the account. */
+export async function saveCards(clientId: string, automaton: string, account: string, key: string, cards: number): Promise<string> {
+  try {
+    await writeAccount(clientId, automaton, account, { [key]: cards });
+    return '';
+  } catch (error) {
+    return errorText(error);
+  }
+}
+
+/** The preset flow: the account's preset stage first, then the launch mode. False when either was refused. */
+export async function runPreset(
+  clientId: string,
+  automaton: string,
+  account: string,
+  stageKey: string,
+  stage: StagePick,
+  mode: string,
+): Promise<boolean> {
+  try {
+    await writeAccount(clientId, automaton, account, { [stageKey]: stage });
+  } catch (error) {
+    await showMessage("Couldn't save the preset stage", errorText(error));
+    return false;
+  }
+  return dispatchRun(clientId, { automaton, mode });
+}

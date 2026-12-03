@@ -10,6 +10,7 @@ import {
   runFacts,
   runOptions,
   settingsBlock,
+  stageTarget,
   statePill,
 } from './clients';
 
@@ -27,6 +28,7 @@ function manifest(overrides: Partial<Manifest> = {}): Manifest {
       { id: 'claim_mail', label: 'Claim Mail', section: 'Individual macros', needsGui: false, stagePicker: null },
       { id: 'farm', label: 'Farm', section: 'Individual macros', needsGui: true, stagePicker: 'combat' },
       { id: 'all', label: 'All of it', section: '', needsGui: false, stagePicker: null },
+      { id: 'watch', label: 'Watch', section: 'Individual macros', needsGui: true, stagePicker: null },
     ],
     remoteOps: ['accounts', 'schema', 'read', 'write', 'status', 'launch', 'macro'],
     remoteSettings: {},
@@ -139,10 +141,23 @@ describe('the run picker', () => {
   });
 
   it('disables a macro that needs someone at the PC and says why', () => {
-    const farm = groups[1].options.find((option) => option.value === 'macro:farm');
-    expect(farm).toEqual({ value: 'macro:farm', label: 'Farm (needs someone at the PC)', disabled: true });
-    expect(canPick(groups, 'macro:farm')).toBe(false);
+    const watch = groups[1].options.find((option) => option.value === 'macro:watch');
+    expect(watch).toEqual({ value: 'macro:watch', label: 'Watch (needs someone at the PC)', disabled: true });
+    expect(canPick(groups, 'macro:watch')).toBe(false);
     expect(canPick(groups, 'macro:claim_mail')).toBe(true);
+  });
+
+  it('enables a macro that needs someone at the PC but has a stage picker, as it is', () => {
+    const farm = groups[1].options.find((option) => option.value === 'macro:farm');
+    expect(farm).toEqual({ value: 'macro:farm', label: 'Farm', disabled: false });
+    expect(canPick(groups, 'macro:farm')).toBe(true);
+  });
+
+  it('keeps a picker this Manager does not know disabled', () => {
+    const odd = runOptions(
+      manifest({ macros: [{ id: 'odd', label: 'Odd', section: 'S', needsGui: true, stagePicker: 'grid' }] }),
+    );
+    expect(canPick(odd, 'macro:odd')).toBe(false);
   });
 
   it('sends modes and macros by key and id', () => {
@@ -153,6 +168,28 @@ describe('the run picker', () => {
 
   it('offers nothing without a manifest', () => {
     expect(runOptions(undefined)).toEqual([]);
+  });
+});
+
+describe('which stage modal a run opens', () => {
+  it('opens the preset flow for a launch mode that needs a stage, by key', () => {
+    expect(stageTarget(manifest(), 'mode:everything')).toEqual({ flow: 'preset', key: 'everything', label: 'Do everything', amountPicker: true });
+    expect(stageTarget(manifest(), 'mode:dailies')).toBeNull();
+  });
+
+  it('opens the macro flow its stage picker names, by id', () => {
+    expect(stageTarget(manifest(), 'macro:farm')).toEqual({ flow: 'combat', key: 'farm', label: 'Farm', amountPicker: true });
+    expect(stageTarget(manifest(), 'macro:claim_mail')).toBeNull();
+    expect(stageTarget(manifest(), 'macro:missing')).toBeNull();
+  });
+
+  it('falls back to the preset picker alone for an automaton with no stage macros', () => {
+    const preset = manifest({ macros: [{ id: 'claim', label: 'Claim', section: 'S', needsGui: false, stagePicker: null }] });
+    expect(stageTarget(preset, 'mode:everything')?.amountPicker).toBe(false);
+  });
+
+  it('opens nothing without a manifest', () => {
+    expect(stageTarget(undefined, 'mode:everything')).toBeNull();
   });
 });
 

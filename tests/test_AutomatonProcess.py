@@ -103,6 +103,32 @@ def test_StartRunPassesAnArgumentListDetached(monkeypatch) -> None:
     assert "shell" not in options
 
 
+def test_StartRunAppendsThePickAfterTheRunId(monkeypatch) -> None:
+    started: list[list[str]] = []
+
+    class FakePopen:
+        pid = 7
+
+        def __init__(self, args: list[str], **_options) -> None:
+            started.append(args)
+
+    monkeypatch.setattr(subprocess, "Popen", FakePopen)
+    pick = {"typeId": 3, "stageId": 12, "amount": 160, "espresso": 0}
+    AutomatonProcess.StartRun(FAKE_EXE, "macro", "farm", "run-1", pick)
+    assert started == [[FAKE_EXE, "--remote-macro", "farm", "run-1", "--remote-pick",
+                        "typeId=3,stageId=12,amount=160,espresso=0"]]
+
+
+@pytest.mark.parametrize(("kind", "pick"), [
+    ("launch", {"typeId": 3}),
+    ("macro", {}),
+    ("macro", {"typeId": "3"}),
+])
+def test_StartRunRefusesABadPick(kind: str, pick: dict) -> None:
+    with pytest.raises(ValueError, match="pick"):
+        AutomatonProcess.StartRun(FAKE_EXE, kind, "farm", "run-1", pick)
+
+
 @pytest.mark.parametrize(("kind", "target", "runId"), [
     ("sweep", "dailies", "run-1"),
     ("launch", "", "run-1"),

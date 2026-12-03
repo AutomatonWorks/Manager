@@ -72,7 +72,7 @@ def test_ARunGoesThroughThePipeWhenTheAppIsOpen(tmp_path):
 def test_AClosedAppIsStartedWithTheRunOnItsCommandLine(tmp_path):
     automatons, platform, exe = _Automatons(tmp_path)
     assert automatons.Run("Fake-Automaton", "macro", "claim", "r2")["started"] is True
-    assert platform.calls[-1] == ("start", str(exe), "macro", "claim", "r2")
+    assert platform.calls[-1] == ("start", str(exe), "macro", "claim", "r2", None)
 
 
 @pytest.mark.parametrize(("kind", "target", "reason"), [

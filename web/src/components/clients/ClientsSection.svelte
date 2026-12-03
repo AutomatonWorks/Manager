@@ -3,7 +3,9 @@
      and only its changed fields are touched by a poll: an open <select> or a focused control survives. */
   import ClientCard from './ClientCard.svelte';
   import AutomatonSettingsModal from '../settings/AutomatonSettingsModal.svelte';
-  import { clientsCount } from '../../lib/clients';
+  import PresetStageModal from '../stage/PresetStageModal.svelte';
+  import StageSelectModal from '../stage/StageSelectModal.svelte';
+  import { clientsCount, type StageTarget } from '../../lib/clients';
   import { live } from '../../lib/live.svelte';
 
   interface SettingsTarget {
@@ -11,12 +13,21 @@
     automatonId: string;
   }
 
+  interface StageModalTarget extends SettingsTarget {
+    target: StageTarget;
+  }
+
   let settingsTarget = $state<SettingsTarget | null>(null);
+  let stageModal = $state<StageModalTarget | null>(null);
 
   // the modal follows the live client, so a PC going offline greys it out while it is open
   const settingsClient = $derived(
     settingsTarget === null ? undefined : live.clients.find((client) => client.clientId === settingsTarget?.clientId),
   );
+  const stageClient = $derived(
+    stageModal === null ? undefined : live.clients.find((client) => client.clientId === stageModal?.clientId),
+  );
+  const stageEntry = $derived(stageClient?.automatons.find((entry) => entry.id === stageModal?.automatonId));
 </script>
 
 <section id="clientsSection">
@@ -29,7 +40,11 @@
       <div class="empty clients-empty">No clients yet. Open the client on your PC.</div>
     {/if}
     {#each live.clients as client (client.clientId)}
-      <ClientCard {client} onsettings={(automatonId) => (settingsTarget = { clientId: client.clientId, automatonId })} />
+      <ClientCard
+        {client}
+        onsettings={(automatonId) => (settingsTarget = { clientId: client.clientId, automatonId })}
+        onstage={(automatonId, target) => (stageModal = { clientId: client.clientId, automatonId, target })}
+      />
     {/each}
   </div>
 </section>
@@ -41,4 +56,24 @@
     client={settingsClient}
     onclose={() => (settingsTarget = null)}
   />
+{/if}
+
+{#if (stageModal !== null) && (stageClient !== undefined) && (stageEntry !== undefined)}
+  {#if stageModal.target.amountPicker}
+    <StageSelectModal
+      clientId={stageModal.clientId}
+      hostname={stageClient.name || stageClient.clientId}
+      entry={stageEntry}
+      target={stageModal.target}
+      onclose={() => (stageModal = null)}
+    />
+  {:else}
+    <PresetStageModal
+      clientId={stageModal.clientId}
+      hostname={stageClient.name || stageClient.clientId}
+      entry={stageEntry}
+      target={stageModal.target}
+      onclose={() => (stageModal = null)}
+    />
+  {/if}
 {/if}

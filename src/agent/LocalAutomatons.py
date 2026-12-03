@@ -119,32 +119,45 @@ class LocalAutomatons:
             snapshot.append(entry)
         return snapshot
 
-    def Run(self, automatonId: str, kind: str, target: str, runId: str) -> dict:
+    def Run(self, automatonId: str, kind: str, target: str, runId: str, pick: dict[str, int] | None = None) -> dict:
         if kind not in RUN_KINDS:
             raise OrderRefused(f"unknown run kind {kind}")
+        if (pick is not None) and (kind != "macro"):
+            raise OrderRefused("only a macro takes a stage pick")
         automaton = self.Find(automatonId)
         field = "mode" if (kind == "launch") else "id"
-        reply = self._Ask(automaton, {"op": kind, field: target, "runId": runId})
+        request = {"op": kind, field: target, "runId": runId}
+        if pick is not None:
+            request["pick"] = pick
+        reply = self._Ask(automaton, request)
         if reply is not None:
             return reply
-        self._CheckClosedRun(automaton.manifest, kind, target)
-        pid = self.platform.StartRun(str(automaton.exe), kind, target, runId)
+        self._CheckClosedRun(automaton.manifest, kind, target, pick)
+        pid = self.platform.StartRun(str(automaton.exe), kind, target, runId, pick)
         log.info("started %s for run %s (%s %s), pid %d", automaton.automatonId, runId, kind, target, pid)
         return {"ok": True, "runId": runId, "started": True}
 
     # The app checks a run itself when it is open; a closed app is checked against its manifest before it starts.
     @staticmethod
-    def _CheckClosedRun(manifest: Manifest, kind: str, target: str) -> None:
+    def _CheckClosedRun(manifest: Manifest, kind: str, target: str, pick: dict[str, int] | None) -> None:
         if kind == "launch":
             if target not in [mode.key for mode in manifest.launchModes]:
                 raise OrderRefused(f"{manifest.app} has no launch mode {target}")
             return
         for macro in manifest.macros:
             if macro.macroId.lower() == target.lower():
-                if macro.needsGui:
-                    raise OrderRefused(f"{macro.label} needs someone at the PC")
+                LocalAutomatons._CheckClosedMacro(macro, pick)
                 return
         raise OrderRefused(f"{manifest.app} has no macro {target}")
+
+    @staticmethod
+    def _CheckClosedMacro(macro, pick: dict[str, int] | None) -> None:
+        if (pick is not None) and (macro.stagePicker is None):
+            raise OrderRefused(f"{macro.label} takes no stage pick")
+        if macro.needsGui and (macro.stagePicker is None):
+            raise OrderRefused(f"{macro.label} needs someone at the PC")
+        if macro.needsGui and (pick is None):
+            raise OrderRefused(f"{macro.label} needs a stage pick")
 
     def Settings(self, automatonId: str, request: dict) -> dict:
         if (not isinstance(request, dict)) or (request.get("op") not in SETTINGS_OPS):

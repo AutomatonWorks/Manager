@@ -10,16 +10,17 @@
   import RunFacts from './RunFacts.svelte';
   import RunRow from './RunRow.svelte';
   import { errorText, forgetClient, refusalText, sendCommand, type ClientInfo } from '../../lib/api';
-  import { runFacts, statePill } from '../../lib/clients';
+  import { runFacts, statePill, type StageTarget } from '../../lib/clients';
   import { askConfirm, showMessage, toast } from '../../lib/dialogs.svelte';
   import { clock, refreshAfterAction } from '../../lib/live.svelte';
 
   interface Props {
     client: ClientInfo;
     onsettings: (automatonId: string) => void;
+    onstage: (automatonId: string, target: StageTarget) => void;
   }
 
-  let { client, onsettings }: Props = $props();
+  let { client, onsettings, onstage }: Props = $props();
 
   let cardEl: HTMLDivElement | undefined = $state();
   let refreshing = $state(false);
@@ -90,7 +91,7 @@
 
   <div class="client-panes">
     <div class="client-pane active">
-      <RunRow client={shown} {onsettings} />
+      <RunRow client={shown} {onsettings} {onstage} />
     </div>
   </div>
 

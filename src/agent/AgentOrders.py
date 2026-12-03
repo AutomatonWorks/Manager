@@ -1,6 +1,7 @@
 """The orders the manager sends this PC's agent (WireProtocol.COMMAND) and their replies.
 
-  {"order": "run", "automaton": <app>, "kind": "launch" | "macro", "target": <key or id>, "runId": <id>}
+  {"order": "run", "automaton": <app>, "kind": "launch" | "macro", "target": <key or id>, "runId": <id>,
+   "pick": {"typeId": 3, ...}}                 pick: optional, macros only (a stage pick, see StagePick)
   {"order": "settings", "automaton": <app>, "request": {"op": "accounts" | "schema" | "read" | "write", ...}}
   {"order": "refresh"}                         re-reads the manifests (an automaton was updated)
 
@@ -13,6 +14,7 @@ from __future__ import annotations
 import logging
 
 from automaton_manager.agent.LocalAutomatons import LocalAutomatons, OrderRefused
+from automaton_manager.shared import StagePick
 
 log = logging.getLogger("automaton_manager.agent")
 
@@ -24,11 +26,20 @@ def _Text(order: dict, key: str) -> str:
     return value
 
 
+def _Pick(order: dict) -> dict[str, int] | None:
+    if "pick" not in order:
+        return None
+    try:
+        return StagePick.Check(order["pick"])
+    except StagePick.BadPick as error:
+        raise OrderRefused(str(error)) from error
+
+
 def _Dispatch(automatons: LocalAutomatons, order: dict) -> dict:
     kind = order.get("order")
     if kind == "run":
         return automatons.Run(_Text(order, "automaton"), _Text(order, "kind"), _Text(order, "target"),
-                              _Text(order, "runId"))
+                              _Text(order, "runId"), _Pick(order))
     if kind == "settings":
         return automatons.Settings(_Text(order, "automaton"), order.get("request"))
     if kind == "refresh":

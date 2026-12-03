@@ -1,7 +1,7 @@
 /* What a client card says, worked out from the API data alone: the state pill, the automaton badges and
    their bubbles, the run facts, and the options of the run picker. No DOM here, so all of it is testable. */
 
-import type { AutomatonEntry, ClientInfo, Manifest } from './api';
+import type { AutomatonEntry, ClientInfo, MacroDef, Manifest } from './api';
 import { ago } from './format';
 
 /** Never offered from the dashboard: it opens the automaton's own menu on the PC. */
@@ -160,6 +160,37 @@ export interface PickerGroup {
   options: PickerOption[];
 }
 
+export type StageFlow = 'combat' | 'interactive' | 'preset';
+
+/** Which stage modal a macro opens, or null when it runs without one (or its picker is not one this Manager knows). */
+function macroFlow(macro: MacroDef): StageFlow | null {
+  return (macro.stagePicker === 'combat') || (macro.stagePicker === 'interactive') ? macro.stagePicker : null;
+}
+
+export interface StageTarget {
+  flow: StageFlow;
+  /** the mode key or the macro id */
+  key: string;
+  label: string;
+  /** true when the automaton has macros with a stage picker: the ZZZ-style modal, else only the preset picker */
+  amountPicker: boolean;
+}
+
+/** What the Run button opens for a picker value, or null when the run needs no stage. */
+export function stageTarget(manifest: Manifest | undefined, value: string): StageTarget | null {
+  if (manifest === undefined) {
+    return null;
+  }
+  const amountPicker = manifest.macros.some((macro) => macroFlow(macro) !== null);
+  if (value.startsWith(MODE_PREFIX)) {
+    const mode = manifest.launchModes.find((candidate) => candidate.key === value.slice(MODE_PREFIX.length));
+    return (mode !== undefined) && mode.needsStage ? { flow: 'preset', key: mode.key, label: mode.label, amountPicker } : null;
+  }
+  const macro = manifest.macros.find((candidate) => MACRO_PREFIX + candidate.id === value);
+  const flow = macro === undefined ? null : macroFlow(macro);
+  return (macro !== undefined) && (flow !== null) ? { flow, key: macro.id, label: macro.label, amountPicker } : null;
+}
+
 /** The run picker: the launch modes in manifest order, then the macros grouped by their menu section. */
 export function runOptions(manifest: Manifest | undefined): PickerGroup[] {
   if (manifest === undefined) {
@@ -175,10 +206,12 @@ export function runOptions(manifest: Manifest | undefined): PickerGroup[] {
   const sections = new Map<string, PickerOption[]>();
   for (const macro of manifest.macros) {
     const section = macro.section || 'Macros';
+    // a macro that needs someone at the PC runs remotely only through its stage picker
+    const blocked = macro.needsGui && (macroFlow(macro) === null);
     const option = {
       value: MACRO_PREFIX + macro.id,
-      label: macro.needsGui ? macro.label + NEEDS_GUI_SUFFIX : macro.label,
-      disabled: macro.needsGui,
+      label: blocked ? macro.label + NEEDS_GUI_SUFFIX : macro.label,
+      disabled: blocked,
     };
     sections.set(section, [...(sections.get(section) ?? []), option]);
   }

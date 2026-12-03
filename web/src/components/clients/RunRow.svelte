@@ -2,17 +2,17 @@
   /* The Run pane (Ultra's clients/pickers.js + run_row.js): Game, Launch mode / macro, the cogwheel for the
      automaton's settings, and Run. Ultra's End action picker and + Queue button slot in after the mode
      picker and after Run once the run contract carries a finish action and the queue exists. */
-  import { errorText, refusalText, sendCommand, type ClientInfo } from '../../lib/api';
-  import { automatonLabels, canPick, isMacroPick, runData, runOptions, settingsBlock } from '../../lib/clients';
-  import { showMessage, toast } from '../../lib/dialogs.svelte';
-  import { refreshAfterAction } from '../../lib/live.svelte';
+  import { type ClientInfo } from '../../lib/api';
+  import { automatonLabels, canPick, isMacroPick, runData, runOptions, settingsBlock, stageTarget, type StageTarget } from '../../lib/clients';
+  import { dispatchRun } from '../../lib/runCommand';
 
   interface Props {
     client: ClientInfo;
     onsettings: (automatonId: string) => void;
+    onstage: (automatonId: string, target: StageTarget) => void;
   }
 
-  let { client, onsettings }: Props = $props();
+  let { client, onsettings, onstage }: Props = $props();
 
   let chosenAutomaton = $state('');
   let chosenPick = $state('');
@@ -35,24 +35,21 @@
   }
 
   async function run(): Promise<void> {
+    // a run that farms a stage asks which one first; the stage modal sends it
+    const stage = stageTarget(entry?.manifest, pick);
+    if (stage !== null) {
+      onstage(automatonId, stage);
+      return;
+    }
     const data = runData(automatonId, pick);
     if (data === null) {
       return;
     }
     sending = true;
     try {
-      const result = await sendCommand(client.clientId, 'run', data);
-      if (result.ok) {
-        toast('run: accepted');
-      } else {
-        await showMessage('run failed', refusalText(result));
-      }
-    } catch (error) {
-      // a failed command is not a status blip: it must not vanish after 2 s
-      await showMessage('Command failed', `run on this client: ${errorText(error)}`);
+      await dispatchRun(client.clientId, data);
     } finally {
       sending = false;
-      void refreshAfterAction();
     }
   }
 </script>

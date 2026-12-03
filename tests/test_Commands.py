@@ -65,6 +65,33 @@ def test_ARunFromTheDashboardStartsTheClosedAutomaton(wired):
     assert start[2:4] == ("launch", "dailies")
 
 
+def test_ARunWithAPickReachesTheAutomatonsCommandLine(wired):
+    server, platform = wired
+    pick = {"typeId": 3, "stageId": 12, "amount": 160, "espresso": 0}
+    response = _Command(server, {"action": "run", "data": {"automaton": "Fake-Automaton", "macro": "farm",
+                                                            "pick": pick}})
+    assert response.json()["result"]["started"] is True
+    [start] = [call for call in platform.calls if call[0] == "start"]
+    assert (start[2], start[3], start[5]) == ("macro", "farm", pick)
+
+
+@pytest.mark.parametrize("pick", [{}, [], "typeId=3", {"typeId": True}, {"typeId": 1.5}, {"typeId": 1_000_001},
+                                  {"1a": 1}, {f"key{index}": 1 for index in range(9)}])
+def test_ABadPickIsA422AndNothingStarts(wired, pick):
+    server, platform = wired
+    response = _Command(server, {"action": "run", "data": {"automaton": "Fake-Automaton", "macro": "farm",
+                                                            "pick": pick}})
+    assert response.status_code == 422
+    assert not [call for call in platform.calls if call[0] == "start"]
+
+
+def test_ALaunchModeTakesNoPick(wired):
+    server, _platform = wired
+    response = _Command(server, {"action": "run", "data": {"automaton": "Fake-Automaton", "mode": "dailies",
+                                                            "pick": {"typeId": 3}}})
+    assert response.status_code == 422
+
+
 def test_ASettingsWriteIsAuditedOnTheManager(wired, tmp_path):
     server, _platform = wired
     request = {"op": "write", "account": "0", "values": {"fast": True}}

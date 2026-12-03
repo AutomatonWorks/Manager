@@ -15,7 +15,10 @@ def ManifestJson(version: int = 5) -> dict:
         "launch_modes": [{"key": "open_game", "label": "Open the game", "needs_stage": False, "ends_in_game": True},
                          {"key": "dailies", "label": "Do dailies", "needs_stage": False, "ends_in_game": False}],
         "macros": [{"id": "claim", "label": "Claim", "section": "Daily", "needs_gui": False, "stage_picker": None},
-                   {"id": "fishing", "label": "Fishing", "section": "Fun", "needs_gui": True, "stage_picker": None}],
+                   {"id": "fishing", "label": "Fishing", "section": "Fun", "needs_gui": True, "stage_picker": None},
+                   {"id": "farm", "label": "Farm", "section": "Fun", "needs_gui": True, "stage_picker": "combat"},
+                   {"id": "auto", "label": "Auto", "section": "Daily", "needs_gui": False,
+                    "stage_picker": "interactive"}],
         "locks": [],
         "remote_settings": {"groups": [{"title": "Run", "fields": [{"key": "fast", "type": "bool"}]}]},
         "remote_api": {"protocol": 1, "pipe": PIPE,
@@ -47,8 +50,8 @@ class FakePlatform(SimpleNamespace):
     def ExportManifest(self, exe, timeoutSeconds=60):
         self.calls.append(("export", exe))
 
-    def StartRun(self, exe, kind, target, runId):
-        self.calls.append(("start", exe, kind, target, runId))
+    def StartRun(self, exe, kind, target, runId, pick=None):
+        self.calls.append(("start", exe, kind, target, runId, pick))
         return 4242
 
     def SettingsCli(self, exe, request, timeoutSeconds=60):
