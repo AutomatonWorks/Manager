@@ -21,6 +21,9 @@ class ServerConfig:
     port: int = DEFAULT_PORT
     # what client agents present to connect; generated on the first start
     agentToken: str = ""
+    # addresses of the reverse proxies whose X-Forwarded-Proto/For are believed: the TLS end of https and wss.
+    # Agents only connect over wss, so a server with no trusted proxy takes no agents.
+    trustedProxies: list[str] = field(default_factory=list)
     # {game: {label, order, region}}; see eventcalendar.Games
     games: dict[str, dict] = field(default_factory=Games.DefaultGameSettings)
     # {game: {line: {field: value}}}: only the alert thresholds the user changed; see alerts.Thresholds

@@ -10,6 +10,8 @@ from automaton_manager.server.App import CreateApp
 from automaton_manager.server.routes import AgentSocket
 from automaton_manager.shared import WireProtocol
 
+# the TLS end is the reverse proxy; see test_AgentTls for plain ws://
+AGENT_URL = "wss://testserver/ws/agent"
 AUTH = {"Authorization": "Bearer test-agent-token"}
 
 
@@ -29,13 +31,13 @@ def test_NoClientsUntilAnAgentSaysHello(client):
 
 def test_WrongTokenIsRefusedBeforeTheHandshake(client):
     with (pytest.raises(WebSocketDisconnect) as refused,
-          client.websocket_connect("/ws/agent", headers={"Authorization": "Bearer wrong"})):
+          client.websocket_connect(AGENT_URL, headers={"Authorization": "Bearer wrong"})):
         pass
     assert refused.value.code == AgentSocket.CLOSE_BAD_TOKEN
 
 
 def test_HelloRegistersAndLeavingLeavesItOffline(client):
-    with client.websocket_connect("/ws/agent", headers=AUTH) as socket:
+    with client.websocket_connect(AGENT_URL, headers=AUTH) as socket:
         socket.send_text(_Hello())
         welcome = WireProtocol.Decode(socket.receive_text())
         assert welcome.verb == WireProtocol.WELCOME
@@ -48,7 +50,7 @@ def test_HelloRegistersAndLeavingLeavesItOffline(client):
 
 
 def test_AKnownClientSurvivesARestartAndCanBeForgotten(client, serverConfig, tmp_path):
-    with client.websocket_connect("/ws/agent", headers=AUTH) as socket:
+    with client.websocket_connect(AGENT_URL, headers=AUTH) as socket:
         socket.send_text(_Hello())
         socket.receive_text()
     with TestClient(CreateApp(serverConfig, tmp_path / "data", webDir=tmp_path / "no-web",
@@ -68,7 +70,7 @@ def test_AKnownClientSurvivesARestartAndCanBeForgotten(client, serverConfig, tmp
     (_Hello(protocol=WireProtocol.PROTOCOL_VERSION + 1), AgentSocket.CLOSE_PROTOCOL),
 ])
 def test_BadHelloIsRejectedWithAReason(client, first, code):
-    with client.websocket_connect("/ws/agent", headers=AUTH) as socket:
+    with client.websocket_connect(AGENT_URL, headers=AUTH) as socket:
         socket.send_text(first)
         rejected = json.loads(socket.receive_text())
         assert rejected["verb"] == WireProtocol.REJECTED

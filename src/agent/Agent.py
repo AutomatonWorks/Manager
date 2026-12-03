@@ -17,6 +17,7 @@ from automaton_manager import VERSION
 from automaton_manager.agent import AgentOrders
 from automaton_manager.agent.LocalAutomatons import LocalAutomatons
 from automaton_manager.shared import WireProtocol
+from automaton_manager.shared.AgentUrl import AgentUrlProblem
 
 HEARTBEAT_SECONDS = 15
 # how often the automatons' state is checked; only a change goes to the manager
@@ -35,6 +36,9 @@ class Rejected(Exception):
 class Agent:
     def __init__(self, url: str, token: str, clientId: str, name: str,
                  automatons: LocalAutomatons | None = None) -> None:
+        problem = AgentUrlProblem(url)
+        if problem != "":
+            raise ValueError(problem)
         self.url = url
         self.token = token
         self.clientId = clientId

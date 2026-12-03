@@ -78,8 +78,10 @@ class LiveServer:
         self.port = _FreePort()
         self.baseUrl = f"http://127.0.0.1:{self.port}"
         self.agentUrl = f"ws://127.0.0.1:{self.port}/ws/agent"
-        self._server = uvicorn.Server(uvicorn.Config(CreateApp(config, dataDir, webDir=webDir,
-                                                               calendarSources=OFFLINE_SOURCES, iconFetcher=OfflineIcons), host="127.0.0.1",
+        # built like the standalone manager: its agents dial plain ws:// on loopback
+        self.app = CreateApp(config, dataDir, webDir=webDir, calendarSources=OFFLINE_SOURCES, iconFetcher=OfflineIcons,
+                             plainLoopbackAgents=True)
+        self._server = uvicorn.Server(uvicorn.Config(self.app, host="127.0.0.1",
                                                      port=self.port, log_level="warning"))
         self._thread = threading.Thread(target=lambda: asyncio.run(self._server.serve()), daemon=True)
 
