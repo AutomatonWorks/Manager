@@ -1,14 +1,16 @@
 <script lang="ts">
   /* The Settings modal (Ultra's #settingsModal), opened from the header, with Ultra's six tabs. Tabs edit a draft;
-     Save sends it, Cancel drops it. Tabs not ported yet show what they will hold. */
+     Save sends every loaded tab, Cancel drops them. Tabs not ported yet show what they will hold. */
   import { onMount } from 'svelte';
   import GamesTab, { type GameDraft } from './GamesTab.svelte';
+  import ThresholdsTab from './ThresholdsTab.svelte';
   import Modal from '../modal/Modal.svelte';
   import PendingFeature from '../shell/PendingFeature.svelte';
   import { errorText } from '../../lib/api';
   import { reloadCalendar } from '../../lib/calendar.svelte';
   import { fetchGames, setGameLayout } from '../../lib/calendarApi';
   import { toast } from '../../lib/dialogs.svelte';
+  import { clampedTable, fetchThresholds, saveThresholds, type ThresholdData } from '../../lib/thresholdsApi';
 
   let { onclose }: { onclose: () => void } = $props();
 
@@ -24,7 +26,6 @@
   // the tabs not ported yet, and where they land
   const PENDING: Partial<Record<Tab, [string, string]>> = {
     general: ['Refresh intervals, the video pipeline and backups', 'being ported'],
-    thresholds: ['Per-game alert thresholds', 'being ported'],
     links: ['Header links', 'being ported'],
     access: ['The dashboard password', 'phase 4'],
     debug: ['Debug exports', 'being ported'],
@@ -32,27 +33,30 @@
 
   let tab = $state<Tab>('general');
   let games = $state<GameDraft[] | null>(null);
+  let thresholds = $state<ThresholdData | null>(null);
   let error = $state('');
   let saving = $state(false);
 
   onMount(() => {
-    fetchGames()
-      .then((list) => {
+    Promise.all([fetchGames(), fetchThresholds()])
+      .then(([list, table]) => {
         games = list.map((game) => ({ key: game.key, label: game.label, enabled: game.enabled }));
+        thresholds = table;
       })
       .catch((failure: unknown) => {
-        error = `Couldn't load the games: ${errorText(failure)}`;
+        error = `Couldn't load the settings: ${errorText(failure)}`;
       });
   });
 
   async function save(): Promise<void> {
-    if (games === null) {
+    if ((games === null) || (thresholds === null)) {
       return;
     }
     saving = true;
     error = '';
     try {
       await setGameLayout(games.map((game) => ({ key: game.key, enabled: game.enabled })));
+      await saveThresholds(clampedTable($state.snapshot(thresholds.thresholds)));
     } catch (failure) {
       error = `Failed: ${errorText(failure)}`;
       return;
@@ -77,24 +81,22 @@
     {/each}
   </div>
   <div class="modal-body">
-    {#if tab !== 'games'}
+    {#if (games === null) || (thresholds === null)}
+      <div class="empty">{error || 'Loading...'}</div>
+    {:else if tab === 'games'}
+      <GamesTab bind:games />
+    {:else if tab === 'thresholds'}
+      <ThresholdsTab bind:data={thresholds} />
+    {:else}
       {@const [what, phase] = PENDING[tab] ?? ['This tab', 'being ported']}
       <PendingFeature {what} {phase} />
-    {:else if games === null}
-      <div class="empty">{error || 'Loading...'}</div>
-    {:else}
-      <GamesTab bind:games />
+    {/if}
+    {#if (games !== null) && (thresholds !== null)}
       <p class="rem-error" role="alert">{error}</p>
     {/if}
   </div>
   {#snippet foot()}
     <button class="quiet" onclick={onclose}>Cancel</button>
-    <button class="primary" disabled={saving || (games === null)} onclick={() => void save()}>Save</button>
+    <button class="primary" disabled={saving || (games === null) || (thresholds === null)} onclick={() => void save()}>Save</button>
   {/snippet}
 </Modal>
-
-<style>
-  .settings-tabs {
-    padding: 0 20px;
-  }
-</style>

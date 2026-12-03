@@ -69,7 +69,7 @@ describe('end rules', () => {
   });
 
   it('scales the urgent and warn placeholders to the window', () => {
-    expect(placeholders(0, 10 * DAY)).toEqual({ red: '1.5', amber: '4.0', lead: '1.5' });
+    expect(placeholders(0, 10 * DAY, { urgentPct: 15, warnPct: 40, leadH: 36 })).toEqual({ red: '1.5', amber: '4.0', lead: '1.5' });
   });
 });
 

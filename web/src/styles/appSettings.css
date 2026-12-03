@@ -1,0 +1,75 @@
+/* The Settings modal (Ultra's #settingsModal): its tab bar inside the modal, the fixed body height so switching
+   tabs never resizes it, the per-game pills of Alert thresholds and the threshold rows. */
+
+#settingsModal .modal-body {
+  height: min(600px, 78vh);
+  overflow-y: auto;
+}
+
+.settings-tabs {
+  padding: 0 20px;
+}
+
+.subtabs {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 12px;
+  flex-wrap: wrap;
+}
+
+.subtabs button {
+  padding: 5px 13px;
+  border-radius: 999px;
+  font-size: 12.5px;
+}
+
+.subtabs button.active {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #fff;
+}
+
+.th-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 9px 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.th-row:last-child {
+  border-bottom: none;
+}
+
+/* the Events row has a third field (Lead time): it wraps to a second line instead of overflowing */
+.th-inputs {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  flex: 0 1 auto;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  row-gap: 6px;
+}
+
+/* the labels differ in length; a fixed width keeps the steppers in one column */
+.th-field-label {
+  display: inline-block;
+  width: 100px;
+  flex: none;
+  text-align: right;
+  margin-right: 6px;
+}
+
+@media (max-width: 640px) {
+  .th-row {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 8px;
+  }
+
+  .th-inputs {
+    justify-content: flex-start;
+  }
+}

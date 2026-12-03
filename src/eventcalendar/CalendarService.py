@@ -7,7 +7,8 @@ import time
 from collections.abc import Callable
 from pathlib import Path
 
-from automaton_manager.eventcalendar import CalendarRefresh, Games, Levels
+from automaton_manager.alerts import Thresholds
+from automaton_manager.eventcalendar import CalendarRefresh, Games
 from automaton_manager.eventcalendar.CalendarStore import CalendarStore, GameEntry
 from automaton_manager.eventcalendar.ChallengeCadence import DEFAULT_CHALLENGE_CADENCE_DAYS
 from automaton_manager.eventcalendar.ItemEdits import PopDueReminders
@@ -18,13 +19,16 @@ from automaton_manager.eventcalendar.sources.SourceFetch import CalendarSources
 
 class CalendarService:
     def __init__(self, dataDir: Path, gameSettings: dict[str, dict], saveSettings: Callable[[], None],
-                 sources: CalendarSources, clock: Callable[[], float] = time.time) -> None:
+                 sources: CalendarSources, clock: Callable[[], float] = time.time,
+                 thresholdOverrides: dict | None = None) -> None:
         self.store = CalendarStore(dataDir)
         # the live "games" of server.json: a region change made through SetRegion is seen at once
         self.gameSettings = gameSettings
         self._saveSettings = saveSettings
         self._sources = sources
         self._clock = clock
+        # the live "thresholds" of server.json (only what the user changed), edited in place by the routes
+        self.thresholdOverrides = {} if (thresholdOverrides is None) else thresholdOverrides
 
     def Now(self) -> float:
         return self._clock()
@@ -73,7 +77,8 @@ class CalendarService:
                 "reset_utc_offset_hours": Games.RegionOffsetHours(self.gameSettings, game),
                 "ennead_fetched": entry["fetched"], "aw_fetched": entry["aw_fetched"],
                 "aw_document": entry["aw_document"], "challenge_cadence_days": cadence,
-                "default_challenge_cadence_days": DEFAULT_CHALLENGE_CADENCE_DAYS}
+                "default_challenge_cadence_days": DEFAULT_CHALLENGE_CADENCE_DAYS,
+                "event_thresholds": Thresholds.Effective(self.thresholdOverrides)[game]["events"]}
 
     def GameList(self) -> list[dict]:
         with self.store.Transaction() as (data, _mark):
@@ -84,8 +89,9 @@ class CalendarService:
         now = self._clock() if (now is None) else now
         games = Games.VisibleGames(self.gameSettings)
         tzByGame = {game: Games.ServerTimezone(self.gameSettings, game) for game in games}
+        table = Thresholds.Effective(self.thresholdOverrides)
         with self.store.Transaction() as (data, _mark):
-            items = ItemsFor(data, games, now, Levels.DEFAULT_EVENT_THRESHOLDS, tzByGame)
+            items = ItemsFor(data, games, now, {game: table[game]["events"] for game in games}, tzByGame)
             banners = {game: GameEntry(data, game)["banners"] for game in games}
             cadence = CalendarRefresh.CadenceByGame(data)
             gameInfo = [self._GameInfo(data, game, cadence[game]) for game in games]
@@ -98,7 +104,8 @@ class CalendarService:
             "category_labels": CATEGORY_LABELS,
             "items": items,
             # null, not missing, for a game with nothing running: the web keeps a card for it
-            "banners": {game: ({**banners[game], **Levels.DEFAULT_BANNER_THRESHOLDS[game]} if banners[game] else None)
+            "banners": {game: ({**banners[game], "red_h": table[game]["banner"]["red_h"],
+                                "amber_h": table[game]["banner"]["amber_h"]} if banners[game] else None)
                         for game in games},
         }
 

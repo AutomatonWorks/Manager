@@ -7,6 +7,9 @@ const DEFAULT_LAYOUT = ['genshin', 'zzz', 'hsr'].map((key) => ({ key, enabled: f
 
 test.afterEach(async ({ page }) => {
   await page.request.put('/api/calendar/games', { data: { games: DEFAULT_LAYOUT } });
+  const table = (await (await page.request.get('/api/thresholds')).json()) as { thresholds: { zzz: { events: Record<string, number> } } };
+  table.thresholds.zzz.events.lead_h = 36;
+  await page.request.put('/api/thresholds', { data: { thresholds: table.thresholds } });
 });
 
 test('enabling one game in Settings leaves only its cards', async ({ page }) => {
@@ -29,4 +32,22 @@ test('enabling one game in Settings leaves only its cards', async ({ page }) => 
   await expect(cards.nth(0)).toHaveAttribute('data-game', 'genshin');
   await expect(cards.nth(1)).toHaveAttribute('data-game', 'hsr');
   await expect(page.getByTestId('banner-card')).toHaveCount(2);
+});
+
+test('Alert thresholds saves a changed field and a blank item field shows it', async ({ page }) => {
+  await page.goto('/');
+  await expect(page.getByTestId('event-card')).toHaveCount(3, { timeout: 15_000 });
+  await page.getByRole('button', { name: 'Settings', exact: true }).click();
+  const dialog = page.locator('#settingsModal');
+  await dialog.getByRole('tab', { name: 'Alert thresholds' }).click();
+  await dialog.getByRole('tab', { name: 'Zenless Zone Zero' }).click();
+  await dialog.locator('#th-zzz-events-lead_h').fill('48');
+  await dialog.getByRole('button', { name: 'Save' }).click();
+  await expect(dialog).toHaveCount(0);
+
+  const table = (await (await page.request.get('/api/thresholds')).json()) as { thresholds: { zzz: { events: { lead_h: number } } } };
+  expect(table.thresholds.zzz.events.lead_h).toBe(48);
+  await page.locator('[data-testid="event-card"][data-game="zzz"]').getByRole('button', { name: 'Add a new item' }).click();
+  await page.locator('#reminderModal').getByRole('tab', { name: 'Alert thresholds' }).click();
+  await expect(page.locator('#reminderModal').getByLabel('Lead time (days)')).toHaveAttribute('placeholder', '2.0');
 });

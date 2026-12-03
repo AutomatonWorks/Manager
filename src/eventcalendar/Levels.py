@@ -1,4 +1,4 @@
-"""The traffic light every calendar item and banner is coloured with, and its per-game defaults.
+"""The traffic light every calendar item and banner is coloured with. The numbers come from alerts.Thresholds.
 
 An item's own red_h/amber_h (hours before its deadline) win; without them the game's percentages of the item's own
 window apply, since event lengths vary too much for one fixed cutoff. lead_h is a different axis: how long before its
@@ -15,19 +15,6 @@ LEVEL_URGENT = "urgent"
 SOON_HOURS = 24
 UPCOMING_HOURS = 36
 HOUR = 3600
-
-# HSR's numbers are Genshin's and ZZZ's until real resets have been watched (#5)
-DEFAULT_EVENT_THRESHOLDS = {
-    "genshin": {"urgent_pct": 15, "warn_pct": 40, "lead_h": 36},
-    "zzz": {"urgent_pct": 15, "warn_pct": 40, "lead_h": 36},
-    "hsr": {"urgent_pct": 15, "warn_pct": 40, "lead_h": 36},
-}
-DEFAULT_BANNER_THRESHOLDS = {
-    "genshin": {"red_h": 24, "amber_h": 72},
-    "zzz": {"red_h": 24, "amber_h": 72},
-    "hsr": {"red_h": 24, "amber_h": 72},
-}
-
 
 def _HoursFromPercent(gameThresholds: dict, name: str, duration: int) -> float:
     percent = gameThresholds.get(name)

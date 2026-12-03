@@ -71,6 +71,13 @@ export interface CalendarRow extends StoredItem {
   revertable: boolean;
 }
 
+/** A game's calendar thresholds: percentages of an item's own window, and hours before its start. */
+export interface EventThresholds {
+  urgentPct: number;
+  warnPct: number;
+  leadH: number;
+}
+
 export interface GameInfo {
   key: GameKey;
   label: string;
@@ -87,6 +94,7 @@ export interface GameInfo {
   /** Ennead challenge type -> days between two windows */
   challengeCadenceDays: Record<string, number>;
   defaultChallengeCadenceDays: number;
+  eventThresholds: EventThresholds;
 }
 
 export interface RegionInfo {

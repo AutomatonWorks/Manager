@@ -8,11 +8,13 @@
     value: unknown;
     min: number | null;
     max: number | null;
+    /** the - / + step; 1 unless given */
+    step?: number;
     disabled: boolean;
     onchange: (value: number | string) => void;
   }
 
-  let { id, value, min, max, disabled, onchange }: Props = $props();
+  let { id, value, min, max, step: stepSize = 1, disabled, onchange }: Props = $props();
 
   // wait HOLD_DELAY after the first step, then repeat, speeding up to the REPEAT_MIN floor
   const HOLD_DELAY = 350;
@@ -57,7 +59,7 @@
     {id}
     bind:this={input}
     type="number"
-    step="1"
+    step={stepSize}
     min={min ?? undefined}
     max={max ?? undefined}
     value={String(value ?? '')}

@@ -12,7 +12,7 @@
   import ItemRecurrenceTab from './ItemRecurrenceTab.svelte';
   import ItemThresholdsTab from './ItemThresholdsTab.svelte';
   import { errorText } from '../../../lib/api';
-  import { calendar, offsetHours, reloadCalendar, removeItem, revert } from '../../../lib/calendar.svelte';
+  import { calendar, gameInfo, offsetHours, reloadCalendar, removeItem, revert } from '../../../lib/calendar.svelte';
   import { createItem, editItem, setReminder } from '../../../lib/calendarApi';
   import { buildFields, itemForm, notifyDays } from '../../../lib/calendarItemForm';
   import { applyImported, itemJson, parseItemJson } from '../../../lib/calendarItemJson';
@@ -32,6 +32,9 @@
   type Popup = 'none' | 'icon' | 'share' | 'import';
 
   let { game, item, onmonth, onclose }: Props = $props();
+
+  // only while the calendar has not loaded: the server's defaults (alerts/Thresholds.py)
+  const FALLBACK_THRESHOLDS = { urgentPct: 15, warnPct: 40, leadH: 36 };
 
   const offset = untrack(() => offsetHours(game));
   const initial = untrack(() => itemForm(item, offset, Date.now() / 1000));
@@ -140,7 +143,7 @@
     {:else if tab === 'recurrence'}
       <ItemRecurrenceTab bind:form />
     {:else if tab === 'alerts'}
-      <ItemThresholdsTab bind:form />
+      <ItemThresholdsTab bind:form defaults={gameInfo(game)?.eventThresholds ?? FALLBACK_THRESHOLDS} />
     {:else}
       <label class="field"
         ><span>Notify me</span>

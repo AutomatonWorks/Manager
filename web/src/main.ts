@@ -9,6 +9,7 @@ import './styles/stage.css';
 import './styles/calendar.css';
 import './styles/calendarMonth.css';
 import './styles/calendarItem.css';
+import './styles/appSettings.css';
 import './styles/banners.css';
 
 const target = document.getElementById('app');

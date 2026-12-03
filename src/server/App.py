@@ -18,7 +18,16 @@ from automaton_manager.icons import IconUpdater
 from automaton_manager.icons.NpmSource import Fetch, Fetcher
 from automaton_manager.server.AgentLinks import AgentLinks
 from automaton_manager.server.ClientRegistry import ClientRegistry
-from automaton_manager.server.routes import AgentSocket, Calendar, Clients, Commands, Health, Icons, Zzz
+from automaton_manager.server.routes import (
+    AgentSocket,
+    AlertThresholds,
+    Calendar,
+    Clients,
+    Commands,
+    Health,
+    Icons,
+    Zzz,
+)
 from automaton_manager.server.ServerConfig import ServerConfig
 from automaton_manager.server.ServerContext import ServerContext
 
@@ -42,7 +51,7 @@ def CreateApp(config: ServerConfig, dataDir: Path, webDir: Path = WEB_DIR,
               calendarSources: CalendarSources | None = None, iconFetcher: Fetcher = Fetch) -> FastAPI:
     app = FastAPI(title="Automaton Manager", version=VERSION, lifespan=_Lifespan)
     calendar = CalendarService(dataDir, config.games, lambda: config.Save(dataDir),
-                               calendarSources or NetworkSources())
+                               calendarSources or NetworkSources(), thresholdOverrides=config.thresholds)
     app.state.context = ServerContext(config=config, registry=ClientRegistry(dataDir), links=AgentLinks(),
                                       dataDir=dataDir, calendar=calendar)
     app.state.iconFetcher = iconFetcher
@@ -52,6 +61,7 @@ def CreateApp(config: ServerConfig, dataDir: Path, webDir: Path = WEB_DIR,
     app.include_router(Commands.router)
     app.include_router(Zzz.router)
     app.include_router(Calendar.router)
+    app.include_router(AlertThresholds.router)
     app.include_router(Icons.router)
     if webDir.is_dir():
         app.mount("/", StaticFiles(directory=webDir, html=True), name="web")

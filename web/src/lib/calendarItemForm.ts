@@ -2,15 +2,12 @@
    recurring item's end follows its start, and the body Save sends. Thresholds show in days and are stored in hours. */
 
 import { RESET_HOUR, nextServerReset } from './calendarReset';
-import type { CalendarRow, Category, ItemFields } from './calendarTypes';
+import type { CalendarRow, Category, EventThresholds, ItemFields } from './calendarTypes';
 import { NOTICE_ICON, cleanIcon } from './iconsValue';
 
 const DAY = 86400;
 const HOUR = 3600;
 const MAX_THRESHOLD_DAYS = 999;
-
-/** The server's fixed per-game defaults (eventcalendar/Levels.py), the same for every game. */
-export const EVENT_DEFAULTS = { urgentPct: 15, warnPct: 40, leadH: 36 };
 
 export interface ItemForm {
   category: Category;
@@ -83,12 +80,13 @@ export function notifyText(remindAt: number | null, now: number): string {
   return String(Math.max(1, Math.round((remindAt - now) / DAY)));
 }
 
-export function placeholders(start: number, end: number): ThresholdPlaceholders {
+/** What a blank field falls back to: the game's thresholds (Settings > Alert thresholds) for this window. */
+export function placeholders(start: number, end: number, defaults: EventThresholds): ThresholdPlaceholders {
   const durationD = Math.max(0.01, (end - start) / DAY);
   return {
-    red: ((EVENT_DEFAULTS.urgentPct / 100) * durationD).toFixed(1),
-    amber: ((EVENT_DEFAULTS.warnPct / 100) * durationD).toFixed(1),
-    lead: (EVENT_DEFAULTS.leadH / 24).toFixed(1),
+    red: ((defaults.urgentPct / 100) * durationD).toFixed(1),
+    amber: ((defaults.warnPct / 100) * durationD).toFixed(1),
+    lead: (defaults.leadH / 24).toFixed(1),
   };
 }
 

@@ -7,6 +7,7 @@ import secrets
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from automaton_manager.alerts import Thresholds
 from automaton_manager.eventcalendar import Games
 from automaton_manager.shared.JsonConfig import ConfigUnreadable, ReadConfig, WriteConfig
 
@@ -22,13 +23,16 @@ class ServerConfig:
     agentToken: str = ""
     # {game: {label, order, region}}; see eventcalendar.Games
     games: dict[str, dict] = field(default_factory=Games.DefaultGameSettings)
+    # {game: {line: {field: value}}}: only the alert thresholds the user changed; see alerts.Thresholds
+    thresholds: dict[str, dict] = field(default_factory=dict)
 
     @classmethod
     def Load(cls, dataDir: Path) -> ServerConfig:
         config = ReadConfig(cls, dataDir / FILE_NAME)
         try:
             config.games = Games.NormalizeGameSettings(config.games)
-        except Games.BadGameSettings as error:
+            config.thresholds = Thresholds.Overrides(config.thresholds)
+        except (Games.BadGameSettings, Thresholds.BadThresholds) as error:
             raise ConfigUnreadable(f"{dataDir / FILE_NAME}: {error}") from error
         if config.agentToken == "":
             config.agentToken = secrets.token_urlsafe(32)

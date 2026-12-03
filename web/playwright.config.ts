@@ -11,6 +11,8 @@ const dataDir = mkdtempSync(join(tmpdir(), 'manager-e2e-'));
 export default defineConfig({
   testDir: 'e2e',
   fullyParallel: false,
+  // one server, one data folder: Settings specs change what every other spec sees (which game cards show)
+  workers: 1,
   forbidOnly: !!process.env.CI,
   reporter: process.env.CI ? 'github' : 'list',
   use: {
