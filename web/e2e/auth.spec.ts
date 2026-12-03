@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { PASSWORD, renewSharedState } from './authState';
+import { EMAIL, PASSWORD, renewSharedState } from './authState';
 
 // These start logged out: no shared session cookie.
 test.use({ storageState: { cookies: [], origins: [] } });
@@ -7,6 +7,7 @@ test.use({ storageState: { cookies: [], origins: [] } });
 const OTHER_PASSWORD = 'e2e-changed-password';
 
 async function logIn(page: Page, password: string): Promise<void> {
+  await page.getByPlaceholder('Email').fill(EMAIL);
   await page.getByPlaceholder('Password', { exact: true }).fill(password);
   await page.getByRole('button', { name: 'Unlock' }).click();
 }
@@ -22,7 +23,7 @@ test('the login screen refuses a wrong password, lets the right one in and logs 
   await expect(page.locator('main')).toHaveCount(0);
 
   await logIn(page, 'not-the-password');
-  await expect(page.locator('.login-error')).toHaveText('Wrong password.');
+  await expect(page.locator('.login-error')).toHaveText('Wrong email or password.');
   await page.getByRole('button', { name: 'Forgot password?' }).click();
   await expect(page.locator('.login-help')).toContainText('automaton-manager reset-password');
 

@@ -1,23 +1,24 @@
 <script lang="ts">
-  /* Ultra's #loginScreen, in two modes: log in, or set the first password (a fresh manager has none, and whoever
-     opens it first sets it, as in Ultra). */
+  /* Ultra's #loginScreen, in two modes: log in, or create the first user, email and password (a fresh manager has
+     none, and whoever opens it first creates it, as in Ultra). The email is there for more users later. */
   import { onMount } from 'svelte';
   import ForgotPassword from './ForgotPassword.svelte';
   import { ApiError } from '../../lib/api';
-  import { login, MIN_PASSWORD_LENGTH, newPasswordProblem, setupPassword } from '../../lib/authApi';
+  import { emailProblem, login, MIN_PASSWORD_LENGTH, newPasswordProblem, setupPassword } from '../../lib/authApi';
   import { enter, session } from '../../lib/session.svelte';
 
   let { setup }: { setup: boolean } = $props();
 
+  let email = $state('');
   let password = $state('');
   let confirm = $state('');
   let error = $state('');
   let busy = $state(false);
   let helpOpen = $state(false);
-  let passwordInput: HTMLInputElement;
+  let emailInput: HTMLInputElement | undefined = $state();
 
   onMount(() => {
-    const timer = setTimeout(() => passwordInput.focus(), 50);
+    const timer = setTimeout(() => emailInput?.focus(), 50);
     return () => clearTimeout(timer);
   });
 
@@ -26,23 +27,23 @@
       return 'Cannot reach the manager.';
     }
     if (failure.status === 401) {
-      return 'Wrong password.';
+      return 'Wrong email or password.';
     }
     return failure.message;
   }
 
   async function submit(event: SubmitEvent): Promise<void> {
     event.preventDefault();
-    error = setup ? newPasswordProblem(password, confirm) : '';
+    error = emailProblem(email) || (setup ? newPasswordProblem(password, confirm) : '');
     if (error) {
       return;
     }
     busy = true;
     try {
       if (setup) {
-        await setupPassword(password);
+        await setupPassword(email, password);
       } else {
-        await login(password);
+        await login(email, password);
       }
     } catch (failure) {
       if (setup && (failure instanceof ApiError) && (failure.status === 409)) {
@@ -71,7 +72,16 @@
       </p>
     {/if}
     <form method="post" action="" onsubmit={(event) => void submit(event)}>
-      <input type="text" name="username" autocomplete="username" value="admin" hidden />
+      <input
+        type="email"
+        name="email"
+        autocomplete="username"
+        placeholder="Email"
+        aria-label="Email"
+        required
+        bind:this={emailInput}
+        bind:value={email}
+      />
       <input
         type="password"
         name="password"
@@ -79,7 +89,6 @@
         placeholder={setup ? 'New password' : 'Password'}
         aria-label={setup ? 'New password' : 'Password'}
         required
-        bind:this={passwordInput}
         bind:value={password}
       />
       {#if setup}

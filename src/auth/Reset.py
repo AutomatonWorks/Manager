@@ -5,12 +5,12 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from automaton_manager.auth import PasswordStore
+from automaton_manager.auth import UserStore
 from automaton_manager.auth.SecretStore import SecretStore
 from automaton_manager.auth.SessionStore import SessionStore
 
 
 def ResetLogin(dataDir: Path) -> None:
-    PasswordStore.Clear(dataDir)
+    UserStore.Clear(dataDir)
     SessionStore(dataDir).RevokeAll()
     SecretStore(dataDir).Wipe()

@@ -6,6 +6,8 @@ import { request } from './api';
 export interface AuthState {
   setupRequired: boolean;
   loggedIn: boolean;
+  /** the logged-in user's, null when logged out */
+  email: string | null;
 }
 
 export const MIN_PASSWORD_LENGTH = 8;
@@ -22,12 +24,12 @@ export function fetchAuthState(): Promise<AuthState> {
   return request<AuthState>('/api/auth');
 }
 
-export async function setupPassword(password: string): Promise<void> {
-  await send('POST', '/api/auth/setup', { password });
+export async function setupPassword(email: string, password: string): Promise<void> {
+  await send('POST', '/api/auth/setup', { email, password });
 }
 
-export async function login(password: string): Promise<void> {
-  await send('POST', '/api/auth/login', { password });
+export async function login(email: string, password: string): Promise<void> {
+  await send('POST', '/api/auth/login', { email, password });
 }
 
 export async function logout(): Promise<void> {
@@ -36,6 +38,11 @@ export async function logout(): Promise<void> {
 
 export async function changePassword(current: string, password: string): Promise<void> {
   await send('PUT', '/api/auth/password', { current, password });
+}
+
+/** The server's email check (auth.UserStore), so a typo shows before anything is sent; '' when it looks right. */
+export function emailProblem(email: string): string {
+  return /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email.trim()) ? '' : 'Enter an email address.';
 }
 
 /** What is wrong with a new password before it goes to the server; '' when nothing is. */

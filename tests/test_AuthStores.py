@@ -53,7 +53,7 @@ class _Clock:
 def test_SessionsSlideAndExpireAfterThirtyDaysUnused(tmp_path):
     clock = _Clock()
     sessions = SessionStore(tmp_path, clock)
-    token = sessions.Create()
+    token = sessions.Create("user-1")
     clock.now += (SESSION_DAYS - 1) * DAY
     assert sessions.IsValid(token)
     # that use pushed the deadline back
@@ -65,7 +65,7 @@ def test_SessionsSlideAndExpireAfterThirtyDaysUnused(tmp_path):
 
 def test_SessionsCanBeRevokedOneOrAll(tmp_path):
     sessions = SessionStore(tmp_path, _Clock())
-    first, second, third = sessions.Create(), sessions.Create(), sessions.Create()
+    first, second, third = sessions.Create("user-1"), sessions.Create("user-1"), sessions.Create("user-1")
     sessions.Revoke(first)
     assert not sessions.IsValid(first)
     assert sessions.IsValid(second)
@@ -73,3 +73,11 @@ def test_SessionsCanBeRevokedOneOrAll(tmp_path):
     assert not sessions.IsValid(second)
     assert not sessions.IsValid(third)
     assert not sessions.IsValid("")
+
+
+def test_ASessionKnowsItsUser(tmp_path):
+    sessions = SessionStore(tmp_path, _Clock())
+    first, second = sessions.Create("user-1"), sessions.Create("user-2")
+    assert (sessions.UserFor(first), sessions.UserFor(second)) == ("user-1", "user-2")
+    assert sessions.UserFor("not-a-token") is None
+

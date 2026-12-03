@@ -1,5 +1,5 @@
 """Dashboard sessions in <data>/sessions.json, so a restart or a redeploy keeps everyone logged in. Only a hash of each
-token is stored. A session lasts SESSION_DAYS after its last use."""
+token is stored, with the user it belongs to. A session lasts SESSION_DAYS after its last use."""
 
 from __future__ import annotations
 
@@ -30,49 +30,61 @@ class SessionStore:
         self._clock = clock
         self._lock = threading.Lock()
 
-    def _Load(self) -> dict[str, float]:
+    def _Load(self) -> dict[str, dict]:
+        """{token digest: {user, lastUsed}}"""
         if not self._path.is_file():
             return {}
         return json.loads(self._path.read_text(encoding="utf-8"))
 
-    def _Save(self, sessions: dict[str, float]) -> None:
+    def _Save(self, sessions: dict[str, dict]) -> None:
         WriteTextAtomic(self._path, json.dumps(sessions, indent=2) + "\n")
 
-    def _Live(self, sessions: dict[str, float]) -> dict[str, float]:
+    def _Live(self, sessions: dict[str, dict]) -> dict[str, dict]:
         cutoff = self._clock() - (SESSION_DAYS * DAY_SECONDS)
-        return {digest: lastUsed for digest, lastUsed in sessions.items() if lastUsed > cutoff}
+        return {digest: session for digest, session in sessions.items() if session["lastUsed"] > cutoff}
 
-    def Create(self) -> str:
+    def Create(self, userId: str) -> str:
         token = secrets.token_urlsafe(32)
         with self._lock:
             sessions = self._Live(self._Load())
-            sessions[_Digest(token)] = self._clock()
+            sessions[_Digest(token)] = {"user": userId, "lastUsed": self._clock()}
             self._Save(sessions)
         return token
 
-    def IsValid(self, token: str) -> bool:
-        """True for a live session; using it pushes its expiry back."""
+    def UserFor(self, token: str) -> str | None:
+        """The user of a live session, else None; using it pushes its expiry back."""
         if token == "":
-            return False
+            return None
         digest = _Digest(token)
         with self._lock:
             sessions = self._Load()
             live = self._Live(sessions)
-            if digest not in live:
+            session = live.get(digest)
+            if session is None:
                 if len(live) != len(sessions):
                     self._Save(live)
-                return False
+                return None
             now = self._clock()
-            if (now - live[digest]) > TOUCH_SECONDS:
-                live[digest] = now
+            if (now - session["lastUsed"]) > TOUCH_SECONDS:
+                session["lastUsed"] = now
                 self._Save(live)
-            return True
+            return session["user"]
+
+    def IsValid(self, token: str) -> bool:
+        return self.UserFor(token) is not None
 
     def Revoke(self, token: str) -> None:
         with self._lock:
             sessions = self._Load()
             if sessions.pop(_Digest(token), None) is not None:
                 self._Save(sessions)
+
+    def RevokeUser(self, userId: str) -> None:
+        with self._lock:
+            sessions = self._Load()
+            kept = {digest: session for digest, session in sessions.items() if session["user"] != userId}
+            if len(kept) != len(sessions):
+                self._Save(kept)
 
     def RevokeAll(self) -> None:
         with self._lock:

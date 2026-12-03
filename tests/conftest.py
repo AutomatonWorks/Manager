@@ -40,12 +40,13 @@ FAKE_TOKEN = "test-agent-token"
 FAKE_CLIENT_ID = "0123456789abcdef0123456789abcdef"
 FAKE_CLIENT_NAME = "TEST-PC-01"
 TEST_PASSWORD = "invented-test-password"
+TEST_EMAIL = "tester@example.com"
 
 
 def LogIn(testClient: TestClient) -> TestClient:
     """Logs in, setting the dashboard password first on a fresh data folder; every /api route needs a session."""
     route = "/api/auth/setup" if testClient.get("/api/auth").json()["setupRequired"] else "/api/auth/login"
-    testClient.post(route, json={"password": TEST_PASSWORD}).raise_for_status()
+    testClient.post(route, json={"email": TEST_EMAIL, "password": TEST_PASSWORD}).raise_for_status()
     return testClient
 
 
@@ -91,7 +92,7 @@ class LiveServer:
                 raise TimeoutError("test server did not start")
             time.sleep(0.02)
         self.http = httpx.Client(base_url=self.baseUrl)
-        self.http.post("/api/auth/setup", json={"password": TEST_PASSWORD}).raise_for_status()
+        self.http.post("/api/auth/setup", json={"email": TEST_EMAIL, "password": TEST_PASSWORD}).raise_for_status()
 
     def Stop(self) -> None:
         self.http.close()

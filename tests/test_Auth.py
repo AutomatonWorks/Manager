@@ -8,7 +8,7 @@ import json
 from pathlib import Path
 
 import pytest
-from conftest import OFFLINE_SOURCES, TEST_PASSWORD, OfflineIcons, OfflinePages
+from conftest import OFFLINE_SOURCES, TEST_EMAIL, TEST_PASSWORD, OfflineIcons, OfflinePages
 from fastapi.testclient import TestClient
 
 from automaton_manager.auth.Reset import ResetLogin
@@ -35,12 +35,12 @@ def fresh(tmp_path):
         yield testClient
 
 
-def _Setup(testClient: TestClient, password: str = TEST_PASSWORD):
-    return testClient.post("/api/auth/setup", json={"password": password})
+def _Setup(testClient: TestClient, password: str = TEST_PASSWORD, email: str = TEST_EMAIL):
+    return testClient.post("/api/auth/setup", json={"email": email, "password": password})
 
 
 def test_AFreshManagerAsksForSetupAndOpensNothingElse(fresh):
-    assert fresh.get("/api/auth").json() == {"setupRequired": True, "loggedIn": False}
+    assert fresh.get("/api/auth").json() == {"setupRequired": True, "loggedIn": False, "email": None}
     assert fresh.get("/api/health").status_code == 200
     assert fresh.get("/api/calendar").status_code == 401
     assert fresh.get("/api/clients").status_code == 401
@@ -49,7 +49,7 @@ def test_AFreshManagerAsksForSetupAndOpensNothingElse(fresh):
 def test_SetupSetsThePasswordOnceAndLogsIn(fresh):
     answer = _Setup(fresh)
     assert answer.status_code == 200
-    assert fresh.get("/api/auth").json() == {"setupRequired": False, "loggedIn": True}
+    assert fresh.get("/api/auth").json() == {"setupRequired": False, "loggedIn": True, "email": TEST_EMAIL}
     assert fresh.get("/api/calendar").status_code == 200
     fresh.cookies.clear()
     assert _Setup(fresh, "someone-else-later").status_code == 409
@@ -84,14 +84,14 @@ def test_SessionCookieIsHttpOnlyAndStrict(fresh):
 
 
 def test_BehindAnHttpsProxyTheCookieIsSecureWithNothingConfigured(fresh):
-    answer = fresh.post("/api/auth/setup", json={"password": TEST_PASSWORD}, headers={"X-Forwarded-Proto": "https"})
+    answer = fresh.post("/api/auth/setup", json={"email": TEST_EMAIL, "password": TEST_PASSWORD}, headers={"X-Forwarded-Proto": "https"})
     assert "secure" in answer.headers["set-cookie"].lower()
 
 
 def test_AForwardedAddressDoesNotDodgeTheLockout(fresh):
     _Setup(fresh)
     fresh.cookies.clear()
-    answers = [fresh.post("/api/auth/login", json={"password": f"wrong-{attempt}"},
+    answers = [fresh.post("/api/auth/login", json={"email": TEST_EMAIL, "password": f"wrong-{attempt}"},
                           headers={"X-Forwarded-For": f"10.0.0.{attempt}"}).status_code
                for attempt in range(11)]
     assert answers[-1] == 429
@@ -100,27 +100,27 @@ def test_AForwardedAddressDoesNotDodgeTheLockout(fresh):
 def test_LoginChecksThePassword(fresh):
     _Setup(fresh)
     fresh.cookies.clear()
-    assert fresh.post("/api/auth/login", json={"password": "wrong-password"}).status_code == 401
+    assert fresh.post("/api/auth/login", json={"email": TEST_EMAIL, "password": "wrong-password"}).status_code == 401
     assert fresh.get("/api/calendar").status_code == 401
-    assert fresh.post("/api/auth/login", json={"password": TEST_PASSWORD}).status_code == 200
+    assert fresh.post("/api/auth/login", json={"email": TEST_EMAIL, "password": TEST_PASSWORD}).status_code == 200
     assert fresh.get("/api/calendar").status_code == 200
 
 
 def test_RepeatedFailuresLockLoginEvenForTheRightPassword(fresh):
     _Setup(fresh)
     fresh.cookies.clear()
-    answers = [fresh.post("/api/auth/login", json={"password": f"wrong-{attempt}"}).status_code
+    answers = [fresh.post("/api/auth/login", json={"email": TEST_EMAIL, "password": f"wrong-{attempt}"}).status_code
                for attempt in range(11)]
     assert answers[:10] == [401] * 10
     assert answers[-1] == 429
-    locked = fresh.post("/api/auth/login", json={"password": TEST_PASSWORD})
+    locked = fresh.post("/api/auth/login", json={"email": TEST_EMAIL, "password": TEST_PASSWORD})
     assert locked.status_code == 429
     assert "retry-after" in locked.headers
 
 
 def test_LogoutEndsOnlyThatSession(fresh):
     other = _Setup(fresh).cookies[COOKIE]
-    fresh.post("/api/auth/login", json={"password": TEST_PASSWORD})
+    fresh.post("/api/auth/login", json={"email": TEST_EMAIL, "password": TEST_PASSWORD})
     assert fresh.post("/api/auth/logout").status_code == 200
     assert fresh.get("/api/calendar").status_code == 401
     fresh.cookies.set(COOKIE, other)
@@ -129,7 +129,7 @@ def test_LogoutEndsOnlyThatSession(fresh):
 
 def test_ChangingThePasswordNeedsTheCurrentOneAndEndsOtherSessions(fresh):
     _Setup(fresh)
-    other = fresh.post("/api/auth/login", json={"password": TEST_PASSWORD}).cookies[COOKIE]
+    other = fresh.post("/api/auth/login", json={"email": TEST_EMAIL, "password": TEST_PASSWORD}).cookies[COOKIE]
     refused = fresh.put("/api/auth/password", json={"current": "wrong-password", "password": NEW_PASSWORD})
     assert refused.status_code == 401
     assert fresh.put("/api/auth/password", json={"current": TEST_PASSWORD, "password": NEW_PASSWORD}).status_code == 200
@@ -139,8 +139,8 @@ def test_ChangingThePasswordNeedsTheCurrentOneAndEndsOtherSessions(fresh):
     stale.cookies.set(COOKIE, other)
     assert stale.get("/api/calendar").status_code == 401
     fresh.cookies.clear()
-    assert fresh.post("/api/auth/login", json={"password": TEST_PASSWORD}).status_code == 401
-    assert fresh.post("/api/auth/login", json={"password": NEW_PASSWORD}).status_code == 200
+    assert fresh.post("/api/auth/login", json={"email": TEST_EMAIL, "password": TEST_PASSWORD}).status_code == 401
+    assert fresh.post("/api/auth/login", json={"email": TEST_EMAIL, "password": NEW_PASSWORD}).status_code == 200
 
 
 def test_SessionsSurviveARestart(tmp_path):
@@ -210,3 +210,43 @@ def test_ServerJsonCarriesNoLoginSecrets(fresh, tmp_path):
     _Setup(fresh)
     config = json.loads((tmp_path / "data" / "server.json").read_text(encoding="utf-8"))
     assert not any(("password" in key.lower()) or ("session" in key.lower()) for key in config)
+
+
+def test_SetupNeedsARealLookingEmail(fresh):
+    for email in ("", "no-at-sign", "two@@example.com", "spaces in@example.com", "nodot@localhost"):
+        assert _Setup(fresh, email=email).status_code == 422, email
+    assert fresh.get("/api/auth").json()["setupRequired"] is True
+
+
+def test_TheEmailIsCaseInsensitiveAndTrimmed(fresh):
+    _Setup(fresh, email="  Tester@Example.COM ")
+    assert fresh.get("/api/auth").json()["email"] == TEST_EMAIL
+    fresh.cookies.clear()
+    assert fresh.post("/api/auth/login", json={"email": "TESTER@example.com", "password": TEST_PASSWORD}).status_code == 200
+
+
+def test_AWrongEmailLooksExactlyLikeAWrongPassword(fresh):
+    _Setup(fresh)
+    fresh.cookies.clear()
+    wrongEmail = fresh.post("/api/auth/login", json={"email": "someone@example.com", "password": TEST_PASSWORD})
+    wrongPassword = fresh.post("/api/auth/login", json={"email": TEST_EMAIL, "password": "wrong-password"})
+    assert (wrongEmail.status_code, wrongEmail.json()) == (wrongPassword.status_code, wrongPassword.json())
+    assert wrongEmail.status_code == 401
+
+
+def test_WrongEmailsCountTowardsTheLockout(fresh):
+    _Setup(fresh)
+    fresh.cookies.clear()
+    answers = [fresh.post("/api/auth/login", json={"email": f"guess{attempt}@example.com", "password": "x"}).status_code
+               for attempt in range(11)]
+    assert answers[-1] == 429
+
+
+def test_TheUserIsStoredWithAnIdForMoreUsersLater(fresh, tmp_path):
+    _Setup(fresh)
+    stored = json.loads((tmp_path / "data" / "auth.json").read_text(encoding="utf-8"))
+    [user] = stored["users"]
+    assert user["email"] == TEST_EMAIL
+    assert user["id"] != ""
+    assert TEST_PASSWORD not in json.dumps(stored)
+

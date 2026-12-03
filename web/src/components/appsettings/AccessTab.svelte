@@ -3,15 +3,24 @@
      logging out act at once, not through the modal's Save. */
   import ChangePasswordModal from './ChangePasswordModal.svelte';
   import ForgotPassword from '../shell/ForgotPassword.svelte';
+  import { onMount } from 'svelte';
+  import { fetchAuthState } from '../../lib/authApi';
   import { logOut } from '../../lib/session.svelte';
 
   let changing = $state(false);
+  let email = $state('');
+
+  onMount(() => {
+    void fetchAuthState().then((state) => {
+      email = state.email ?? '';
+    });
+  });
 </script>
 
 <div class="settings-row">
   <div>
     <div>Dashboard password</div>
-    <div class="desc">Password set: login required to open the dashboard.</div>
+    <div class="desc" data-testid="access-email">Logged in as {email}.</div>
   </div>
   <div class="access-actions">
     <button onclick={() => void logOut()}>Log out</button>
