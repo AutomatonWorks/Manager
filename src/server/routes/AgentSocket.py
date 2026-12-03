@@ -1,7 +1,6 @@
 """The socket client agents dial into: token in the Authorization header, then HELLO, then heartbeats.
 
-Close codes: 4403 plain ws:// (agents need wss://), 4401 bad token, 4400 bad or missing HELLO, 4426 protocol version
-the manager does not speak.
+Close codes: 4401 bad token, 4400 bad or missing HELLO, 4426 protocol version the manager does not speak.
 """
 
 from __future__ import annotations
@@ -21,8 +20,6 @@ HELLO_TIMEOUT_SECONDS = 10
 CLOSE_BAD_TOKEN = 4401
 CLOSE_BAD_HELLO = 4400
 CLOSE_PROTOCOL = 4426
-CLOSE_NEEDS_TLS = 4403
-LOOPBACK_PEERS = {"127.0.0.1", "::1"}
 
 log = logging.getLogger("automaton_manager.server")
 router = APIRouter()
@@ -31,15 +28,6 @@ router = APIRouter()
 def _HasToken(socket: WebSocket, expected: str) -> bool:
     presented = socket.headers.get("authorization", "").removeprefix("Bearer ")
     return secrets.compare_digest(presented.encode(), expected.encode())
-
-
-def _OverTls(socket: WebSocket) -> bool:
-    """wss:// (the trusted proxy's X-Forwarded-Proto turns the scheme into wss), or the standalone manager's own
-    agent on loopback."""
-    if socket.url.scheme == "wss":
-        return True
-    peer = socket.client.host if socket.client else ""
-    return socket.app.state.plainLoopbackAgents and (peer in LOOPBACK_PEERS)
 
 
 def _HelloProblem(hello: WireProtocol.Message) -> str:
@@ -61,12 +49,6 @@ async def _Reject(socket: WebSocket, code: int, reason: str) -> None:
 @router.websocket("/ws/agent")
 async def AgentSocket(socket: WebSocket) -> None:
     context = ServerContext.FromSocket(socket)
-    # before the token check: a token sent in the clear is already lost, so it is not even looked at
-    if not _OverTls(socket):
-        log.warning("agent refused: plain ws:// from %s; agents connect over wss://",
-                    socket.client.host if socket.client else "?")
-        await socket.close(code=CLOSE_NEEDS_TLS)
-        return
     if not _HasToken(socket, context.config.agentToken):
         log.warning("agent refused: wrong token")
         await socket.close(code=CLOSE_BAD_TOKEN)

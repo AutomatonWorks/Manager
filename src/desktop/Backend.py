@@ -14,7 +14,6 @@ from automaton_manager.agent import Standalone
 from automaton_manager.agent.Agent import Agent
 from automaton_manager.agent.AgentConfig import SERVER, AgentConfig
 from automaton_manager.agent.LocalAutomatons import LocalAutomatons
-from automaton_manager.shared.AgentUrl import AgentUrlProblem
 
 STOP_TIMEOUT_SECONDS = 10
 
@@ -54,10 +53,6 @@ class Backend:
         if config.mode == SERVER:
             if (config.managerUrl == "") or (config.agentToken == ""):
                 self.problem = "Set the server address and the agent token"
-                return
-            problem = AgentUrlProblem(config.managerUrl)
-            if problem != "":
-                self.problem = problem
                 return
             self.agent = Agent(config.managerUrl, config.agentToken, config.clientId, config.name,
                                LocalAutomatons(config.automatons))

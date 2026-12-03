@@ -43,13 +43,22 @@ class ChangeBody(BaseModel):
 
 
 def _Address(request: Request) -> str:
+    # the direct peer, never X-Forwarded-For (uvicorn's proxy headers are off): a guesser who could pick the
+    # address would get a fresh set of attempts each time. Behind a proxy every login shares the proxy's.
     return request.client.host if request.client else "?"
+
+
+def _OverHttps(request: Request) -> bool:
+    """HTTPS is the user's choice: straight to the manager, or through a reverse proxy that says so in
+    X-Forwarded-Proto. Nothing about the proxy is configured; a client faking the header only stops its own browser
+    from sending the cookie back over plain HTTP."""
+    return (request.url.scheme == "https") or (request.headers.get("x-forwarded-proto", "").lower() == "https")
 
 
 def _StartSession(request: Request, response: Response) -> None:
     token = ServerContext.FromRequest(request).sessions.Create()
     response.set_cookie(SESSION_COOKIE, token, max_age=SESSION_COOKIE_SECONDS, path="/", httponly=True,
-                        samesite="strict", secure=(request.url.scheme == "https"))
+                        samesite="strict", secure=_OverHttps(request))
 
 
 def _CheckPassword(request: Request, password: str) -> None:

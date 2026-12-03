@@ -24,9 +24,8 @@ from automaton_manager.agent.LocalAutomatons import LocalAutomatons
 from automaton_manager.agent.Standalone import RunStandalone
 from automaton_manager.auth.Reset import ResetLogin
 from automaton_manager.desktop.Desktop import RunDesktop
-from automaton_manager.server.App import CreateApp, ListenOptions
+from automaton_manager.server.App import CreateApp
 from automaton_manager.server.ServerConfig import ServerConfig
-from automaton_manager.shared.AgentUrl import AgentUrlProblem
 from automaton_manager.shared.DataDir import DefaultDataDir
 from automaton_manager.shared.JsonConfig import ConfigUnreadable
 
@@ -57,7 +56,8 @@ def _ResetPassword(dataDir: Path) -> int:
 
 def _Serve(dataDir: Path, host: str | None, port: int | None) -> int:
     config = ServerConfig.Load(dataDir)
-    uvicorn.run(CreateApp(config, dataDir), host=host or config.host, port=port or config.port, **ListenOptions(config))
+    # proxy_headers off: the login lockout must count the real peer, not an address a client can claim (routes.Auth)
+    uvicorn.run(CreateApp(config, dataDir), host=host or config.host, port=port or config.port, proxy_headers=False)
     return 0
 
 
@@ -65,10 +65,6 @@ def _RunAgent(dataDir: Path) -> int:
     config = AgentConfig.Load(dataDir)
     if (config.managerUrl == "") or (config.agentToken == ""):
         print(f"Set managerUrl and agentToken in {dataDir / 'agent.json'} first.", file=sys.stderr)
-        return 2
-    problem = AgentUrlProblem(config.managerUrl)
-    if problem != "":
-        print(f"managerUrl in {dataDir / 'agent.json'}: {problem}", file=sys.stderr)
         return 2
     agent = Agent(config.managerUrl, config.agentToken, config.clientId, config.name,
                   LocalAutomatons(config.automatons))

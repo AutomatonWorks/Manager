@@ -59,20 +59,12 @@ async def _Lifespan(app: FastAPI) -> AsyncIterator[None]:
         iconSync.Stop()
 
 
-def ListenOptions(config: ServerConfig) -> dict:
-    """uvicorn's proxy settings: only the configured reverse proxies may say a request came in over https/wss."""
-    return {"proxy_headers": True, "forwarded_allow_ips": list(config.trustedProxies)}
-
-
 def CreateApp(config: ServerConfig, dataDir: Path, webDir: Path = WEB_DIR,
               calendarSources: CalendarSources | None = None, iconFetcher: Fetcher = Fetch,
-              pageFetcher: PageFetcher = FetchPage, plainLoopbackAgents: bool = False) -> FastAPI:
-    """plainLoopbackAgents: the standalone manager, whose own agent dials it over plain ws:// on loopback. A server
-    leaves it off, since its port forwarder can make outside connections look local."""
+              pageFetcher: PageFetcher = FetchPage) -> FastAPI:
     # no /docs or /openapi.json: they would sit outside the login
     app = FastAPI(title="Automaton Manager", version=VERSION, lifespan=_Lifespan, docs_url=None, redoc_url=None,
                   openapi_url=None)
-    app.state.plainLoopbackAgents = plainLoopbackAgents
     calendar = CalendarService(dataDir, config.games, lambda: config.Save(dataDir),
                                calendarSources or NetworkSources(), thresholdOverrides=config.thresholds,
                                pollHours=lambda: config.calendarPollHours)

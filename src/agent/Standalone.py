@@ -25,8 +25,8 @@ def Build(dataDir: Path, port: int | None = None) -> tuple[uvicorn.Server, Agent
     agentConfig = AgentConfig.Load(dataDir)
     listenPort = serverConfig.port if port is None else port
     # log_config=None: the app's own logging (and the desktop window's log box) gets uvicorn's lines too
-    server = uvicorn.Server(uvicorn.Config(CreateApp(serverConfig, dataDir, plainLoopbackAgents=True), host=LOCAL_HOST,
-                                           port=listenPort, log_config=None))
+    server = uvicorn.Server(uvicorn.Config(CreateApp(serverConfig, dataDir), host=LOCAL_HOST, port=listenPort,
+                                           log_config=None, proxy_headers=False))
     agent = Agent(f"ws://{LOCAL_HOST}:{listenPort}/ws/agent", serverConfig.agentToken, agentConfig.clientId,
                   agentConfig.name, LocalAutomatons(agentConfig.automatons))
     return server, agent

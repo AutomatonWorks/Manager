@@ -79,6 +79,22 @@ def test_SessionCookieIsHttpOnlyAndStrict(fresh):
     assert "httponly" in header
     assert "samesite=strict" in header
     assert "path=/" in header
+    # plain HTTP is the user's choice (no proxy, no TLS): the cookie must still come back over it
+    assert "secure" not in header
+
+
+def test_BehindAnHttpsProxyTheCookieIsSecureWithNothingConfigured(fresh):
+    answer = fresh.post("/api/auth/setup", json={"password": TEST_PASSWORD}, headers={"X-Forwarded-Proto": "https"})
+    assert "secure" in answer.headers["set-cookie"].lower()
+
+
+def test_AForwardedAddressDoesNotDodgeTheLockout(fresh):
+    _Setup(fresh)
+    fresh.cookies.clear()
+    answers = [fresh.post("/api/auth/login", json={"password": f"wrong-{attempt}"},
+                          headers={"X-Forwarded-For": f"10.0.0.{attempt}"}).status_code
+               for attempt in range(11)]
+    assert answers[-1] == 429
 
 
 def test_LoginChecksThePassword(fresh):
