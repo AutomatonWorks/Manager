@@ -14,7 +14,6 @@ from fastapi import APIRouter, WebSocket, WebSocketDisconnect
 
 from automaton_manager import VERSION
 from automaton_manager.server import ServerContext
-from automaton_manager.server.ClientRegistry import ClientRegistry
 from automaton_manager.shared import WireProtocol
 
 HELLO_TIMEOUT_SECONDS = 10
@@ -68,24 +67,32 @@ async def AgentSocket(socket: WebSocket) -> None:
         await _Reject(socket, CLOSE_PROTOCOL, f"protocol {hello.data.get('protocol')} is not "
                       f"{WireProtocol.PROTOCOL_VERSION}; update the Manager on this PC")
         return
-    await _Serve(socket, context.registry, hello.data)
+    await _Serve(socket, context, hello.data)
 
 
-async def _Serve(socket: WebSocket, registry: ClientRegistry, hello: dict) -> None:
-    record = registry.Connect(hello["clientId"], hello["name"], hello["version"])
+def _Received(context: ServerContext.ServerContext, clientId: str, message: WireProtocol.Message) -> None:
+    context.registry.Touch(clientId)
+    if message.verb == WireProtocol.AUTOMATONS:
+        context.registry.SetAutomatons(clientId, message.data if isinstance(message.data, list) else [])
+    elif message.verb == WireProtocol.COMMAND_RESULT:
+        context.links.Resolve(message.requestId, message.data)
+
+
+async def _Serve(socket: WebSocket, context: ServerContext.ServerContext, hello: dict) -> None:
+    record = context.registry.Connect(hello["clientId"], hello["name"], hello["version"])
+    context.links.Attach(record.clientId, socket)
     log.info("agent %s (%s) connected", record.name, record.clientId)
     welcome = {"protocol": WireProtocol.PROTOCOL_VERSION, "serverTime": time.time(), "version": VERSION}
     try:
         await socket.send_text(WireProtocol.Encode(WireProtocol.WELCOME, welcome))
         while True:
-            message = WireProtocol.Decode(await socket.receive_text())
-            if message.verb == WireProtocol.HEARTBEAT:
-                registry.Touch(record.clientId)
+            _Received(context, record.clientId, WireProtocol.Decode(await socket.receive_text()))
     except WebSocketDisconnect:
         pass
     except ValueError as error:
         log.warning("agent %s sent a malformed message: %s", record.name, error)
         await socket.close(code=CLOSE_BAD_HELLO)
     finally:
-        registry.Disconnect(record)
+        context.links.Detach(record.clientId, socket)
+        context.registry.Disconnect(record)
         log.info("agent %s (%s) left", record.name, record.clientId)

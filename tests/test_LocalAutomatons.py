@@ -1,0 +1,114 @@
+import os
+
+import pytest
+from FakeAutomatons import PIPE, FakePlatform, InstallFake, ManifestJson
+
+from automaton_manager.agent import AgentOrders, AutomatonManifest
+from automaton_manager.agent.AutomatonManifest import ManifestError
+from automaton_manager.agent.LocalAutomatons import LocalAutomatons
+
+
+def _Automatons(tmp_path, running=False, manifest=None):
+    exe = InstallFake(tmp_path / "fake", manifest)
+    platform = FakePlatform(running)
+    automatons = LocalAutomatons([{"exe": str(exe)}], platform)
+    automatons.Refresh()
+    return automatons, platform, exe
+
+
+def test_TheManifestIsReadByKey():
+    manifest = AutomatonManifest.Parse(ManifestJson())
+    assert [mode.key for mode in manifest.launchModes] == ["open_game", "dailies"]
+    assert manifest.remoteApi.pipe == PIPE
+    assert manifest.ToJson()["macros"][1] == {"id": "fishing", "label": "Fishing", "section": "Fun",
+                                             "needsGui": True, "stagePicker": None}
+
+
+@pytest.mark.parametrize("version", [4, 6, None])
+def test_AnUnknownManifestVersionIsRefusedWithTheReason(version):
+    with pytest.raises(ManifestError, match="not supported"):
+        AutomatonManifest.Parse(ManifestJson(version))
+
+
+def test_AManifestWithoutRemoteApiIsRefused():
+    raw = ManifestJson()
+    del raw["remote_api"]
+    with pytest.raises(ManifestError, match="remote_api"):
+        AutomatonManifest.Parse(raw)
+
+
+def test_AClosedAutomatonShowsClosedWithItsManifest(tmp_path):
+    automatons, platform, _exe = _Automatons(tmp_path)
+    [entry] = automatons.Snapshot()
+    assert entry["id"] == "Fake-Automaton"
+    assert entry["status"] == {"state": "closed"}
+    assert entry["manifest"]["appVersion"] == "1.2.3"
+    assert ("export", str(tmp_path / "fake" / "Fake-Automaton.exe")) not in platform.calls
+
+
+def test_AnExeNewerThanItsManifestRewritesIt(tmp_path):
+    exe = InstallFake(tmp_path / "fake")
+    manifestTime = os.path.getmtime(tmp_path / "fake" / "Fake-Automaton.manifest.json")
+    os.utime(exe, (manifestTime + 10, manifestTime + 10))
+    platform = FakePlatform()
+    LocalAutomatons([{"exe": str(exe)}], platform).Refresh()
+    assert platform.calls == [("export", str(exe))]
+
+
+def test_ABrokenManifestIsReportedNotHidden(tmp_path):
+    automatons, _platform, _exe = _Automatons(tmp_path, manifest=ManifestJson(4))
+    [entry] = automatons.Snapshot()
+    assert entry["status"]["state"] == "broken"
+    assert "not supported" in entry["status"]["problem"]
+
+
+def test_ARunGoesThroughThePipeWhenTheAppIsOpen(tmp_path):
+    automatons, platform, _exe = _Automatons(tmp_path, running=True)
+    platform.pipeReplies["launch"] = {"ok": True, "runId": "r1"}
+    assert automatons.Run("Fake-Automaton", "launch", "dailies", "r1") == {"ok": True, "runId": "r1"}
+    assert platform.calls[-1] == ("pipe", PIPE, {"v": 1, "op": "launch", "mode": "dailies", "runId": "r1"})
+
+
+def test_AClosedAppIsStartedWithTheRunOnItsCommandLine(tmp_path):
+    automatons, platform, exe = _Automatons(tmp_path)
+    assert automatons.Run("Fake-Automaton", "macro", "claim", "r2")["started"] is True
+    assert platform.calls[-1] == ("start", str(exe), "macro", "claim", "r2")
+
+
+@pytest.mark.parametrize(("kind", "target", "reason"), [
+    ("launch", "format_disk", "no launch mode"),
+    ("macro", "fishing", "needs someone at the PC"),
+    ("macro", "nope", "no macro"),
+    ("shell", "dir", "unknown run kind"),
+])
+def test_AClosedAppIsNeverStartedForSomethingItDoesNotOffer(tmp_path, kind, target, reason):
+    automatons, platform, _exe = _Automatons(tmp_path)
+    reply = AgentOrders.Handle(automatons, {"order": "run", "automaton": "Fake-Automaton", "kind": kind,
+                                            "target": target, "runId": "r3"})
+    assert (reply["ok"], reply["error"]) == (False, "refused")
+    assert reason in reply["detail"]
+    assert not [call for call in platform.calls if call[0] == "start"]
+
+
+def test_SettingsUseTheCliWhenTheAppIsClosed(tmp_path):
+    automatons, platform, exe = _Automatons(tmp_path)
+    reply = AgentOrders.Handle(automatons, {"order": "settings", "automaton": "Fake-Automaton",
+                                            "request": {"op": "read", "account": "0"}})
+    assert reply == {"ok": True, "applied": "now"}
+    assert platform.calls[-1] == ("cli", str(exe), {"v": 1, "op": "read", "account": "0"})
+
+
+@pytest.mark.parametrize("op", ["launch", "macro", "status", "delete"])
+def test_TheSettingsOrderCannotCarryOtherOps(tmp_path, op):
+    automatons, platform, _exe = _Automatons(tmp_path)
+    reply = AgentOrders.Handle(automatons, {"order": "settings", "automaton": "Fake-Automaton",
+                                            "request": {"op": op}})
+    assert reply["error"] == "refused"
+    assert not [call for call in platform.calls if call[0] == "cli"]
+
+
+def test_AnUnknownAutomatonIsRefused(tmp_path):
+    automatons, _platform, _exe = _Automatons(tmp_path)
+    reply = AgentOrders.Handle(automatons, {"order": "run", "automaton": "Other", "kind": "launch",
+                                            "target": "dailies", "runId": "r4"})
+    assert reply["error"] == "refused"

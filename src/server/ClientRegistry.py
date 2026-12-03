@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import threading
 import time
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, field
 
 
 @dataclass
@@ -14,6 +14,8 @@ class ClientRecord:
     version: str
     connectedAt: float
     lastSeen: float
+    # as the agent last sent them: [{id, status, manifest?}]
+    automatons: list = field(default_factory=list)
 
 
 class ClientRegistry:
@@ -33,6 +35,12 @@ class ClientRegistry:
             record = self._clients.get(clientId)
             if record is not None:
                 record.lastSeen = time.time()
+
+    def SetAutomatons(self, clientId: str, automatons: list) -> None:
+        with self._lock:
+            record = self._clients.get(clientId)
+            if record is not None:
+                record.automatons = automatons
 
     def Disconnect(self, record: ClientRecord) -> None:
         """Only removes this connection: a client that reconnected meanwhile keeps its new record."""

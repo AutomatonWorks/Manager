@@ -5,6 +5,7 @@ description = "Runs, schedules and watches the automatons from one dashboard, al
 requires-python = ">=3.14"
 dependencies = [
     "fastapi>=0.120",
+    "pywin32>=306 ; sys_platform == 'win32'",
     "uvicorn>=0.38",
     "websockets>=15",
 ]
@@ -68,4 +69,4 @@ good-names = ["_", "tmp_path", "monkeypatch", "capsys", "caplog", "request",
     # package folders (src/ is the package root)
     "automaton_manager", "src", "agent", "routes", "server", "shared",
     # pytest fixtures: camelCase, since the tests take them as parameters
-    "dataDir", "serverConfig", "client", "liveServer"]
+    "dataDir", "serverConfig", "client", "liveServer", "wired"]

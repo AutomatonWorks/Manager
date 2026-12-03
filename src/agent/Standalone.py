@@ -13,6 +13,7 @@ import uvicorn
 
 from automaton_manager.agent.Agent import Agent
 from automaton_manager.agent.AgentConfig import AgentConfig
+from automaton_manager.agent.LocalAutomatons import LocalAutomatons
 from automaton_manager.server.App import CreateApp
 from automaton_manager.server.ServerConfig import ServerConfig
 
@@ -23,10 +24,10 @@ async def RunStandalone(dataDir: Path, port: int | None = None) -> None:
     serverConfig = ServerConfig.Load(dataDir)
     agentConfig = AgentConfig.Load(dataDir)
     listenPort = serverConfig.port if port is None else port
-    server = uvicorn.Server(uvicorn.Config(CreateApp(serverConfig), host=LOCAL_HOST, port=listenPort,
+    server = uvicorn.Server(uvicorn.Config(CreateApp(serverConfig, dataDir), host=LOCAL_HOST, port=listenPort,
                                            log_level="info"))
     agent = Agent(f"ws://{LOCAL_HOST}:{listenPort}/ws/agent", serverConfig.agentToken, agentConfig.clientId,
-                  agentConfig.name)
+                  agentConfig.name, LocalAutomatons(agentConfig.automatons))
     agentTask = asyncio.create_task(agent.Run())
     try:
         await server.serve()

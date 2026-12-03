@@ -35,7 +35,7 @@ def serverConfig() -> ServerConfig:
 
 @pytest.fixture
 def client(serverConfig: ServerConfig, tmp_path: Path) -> Iterator[TestClient]:
-    with TestClient(CreateApp(serverConfig, webDir=tmp_path / "no-web")) as testClient:
+    with TestClient(CreateApp(serverConfig, tmp_path / "data", webDir=tmp_path / "no-web")) as testClient:
         yield testClient
 
 
@@ -46,11 +46,11 @@ def _FreePort() -> int:
 
 
 class LiveServer:
-    def __init__(self, config: ServerConfig, webDir: Path) -> None:
+    def __init__(self, config: ServerConfig, dataDir: Path, webDir: Path) -> None:
         self.port = _FreePort()
         self.baseUrl = f"http://127.0.0.1:{self.port}"
         self.agentUrl = f"ws://127.0.0.1:{self.port}/ws/agent"
-        self._server = uvicorn.Server(uvicorn.Config(CreateApp(config, webDir=webDir), host="127.0.0.1",
+        self._server = uvicorn.Server(uvicorn.Config(CreateApp(config, dataDir, webDir=webDir), host="127.0.0.1",
                                                      port=self.port, log_level="warning"))
         self._thread = threading.Thread(target=lambda: asyncio.run(self._server.serve()), daemon=True)
 
@@ -72,7 +72,7 @@ class LiveServer:
 
 @pytest.fixture
 def liveServer(serverConfig: ServerConfig, tmp_path: Path) -> Iterator[LiveServer]:
-    server = LiveServer(serverConfig, tmp_path / "no-web")
+    server = LiveServer(serverConfig, tmp_path / "data", tmp_path / "no-web")
     server.Start()
     yield server
     server.Stop()

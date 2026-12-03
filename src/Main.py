@@ -18,6 +18,7 @@ import uvicorn
 from automaton_manager import VERSION
 from automaton_manager.agent.Agent import Agent
 from automaton_manager.agent.AgentConfig import AgentConfig
+from automaton_manager.agent.LocalAutomatons import LocalAutomatons
 from automaton_manager.agent.Standalone import RunStandalone
 from automaton_manager.server.App import CreateApp
 from automaton_manager.server.ServerConfig import ServerConfig
@@ -40,7 +41,7 @@ def _Arguments(argv: list[str] | None) -> argparse.Namespace:
 
 def _Serve(dataDir: Path, host: str | None, port: int | None) -> int:
     config = ServerConfig.Load(dataDir)
-    uvicorn.run(CreateApp(config), host=host or config.host, port=port or config.port)
+    uvicorn.run(CreateApp(config, dataDir), host=host or config.host, port=port or config.port)
     return 0
 
 
@@ -49,7 +50,9 @@ def _RunAgent(dataDir: Path) -> int:
     if (config.managerUrl == "") or (config.agentToken == ""):
         print(f"Set managerUrl and agentToken in {dataDir / 'agent.json'} first.", file=sys.stderr)
         return 2
-    asyncio.run(Agent(config.managerUrl, config.agentToken, config.clientId, config.name).Run())
+    agent = Agent(config.managerUrl, config.agentToken, config.clientId, config.name,
+                  LocalAutomatons(config.automatons))
+    asyncio.run(agent.Run())
     return 0
 
 

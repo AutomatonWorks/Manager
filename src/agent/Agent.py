@@ -14,9 +14,13 @@ from websockets.asyncio.client import ClientConnection, connect
 from websockets.exceptions import ConnectionClosed, InvalidStatus
 
 from automaton_manager import VERSION
+from automaton_manager.agent import AgentOrders
+from automaton_manager.agent.LocalAutomatons import LocalAutomatons
 from automaton_manager.shared import WireProtocol
 
 HEARTBEAT_SECONDS = 15
+# how often the automatons' state is checked; only a change goes to the manager
+STATUS_SECONDS = 3
 FIRST_RETRY_SECONDS = 1
 MAX_RETRY_SECONDS = 30
 WELCOME_TIMEOUT_SECONDS = 10
@@ -29,11 +33,14 @@ class Rejected(Exception):
 
 
 class Agent:
-    def __init__(self, url: str, token: str, clientId: str, name: str) -> None:
+    def __init__(self, url: str, token: str, clientId: str, name: str,
+                 automatons: LocalAutomatons | None = None) -> None:
         self.url = url
         self.token = token
         self.clientId = clientId
         self.name = name
+        # None: a PC with no automatons configured (and the tests of the link itself)
+        self.automatons = automatons
         self.connected = asyncio.Event()
 
     async def Run(self) -> None:
@@ -63,9 +70,42 @@ class Agent:
             await self._Introduce(socket)
             self.connected.set()
             log.info("connected to the manager at %s", self.url)
-            while True:
-                await asyncio.sleep(HEARTBEAT_SECONDS)
-                await socket.send(WireProtocol.Encode(WireProtocol.HEARTBEAT))
+            jobs = [self._Beat(socket), self._Listen(socket)]
+            if self.automatons is not None:
+                jobs.append(self._Watch(socket))
+            await _UntilOneEnds(jobs)
+
+    async def _Beat(self, socket: ClientConnection) -> None:
+        while True:
+            await asyncio.sleep(HEARTBEAT_SECONDS)
+            await socket.send(WireProtocol.Encode(WireProtocol.HEARTBEAT))
+
+    # Sends the automatons at once, then again whenever what the manager would show changes.
+    async def _Watch(self, socket: ClientConnection) -> None:
+        await asyncio.to_thread(self.automatons.Refresh)
+        sent = None
+        while True:
+            snapshot = await asyncio.to_thread(self.automatons.Snapshot)
+            if snapshot != sent:
+                await socket.send(WireProtocol.Encode(WireProtocol.AUTOMATONS, snapshot))
+                sent = snapshot
+            await asyncio.sleep(STATUS_SECONDS)
+
+    async def _Listen(self, socket: ClientConnection) -> None:
+        async for raw in socket:
+            message = WireProtocol.Decode(raw)
+            if message.verb == WireProtocol.COMMAND:
+                asyncio.create_task(self._Answer(socket, message))
+
+    async def _Answer(self, socket: ClientConnection, message: WireProtocol.Message) -> None:
+        if self.automatons is None:
+            reply = {"ok": False, "error": "refused", "detail": "no automatons on this PC"}
+        else:
+            reply = await asyncio.to_thread(AgentOrders.Handle, self.automatons, message.data)
+        try:
+            await socket.send(WireProtocol.Encode(WireProtocol.COMMAND_RESULT, reply, message.requestId))
+        except ConnectionClosed:
+            log.info("the manager left before the reply to order %s", message.requestId)
 
     async def _Introduce(self, socket: ClientConnection) -> None:
         hello = {"protocol": WireProtocol.PROTOCOL_VERSION, "clientId": self.clientId, "name": self.name,
@@ -76,3 +116,16 @@ class Agent:
             raise Rejected((reply.data or {}).get("reason", "no reason given"))
         if reply.verb != WireProtocol.WELCOME:
             raise Rejected(f"expected welcome, got {reply.verb}")
+
+
+async def _UntilOneEnds(jobs: list) -> None:
+    """Runs the jobs together until one ends (the link closed); the rest are cancelled and its error is raised."""
+    tasks = [asyncio.ensure_future(job) for job in jobs]
+    try:
+        done, _pending = await asyncio.wait(tasks, return_when=asyncio.FIRST_COMPLETED)
+        for task in done:
+            if task.exception() is not None:
+                raise task.exception()
+    finally:
+        for task in tasks:
+            task.cancel()

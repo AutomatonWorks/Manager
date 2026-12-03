@@ -3,9 +3,11 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from pathlib import Path
 
 from fastapi import Request, WebSocket
 
+from automaton_manager.server.AgentLinks import AgentLinks
 from automaton_manager.server.ClientRegistry import ClientRegistry
 from automaton_manager.server.ServerConfig import ServerConfig
 
@@ -14,6 +16,9 @@ from automaton_manager.server.ServerConfig import ServerConfig
 class ServerContext:
     config: ServerConfig
     registry: ClientRegistry
+    links: AgentLinks
+    # where the server keeps its files (server.json, the settings audit, the stores)
+    dataDir: Path
 
 
 def FromRequest(request: Request) -> ServerContext:

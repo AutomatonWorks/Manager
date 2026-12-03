@@ -1,0 +1,149 @@
+"""The automatons of this PC as the agent sees them: their manifests, whether they are open, and the orders the
+manager may give them (start a mode or a macro, read or write account settings).
+
+The agent only ever reaches an automaton through its manifest's remote API: its pipe while it runs, its
+command line while it is closed. Nothing here reads or writes an automaton's conf, accounts or save files.
+The Windows calls come in through `platform` (agent.windows by default), so the logic is testable anywhere.
+"""
+
+from __future__ import annotations
+
+import logging
+import os
+from dataclasses import dataclass
+from pathlib import Path
+from types import SimpleNamespace
+
+from automaton_manager.agent import AutomatonManifest
+from automaton_manager.agent.AutomatonManifest import Manifest, ManifestError
+
+SETTINGS_OPS = ("accounts", "schema", "read", "write")
+RUN_KINDS = ("launch", "macro")
+
+log = logging.getLogger("automaton_manager.agent")
+
+
+class OrderRefused(Exception):
+    """An order the agent will not pass on; its message goes back to the dashboard as is."""
+
+
+@dataclass
+class LocalAutomaton:
+    exe: Path
+    dataDir: Path
+    manifest: Manifest | None = None
+    problem: str = ""
+
+    @property
+    def automatonId(self) -> str:
+        return self.manifest.app if (self.manifest is not None) else self.exe.stem
+
+
+def DefaultPlatform() -> SimpleNamespace:
+    # imported here: the Windows modules load pywin32, and the server side (Linux) imports this module too
+    from automaton_manager.agent.windows import AutomatonPipe, AutomatonProcess
+
+    return SimpleNamespace(SendRequest=AutomatonPipe.SendRequest, ExportManifest=AutomatonProcess.ExportManifest,
+                           StartRun=AutomatonProcess.StartRun, SettingsCli=AutomatonProcess.RemoteSettingsCli)
+
+
+class LocalAutomatons:
+    def __init__(self, entries: list[dict], platform: SimpleNamespace | None = None) -> None:
+        self.platform = platform if (platform is not None) else DefaultPlatform()
+        self.automatons = [self._Entry(entry) for entry in entries]
+
+    @staticmethod
+    def _Entry(entry: dict) -> LocalAutomaton:
+        exe = Path(str(entry.get("exe", "")))
+        dataDir = Path(str(entry["dataDir"])) if entry.get("dataDir") else exe.parent
+        return LocalAutomaton(exe, dataDir)
+
+    # Rewrites a manifest older than its exe (the exe was updated), then reads every manifest again.
+    def Refresh(self) -> None:
+        for automaton in self.automatons:
+            self._Refresh(automaton)
+
+    def _Refresh(self, automaton: LocalAutomaton) -> None:
+        automaton.manifest = None
+        if not automaton.exe.is_file():
+            automaton.problem = "the exe is missing"
+            return
+        try:
+            if self._ManifestIsStale(automaton):
+                self.platform.ExportManifest(str(automaton.exe))
+            automaton.manifest = AutomatonManifest.Load(AutomatonManifest.FindIn(automaton.dataDir))
+            automaton.problem = ""
+        except (ManifestError, OSError, TimeoutError) as error:
+            automaton.problem = str(error)
+            log.warning("automaton %s: %s", automaton.exe.name, error)
+
+    @staticmethod
+    def _ManifestIsStale(automaton: LocalAutomaton) -> bool:
+        try:
+            manifestPath = AutomatonManifest.FindIn(automaton.dataDir)
+        except ManifestError:
+            return True
+        return os.path.getmtime(automaton.exe) > os.path.getmtime(manifestPath)
+
+    def Find(self, automatonId: str) -> LocalAutomaton:
+        for automaton in self.automatons:
+            if (automaton.manifest is not None) and (automaton.automatonId == automatonId):
+                return automaton
+        raise OrderRefused(f"no automaton {automatonId} on this PC")
+
+    def _Ask(self, automaton: LocalAutomaton, request: dict) -> dict | None:
+        """The running app's reply, or None when it is closed."""
+        return self.platform.SendRequest(automaton.manifest.remoteApi.pipe, {"v": 1, **request})
+
+    def Status(self, automaton: LocalAutomaton) -> dict:
+        if automaton.manifest is None:
+            return {"state": "broken", "problem": automaton.problem}
+        reply = self._Ask(automaton, {"op": "status"})
+        if reply is None:
+            return {"state": "closed"}
+        return {key: reply.get(key) for key in ("state", "macro", "step", "run", "lastEnd")}
+
+    def Snapshot(self) -> list[dict]:
+        snapshot = []
+        for automaton in self.automatons:
+            entry = {"id": automaton.automatonId, "status": self.Status(automaton)}
+            if automaton.manifest is not None:
+                entry["manifest"] = automaton.manifest.ToJson()
+            snapshot.append(entry)
+        return snapshot
+
+    def Run(self, automatonId: str, kind: str, target: str, runId: str) -> dict:
+        if kind not in RUN_KINDS:
+            raise OrderRefused(f"unknown run kind {kind}")
+        automaton = self.Find(automatonId)
+        field = "mode" if (kind == "launch") else "id"
+        reply = self._Ask(automaton, {"op": kind, field: target, "runId": runId})
+        if reply is not None:
+            return reply
+        self._CheckClosedRun(automaton.manifest, kind, target)
+        pid = self.platform.StartRun(str(automaton.exe), kind, target, runId)
+        log.info("started %s for run %s (%s %s), pid %d", automaton.automatonId, runId, kind, target, pid)
+        return {"ok": True, "runId": runId, "started": True}
+
+    # The app checks a run itself when it is open; a closed app is checked against its manifest before it starts.
+    @staticmethod
+    def _CheckClosedRun(manifest: Manifest, kind: str, target: str) -> None:
+        if kind == "launch":
+            if target not in [mode.key for mode in manifest.launchModes]:
+                raise OrderRefused(f"{manifest.app} has no launch mode {target}")
+            return
+        for macro in manifest.macros:
+            if macro.macroId.lower() == target.lower():
+                if macro.needsGui:
+                    raise OrderRefused(f"{macro.label} needs someone at the PC")
+                return
+        raise OrderRefused(f"{manifest.app} has no macro {target}")
+
+    def Settings(self, automatonId: str, request: dict) -> dict:
+        if (not isinstance(request, dict)) or (request.get("op") not in SETTINGS_OPS):
+            raise OrderRefused("only settings requests go this way")
+        automaton = self.Find(automatonId)
+        reply = self._Ask(automaton, request)
+        if reply is not None:
+            return reply
+        return self.platform.SettingsCli(str(automaton.exe), {"v": 1, **request})

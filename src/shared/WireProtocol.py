@@ -14,10 +14,13 @@ PROTOCOL_VERSION = 1
 # client agent -> manager
 HELLO = "hello"  # first message: {protocol, clientId, name, version}
 HEARTBEAT = "heartbeat"
+AUTOMATONS = "automatons"  # this PC's automatons, sent after WELCOME and whenever they change: [{id, status, manifest?}]
+COMMAND_RESULT = "command_result"  # the reply to a COMMAND, with the same id
 
 # manager -> client agent
 WELCOME = "welcome"  # reply to HELLO: {protocol, serverTime, version}
 REJECTED = "rejected"  # the manager refuses the client: {reason}; the socket closes right after
+COMMAND = "command"  # an order for this PC (agent.AgentOrders), answered by COMMAND_RESULT with the same id
 
 
 class Message(NamedTuple):

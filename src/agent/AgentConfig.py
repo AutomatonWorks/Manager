@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import socket
 import uuid
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 
 from automaton_manager.shared.JsonConfig import ReadConfig, WriteConfig
@@ -23,6 +23,8 @@ class AgentConfig:
     name: str = ""
     managerUrl: str = ""
     agentToken: str = ""
+    # the automatons of this PC: [{"exe": absolute path, "dataDir": its data folder, "" = the exe's folder}]
+    automatons: list[dict] = field(default_factory=list)
 
     @classmethod
     def Load(cls, dataDir: Path) -> AgentConfig:

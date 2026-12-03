@@ -1,0 +1,72 @@
+"""Starts an automaton's exe for the manager: the one-shot settings CLI, the manifest export and a run.
+
+The settings CLI and the manifest export never open the game, so they run unelevated (UnelevatedProcess). A run
+inherits the agent's elevation, which the automaton needs to send input to the elevated game.
+Arguments are always passed as a list, never through a shell.
+"""
+
+from __future__ import annotations
+
+import json
+import re
+import subprocess
+import tempfile
+from pathlib import Path
+
+from automaton_manager.agent.windows import UnelevatedProcess
+
+SETTINGS_ARG = "--remote-settings"
+EXPORT_MANIFEST_ARG = "--export-manifest"
+RUN_ARGS = {"launch": "--remote-launch", "macro": "--remote-macro"}
+RUN_ID_PATTERN = re.compile(r"^[A-Za-z0-9_.-]{1,64}$")
+DEFAULT_TIMEOUT_SECONDS = 60
+
+
+class CliError(Exception):
+    pass
+
+
+def RemoteSettingsCli(exe: str, request: dict, timeoutSeconds: float = DEFAULT_TIMEOUT_SECONDS) -> dict:
+    exePath = _CheckedExe(exe)
+    with tempfile.TemporaryDirectory(prefix="automaton-settings-") as folder:
+        requestFile = Path(folder) / "request.json"
+        replyFile = Path(folder) / "reply.json"
+        requestFile.write_text(json.dumps(request, ensure_ascii=False), encoding="utf-8")
+        exitCode = UnelevatedProcess.Run([str(exePath), SETTINGS_ARG, str(requestFile), str(replyFile)],
+                                         cwd=str(exePath.parent), timeoutSeconds=timeoutSeconds)
+        if not replyFile.is_file():
+            raise CliError(f"{exePath.name} wrote no reply (exit code {exitCode})")
+        try:
+            reply = json.loads(replyFile.read_text(encoding="utf-8"))
+        except (UnicodeDecodeError, ValueError) as error:
+            raise CliError(f"{exePath.name} wrote a reply that is not JSON (exit code {exitCode})") from error
+    if not isinstance(reply, dict):
+        raise CliError(f"{exePath.name} wrote a reply that is not a JSON object (exit code {exitCode})")
+    return reply
+
+
+def ExportManifest(exe: str, timeoutSeconds: float = DEFAULT_TIMEOUT_SECONDS) -> None:
+    exePath = _CheckedExe(exe)
+    UnelevatedProcess.Run([str(exePath), EXPORT_MANIFEST_ARG], cwd=str(exePath.parent), timeoutSeconds=timeoutSeconds)
+
+
+def StartRun(exe: str, kind: str, target: str, runId: str) -> int:
+    """Starts the automaton detached for a launch mode or a macro; returns its pid."""
+    exePath = _CheckedExe(exe)
+    if kind not in RUN_ARGS:
+        raise ValueError(f"unknown run kind: {kind!r}")
+    for label, value in (("target", target), ("run id", runId)):
+        if not RUN_ID_PATTERN.fullmatch(value):
+            raise ValueError(f"invalid {label}: {value!r}")
+    process = subprocess.Popen(
+        [str(exePath), RUN_ARGS[kind], target, runId], cwd=str(exePath.parent),
+        creationflags=(subprocess.DETACHED_PROCESS | subprocess.CREATE_NEW_PROCESS_GROUP),
+        stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    return process.pid
+
+
+def _CheckedExe(exe: str) -> Path:
+    exePath = Path(exe)
+    if (not exePath.is_absolute()) or (exePath.suffix.lower() != ".exe") or (not exePath.is_file()):
+        raise ValueError(f"not an absolute path to an existing .exe: {exe!r}")
+    return exePath
