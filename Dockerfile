@@ -1,0 +1,35 @@
+# The manager in server mode. Settings, tokens and stores live in /data (mount a volume there).
+
+FROM node:24-slim AS web
+WORKDIR /build/web
+RUN corepack enable
+COPY web/package.json web/pnpm-lock.yaml ./
+RUN pnpm install --frozen-lockfile
+COPY web/ ./
+# vite reads the version from ../src/VERSION and builds into ../src/webui
+COPY src/VERSION ../src/VERSION
+RUN pnpm build
+
+FROM python:3.14-slim
+LABEL org.opencontainers.image.source="https://github.com/AutomatonWorks/Manager"
+COPY --from=ghcr.io/astral-sh/uv:0.13.10 /uv /bin/uv
+ENV UV_COMPILE_BYTECODE=1 \
+    UV_LINK_MODE=copy \
+    UV_PYTHON_DOWNLOADS=never \
+    PATH="/app/.venv/bin:$PATH"
+WORKDIR /app
+COPY pyproject.toml uv.lock setup.py ./
+RUN uv sync --locked --no-dev --no-install-project
+COPY src/ src/
+COPY --from=web /build/src/webui src/webui
+RUN uv sync --locked --no-dev --no-editable
+
+RUN useradd --system --uid 10001 --no-create-home manager \
+    && mkdir /data \
+    && chown manager:manager /data
+USER manager
+VOLUME /data
+EXPOSE 8420
+HEALTHCHECK --interval=30s --timeout=5s --start-period=20s \
+    CMD ["python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8420/api/health', timeout=4)"]
+CMD ["automaton-manager", "--data-dir", "/data", "serve", "--host", "0.0.0.0", "--port", "8420"]
