@@ -67,7 +67,7 @@
     <h1>Automaton Manager</h1>
     {#if setup}
       <p class="login-intro">
-        Set a password for this dashboard. At least {MIN_PASSWORD_LENGTH} characters; everyone who opens it will need it.
+        Create a password of at least {MIN_PASSWORD_LENGTH} characters
       </p>
     {/if}
     <form method="post" action="" onsubmit={(event) => void submit(event)}>
