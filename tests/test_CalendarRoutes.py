@@ -3,7 +3,7 @@
 import time
 
 import pytest
-from conftest import OFFLINE_SOURCES, OfflineIcons
+from conftest import OFFLINE_SOURCES, LogIn, OfflineIcons
 from FakeCalendarSources import DAY, AwDocument, EnneadPayload, FakeSources
 from fastapi.testclient import TestClient
 
@@ -98,7 +98,7 @@ def SourcedClient(tmp_path):
     app = CreateApp(ServerConfig(agentToken="test-token"), tmp_path / "data", webDir=tmp_path / "no-web",
                     calendarSources=fakes.Sources(), iconFetcher=OfflineIcons)
     with TestClient(app) as testClient:
-        yield testClient
+        yield LogIn(testClient)
 
 
 def test_RefreshEditAndRevertASourceItem(sourced):
@@ -151,4 +151,5 @@ def test_TheGamesLayoutMustNameEveryGameOnce(client):
 def test_OfflineSourcesLeaveTheCalendarUsable(tmp_path):
     with TestClient(CreateApp(ServerConfig(agentToken="test-token"), tmp_path / "data", webDir=tmp_path / "w",
                               calendarSources=OFFLINE_SOURCES, iconFetcher=OfflineIcons)) as offline:
+        LogIn(offline)
         assert offline.post("/api/calendar/refresh").status_code == 200

@@ -1,0 +1,191 @@
+"""Dashboard login: written before the code (security rules get their tests first). Every /api route but a short
+allowlist needs a session; the first password comes from an open setup page; sessions live in a cookie and survive
+restarts; a CLI reset drops the password, every session and every stored credential."""
+
+from __future__ import annotations
+
+import json
+from pathlib import Path
+
+import pytest
+from conftest import OFFLINE_SOURCES, TEST_PASSWORD, OfflineIcons, OfflinePages
+from fastapi.testclient import TestClient
+
+from automaton_manager.auth.Reset import ResetLogin
+from automaton_manager.auth.SecretStore import SecretStore
+from automaton_manager.Main import Main
+from automaton_manager.server.App import CreateApp
+from automaton_manager.server.ServerConfig import ServerConfig
+
+COOKIE = "am_session"
+# open without a session: what the login page and the health probe need
+OPEN_ROUTES = {("GET", "/api/health"), ("GET", "/api/auth"), ("POST", "/api/auth/setup"), ("POST", "/api/auth/login")}
+NEW_PASSWORD = "another-invented-pass"
+
+
+def _App(dataDir: Path, config: ServerConfig | None = None):
+    return CreateApp(config or ServerConfig(agentToken="test-token"), dataDir, webDir=dataDir / "no-web",
+                     calendarSources=OFFLINE_SOURCES, iconFetcher=OfflineIcons, pageFetcher=OfflinePages)
+
+
+@pytest.fixture
+def fresh(tmp_path):
+    """A manager that has never had a password, with no cookie."""
+    with TestClient(_App(tmp_path / "data")) as testClient:
+        yield testClient
+
+
+def _Setup(testClient: TestClient, password: str = TEST_PASSWORD):
+    return testClient.post("/api/auth/setup", json={"password": password})
+
+
+def test_AFreshManagerAsksForSetupAndOpensNothingElse(fresh):
+    assert fresh.get("/api/auth").json() == {"setupRequired": True, "loggedIn": False}
+    assert fresh.get("/api/health").status_code == 200
+    assert fresh.get("/api/calendar").status_code == 401
+    assert fresh.get("/api/clients").status_code == 401
+
+
+def test_SetupSetsThePasswordOnceAndLogsIn(fresh):
+    answer = _Setup(fresh)
+    assert answer.status_code == 200
+    assert fresh.get("/api/auth").json() == {"setupRequired": False, "loggedIn": True}
+    assert fresh.get("/api/calendar").status_code == 200
+    fresh.cookies.clear()
+    assert _Setup(fresh, "someone-else-later").status_code == 409
+    assert fresh.get("/api/calendar").status_code == 401
+
+
+def test_SetupRefusesAShortPassword(fresh):
+    assert _Setup(fresh, "short").status_code == 422
+    assert fresh.get("/api/auth").json()["setupRequired"] is True
+
+
+def test_ThePasswordIsNotStoredInTheClear(fresh, tmp_path):
+    _Setup(fresh)
+    for path in (tmp_path / "data").rglob("*"):
+        if path.is_file():
+            assert TEST_PASSWORD.encode() not in path.read_bytes(), path
+
+
+def test_SessionCookieIsHttpOnlyAndStrict(fresh):
+    header = _Setup(fresh).headers["set-cookie"].lower()
+    assert header.startswith(f"{COOKIE}=")
+    assert "httponly" in header
+    assert "samesite=strict" in header
+    assert "path=/" in header
+
+
+def test_LoginChecksThePassword(fresh):
+    _Setup(fresh)
+    fresh.cookies.clear()
+    assert fresh.post("/api/auth/login", json={"password": "wrong-password"}).status_code == 401
+    assert fresh.get("/api/calendar").status_code == 401
+    assert fresh.post("/api/auth/login", json={"password": TEST_PASSWORD}).status_code == 200
+    assert fresh.get("/api/calendar").status_code == 200
+
+
+def test_RepeatedFailuresLockLoginEvenForTheRightPassword(fresh):
+    _Setup(fresh)
+    fresh.cookies.clear()
+    answers = [fresh.post("/api/auth/login", json={"password": f"wrong-{attempt}"}).status_code
+               for attempt in range(11)]
+    assert answers[:10] == [401] * 10
+    assert answers[-1] == 429
+    locked = fresh.post("/api/auth/login", json={"password": TEST_PASSWORD})
+    assert locked.status_code == 429
+    assert "retry-after" in locked.headers
+
+
+def test_LogoutEndsOnlyThatSession(fresh):
+    other = _Setup(fresh).cookies[COOKIE]
+    fresh.post("/api/auth/login", json={"password": TEST_PASSWORD})
+    assert fresh.post("/api/auth/logout").status_code == 200
+    assert fresh.get("/api/calendar").status_code == 401
+    fresh.cookies.set(COOKIE, other)
+    assert fresh.get("/api/calendar").status_code == 200
+
+
+def test_ChangingThePasswordNeedsTheCurrentOneAndEndsOtherSessions(fresh):
+    _Setup(fresh)
+    other = fresh.post("/api/auth/login", json={"password": TEST_PASSWORD}).cookies[COOKIE]
+    refused = fresh.put("/api/auth/password", json={"current": "wrong-password", "password": NEW_PASSWORD})
+    assert refused.status_code == 401
+    assert fresh.put("/api/auth/password", json={"current": TEST_PASSWORD, "password": NEW_PASSWORD}).status_code == 200
+    # the caller stays logged in with a fresh cookie
+    assert fresh.get("/api/calendar").status_code == 200
+    stale = TestClient(fresh.app)
+    stale.cookies.set(COOKIE, other)
+    assert stale.get("/api/calendar").status_code == 401
+    fresh.cookies.clear()
+    assert fresh.post("/api/auth/login", json={"password": TEST_PASSWORD}).status_code == 401
+    assert fresh.post("/api/auth/login", json={"password": NEW_PASSWORD}).status_code == 200
+
+
+def test_SessionsSurviveARestart(tmp_path):
+    dataDir = tmp_path / "data"
+    with TestClient(_App(dataDir)) as first:
+        token = _Setup(first).cookies[COOKIE]
+    with TestClient(_App(dataDir)) as second:
+        second.cookies.set(COOKIE, token)
+        assert second.get("/api/calendar").status_code == 200
+
+
+def test_SessionTokensAreNotStoredInTheClear(fresh, tmp_path):
+    token = _Setup(fresh).cookies[COOKIE]
+    for path in (tmp_path / "data").rglob("*"):
+        if path.is_file():
+            assert token.encode() not in path.read_bytes(), path
+
+
+def test_AWriteFromAnotherOriginIsRefused(client):
+    body = {"thresholds": {}}
+    assert client.put("/api/thresholds", json=body, headers={"Origin": "http://evil.example"}).status_code == 403
+    assert client.put("/api/thresholds", json=body, headers={"Origin": "http://testserver"}).status_code == 200
+    # a read is not a forgery risk the Origin check is for
+    assert client.get("/api/thresholds", headers={"Origin": "http://evil.example"}).status_code == 200
+
+
+def test_EveryApiRouteButTheOpenOnesNeedsASession(fresh):
+    _Setup(fresh)
+    fresh.cookies.clear()
+    checked = 0
+    for route, operations in fresh.app.openapi()["paths"].items():
+        if not route.startswith("/api/"):
+            continue
+        path = route.replace("{", "").replace("}", "")
+        for method in (method.upper() for method in operations):
+            if (method, route) in OPEN_ROUTES:
+                continue
+            answer = fresh.request(method, path, json={})
+            assert answer.status_code == 401, f"{method} {route} answered {answer.status_code}"
+            checked += 1
+    assert checked > 30
+
+
+def test_ResetDropsThePasswordSessionsAndCredentials(tmp_path):
+    dataDir = tmp_path / "data"
+    with TestClient(_App(dataDir)) as first:
+        token = _Setup(first).cookies[COOKIE]
+    SecretStore(dataDir).Set("hoyolab", {"ltuid": "000000001", "cookie": "invented-cookie"})
+    ResetLogin(dataDir)
+    assert SecretStore(dataDir).Get("hoyolab") is None
+    with TestClient(_App(dataDir)) as second:
+        assert second.get("/api/auth").json()["setupRequired"] is True
+        second.cookies.set(COOKIE, token)
+        assert second.get("/api/calendar").status_code == 401
+
+
+def test_TheResetCommandRunsFromTheCommandLine(tmp_path):
+    dataDir = tmp_path / "data"
+    with TestClient(_App(dataDir)) as first:
+        _Setup(first)
+    assert Main(["--data-dir", str(dataDir), "reset-password"]) == 0
+    with TestClient(_App(dataDir)) as second:
+        assert second.get("/api/auth").json()["setupRequired"] is True
+
+
+def test_ServerJsonCarriesNoLoginSecrets(fresh, tmp_path):
+    _Setup(fresh)
+    config = json.loads((tmp_path / "data" / "server.json").read_text(encoding="utf-8"))
+    assert not any(("password" in key.lower()) or ("session" in key.lower()) for key in config)

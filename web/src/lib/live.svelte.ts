@@ -1,7 +1,7 @@
 /* The dashboard's live data: the clients poll, the manager's reachability, and the clock the run timers
    tick on. One store for the whole page, like Ultra's refreshAll. */
 
-import { fetchClients, fetchHealth, type ClientInfo } from './api';
+import { ApiError, fetchClients, fetchHealth, type ClientInfo } from './api';
 
 const POLL_MS = 8000;
 // Longer than one poll without a good answer: what is on screen is not current (the PC slept, or the browser
@@ -52,7 +52,11 @@ async function pass(): Promise<void> {
   try {
     live.clients = await fetchClients();
     markReachable(true);
-  } catch {
+  } catch (error) {
+    // logged out is not down: marking it so would reload the page on the next good answer, after the login
+    if ((error instanceof ApiError) && (error.status === 401)) {
+      return;
+    }
     markReachable(false);
   }
 }

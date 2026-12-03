@@ -13,11 +13,11 @@
   import ConfirmDialog from './components/modal/ConfirmDialog.svelte';
   import Toast from './components/modal/Toast.svelte';
   import NotesSection from './components/notes/NotesSection.svelte';
-  import { startCalendar } from './lib/calendar.svelte';
+  import LoginScreen from './components/shell/LoginScreen.svelte';
   import { dialog } from './lib/dialogs.svelte';
-  import { startLinks } from './lib/links.svelte';
-  import { live, startLive } from './lib/live.svelte';
+  import { live } from './lib/live.svelte';
   import { closeTopmost } from './lib/modalStack';
+  import { bootSession, session } from './lib/session.svelte';
   import { installSheetSwipe, installTapTips, installViewportHeight } from './lib/touch';
 
   function onKeydown(event: KeyboardEvent): void {
@@ -31,7 +31,7 @@
   }
 
   onMount(() => {
-    const teardowns = [startLive(), startCalendar(), startLinks(), installTapTips(), installViewportHeight(), installSheetSwipe()];
+    const teardowns = [bootSession(), installTapTips(), installViewportHeight(), installSheetSwipe()];
     return () => {
       for (const teardown of teardowns) {
         teardown();
@@ -49,18 +49,23 @@
 
 <svelte:document onkeydown={onKeydown} />
 
-<AppHeader />
+<!-- logged out, the dashboard (and any dialog open in it) goes entirely: nothing of it shows or polls -->
+{#if (session.view === 'login') || (session.view === 'setup')}
+  <LoginScreen setup={session.view === 'setup'} />
+{:else}
+  <AppHeader />
 
-<div id="staleBar" role="status">{live.refreshing ? 'Refreshing...' : 'Automaton Manager unreachable'}</div>
+  <div id="staleBar" role="status">{live.refreshing ? 'Refreshing...' : 'Automaton Manager unreachable'}</div>
 
-<div id="bootLoader"><span class="spinner" aria-hidden="true"></span><span>Loading the dashboard...</span></div>
+  <div id="bootLoader"><span class="spinner" aria-hidden="true"></span><span>Loading the dashboard...</span></div>
 
-<main>
-  <NotesSection />
-  <ClientsSection />
-  <CalendarSection />
-  <BannersSection />
-</main>
+  <main>
+    <NotesSection />
+    <ClientsSection />
+    <CalendarSection />
+    <BannersSection />
+  </main>
+{/if}
 
 <Toast />
 {#if dialog.current !== null}

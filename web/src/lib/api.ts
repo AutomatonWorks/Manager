@@ -115,9 +115,19 @@ export function detailText(body: unknown): string {
   return '';
 }
 
+let sessionLost: () => void = () => {};
+
+/** Called on a 401 from any route but the login ones, where a 401 is a wrong password, not a lost session. */
+export function onSessionLost(handler: () => void): void {
+  sessionLost = handler;
+}
+
 export async function request<T>(path: string, init?: RequestInit): Promise<T> {
   const response = await fetch(path, init);
   if (!response.ok) {
+    if ((response.status === 401) && !path.startsWith('/api/auth')) {
+      sessionLost();
+    }
     let detail = '';
     try {
       detail = detailText(await response.json());

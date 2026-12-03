@@ -39,6 +39,14 @@ def OfflinePages(url: str, limit: int) -> FetchedPage | None:
 FAKE_TOKEN = "test-agent-token"
 FAKE_CLIENT_ID = "0123456789abcdef0123456789abcdef"
 FAKE_CLIENT_NAME = "TEST-PC-01"
+TEST_PASSWORD = "invented-test-password"
+
+
+def LogIn(testClient: TestClient) -> TestClient:
+    """Logs in, setting the dashboard password first on a fresh data folder; every /api route needs a session."""
+    route = "/api/auth/setup" if testClient.get("/api/auth").json()["setupRequired"] else "/api/auth/login"
+    testClient.post(route, json={"password": TEST_PASSWORD}).raise_for_status()
+    return testClient
 
 
 @pytest.fixture
@@ -56,7 +64,7 @@ def client(serverConfig: ServerConfig, tmp_path: Path) -> Iterator[TestClient]:
     with TestClient(CreateApp(serverConfig, tmp_path / "data", webDir=tmp_path / "no-web",
                               calendarSources=OFFLINE_SOURCES, iconFetcher=OfflineIcons,
                               pageFetcher=OfflinePages)) as testClient:
-        yield testClient
+        yield LogIn(testClient)
 
 
 def _FreePort() -> int:
@@ -82,13 +90,16 @@ class LiveServer:
             if time.monotonic() > deadline:
                 raise TimeoutError("test server did not start")
             time.sleep(0.02)
+        self.http = httpx.Client(base_url=self.baseUrl)
+        self.http.post("/api/auth/setup", json={"password": TEST_PASSWORD}).raise_for_status()
 
     def Stop(self) -> None:
+        self.http.close()
         self._server.should_exit = True
         self._thread.join(timeout=10)
 
     def Clients(self) -> list[dict]:
-        return httpx.get(f"{self.baseUrl}/api/clients").json()["clients"]
+        return self.http.get("/api/clients").json()["clients"]
 
 
 @pytest.fixture

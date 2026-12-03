@@ -5,7 +5,7 @@ refresh interval it backs up."""
 import time
 
 import pytest
-from conftest import OfflineIcons
+from conftest import LogIn, OfflineIcons
 from FakeCalendarSources import DAY, HOUR, AwDocument, EnneadPayload, FakeSources
 from fastapi.testclient import TestClient
 
@@ -36,6 +36,7 @@ def AppFixture(tmp_path, config):
 @pytest.fixture(name="api")
 def ApiFixture(app):
     with TestClient(app) as testClient:
+        LogIn(testClient)
         testClient.post("/api/calendar/refresh")
         yield testClient
 
@@ -246,6 +247,7 @@ def test_TheScheduleBacksUpWhenDueAndPrunesOnlyAutomaticOnes(app, config):
     clock = [1_000_000.0]
     schedule = BackupSchedule(context, clock=lambda: clock[0])
     with TestClient(app) as api:
+        LogIn(api)
         api.post("/api/backups")
         api.put("/api/backups/settings", json={"auto": True, "intervalHours": 2, "keep": 2})
         names = []

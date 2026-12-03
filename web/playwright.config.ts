@@ -2,6 +2,7 @@ import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { defineConfig, devices } from '@playwright/test';
+import { STATE_FILE } from './e2e/authState';
 
 // A real manager in standalone mode on its own empty data folder: the page talks to the real API and the
 // local agent shows up as the only client. Needs `pnpm build` first (the server serves src/webui).
@@ -19,7 +20,10 @@ export default defineConfig({
     baseURL: `http://127.0.0.1:${PORT}`,
     trace: 'retain-on-failure',
   },
-  projects: [{ name: 'chromium', use: { ...devices['Desktop Chrome'] } }],
+  projects: [
+    { name: 'setup', testMatch: /auth\.setup\.ts/ },
+    { name: 'chromium', use: { ...devices['Desktop Chrome'], storageState: STATE_FILE }, dependencies: ['setup'] },
+  ],
   webServer: {
     command: `uv run --project .. automaton-manager --data-dir "${dataDir}" standalone --port ${PORT}`,
     url: `http://127.0.0.1:${PORT}/api/health`,

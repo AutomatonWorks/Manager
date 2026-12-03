@@ -1,7 +1,8 @@
 <script lang="ts">
   /* The Settings modal (Ultra's #settingsModal), opened from the header, with Ultra's six tabs. Tabs edit a draft;
-     Save sends every loaded tab, Cancel drops them. Tabs not ported yet show what they will hold. */
+     Save sends every loaded tab, Cancel drops them. Access and Debug act at once instead. */
   import { onMount } from 'svelte';
+  import AccessTab from './AccessTab.svelte';
   import DebugTab from './DebugTab.svelte';
   import GamesTab, { type GameDraft } from './GamesTab.svelte';
   import GeneralTab, { type GeneralDraft } from './GeneralTab.svelte';
@@ -9,7 +10,6 @@
   import ThresholdsTab from './ThresholdsTab.svelte';
   import LinkEditorModal from '../links/LinkEditorModal.svelte';
   import Modal from '../modal/Modal.svelte';
-  import PendingFeature from '../shell/PendingFeature.svelte';
   import { errorText } from '../../lib/api';
   import { fetchPollHours, fetchSchedule, savePollHours, saveSchedule } from '../../lib/backupsApi';
   import { reloadCalendar } from '../../lib/calendar.svelte';
@@ -31,10 +31,6 @@
     ['access', 'Access'],
     ['debug', 'Debug'],
   ];
-  // the tabs not ported yet, and where they land
-  const PENDING: Partial<Record<Tab, [string, string]>> = {
-    access: ['The dashboard password', 'phase 4'],
-  };
   const LINKS_WRITER: LinksWriter = { remove: deleteLink, create: createLink, update: updateLink, order: orderLinks };
 
   let tab = $state<Tab>('general');
@@ -123,11 +119,10 @@
       <ThresholdsTab bind:data={thresholds} />
     {:else if tab === 'links'}
       <LinksTab bind:draft={links} bind:style={linkStyle} types={linkTypes} onedit={(link) => (editing = link)} />
-    {:else if tab === 'debug'}
-      <DebugTab />
+    {:else if tab === 'access'}
+      <AccessTab />
     {:else}
-      {@const [what, phase] = PENDING[tab] ?? ['This tab', 'being ported']}
-      <PendingFeature {what} {phase} />
+      <DebugTab />
     {/if}
     {#if ready}
       <p class="rem-error" role="alert">{error}</p>

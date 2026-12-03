@@ -11,6 +11,8 @@ from fastapi import FastAPI
 from fastapi.staticfiles import StaticFiles
 
 from automaton_manager import VERSION
+from automaton_manager.auth.LoginThrottle import LoginThrottle
+from automaton_manager.auth.SessionStore import SessionStore
 from automaton_manager.backups import BackupSchedule
 from automaton_manager.eventcalendar import CalendarPoller
 from automaton_manager.eventcalendar.CalendarService import CalendarService
@@ -20,10 +22,12 @@ from automaton_manager.headerlinks.PageFetch import FetchPage, PageFetcher
 from automaton_manager.icons import IconUpdater
 from automaton_manager.icons.NpmSource import Fetch, Fetcher
 from automaton_manager.server.AgentLinks import AgentLinks
+from automaton_manager.server.AuthGate import AuthGate
 from automaton_manager.server.ClientRegistry import ClientRegistry
 from automaton_manager.server.routes import (
     AgentSocket,
     AlertThresholds,
+    Auth,
     Backups,
     Calendar,
     Clients,
@@ -58,15 +62,20 @@ async def _Lifespan(app: FastAPI) -> AsyncIterator[None]:
 def CreateApp(config: ServerConfig, dataDir: Path, webDir: Path = WEB_DIR,
               calendarSources: CalendarSources | None = None, iconFetcher: Fetcher = Fetch,
               pageFetcher: PageFetcher = FetchPage) -> FastAPI:
-    app = FastAPI(title="Automaton Manager", version=VERSION, lifespan=_Lifespan)
+    # no /docs or /openapi.json: they would sit outside the login
+    app = FastAPI(title="Automaton Manager", version=VERSION, lifespan=_Lifespan, docs_url=None, redoc_url=None,
+                  openapi_url=None)
     calendar = CalendarService(dataDir, config.games, lambda: config.Save(dataDir),
                                calendarSources or NetworkSources(), thresholdOverrides=config.thresholds,
                                pollHours=lambda: config.calendarPollHours)
     app.state.context = ServerContext(config=config, registry=ClientRegistry(dataDir), links=AgentLinks(),
-                                      dataDir=dataDir, calendar=calendar)
+                                      dataDir=dataDir, calendar=calendar, sessions=SessionStore(dataDir),
+                                      throttle=LoginThrottle())
     app.state.iconFetcher = iconFetcher
     app.state.linkIcons = IconFiller(dataDir, pageFetcher)
+    app.middleware("http")(AuthGate)
     app.include_router(Health.router)
+    app.include_router(Auth.router)
     app.include_router(Clients.router)
     app.include_router(AgentSocket.router)
     app.include_router(Commands.router)

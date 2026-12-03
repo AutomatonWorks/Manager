@@ -12,6 +12,7 @@ import './styles/calendarItem.css';
 import './styles/appSettings.css';
 import './styles/links.css';
 import './styles/banners.css';
+import './styles/login.css';
 
 const target = document.getElementById('app');
 if (target === null) {

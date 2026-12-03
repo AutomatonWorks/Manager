@@ -1,0 +1,93 @@
+/* ---------- login screen (Ultra's #loginScreen; flat like the rest: no page gradient, no logo shadow) ---------- */
+#loginScreen {
+  display: flex;
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  background: var(--bg);
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+}
+
+.login-card {
+  width: 100%;
+  max-width: 400px;
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  align-items: center;
+}
+
+.login-card img {
+  width: 96px;
+  height: 96px;
+  border-radius: 22px;
+}
+
+.login-card h1 {
+  margin: 0;
+  font-size: 26px;
+  font-weight: 700;
+  letter-spacing: 0.6px;
+}
+
+.login-card form {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.login-card input[type='password'] {
+  width: 100%;
+  font-size: 16px;
+  padding: 13px 16px;
+  border-radius: 12px;
+  text-align: center;
+}
+
+.login-card button.primary {
+  font-size: 15px;
+  padding: 12px;
+  border-radius: 12px;
+}
+
+.login-intro {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--dim);
+}
+
+.login-forgot {
+  background: none;
+  border: none;
+  color: var(--dim);
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.login-forgot:hover {
+  color: var(--fg);
+  text-decoration: underline;
+}
+
+.login-help {
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--dim);
+  text-align: left;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 12px 15px;
+}
+
+.login-error {
+  color: var(--urgent);
+  font-size: 13px;
+  min-height: 18px;
+  margin: 0;
+}

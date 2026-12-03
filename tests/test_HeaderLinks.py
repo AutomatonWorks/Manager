@@ -6,7 +6,7 @@ from __future__ import annotations
 from pathlib import Path
 
 import pytest
-from conftest import OFFLINE_SOURCES, OfflineIcons
+from conftest import OFFLINE_SOURCES, LogIn, OfflineIcons
 from fastapi.testclient import TestClient
 
 from automaton_manager.headerlinks import FaviconProbe, LinkIconCache
@@ -36,8 +36,8 @@ class FakeWeb:
 
 def _Client(tmp_path: Path, web: FakeWeb, config: ServerConfig | None = None) -> TestClient:
     # no `with`: the lifespan (icon sync, calendar poller) is not needed here
-    return TestClient(CreateApp(config or ServerConfig(), tmp_path / "data", webDir=tmp_path / "no-web",
-                                calendarSources=OFFLINE_SOURCES, iconFetcher=OfflineIcons, pageFetcher=web))
+    return LogIn(TestClient(CreateApp(config or ServerConfig(), tmp_path / "data", webDir=tmp_path / "no-web",
+                                calendarSources=OFFLINE_SOURCES, iconFetcher=OfflineIcons, pageFetcher=web)))
 
 
 def _Link(**fields: object) -> dict:
@@ -172,7 +172,7 @@ def test_AMissingCopyIsFetchedInTheBackgroundAndAFailureBacksOff(tmp_path):
 
 def test_TheIconRouteNeverLeavesTheIconFolder(tmp_path):
     client = _Client(tmp_path, FakeWeb())
-    (tmp_path / "data").mkdir(parents=True)
+    (tmp_path / "data").mkdir(parents=True, exist_ok=True)
     (tmp_path / "data" / "server.json").write_text("{}", encoding="utf-8")
     for linkId in ("*", "..%5Cserver", "server"):
         assert client.get(f"/api/links/{linkId}/icon").status_code == 404

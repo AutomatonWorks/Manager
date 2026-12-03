@@ -3,7 +3,6 @@ import contextlib
 import threading
 import time
 
-import httpx
 import pytest
 from conftest import FAKE_CLIENT_ID, FAKE_CLIENT_NAME, FAKE_TOKEN
 from FakeAutomatons import FakePlatform, InstallFake
@@ -45,7 +44,7 @@ def wired(liveServer, tmp_path):
 
 
 def _Command(server, body):
-    return httpx.post(f"{server.baseUrl}/api/clients/{FAKE_CLIENT_ID}/command", json=body, timeout=10)
+    return server.http.post(f"/api/clients/{FAKE_CLIENT_ID}/command", json=body, timeout=10)
 
 
 def test_TheClientListCarriesItsAutomatons(wired):

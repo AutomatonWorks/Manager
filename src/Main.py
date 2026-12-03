@@ -4,6 +4,7 @@
   standalone   this PC hosts the manager and is its only client
   agent        this PC is a client of a remote manager (managerUrl and agentToken in agent.json)
   desktop      the Windows tray client: standalone or agent, as chosen in its window
+  reset-password  the forgotten-password way back in; also wipes stored credentials
 """
 
 from __future__ import annotations
@@ -21,6 +22,7 @@ from automaton_manager.agent.Agent import Agent
 from automaton_manager.agent.AgentConfig import AgentConfig
 from automaton_manager.agent.LocalAutomatons import LocalAutomatons
 from automaton_manager.agent.Standalone import RunStandalone
+from automaton_manager.auth.Reset import ResetLogin
 from automaton_manager.desktop.Desktop import RunDesktop
 from automaton_manager.server.App import CreateApp
 from automaton_manager.server.ServerConfig import ServerConfig
@@ -40,7 +42,16 @@ def _Arguments(argv: list[str] | None) -> argparse.Namespace:
     modes.add_parser("agent", help="connect this PC to a remote manager")
     desktop = modes.add_parser("desktop", help="the Windows tray client (standalone or connected to a server)")
     desktop.add_argument("--minimized", action="store_true", help="start in the tray, without the window")
+    modes.add_parser("reset-password",
+                     help="forget the dashboard password, every login and every stored credential (HoYoLAB)")
     return parser.parse_args(argv)
+
+
+def _ResetPassword(dataDir: Path) -> int:
+    ResetLogin(dataDir)
+    print("Dashboard password, logins and stored credentials removed. The next visit to the dashboard sets a new "
+          "password; saved HoYoLAB accounts have to be added again.")
+    return 0
 
 
 def _Serve(dataDir: Path, host: str | None, port: int | None) -> int:
@@ -72,6 +83,8 @@ def Main(argv: list[str] | None = None) -> int:
             return 0
         if arguments.mode == "desktop":
             return RunDesktop(dataDir, arguments.minimized, sys.argv[1:] if (argv is None) else argv)
+        if arguments.mode == "reset-password":
+            return _ResetPassword(dataDir)
         return _RunAgent(dataDir)
     except ConfigUnreadable as error:
         print(f"Cannot read the settings, fix or delete the file: {error}", file=sys.stderr)

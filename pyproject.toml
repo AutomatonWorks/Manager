@@ -4,6 +4,7 @@ dynamic = ["version"]
 description = "Runs, schedules and watches the automatons from one dashboard, alone on a PC or as a server for several"
 requires-python = ">=3.14"
 dependencies = [
+    "cryptography>=46",
     "fastapi>=0.120",
     "pyside6-essentials>=6.11.2 ; sys_platform == 'win32'",
     "pywin32>=306 ; sys_platform == 'win32'",

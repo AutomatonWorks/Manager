@@ -7,6 +7,8 @@ from pathlib import Path
 
 from fastapi import Request, WebSocket
 
+from automaton_manager.auth.LoginThrottle import LoginThrottle
+from automaton_manager.auth.SessionStore import SessionStore
 from automaton_manager.eventcalendar.CalendarService import CalendarService
 from automaton_manager.server.AgentLinks import AgentLinks
 from automaton_manager.server.ClientRegistry import ClientRegistry
@@ -21,6 +23,9 @@ class ServerContext:
     # where the server keeps its files (server.json, the settings audit, the stores)
     dataDir: Path
     calendar: CalendarService
+    # dashboard logins; see server.AuthGate and routes.Auth
+    sessions: SessionStore
+    throttle: LoginThrottle
 
 
 def FromRequest(request: Request) -> ServerContext:

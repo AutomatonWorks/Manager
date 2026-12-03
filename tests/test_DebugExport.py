@@ -1,6 +1,6 @@
 """Settings > Debug: the Ennead export hands back each visible game's raw payload, or the fetch error."""
 
-from conftest import OfflineIcons, OfflinePages
+from conftest import LogIn, OfflineIcons, OfflinePages
 from FakeCalendarSources import EnneadPayload, FakeSources
 from fastapi.testclient import TestClient
 
@@ -14,6 +14,7 @@ def test_EnneadExportIsRawPerVisibleGame(serverConfig, tmp_path):
     app = CreateApp(serverConfig, tmp_path / "data", webDir=tmp_path / "no-web", calendarSources=fakes.Sources(),
                     iconFetcher=OfflineIcons, pageFetcher=OfflinePages)
     with TestClient(app) as client:
+        LogIn(client)
         export = client.get("/api/debug/ennead_export").json()
     assert set(export) == {"genshin", "zzz"}
     assert export["zzz"] == payload
