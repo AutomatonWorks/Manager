@@ -17,7 +17,8 @@ COPY --from=ghcr.io/astral-sh/uv:0.13.10 /uv /bin/uv
 ENV UV_COMPILE_BYTECODE=1 \
     UV_LINK_MODE=copy \
     UV_PYTHON_DOWNLOADS=never \
-    PATH="/app/.venv/bin:$PATH"
+    PATH="/app/.venv/bin:$PATH" \
+    AUTOMATON_MANAGER_DATA_DIR=/data
 WORKDIR /app
 COPY pyproject.toml uv.lock setup.py ./
 RUN uv sync --locked --no-dev --no-install-project
@@ -33,4 +34,6 @@ VOLUME /data
 EXPOSE 8420
 HEALTHCHECK --interval=30s --timeout=5s --start-period=20s \
     CMD ["python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8420/api/health', timeout=4)"]
-CMD ["automaton-manager", "--data-dir", "/data", "serve", "--host", "0.0.0.0", "--port", "8420"]
+# the data folder comes from AUTOMATON_MANAGER_DATA_DIR, so `podman exec <container> automaton-manager reset-password`
+# works on the same /data
+CMD ["automaton-manager", "serve", "--host", "0.0.0.0", "--port", "8420"]
