@@ -42,7 +42,8 @@ jobs:
       - name: Test
         run: uv run pytest -q
 
-  web:
+    # Playwright ships no Chromium for ubuntu-latest (26.04) yet
+    runs-on: ubuntu-24.04
     runs-on: ubuntu-latest
     timeout-minutes: 20
     defaults:
