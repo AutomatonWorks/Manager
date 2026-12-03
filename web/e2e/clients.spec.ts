@@ -8,7 +8,8 @@ test('the shell shows the manager and the local client', async ({ page }) => {
   await page.goto('/');
   await expect(page.getByText('manager online')).toBeVisible({ timeout: 15_000 });
   await expect(page.getByTestId('version')).toHaveText(/^v\d+\.\d+\.\d+$/);
-  await expect(page.getByTestId('client-card')).toHaveCount(1);
+  // the local agent may connect after the first poll; the next one comes 8 s later
+  await expect(page.getByTestId('client-card')).toHaveCount(1, { timeout: 15_000 });
   await expect(page.getByTestId('clients-count')).toHaveText('1/1 online');
 
   const card = page.getByTestId('client-card');
