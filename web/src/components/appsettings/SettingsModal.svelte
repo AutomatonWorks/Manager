@@ -2,6 +2,7 @@
   /* The Settings modal (Ultra's #settingsModal), opened from the header, with Ultra's six tabs. Tabs edit a draft;
      Save sends every loaded tab, Cancel drops them. Tabs not ported yet show what they will hold. */
   import { onMount } from 'svelte';
+  import DebugTab from './DebugTab.svelte';
   import GamesTab, { type GameDraft } from './GamesTab.svelte';
   import LinksTab from './LinksTab.svelte';
   import ThresholdsTab from './ThresholdsTab.svelte';
@@ -32,7 +33,6 @@
   const PENDING: Partial<Record<Tab, [string, string]>> = {
     general: ['Refresh intervals, the video pipeline and backups', 'being ported'],
     access: ['The dashboard password', 'phase 4'],
-    debug: ['Debug exports', 'being ported'],
   };
   const LINKS_WRITER: LinksWriter = { remove: deleteLink, create: createLink, update: updateLink, order: orderLinks };
 
@@ -116,6 +116,8 @@
       <ThresholdsTab bind:data={thresholds} />
     {:else if tab === 'links'}
       <LinksTab bind:draft={links} bind:style={linkStyle} types={linkTypes} onedit={(link) => (editing = link)} />
+    {:else if tab === 'debug'}
+      <DebugTab />
     {:else}
       {@const [what, phase] = PENDING[tab] ?? ['This tab', 'being ported']}
       <PendingFeature {what} {phase} />

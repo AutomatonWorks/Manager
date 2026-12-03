@@ -109,6 +109,17 @@ class CalendarService:
                         for game in games},
         }
 
+    def RawEnnead(self) -> dict:
+        """Debug export: {game: Ennead's raw payload, or {"error": text}} for each visible game, fetched now and
+        never parsed or stored."""
+        export: dict = {}
+        for game in Games.VisibleGames(self.gameSettings):
+            try:
+                export[game] = self._sources.fetchEnnead(game)
+            except Exception as error:
+                export[game] = {"error": str(error)}
+        return export
+
     def Discrepancies(self) -> dict:
         with self.store.Transaction() as (data, _mark):
             return {game: GameEntry(data, game)["discrepancies"] for game in Games.OrderedGames(self.gameSettings)}

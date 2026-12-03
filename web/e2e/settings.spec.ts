@@ -50,3 +50,16 @@ test('Alert thresholds saves a changed field and a blank item field shows it', a
   await page.locator('#reminderModal').getByRole('tab', { name: 'Alert thresholds' }).click();
   await expect(page.locator('#reminderModal').getByLabel('Lead time (days)')).toHaveAttribute('placeholder', '2.0');
 });
+
+test('Debug downloads the Ennead export as a JSON file', async ({ page }) => {
+  // the real route fetches api.ennead.cc; the spec only checks the download, so the answer is canned
+  await page.route('**/api/debug/ennead_export', (route) => route.fulfill({ json: { zzz: { events: [] } } }));
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Settings', exact: true }).click();
+  const dialog = page.locator('#settingsModal');
+  await dialog.getByRole('tab', { name: 'Debug' }).click();
+  await expect(dialog.getByLabel('Dummy mode')).toBeDisabled();
+  const download = page.waitForEvent('download');
+  await dialog.getByTestId('export-ennead').click();
+  expect((await download).suggestedFilename()).toBe('ennead_export.json');
+});

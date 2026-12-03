@@ -26,6 +26,7 @@ from automaton_manager.server.routes import (
     Calendar,
     Clients,
     Commands,
+    Debug,
     HeaderLinks,
     Health,
     Icons,
@@ -69,6 +70,7 @@ def CreateApp(config: ServerConfig, dataDir: Path, webDir: Path = WEB_DIR,
     app.include_router(AlertThresholds.router)
     app.include_router(Icons.router)
     app.include_router(HeaderLinks.router)
+    app.include_router(Debug.router)
     if webDir.is_dir():
         app.mount("/", StaticFiles(directory=webDir, html=True), name="web")
     return app
