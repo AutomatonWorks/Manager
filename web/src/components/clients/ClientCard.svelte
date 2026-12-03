@@ -3,8 +3,9 @@
      pill, the run facts, the Run / Queue / Schedules tabs and the row under them.
 
      Not ported yet, so shown disabled or empty where Ultra has them: the Queue and Schedules panes, Stop and
-     Close game (phase 6), Watch (phase 7) and Log. Still to slot in: the Wake PC button before the state pill
-     (.meta) and Start missing automaton before Stop. */
+     Close game (phase 6), Watch (phase 7) and Log. Wake PC (Wake-on-LAN) and Start missing automaton (needs the
+     agent to see games opened without their automaton) are phase 6 too. Ultra only showed Start missing
+     automaton while something was missing; with no presence data yet it shows disabled while online. */
   import { untrack } from 'svelte';
   import AutomatonBadges from './AutomatonBadges.svelte';
   import RunFacts from './RunFacts.svelte';
@@ -92,6 +93,9 @@
     <button class="card-x" title="Force-remove from registry" aria-label="Force-remove from registry" onclick={remove}>&times;</button>
     <AutomatonBadges automatons={shown.automatons} online={shown.online} />
     <span class="meta">
+      {#if !shown.online}
+        <button class="primary wake-btn" disabled title="Wake-on-LAN is not ported yet (phase 6)">Wake PC</button>
+      {/if}
       <span class="state-pill {pill.cls}">{pill.text}</span>
     </span>
   </h3>
@@ -122,6 +126,9 @@
   </div>
 
   <div class="client-actions actions-row2">
+    {#if shown.online}
+      <button disabled title="Starting an automaton beside a game opened without it is not ported yet (phase 6)">Start missing automaton</button>
+    {/if}
     <button class="danger" disabled title={PHASE_6}>Stop</button>
     <button disabled title={PHASE_6}>Close game</button>
     <button disabled title="Video is not ported yet (phase 7)">Watch</button>
