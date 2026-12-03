@@ -49,8 +49,15 @@ def DefaultPlatform() -> SimpleNamespace:
 
 class LocalAutomatons:
     def __init__(self, entries: list[dict], platform: SimpleNamespace | None = None) -> None:
-        self.platform = platform if (platform is not None) else DefaultPlatform()
+        self._platform = platform
         self.automatons = [self._Entry(entry) for entry in entries]
+
+    # loaded on first use: a standalone with no automatons (the Linux e2e run) never touches pywin32
+    @property
+    def platform(self) -> SimpleNamespace:
+        if self._platform is None:
+            self._platform = DefaultPlatform()
+        return self._platform
 
     @staticmethod
     def _Entry(entry: dict) -> LocalAutomaton:

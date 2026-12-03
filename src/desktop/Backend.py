@@ -68,8 +68,10 @@ class Backend:
     def Stop(self) -> None:
         if (self._loop is None) or (self._thread is None):
             return
-        if self._main is not None:
-            self._loop.call_soon_threadsafe(self._main.cancel)
+        # the loop closes by itself when the backend ended on its own (server mode without a token)
+        if (self._main is not None) and not self._loop.is_closed():
+            with contextlib.suppress(RuntimeError):
+                self._loop.call_soon_threadsafe(self._main.cancel)
         self._thread.join(STOP_TIMEOUT_SECONDS)
         self.agent = None
         self._thread = None
