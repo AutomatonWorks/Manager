@@ -1,22 +1,170 @@
+/* The manager's HTTP API as the dashboard uses it. Every failure throws an ApiError carrying the server's own
+   reason (FastAPI's {"detail": ...}), so the UI can show it instead of a bare status code. */
+
+export interface LaunchMode {
+  key: string;
+  label: string;
+  needsStage: boolean;
+  endsInGame: boolean;
+}
+
+export interface MacroDef {
+  id: string;
+  label: string;
+  section: string;
+  needsGui: boolean;
+  stagePicker: string | null;
+}
+
+export interface Manifest {
+  app: string;
+  appVersion: string;
+  commonsVersion: string;
+  launchModes: LaunchMode[];
+  macros: MacroDef[];
+  remoteOps: string[];
+  remoteSettings: Record<string, unknown>;
+}
+
+export interface RunInfo {
+  id: string;
+  kind: 'launch' | 'macro';
+  target: string;
+  startedAt: number;
+  endedAt: number | null;
+}
+
+export interface LastEnd {
+  runId: string | null;
+  status: 'completed' | 'error';
+  action: string;
+  at: number;
+}
+
+export type AutomatonStatus =
+  | { state: 'closed' }
+  | { state: 'broken'; problem: string }
+  | {
+      state: 'idle' | 'running';
+      macro: string;
+      step: string;
+      run: RunInfo | null;
+      lastEnd: LastEnd | null;
+    };
+
+export interface AutomatonEntry {
+  id: string;
+  status: AutomatonStatus;
+  manifest?: Manifest;
+}
+
 export interface ClientInfo {
   clientId: string;
   name: string;
   version: string;
-  connectedAt: number;
+  online: boolean;
+  connectedAt: number | null;
   lastSeen: number;
+  automatons: AutomatonEntry[];
 }
 
-/** Throws with the server's own reason when the request fails, so the UI can show it. */
-async function getJson<T>(path: string): Promise<T> {
-  const response = await fetch(path);
+export interface Health {
+  status: string;
+  version: string;
+}
+
+/** The agent's (or the automaton's) own reply to a command. */
+export interface CommandResult {
+  ok: boolean;
+  error?: string;
+  detail?: string;
+  [key: string]: unknown;
+}
+
+export class ApiError extends Error {
+  constructor(
+    readonly status: number,
+    message: string,
+  ) {
+    super(message);
+  }
+}
+
+interface ValidationIssue {
+  msg?: string;
+  loc?: unknown[];
+}
+
+/** FastAPI sends {"detail": "text"}, or a list of issues for a body that does not validate. */
+export function detailText(body: unknown): string {
+  if ((typeof body !== 'object') || (body === null) || !('detail' in body)) {
+    return '';
+  }
+  const detail = (body as { detail: unknown }).detail;
+  if (typeof detail === 'string') {
+    return detail;
+  }
+  if (Array.isArray(detail)) {
+    return detail
+      .map((issue: ValidationIssue) => {
+        const where = (issue.loc ?? []).slice(1).join('.');
+        return where ? `${where}: ${issue.msg ?? ''}` : (issue.msg ?? '');
+      })
+      .join('; ');
+  }
+  return '';
+}
+
+async function request<T>(path: string, init?: RequestInit): Promise<T> {
+  const response = await fetch(path, init);
   if (!response.ok) {
-    const detail = await response.text();
-    throw new Error(`${response.status} ${response.statusText}: ${detail}`);
+    let detail = '';
+    try {
+      detail = detailText(await response.json());
+    } catch {
+      // not JSON: the status line is all there is
+    }
+    throw new ApiError(response.status, detail || `HTTP ${response.status}`);
   }
   return (await response.json()) as T;
 }
 
 export async function fetchClients(): Promise<ClientInfo[]> {
-  const body = await getJson<{ clients: ClientInfo[] }>('/api/clients');
+  const body = await request<{ clients: ClientInfo[] }>('/api/clients');
   return body.clients;
+}
+
+export function fetchHealth(): Promise<Health> {
+  return request<Health>('/api/health');
+}
+
+export async function forgetClient(clientId: string): Promise<void> {
+  await request<{ ok: boolean }>(`/api/clients/${encodeURIComponent(clientId)}`, { method: 'DELETE' });
+}
+
+export async function sendCommand(clientId: string, action: string, data: Record<string, unknown>): Promise<CommandResult> {
+  const body = await request<{ ok: boolean; result: CommandResult }>(
+    `/api/clients/${encodeURIComponent(clientId)}/command`,
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action, data }),
+    },
+  );
+  return body.result ?? { ok: false, error: 'failed', detail: 'the client sent no reply' };
+}
+
+/** "busy: ZZZ-Automaton runs Do dailies", "invalid_value: MaxCards": the code says what kind of refusal, the
+    detail what it is about (for a settings refusal the detail is just the key, so both are needed). */
+export function refusalText(result: CommandResult): string {
+  const code = result.error ?? '';
+  const detail = result.detail ?? '';
+  if (code && detail) {
+    return `${code}: ${detail}`;
+  }
+  return detail || code || 'no reason given';
+}
+
+export function errorText(error: unknown): string {
+  return error instanceof Error ? error.message : String(error);
 }

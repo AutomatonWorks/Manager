@@ -2,8 +2,186 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <title>Automaton Manager</title>
+    <link rel="icon" href="/icon-192.png" />
+    <link rel="apple-touch-icon" href="/icon-192.png" />
+    <meta name="theme-color" content="#0e0f13" media="(prefers-color-scheme: dark)" />
+    <meta name="theme-color" content="#eef0f4" media="(prefers-color-scheme: light)" />
+    <!-- Sets data-theme before first paint: the saved choice, else the OS preference, else dark. -->
+    <script>
+      (function () {
+        var theme = '';
+        try {
+          theme = localStorage.getItem('ua_theme') || '';
+        } catch (e) {}
+        if (!theme) {
+          theme = window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark';
+        }
+        document.documentElement.dataset.theme = theme;
+      })();
+    </script>
+    <!-- Deliberately a classic inline script, and first: a module that throws while evaluating leaves a blank
+         page, and on a phone there is no console to open, so the page has to say what happened itself. Before
+         boot it takes the whole viewport; after boot an error gets a banner (styles/shell.css). -->
+    <script>
+      (function () {
+        var shown = false;
+        var pending = {};
+        var finished = [];
+        var seq = 0;
+        function note(entry) {
+          finished.push(entry);
+          if (finished.length > 50) {
+            finished.shift();
+          }
+        }
+        var origFetch = window.fetch;
+        window.fetch = function (input, init) {
+          var url = (typeof input === 'string' ? input : input && input.url) || '?';
+          var id = ++seq;
+          pending[id] = { url: url, at: Date.now() };
+          function settle(tag) {
+            delete pending[id];
+            note(url + ' ' + tag);
+          }
+          return origFetch.apply(this, arguments).then(
+            function (r) {
+              settle(r.status);
+              return r;
+            },
+            function (e) {
+              settle('FAILED ' + e.name);
+              throw e;
+            },
+          );
+        };
+
+        function probe() {
+          var out = [];
+          var stuck = [];
+          for (var k in pending) {
+            stuck.push('  ' + pending[k].url + '  (' + Math.round((Date.now() - pending[k].at) / 1000) + 's, no reply)');
+          }
+          out.push('STILL PENDING (' + stuck.length + '):');
+          out.push(stuck.length ? stuck.join('\n') : '  none');
+          out.push('');
+          out.push('completed (' + finished.length + '): ' + (finished.join(', ') || 'none'));
+          out.push('');
+          out.push('secureContext: ' + window.isSecureContext);
+          out.push('url: ' + location.href);
+          out.push('ua: ' + navigator.userAgent);
+          return out.join('\n');
+        }
+
+        // Boot failure: nothing to preserve, and the stylesheet may be what failed - self-contained styles only.
+        function bootFailure(what) {
+          if (shown) {
+            return;
+          }
+          shown = true;
+          var pre = document.createElement('pre');
+          pre.textContent = 'Dashboard failed to start.\n\n' + what + '\n\n' + probe() + '\n\nClick anywhere to dismiss.';
+          pre.style.cssText =
+            'position:fixed;inset:0;z-index:99999;margin:0;padding:16px;' +
+            'overflow:auto;white-space:pre-wrap;word-break:break-word;' +
+            'font:12px ui-monospace,Consolas,monospace;background:#0e0f13;color:#f3f5fb';
+          pre.onclick = function () {
+            pre.remove();
+          };
+          (document.body || document.documentElement).appendChild(pre);
+        }
+
+        // After boot the same message twice running is swallowed: a throw inside the poll would reopen it forever.
+        var lastBanner = '';
+        function runtimeBanner(what) {
+          if (what === lastBanner) {
+            return;
+          }
+          lastBanner = what;
+          var previous = document.getElementById('errBanner');
+          if (previous) {
+            previous.remove();
+          }
+          var bar = document.createElement('div');
+          bar.id = 'errBanner';
+          var msg = document.createElement('span');
+          msg.className = 'err-msg';
+          msg.textContent = 'Something on this page stopped working: ' + what.split('\n')[0];
+          var details = document.createElement('button');
+          details.type = 'button';
+          details.textContent = 'Details';
+          var reload = document.createElement('button');
+          reload.type = 'button';
+          reload.textContent = 'Reload';
+          reload.onclick = function () {
+            location.reload();
+          };
+          var dismiss = document.createElement('button');
+          dismiss.type = 'button';
+          dismiss.textContent = 'Dismiss';
+          var row = document.createElement('div');
+          row.className = 'err-row';
+          row.appendChild(msg);
+          row.appendChild(details);
+          row.appendChild(reload);
+          row.appendChild(dismiss);
+          var pre = document.createElement('pre');
+          pre.className = 'err-detail';
+          pre.textContent = what + '\n\n' + probe();
+          pre.hidden = true;
+          details.onclick = function () {
+            pre.hidden = !pre.hidden;
+          };
+          bar.appendChild(row);
+          bar.appendChild(pre);
+          document.body.appendChild(bar);
+          // --err-h moves the page and the sticky header down by exactly the row's height
+          var fit = function () {
+            document.documentElement.style.setProperty('--err-h', row.offsetHeight + 'px');
+          };
+          fit();
+          if (window.ResizeObserver) {
+            new ResizeObserver(fit).observe(row);
+          }
+          dismiss.onclick = function () {
+            bar.remove();
+            document.documentElement.style.removeProperty('--err-h');
+          };
+        }
+
+        function show(what) {
+          if (document.body && document.body.classList.contains('booted')) {
+            runtimeBanner(what);
+          } else {
+            bootFailure(what);
+          }
+        }
+        // capture phase: a script that fails to LOAD fires its error at the element and never bubbles
+        window.addEventListener(
+          'error',
+          function (e) {
+            var t = e.target;
+            if (t && t !== window && (t.src || t.href)) {
+              show('FAILED TO LOAD: ' + (t.src || t.href) + '\n(blocked by an extension/adblocker, 404, or wrong MIME type)');
+              return;
+            }
+            show(e.message + (e.filename ? '\n  at ' + e.filename + ':' + e.lineno : ''));
+          },
+          true,
+        );
+        window.addEventListener('unhandledrejection', function (e) {
+          var r = e.reason;
+          show('Unhandled rejection: ' + ((r && (r.stack || r.message)) || r));
+        });
+        // a module can also fail without throwing anything the handlers above see
+        setTimeout(function () {
+          if (!document.body || !document.body.classList.contains('booted')) {
+            show('Timed out: the app never finished booting.');
+          }
+        }, 12000);
+      })();
+    </script>
   </head>
   <body>
     <div id="app"></div>

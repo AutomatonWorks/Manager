@@ -1,18 +1,156 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page, type Route } from '@playwright/test';
 
 // Playwright drives Chromium through CDP Input.dispatchMouseEvent: trusted pointer events with real hit
 // testing, not element.click(). A button hidden under another element fails here like it would for a user.
+// The manager runs in standalone mode with no automatons: the local PC is the one online client.
 
-test('the local agent shows up and its details open with a real click', async ({ page }) => {
+test('the shell shows the manager and the local client', async ({ page }) => {
   await page.goto('/');
-  const clientButton = page.getByRole('list').getByRole('button');
-  await expect(clientButton).toHaveCount(1, { timeout: 15_000 });
-  await expect(clientButton).toHaveAttribute('aria-expanded', 'false');
+  await expect(page.getByText('manager online')).toBeVisible({ timeout: 15_000 });
+  await expect(page.getByTestId('version')).toHaveText(/^v\d+\.\d+\.\d+$/);
+  await expect(page.getByTestId('client-card')).toHaveCount(1);
+  await expect(page.getByTestId('clients-count')).toHaveText('1/1 online');
 
-  await clientButton.click();
-  await expect(clientButton).toHaveAttribute('aria-expanded', 'true');
-  await expect(page.getByTestId('client-details')).toContainText('Version');
+  const card = page.getByTestId('client-card');
+  await expect(card.locator('.state-pill')).toHaveText('online');
+  await expect(card.locator('select.sel-auto')).toContainText('(no automatons)');
+  await expect(card.getByRole('button', { name: 'Run' })).toBeDisabled();
+  await expect(card.getByRole('button', { name: 'Pick an automaton first' })).toBeDisabled();
+});
 
-  await clientButton.click();
-  await expect(page.getByTestId('client-details')).toHaveCount(0);
+test('removing a client asks first, and Escape or Cancel keep it', async ({ page }) => {
+  await page.goto('/');
+  const card = page.getByTestId('client-card');
+  await expect(card).toHaveCount(1, { timeout: 15_000 });
+  const remove = card.getByRole('button', { name: 'Force-remove from registry' });
+
+  await remove.click();
+  const dialog = page.getByRole('dialog', { name: 'Remove client?' });
+  await expect(dialog).toContainText('from the registry?');
+  await page.keyboard.press('Escape');
+  await expect(dialog).toHaveCount(0);
+
+  await remove.click();
+  await dialog.getByRole('button', { name: 'Cancel' }).click();
+  await expect(dialog).toHaveCount(0);
+  await expect(card).toHaveCount(1);
+});
+
+test('the theme toggle flips light and dark', async ({ page }) => {
+  await page.goto('/');
+  const html = page.locator('html');
+  const before = await html.getAttribute('data-theme');
+  await page.getByRole('button', { name: 'Toggle light / dark' }).click();
+  await expect(html).toHaveAttribute('data-theme', before === 'light' ? 'dark' : 'light');
+});
+
+// ---- an automaton on the local PC, invented here: the real agent has none in this setup ----
+
+const AUTOMATON = {
+  id: 'Test-Automaton',
+  status: { state: 'idle', macro: '', step: '', run: null, lastEnd: null },
+  manifest: {
+    app: 'Test-Automaton',
+    appVersion: '1.2.3',
+    commonsVersion: '4.5.6',
+    launchModes: [
+      { key: 'launch_menu', label: 'Launch menu', needsStage: false, endsInGame: true },
+      { key: 'dailies', label: 'Do dailies', needsStage: false, endsInGame: false },
+    ],
+    macros: [
+      { id: 'claim_mail', label: 'Claim Mail', section: 'Individual macros', needsGui: false, stagePicker: null },
+      { id: 'farm', label: 'Farm', section: 'Individual macros', needsGui: true, stagePicker: 'combat' },
+    ],
+    remoteOps: ['accounts', 'schema', 'read', 'write', 'status', 'launch', 'macro'],
+    remoteSettings: {
+      version: 1,
+      groups: [
+        {
+          title: 'Dailies',
+          fields: [
+            { key: 'Area', type: 'choice', label: 'Area', default: 1, choices: [{ value: 1, label: 'North' }, { value: 2, label: 'South' }] },
+            { key: 'Temple', type: 'bool', label: 'Temple', default: false, shown_when: ['Area', 2] },
+            { key: 'PerRun', type: 'number', label: 'Per run', default: 5, min: 0, max: 99 },
+          ],
+        },
+      ],
+    },
+  },
+};
+
+function agentReply(request: { action: string; data: { request?: { op: string } } }): Record<string, unknown> {
+  if (request.action === 'run') {
+    return { ok: false, error: 'busy', detail: 'Test-Automaton runs Do dailies' };
+  }
+  const op = request.data.request?.op;
+  if (op === 'accounts') {
+    return { ok: true, accounts: [{ id: '0', name: 'Main' }] };
+  }
+  if (op === 'read') {
+    return { ok: true, values: { Area: 1, Temple: false, PerRun: 5 }, pending: false };
+  }
+  return { ok: true, applied: 'next_run' };
+}
+
+async function withInventedAutomaton(page: Page, writes: unknown[]): Promise<void> {
+  await page.route('**/api/clients', async (route: Route) => {
+    const response = await route.fetch();
+    const body = await response.json();
+    body.clients[0].automatons = [AUTOMATON];
+    await route.fulfill({ response, json: body });
+  });
+  await page.route('**/api/clients/*/command', async (route: Route) => {
+    const request = route.request().postDataJSON();
+    if (request.data.request?.op === 'write') {
+      writes.push(request.data.request);
+    }
+    await route.fulfill({ json: { ok: true, result: agentReply(request) } });
+  });
+}
+
+test('a run refusal shows the automaton reason', async ({ page }) => {
+  await withInventedAutomaton(page, []);
+  await page.goto('/');
+  const card = page.getByTestId('client-card');
+  const picker = card.getByLabel('Launch mode');
+  await expect(picker).toBeEnabled({ timeout: 15_000 });
+
+  await expect(picker.locator('option', { hasText: 'Launch menu' })).toHaveCount(0);
+  await expect(picker.locator('option', { hasText: 'Farm (needs someone at the PC)' })).toHaveAttribute('disabled', '');
+  await picker.selectOption({ label: 'Do dailies' });
+  await card.getByRole('button', { name: 'Run' }).click();
+
+  const dialog = page.getByRole('dialog', { name: 'run failed' });
+  await expect(dialog).toContainText('busy: Test-Automaton runs Do dailies');
+  await dialog.getByRole('button', { name: 'OK' }).click();
+  await expect(dialog).toHaveCount(0);
+});
+
+test('the settings editor writes only the changed values', async ({ page }) => {
+  const writes: unknown[] = [];
+  await withInventedAutomaton(page, writes);
+  await page.goto('/');
+  const cog = page.getByRole('button', { name: 'Settings for Test-Automaton' });
+  await expect(cog).toBeEnabled({ timeout: 15_000 });
+
+  await cog.click();
+  const modal = page.getByRole('dialog', { name: 'Test-Automaton settings' });
+  await expect(modal).toContainText('v1.2.3 - commons 4.5.6');
+  await expect(modal.getByLabel('Area')).toBeVisible();
+  await expect(modal.getByText('Temple')).toHaveCount(0);
+
+  await modal.getByLabel('Area').selectOption({ label: 'South' });
+  await modal.locator('.settings-row', { hasText: 'Temple' }).locator('.track').click();
+  await modal.locator('.settings-row', { hasText: 'Per run' }).getByText('+').click();
+  await modal.getByRole('button', { name: 'Save' }).click();
+
+  const notice = page.getByRole('dialog', { name: 'Settings saved' });
+  await expect(notice).toContainText('takes effect on the next run');
+  await notice.getByRole('button', { name: 'OK' }).click();
+  expect(writes).toEqual([{ op: 'write', account: '0', values: { Area: 2, Temple: true, PerRun: 6 }, source: 'dashboard' }]);
+
+  await cog.click();
+  await expect(modal).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(modal).toHaveCount(0);
 });

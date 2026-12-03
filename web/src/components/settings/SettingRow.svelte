@@ -1,0 +1,56 @@
+<script lang="ts">
+  /* One setting: label and help on the left, the control on the right (Ultra's .settings-row / .switch). */
+  import NumberStepper from './NumberStepper.svelte';
+  import StageSelect from './StageSelect.svelte';
+  import { EDITABLE_TYPES, type FieldDef, type StageCatalog, type StagePick } from '../../lib/settingsSchema';
+
+  interface Props {
+    field: FieldDef;
+    stages: StageCatalog | undefined;
+    value: unknown;
+    disabled: boolean;
+    onchange: (value: unknown) => void;
+  }
+
+  let { field, stages, value, disabled, onchange }: Props = $props();
+
+  const choices = $derived(field.choices ?? []);
+  const choiceIndex = $derived(choices.findIndex((choice) => choice.value === value));
+  const controlId = $derived(`setting-${field.key}`);
+
+  // an unset or unrecognised value must not silently show as the first option, which would make Save write
+  // something nobody chose
+  const placeholder = $derived(
+    (value === null) || (value === undefined) || (value === '') ? 'Not set' : `Unrecognised: ${String(value)}`,
+  );
+</script>
+
+<div class="settings-row">
+  <div>
+    <label for={controlId}>{field.label}</label>
+    {#if field.help}
+      <div class="desc">{field.help}</div>
+    {/if}
+  </div>
+  {#if field.type === 'bool'}
+    <label class="switch">
+      <input id={controlId} type="checkbox" checked={value === true} {disabled} onchange={(event) => onchange(event.currentTarget.checked)} />
+      <span class="track"></span>
+    </label>
+  {:else if field.type === 'number'}
+    <NumberStepper id={controlId} {value} min={field.min ?? null} max={field.max ?? null} {disabled} {onchange} />
+  {:else if field.type === 'choice'}
+    <select id={controlId} value={String(choiceIndex)} {disabled} onchange={(event) => onchange(choices[Number(event.currentTarget.value)].value)}>
+      {#if choiceIndex === -1}
+        <option value="-1" disabled>{placeholder}</option>
+      {/if}
+      {#each choices as choice, index (index)}
+        <option value={String(index)}>{choice.label}</option>
+      {/each}
+    </select>
+  {:else if field.type === 'stage'}
+    <StageSelect id={controlId} {stages} value={(value as StagePick | null) ?? null} {disabled} {onchange} />
+  {:else if !EDITABLE_TYPES.has(field.type)}
+    <span class="desc">This Manager cannot edit a "{field.type}" setting.</span>
+  {/if}
+</div>

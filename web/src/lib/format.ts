@@ -1,22 +1,23 @@
-/** "HH:MM" in the viewer's local time, from a Unix timestamp in seconds. */
-export function clockTime(unixSeconds: number): string {
-  const date = new Date(unixSeconds * 1000);
-  const hours = String(date.getHours()).padStart(2, '0');
-  const minutes = String(date.getMinutes()).padStart(2, '0');
-  return `${hours}:${minutes}`;
+/** Ultra's "offline - 5m ago": seconds, minutes or hours since, rounded. */
+export function ago(seconds: number): string {
+  const whole = Math.max(0, Math.round(seconds));
+  if (whole < 60) {
+    return `${whole}s ago`;
+  }
+  if (whole < 3600) {
+    return `${Math.round(whole / 60)}m ago`;
+  }
+  return `${Math.round(whole / 3600)}h ago`;
 }
 
-/** How long ago, coarse: "now", "42 s", "5 min", "3 h". */
-export function age(unixSeconds: number, nowSeconds: number): string {
-  const seconds = Math.max(0, Math.floor(nowSeconds - unixSeconds));
-  if (seconds < 5) {
-    return 'now';
+/** The run timer: "4m 07s", then "1h 02m" past the hour. */
+export function elapsed(seconds: number): string {
+  const whole = Math.max(0, Math.round(seconds));
+  const hours = Math.floor(whole / 3600);
+  const minutes = Math.floor((whole % 3600) / 60);
+  const secs = whole % 60;
+  if (hours > 0) {
+    return `${hours}h ${String(minutes).padStart(2, '0')}m`;
   }
-  if (seconds < 60) {
-    return `${seconds} s`;
-  }
-  if (seconds < 3600) {
-    return `${Math.floor(seconds / 60)} min`;
-  }
-  return `${Math.floor(seconds / 3600)} h`;
+  return `${minutes}m ${String(secs).padStart(2, '0')}s`;
 }

@@ -1,0 +1,157 @@
+/* The account settings an automaton lets the manager change, as its manifest describes them
+   (automaton_commons.remote.RemoteSchema.ManifestJson, schema version 1):
+
+   {"version": 1, "groups": [{"title", "fields": [field, ...]}], "stages"?: {"types": [{id, name, stages: [{id, name}]}]}}
+   field: {"key", "type", "label", "default", "help"?, "disabled_by"?, "shown_when"?: [key, value]}
+     bool         true / false
+     number       an int, "min" and "max" (null = no bound)
+     choice       one of "choices": [{"value", "label"}] (ints or strings, sent back with their own type)
+     stage        {"type": id, "stage": id} from "stages", or null for none
+     stage_teams  [{"type": id, "stage": id, "team": id}], the teams being the non-zero choices of the team
+                  choice beside it in the same group
+
+   The automaton checks every value it is sent and refuses the write with the key that failed. */
+
+export const SCHEMA_VERSION = 1;
+
+export interface Choice {
+  value: string | number;
+  label: string;
+}
+
+export interface FieldDef {
+  key: string;
+  type: string;
+  label: string;
+  default: unknown;
+  help?: string;
+  min?: number | null;
+  max?: number | null;
+  choices?: Choice[];
+  disabled_by?: string;
+  shown_when?: [string, unknown];
+}
+
+export interface SettingsGroup {
+  title: string;
+  fields: FieldDef[];
+}
+
+export interface StageRef {
+  id: number;
+  name: string;
+}
+
+export interface StageType extends StageRef {
+  stages: StageRef[];
+}
+
+export interface StageCatalog {
+  types: StageType[];
+}
+
+export interface SettingsSchema {
+  version: number;
+  groups: SettingsGroup[];
+  stages?: StageCatalog;
+}
+
+export interface StagePick {
+  type: number;
+  stage: number;
+}
+
+export interface StageTeam extends StagePick {
+  team: number;
+}
+
+export type SettingValues = Record<string, unknown>;
+
+export const EDITABLE_TYPES = new Set(['bool', 'number', 'choice', 'stage', 'stage_teams']);
+
+/** The schema, or why it cannot be shown. */
+export function readSchema(raw: Record<string, unknown> | undefined): { schema: SettingsSchema } | { problem: string } {
+  if ((raw === undefined) || (Object.keys(raw).length === 0)) {
+    return { problem: 'Nothing configurable for this game yet.' };
+  }
+  if (raw.version !== SCHEMA_VERSION) {
+    return { problem: `Settings schema version ${String(raw.version)} is not supported by this Manager.` };
+  }
+  if (!Array.isArray(raw.groups)) {
+    return { problem: 'The automaton sent a settings schema without groups.' };
+  }
+  const schema = raw as unknown as SettingsSchema;
+  if (schema.groups.every((group) => group.fields.length === 0)) {
+    return { problem: 'Nothing configurable for this game yet.' };
+  }
+  return { schema };
+}
+
+function sameValue(left: unknown, right: unknown): boolean {
+  return JSON.stringify(left) === JSON.stringify(right);
+}
+
+/** A row tied to a choice (shown_when) is hidden unless that choice holds its value. */
+export function isShown(field: FieldDef, values: SettingValues): boolean {
+  if (field.shown_when === undefined) {
+    return true;
+  }
+  const [key, wanted] = field.shown_when;
+  return sameValue(values[key], wanted);
+}
+
+/** A row tied to a switch (disabled_by) is greyed out while that switch is on. */
+export function isDisabled(field: FieldDef, values: SettingValues): boolean {
+  return (field.disabled_by !== undefined) && (values[field.disabled_by] === true);
+}
+
+/** Only what the user changed goes out: the write is all or nothing on the automaton's side. */
+export function changedValues(original: SettingValues, current: SettingValues): SettingValues {
+  const changes: SettingValues = {};
+  for (const [key, value] of Object.entries(current)) {
+    if (!sameValue(original[key], value)) {
+      changes[key] = value;
+    }
+  }
+  return changes;
+}
+
+/** The teams a stage can be given: the non-zero choices of the team choice in the same group. */
+export function teamChoices(group: SettingsGroup): Choice[] {
+  for (const field of group.fields) {
+    if ((field.type === 'choice') && (field.choices !== undefined)) {
+      return field.choices.filter((choice) => choice.value !== 0);
+    }
+  }
+  return [];
+}
+
+export function stageType(catalog: StageCatalog | undefined, typeId: number): StageType | undefined {
+  return catalog?.types.find((entry) => entry.id === typeId);
+}
+
+export function stageName(catalog: StageCatalog | undefined, pick: StagePick): string {
+  const type = stageType(catalog, pick.type);
+  const stage = type?.stages.find((entry) => entry.id === pick.stage);
+  if ((type === undefined) || (stage === undefined)) {
+    return `${pick.type}-${pick.stage}`;
+  }
+  return `${type.name}: ${stage.name}`;
+}
+
+/** A number field's text as the automaton should get it: an int when it reads as one, else as typed, so the
+    automaton's refusal names the field instead of the dashboard quietly fixing it. */
+export function numberValue(text: string): number | string {
+  const trimmed = text.trim();
+  if (/^-?\d+$/.test(trimmed)) {
+    return Number(trimmed);
+  }
+  return text;
+}
+
+export function appliedNotice(applied: unknown): string {
+  if (applied === 'next_run') {
+    return 'A macro is running on that PC, so the change takes effect on the next run.';
+  }
+  return '';
+}

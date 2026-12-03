@@ -1,0 +1,466 @@
+/* Generic controls, from Ultra's base.css and cards.css. */
+button {
+  font: inherit;
+  font-size: 13px;
+  color: var(--fg);
+  background: var(--panel2);
+  border: 1px solid var(--line2);
+  border-radius: var(--radius);
+  padding: 7px 14px;
+  cursor: pointer;
+  transition: border-color 0.12s, background 0.12s, transform 0.06s;
+}
+
+button:hover {
+  border-color: var(--accent);
+}
+
+button:active {
+  transform: translateY(1px);
+}
+
+button:disabled {
+  opacity: 0.38;
+  cursor: default;
+  border-color: var(--line);
+  transform: none;
+}
+
+button.primary {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #fff;
+  font-weight: 600;
+}
+
+button.primary:hover {
+  filter: brightness(1.1);
+}
+
+button.quiet {
+  background: transparent;
+  border-color: transparent;
+  color: var(--dim);
+}
+
+button.quiet:hover {
+  color: var(--fg);
+  border-color: var(--line2);
+  background: var(--panel2);
+}
+
+button.icon {
+  padding: 7px 10px;
+  font-size: 15px;
+  line-height: 1;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+select,
+input[type='text'],
+input[type='number'] {
+  font: inherit;
+  font-size: 13px;
+  color: var(--fg);
+  background: var(--panel2);
+  border: 1px solid var(--line2);
+  border-radius: var(--radius);
+  padding: 7px 10px;
+}
+
+select:focus,
+input:focus,
+button:focus-visible {
+  outline: 2px solid var(--accent-line);
+  outline-offset: 1px;
+}
+
+select:disabled,
+input:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+/* themed number stepper: - / + buttons instead of the browser's native spinner */
+.num-wrap {
+  display: inline-flex;
+  align-items: stretch;
+  border: 1px solid var(--line2);
+  border-radius: var(--radius);
+  background: var(--panel2);
+  overflow: hidden;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.num-wrap input[type='number'] {
+  border: none;
+  background: transparent;
+  text-align: center;
+  color: var(--fg);
+  border-radius: 0;
+  -moz-appearance: textfield;
+  appearance: textfield;
+  min-width: 0;
+  padding: 7px 4px;
+}
+
+.num-wrap input[type='number']::-webkit-inner-spin-button,
+.num-wrap input[type='number']::-webkit-outer-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+
+.num-wrap input[type='number']:focus {
+  outline: none;
+}
+
+.num-wrap:focus-within {
+  outline: 2px solid var(--accent-line);
+  outline-offset: 1px;
+}
+
+.num-btn {
+  background: var(--panel3);
+  border: none;
+  border-radius: 0;
+  color: var(--dim);
+  width: 24px;
+  flex: none;
+  cursor: pointer;
+  font-size: 14px;
+  line-height: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+}
+
+.num-btn:hover {
+  color: var(--fg);
+  background: var(--line2);
+}
+
+.num-btn:active {
+  background: var(--accent-bg);
+  color: var(--accent);
+}
+
+.num-btn:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.num-minus {
+  border-right: 1px solid var(--line2);
+}
+
+.num-plus {
+  border-left: 1px solid var(--line2);
+}
+
+/* ---------- tabs ---------- */
+.tabs {
+  display: flex;
+  gap: 22px;
+  border-bottom: 1px solid var(--line);
+}
+
+.tab-btn {
+  background: none;
+  border: none;
+  border-bottom: 2px solid transparent;
+  border-radius: 0;
+  padding: 9px 2px 11px;
+  color: var(--dim);
+  font-weight: 600;
+  font-size: 13px;
+  white-space: nowrap;
+}
+
+.tab-btn:hover {
+  color: var(--fg);
+}
+
+.tab-btn.active {
+  color: var(--accent);
+  border-color: var(--accent);
+}
+
+/* ---------- section head (uppercase label + actions above a card region) ---------- */
+.section-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0 2px 14px;
+  min-height: 36px;
+}
+
+.section-head h2 {
+  font-size: 12px;
+  text-transform: uppercase;
+  letter-spacing: 1.2px;
+  color: var(--dim);
+  margin: 0;
+  font-weight: 700;
+}
+
+.section-head .count {
+  font-size: 12px;
+  color: var(--faint);
+}
+
+.spacer {
+  flex: 1;
+}
+
+/* ---------- switch toggle ---------- */
+.switch {
+  position: relative;
+  display: inline-block;
+  width: 40px;
+  height: 23px;
+  flex: none;
+}
+
+.switch input {
+  opacity: 0;
+  width: 0;
+  height: 0;
+}
+
+.switch .track {
+  position: absolute;
+  inset: 0;
+  background: var(--panel3);
+  border: 1px solid var(--line2);
+  border-radius: var(--radius);
+  transition: 0.15s;
+  cursor: pointer;
+}
+
+.switch .track::before {
+  content: '';
+  position: absolute;
+  width: 17px;
+  height: 17px;
+  left: 2px;
+  top: 2px;
+  background: var(--dim);
+  border-radius: 2px;
+  transition: 0.15s;
+}
+
+.switch input:checked + .track {
+  background: var(--accent);
+  border-color: var(--accent);
+}
+
+.switch input:checked + .track::before {
+  transform: translateX(17px);
+  background: #fff;
+}
+
+.switch input:focus-visible + .track {
+  outline: 2px solid var(--accent-line);
+  outline-offset: 1px;
+}
+
+.switch input:disabled + .track {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.settings-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  justify-content: space-between;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.settings-row:last-child {
+  border-bottom: none;
+}
+
+.settings-row .desc {
+  font-size: 12px;
+  color: var(--dim);
+  margin-top: 1px;
+}
+
+/* the value column starts at the same x on every row */
+.settings-row > :first-child {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.settings-row > :last-child:not(:first-child) {
+  flex: none;
+}
+
+.spinner {
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  flex: none;
+  border: 2.5px solid var(--line2);
+  border-top-color: var(--accent);
+  animation: spin 0.7s linear infinite;
+}
+
+/* ---------- generic form field ---------- */
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  margin-bottom: 12px;
+}
+
+.field > span {
+  font-size: 12.5px;
+  color: var(--dim);
+  font-weight: 600;
+}
+
+.sub {
+  color: var(--dim);
+  font-size: 13px;
+  margin: 2px 0 0;
+}
+
+.empty {
+  color: var(--faint);
+  font-style: italic;
+  font-size: 13px;
+  padding: 10px 2px;
+}
+
+/* ---------- hover bubble ----------
+   Shown on hover, on keyboard focus, and on a tap (lib/tips.ts pins .tip-open on touch screens). */
+[data-tip] {
+  position: relative;
+  cursor: help;
+}
+
+[data-tip]:focus-visible {
+  outline: 2px solid var(--accent-line);
+  outline-offset: 2px;
+}
+
+[data-tip]::after {
+  content: attr(data-tip);
+  position: absolute;
+  bottom: calc(100% + 7px);
+  right: 0;
+  z-index: 25;
+  white-space: nowrap;
+  background: var(--panel3);
+  color: var(--fg);
+  border: 1px solid var(--line2);
+  border-radius: var(--radius);
+  padding: 6px 10px;
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: 0;
+  opacity: 0;
+  visibility: hidden;
+  transform: translateY(3px);
+  pointer-events: none;
+  transition: opacity 0.13s ease, transform 0.13s ease, visibility 0s linear 0.13s;
+}
+
+[data-tip]:hover::after,
+[data-tip]:focus-visible::after,
+[data-tip].tip-open::after {
+  opacity: 1;
+  visibility: visible;
+  transform: translateY(0);
+  transition-delay: 0s;
+}
+
+/* the arrow: a square turned 45deg in the bubble's colours, only its two lower edges drawn */
+[data-tip]::before {
+  content: '';
+  position: absolute;
+  bottom: calc(100% + 3px);
+  right: 12px;
+  z-index: 26;
+  width: 8px;
+  height: 8px;
+  background: var(--panel3);
+  border-right: 1px solid var(--line2);
+  border-bottom: 1px solid var(--line2);
+  opacity: 0;
+  visibility: hidden;
+  transform: translateY(3px) rotate(45deg);
+  pointer-events: none;
+  transition: opacity 0.13s ease, transform 0.13s ease, visibility 0s linear 0.13s;
+}
+
+[data-tip]:hover::before,
+[data-tip]:focus-visible::before,
+[data-tip].tip-open::before {
+  opacity: 1;
+  visibility: visible;
+  transform: translateY(0) rotate(45deg);
+  transition-delay: 0s;
+}
+
+@media (max-width: 640px) {
+  /* 16px is the threshold under which mobile Safari zooms the page in on focus */
+  select,
+  input[type='text'],
+  input[type='number'] {
+    font-size: 16px;
+  }
+
+  /* a 31px-tall button is a coin-flip to hit with a thumb */
+  button {
+    padding: 9px 14px;
+    min-height: 38px;
+  }
+
+  button.icon {
+    padding: 8px 11px;
+  }
+
+  /* buttons whose size IS their design (square glyphs, steppers, underline tabs) */
+  .num-btn,
+  .card-x,
+  .tab-btn {
+    min-height: 0;
+  }
+
+  .tabs {
+    flex-wrap: wrap;
+    gap: 4px 18px;
+  }
+
+  /* label above value instead of beside it: a stepper has nowhere left to shrink to on a phone */
+  .settings-row {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .settings-row > :last-child {
+    align-self: stretch;
+  }
+
+  /* except the switch rows, where a full-width row for a 40px toggle is silly */
+  .settings-row:has(> .switch) {
+    flex-direction: row;
+    align-items: center;
+  }
+
+  .settings-row:has(> .switch) > :last-child {
+    align-self: center;
+  }
+}

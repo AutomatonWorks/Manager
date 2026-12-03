@@ -1,15 +1,24 @@
 import { describe, expect, it } from 'vitest';
-import { age } from './format';
+import { ago, elapsed } from './format';
 
-describe('age', () => {
-  it('rounds down to the coarsest unit', () => {
-    expect(age(1000, 1003)).toBe('now');
-    expect(age(1000, 1042)).toBe('42 s');
-    expect(age(1000, 1000 + 5 * 60 + 59)).toBe('5 min');
-    expect(age(1000, 1000 + 3 * 3600 + 1)).toBe('3 h');
+describe('ago', () => {
+  it('rounds to seconds, minutes or hours', () => {
+    expect(ago(42)).toBe('42s ago');
+    expect(ago(5 * 60 + 20)).toBe('5m ago');
+    expect(ago(3 * 3600 + 1)).toBe('3h ago');
   });
 
   it('never goes negative when the clocks disagree', () => {
-    expect(age(2000, 1000)).toBe('now');
+    expect(ago(-30)).toBe('0s ago');
+  });
+});
+
+describe('elapsed', () => {
+  it('shows minutes and padded seconds under an hour', () => {
+    expect(elapsed(247)).toBe('4m 07s');
+  });
+
+  it('switches to hours and padded minutes past the hour', () => {
+    expect(elapsed(3720)).toBe('1h 02m');
   });
 });

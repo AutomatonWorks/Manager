@@ -1,0 +1,254 @@
+/* Toast and modal shell, from Ultra's modals.css. Every modal becomes a bottom sheet on a phone. */
+
+/* ---------- toast ---------- */
+.toast {
+  position: fixed;
+  bottom: calc(22px + env(safe-area-inset-bottom));
+  left: 50%;
+  max-width: calc(100vw - 24px);
+  transform: translateX(-50%) translateY(6px);
+  background: var(--panel3);
+  border: 1px solid var(--line2);
+  border-radius: var(--radius);
+  padding: 10px 18px;
+  opacity: 0;
+  transition: opacity 0.18s, transform 0.18s;
+  pointer-events: none;
+  z-index: 60;
+  font-size: 13px;
+}
+
+.toast.show {
+  opacity: 1;
+  transform: translateX(-50%) translateY(0);
+}
+
+/* ---------- modal shell ---------- */
+.modal-backdrop {
+  display: flex;
+  position: fixed;
+  inset: 0;
+  z-index: 30;
+  background: rgba(8, 9, 13, 0.6);
+  backdrop-filter: blur(3px);
+  -webkit-backdrop-filter: blur(3px);
+  align-items: center;
+  justify-content: center;
+  padding: 18px;
+}
+
+/* the shared confirm / error dialog is callable from inside any other modal, so it is always the top layer */
+#confirmModal {
+  z-index: 60;
+}
+
+/* min-width:0 because a flex item refuses to shrink below its min-content by default: a wide child would
+   stretch the dialog past the viewport, which breaks centering on a phone */
+.modal {
+  background: var(--panel);
+  border: 1px solid var(--line2);
+  border-radius: var(--radius);
+  width: 100%;
+  max-width: 620px;
+  min-width: 0;
+  max-height: 88vh;
+  max-height: 88dvh;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+#confirmModal .modal {
+  max-width: 440px;
+}
+
+.modal-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 16px 20px 12px;
+  flex: none;
+}
+
+.modal-head h2 {
+  font-size: 16px;
+  margin: 0;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+/* reaching the end of a modal's own scroll must not hand the gesture on to the page behind it */
+.modal-body {
+  padding: 16px 20px 20px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.modal-foot {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  padding: 12px 20px 18px;
+  border-top: 1px solid var(--line);
+  flex: none;
+  flex-wrap: wrap;
+}
+
+.modal-foot button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.confirm-desc {
+  margin: 0;
+  white-space: pre-line;
+  font-size: 15.5px;
+  color: var(--fg);
+}
+
+.confirm-buttons {
+  display: flex;
+  gap: 8px;
+  justify-content: flex-end;
+  margin-top: 16px;
+}
+
+/* ---------- per-automaton settings ----------
+   Each group of the automaton's account form is a boxed panel with a header strip, like Ultra's note-line
+   groups, so the groups read as clearly separate. */
+.line-group {
+  border: 1px solid var(--line2);
+  border-radius: var(--radius);
+  overflow: hidden;
+  margin-bottom: 14px;
+}
+
+.line-group-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 14px;
+  background: var(--panel2);
+  border-bottom: 1px solid var(--line);
+  font-weight: 650;
+  font-size: 13.5px;
+}
+
+.line-group-body {
+  padding: 2px 14px;
+}
+
+.line-group-body .settings-row {
+  padding: 9px 0;
+}
+
+.settings-row select {
+  max-width: 260px;
+}
+
+.settings-notice {
+  margin: 0 0 12px;
+  padding: 8px 12px;
+  border: 1px solid color-mix(in srgb, var(--warn) 40%, transparent);
+  border-radius: var(--radius);
+  background: color-mix(in srgb, var(--warn) 10%, transparent);
+  color: var(--warn);
+  font-size: 12.5px;
+  font-weight: 600;
+}
+
+.stage-pick {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+
+.stage-teams {
+  padding: 4px 0 10px;
+}
+
+.stage-team-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 0;
+  border-bottom: 1px solid var(--line);
+  font-size: 13px;
+}
+
+.stage-team-row .stage-name {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.stage-team-add {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  align-items: center;
+  margin-top: 8px;
+}
+
+.stage-team-add select {
+  flex: 1 1 120px;
+  min-width: 0;
+}
+
+.row-del:hover {
+  color: var(--danger);
+  border-color: var(--danger);
+}
+
+/* ---------- phone: every modal becomes a bottom sheet ---------- */
+@media (max-width: 640px) {
+  /* pinned to the visible area (lib/viewport.ts) so a sheet with a focused field lands above the keyboard */
+  .modal-backdrop {
+    height: var(--vvh, 100dvh);
+    align-items: flex-end;
+    padding: 0;
+  }
+
+  .modal {
+    align-self: flex-end;
+    max-height: var(--vvh, 94dvh);
+    transition: transform 0.18s ease;
+  }
+
+  #confirmModal .modal {
+    max-width: none;
+  }
+
+  /* the grab handle: says "you can pull this down" (lib/sheetSwipe.ts) */
+  .modal::before {
+    content: '';
+    flex: none;
+    width: 38px;
+    height: 4px;
+    border-radius: 2px;
+    background: var(--line2);
+    margin: 7px auto 0;
+  }
+
+  .modal-body {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+  }
+
+  /* clear of the gesture bar / on-screen nav */
+  .modal-foot {
+    padding-bottom: calc(18px + env(safe-area-inset-bottom));
+  }
+
+  .modal-body:last-child {
+    padding-bottom: calc(20px + env(safe-area-inset-bottom));
+  }
+
+  .settings-row select {
+    max-width: none;
+  }
+}

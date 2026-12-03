@@ -1,0 +1,360 @@
+/* A client card, from Ultra's cards.css and clients.css. */
+
+/* a column so a card can hand its leftover height to one child (see .client-panes); container-type so the
+   rows inside lay themselves out by the card's own width, not the viewport's */
+.card {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: 18px 20px;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  container-type: inline-size;
+}
+
+.card h3 {
+  margin: 0;
+  font-size: 16px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-weight: 650;
+}
+
+.card h3 .meta {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 12px;
+  color: var(--dim);
+  font-weight: 400;
+  white-space: nowrap;
+}
+
+.hostname {
+  font-weight: 650;
+  color: var(--fg);
+}
+
+.card-x {
+  background: none;
+  border: none;
+  padding: 2px 4px;
+  margin-left: 4px;
+  margin-top: -3px;
+  color: var(--danger);
+  font-size: 24px;
+  font-weight: 700;
+  line-height: 1;
+  cursor: pointer;
+  flex: none;
+  opacity: 0.75;
+}
+
+.card-x:hover {
+  opacity: 1;
+  transform: scale(1.1);
+}
+
+.avatar {
+  width: 34px;
+  height: 34px;
+  border-radius: var(--radius);
+  flex: none;
+  display: grid;
+  place-items: center;
+  font-size: 15px;
+  font-weight: 700;
+  color: #fff;
+  background: var(--accent);
+}
+
+.state-pill {
+  font-size: 13.5px;
+  font-weight: 650;
+  border-radius: var(--radius);
+  padding: 6px 15px;
+  letter-spacing: 0.3px;
+}
+
+.state-pill.online {
+  color: var(--ok);
+  background: color-mix(in srgb, var(--ok) 14%, transparent);
+}
+
+.state-pill.offline {
+  color: var(--dim);
+  background: var(--panel3);
+}
+
+.facts {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 7px 16px;
+  font-size: 13px;
+  margin: 14px 0 0;
+}
+
+.facts dt {
+  color: var(--dim);
+  white-space: nowrap;
+}
+
+.facts dd {
+  margin: 0;
+  min-width: 0;
+}
+
+.tag {
+  display: inline-block;
+  font-size: 11.5px;
+  color: var(--fg);
+  background: var(--panel3);
+  border: 1px solid var(--line2);
+  border-radius: 3px;
+  padding: 2px 8px;
+  margin: 1px 4px 1px 0;
+}
+
+.tag.open {
+  color: var(--ok);
+  border-color: color-mix(in srgb, var(--ok) 40%, transparent);
+  background: color-mix(in srgb, var(--ok) 10%, transparent);
+}
+
+.tag.broken {
+  color: var(--warn);
+  border-color: color-mix(in srgb, var(--warn) 40%, transparent);
+  background: color-mix(in srgb, var(--warn) 10%, transparent);
+}
+
+.run-live {
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.run-done {
+  color: var(--done);
+}
+
+.run-halted {
+  color: var(--urgent);
+}
+
+.run-live .run-step {
+  font-weight: 600;
+}
+
+.run-elapsed {
+  color: var(--dim);
+  font-weight: 500;
+}
+
+.run-elapsed::before {
+  content: '- ';
+}
+
+/* ---------- the automatons, beside the hostname ---------- */
+.auto-badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  min-width: 0;
+}
+
+.auto-badges .tag {
+  margin: 0;
+}
+
+/* a PC that is off: what it had is shown, but none of it is current */
+.auto-badges.stale .tag {
+  opacity: 0.55;
+}
+
+/* The bubble is anchored to the CARD's title row, not the badge (hence static): at the card's left edge and
+   capped at its width it can't spill off the card and widen the page. `width: max-content` because an
+   absolute box otherwise shrink-to-fits against a 40px badge and breaks every line after one word. */
+#clients .card h3 {
+  position: relative;
+}
+
+.auto-badges .tag[data-tip] {
+  position: static;
+}
+
+.auto-badges .tag[data-tip]::after {
+  left: 0;
+  right: auto;
+  width: max-content;
+  max-width: 100%;
+  white-space: pre-line;
+  text-align: left;
+}
+
+/* no left/right, so the arrow keeps its in-flow x over the badge while the bubble sits on the title row */
+.auto-badges .tag[data-tip]::before {
+  right: auto;
+  margin-left: 10px;
+}
+
+/* ---------- Run tab ---------- */
+.card-tabs {
+  margin-top: 14px;
+}
+
+.card-tab {
+  font-size: 12.5px;
+}
+
+/* Takes whatever height the card has left over, with a floor for when this card IS the tallest. Absolutely
+   positioned panes so the region is exactly one pane tall. */
+.client-panes {
+  position: relative;
+  flex: 1 1 auto;
+  min-height: 88px;
+  margin-top: 12px;
+}
+
+.client-pane {
+  position: absolute;
+  inset: 0;
+  display: none;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.client-pane.active {
+  display: block;
+}
+
+.client-actions {
+  display: flex;
+  gap: 8px;
+  align-items: flex-end;
+  flex-wrap: wrap;
+}
+
+/* each picker is a label + its select; the wrapper is the flex item, the select fills it */
+.sel-field {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+
+.sel-field > span {
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--faint);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  padding-left: 1px;
+}
+
+.sel-field select {
+  width: 100%;
+}
+
+/* zero flex BASIS on the one that grows: a flex line breaks on base sizes before anything shrinks */
+.client-actions .f-auto {
+  flex: 0 1 auto;
+  min-width: 0;
+}
+
+.client-actions .f-mode {
+  flex: 3 1 0;
+  min-width: 90px;
+}
+
+.client-actions .btn-cog {
+  flex: 0 0 auto;
+  padding: 7px 9px;
+}
+
+.client-actions .btn-cog svg {
+  width: 16px;
+  height: 16px;
+  display: block;
+}
+
+/* the row under the Run pane */
+.client-actions.actions-row2 {
+  margin-top: 8px;
+  padding-top: 14px;
+  border-top: 1px solid var(--line);
+}
+
+.btn-refresh {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--accent);
+  background: var(--accent-bg);
+  border-color: var(--accent-line);
+}
+
+.client-actions .btn-refresh {
+  flex: 0 0 auto;
+  margin-left: auto;
+  padding: 7px 9px;
+}
+
+.client-actions .btn-refresh svg {
+  width: 16px;
+  height: 16px;
+  display: block;
+}
+
+.client-actions .btn-refresh.busy svg {
+  animation: spin 0.8s linear infinite;
+}
+
+@media (max-width: 640px) {
+  .card {
+    padding: 15px 16px;
+  }
+
+  .card h3 {
+    flex-wrap: wrap;
+    row-gap: 8px;
+  }
+
+  .card h3 .meta {
+    flex: none;
+  }
+
+  /* the pickers stack full width, each with its label above it, and Run has to stay above the fold */
+  .client-panes {
+    min-height: 190px;
+  }
+
+  .client-actions {
+    display: grid;
+    grid-template-columns: auto 1fr;
+  }
+
+  .client-actions .sel-field {
+    grid-column: 1 / -1;
+  }
+
+  .client-actions .btn-cog {
+    grid-column: 1;
+  }
+
+  /* only Refresh lives there for now: it keeps its place at the right */
+  .client-actions.actions-row2 {
+    display: flex;
+  }
+
+  .facts {
+    grid-template-columns: minmax(88px, auto) 1fr;
+    gap: 6px 12px;
+  }
+}

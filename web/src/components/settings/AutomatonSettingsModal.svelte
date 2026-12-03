@@ -1,0 +1,173 @@
+<script lang="ts">
+  /* Per-automaton settings (Ultra's cogwheel modal, clients/automaton_settings.js). The fields come from the
+     automaton's manifest; the values are read from and written straight back to that PC, per account. */
+  import { onMount } from 'svelte';
+  import Modal from '../modal/Modal.svelte';
+  import SettingsGroupPanel from './SettingsGroupPanel.svelte';
+  import { errorText, type ClientInfo } from '../../lib/api';
+  import { versionLine } from '../../lib/clients';
+  import { showMessage, toast } from '../../lib/dialogs.svelte';
+  import { appliedNotice, changedValues, readSchema, type SettingValues } from '../../lib/settingsSchema';
+  import { loadAccounts, readAccount, writeAccount, type Account } from '../../lib/settingsSession';
+
+  interface Props {
+    clientId: string;
+    automatonId: string;
+    /** the live client, undefined once it was removed */
+    client: ClientInfo | undefined;
+    onclose: () => void;
+  }
+
+  let { clientId, automatonId, client, onclose }: Props = $props();
+
+  const entry = $derived(client?.automatons.find((candidate) => candidate.id === automatonId));
+  const hostname = $derived(client?.name || clientId);
+  const online = $derived(client?.online === true);
+  const parsed = $derived(readSchema(entry?.manifest?.remoteSettings));
+
+  let message = $state('');
+  let accounts = $state<Account[]>([]);
+  let account = $state('');
+  let original = $state<SettingValues>({});
+  let values = $state<SettingValues>({});
+  let pending = $state(false);
+  let loaded = $state(false);
+  let saving = $state(false);
+  // a reply for an account (or a dialog) that is no longer the one shown is dropped
+  let readSeq = 0;
+
+  async function showAccount(id: string): Promise<void> {
+    const seq = ++readSeq;
+    account = id;
+    loaded = false;
+    message = `Reading settings from ${hostname}...`;
+    try {
+      const read = await readAccount(clientId, automatonId, id);
+      if (seq !== readSeq) {
+        return;
+      }
+      original = read.values;
+      values = { ...read.values };
+      pending = read.pending;
+      loaded = true;
+      message = '';
+    } catch (error) {
+      if (seq === readSeq) {
+        message = errorText(error);
+      }
+    }
+  }
+
+  onMount(() => {
+    const seq = ++readSeq;
+    message = `Reading settings from ${hostname}...`;
+    loadAccounts(clientId, automatonId)
+      .then((found) => {
+        if (seq !== readSeq) {
+          return;
+        }
+        accounts = found;
+        if (found.length === 0) {
+          message = 'This automaton has no accounts yet.';
+          return;
+        }
+        void showAccount(found[0].id);
+      })
+      .catch((error: unknown) => {
+        if (seq === readSeq) {
+          message = errorText(error);
+        }
+      });
+    return () => {
+      readSeq += 1;
+    };
+  });
+
+  function setValue(key: string, value: unknown): void {
+    values[key] = value;
+  }
+
+  async function save(): Promise<void> {
+    const changes = changedValues(original, values);
+    if (Object.keys(changes).length === 0) {
+      onclose();
+      return;
+    }
+    saving = true;
+    try {
+      const applied = await writeAccount(clientId, automatonId, account, changes);
+      onclose();
+      const notice = appliedNotice(applied);
+      if (notice) {
+        await showMessage('Settings saved', notice);
+      } else {
+        toast('Settings saved');
+      }
+    } catch (error) {
+      saving = false;
+      await showMessage("Couldn't save", errorText(error));
+    }
+  }
+</script>
+
+<Modal id="automatonSettingsModal" titleId="autoSetTitle" {onclose}>
+  {#snippet head()}
+    <h2 id="autoSetTitle">{automatonId} settings</h2>
+    {#if entry?.manifest}
+      <span class="sub">{versionLine(entry.manifest)}</span>
+    {/if}
+    <span class="spacer"></span>
+    <button class="icon quiet" aria-label="Close" onclick={onclose}>&times;</button>
+  {/snippet}
+  <div class="modal-body">
+    {#if !online}
+      <p class="settings-notice" role="status">
+        {hostname} is offline: its settings can only be read and changed while it is on.
+      </p>
+    {/if}
+    {#if 'problem' in parsed}
+      <div class="empty">{parsed.problem}</div>
+    {:else}
+      {#if accounts.length > 0}
+        <div class="settings-row">
+          <div>Account</div>
+          <select aria-label="Account" value={account} disabled={!online} onchange={(event) => void showAccount(event.currentTarget.value)}>
+            {#each accounts as option (option.id)}
+              <option value={option.id}>{option.name}</option>
+            {/each}
+          </select>
+        </div>
+      {/if}
+      {#if message}
+        <div class="empty">{message}</div>
+      {/if}
+      {#if loaded}
+        {#if pending}
+          <p class="settings-notice">Changes made while a macro runs are waiting for it to end; they take effect on the next run.</p>
+        {/if}
+        <fieldset class="settings-groups" disabled={!online || saving}>
+          {#each parsed.schema.groups as group, index (index)}
+            <SettingsGroupPanel {group} stages={parsed.schema.stages} {values} onchange={setValue} />
+          {/each}
+        </fieldset>
+      {/if}
+    {/if}
+  </div>
+  {#snippet foot()}
+    <button class="quiet" onclick={onclose}>Cancel</button>
+    <button class="primary" disabled={!loaded || !online || saving} onclick={save}>Save</button>
+  {/snippet}
+</Modal>
+
+<style>
+  .settings-groups {
+    border: none;
+    margin: 0;
+    padding: 0;
+    min-width: 0;
+  }
+
+  .settings-row {
+    margin-bottom: 12px;
+  }
+</style>
