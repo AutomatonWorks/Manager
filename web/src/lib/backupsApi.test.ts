@@ -47,7 +47,7 @@ describe('describeCounts', () => {
 
 describe('sections', () => {
   it('offers only the sections the manager backs up; the rest arrive with their features', () => {
-    expect(AVAILABLE_SECTIONS).toEqual(['calendar', 'links', 'thresholds', 'games', 'prefs']);
+    expect(AVAILABLE_SECTIONS).toEqual(['calendar', 'links', 'thresholds', 'games', 'notes', 'prefs']);
     expect(sectionLabel('schedules')).toBe('Schedules');
     expect(sectionLabel('unknown')).toBe('unknown');
   });

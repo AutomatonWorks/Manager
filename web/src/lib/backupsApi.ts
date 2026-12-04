@@ -25,16 +25,16 @@ export interface ApplyResult {
   warnings: string[];
 }
 
-/** [key, label, available]: the sections of a bundle in the order a restore applies them. Schedules and hidden note
-    lines were in Ultra's bundle and arrive with their features, so the pickers show them disabled. */
+/** [key, label, available]: the sections of a bundle in the order a restore applies them. Schedules were in Ultra's
+    bundle and arrive with their feature (phase 6), so the pickers show them disabled. */
 export const SECTIONS: [string, string, boolean][] = [
   ['calendar', 'Calendar (reminders, edited events)', true],
   ['links', 'Header links', true],
   ['thresholds', 'Alert thresholds', true],
   ['games', 'Games (order, enabled, region)', true],
+  ['notes', 'Hidden note lines', true],
   ['prefs', 'Refresh intervals', true],
   ['schedules', 'Schedules', false],
-  ['notes', 'Hidden note lines', false],
 ];
 export const AVAILABLE_SECTIONS = SECTIONS.filter(([, , available]) => available).map(([key]) => key);
 
