@@ -208,9 +208,14 @@ def test_TheResetCommandRunsFromTheCommandLine(tmp_path):
         assert second.get("/api/auth").json()["setupRequired"] is True
 
 
-def test_ServerJsonCarriesNoLoginSecrets(fresh, tmp_path):
-    _Setup(fresh)
-    config = json.loads((tmp_path / "data" / "server.json").read_text(encoding="utf-8"))
+def test_ServerJsonCarriesNoLoginSecrets(tmp_path):
+    dataDir = tmp_path / "data"
+    serverConfig = ServerConfig(agentToken="test-token")
+    with TestClient(_App(dataDir, serverConfig)) as testClient:
+        _Setup(testClient)
+    # saved here: the app only writes server.json from background jobs, which may not have run yet
+    serverConfig.Save(dataDir)
+    config = json.loads((dataDir / "server.json").read_text(encoding="utf-8"))
     assert not any(("password" in key.lower()) or ("session" in key.lower()) for key in config)
 
 
