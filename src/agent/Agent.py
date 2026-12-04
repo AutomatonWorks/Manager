@@ -15,6 +15,7 @@ from websockets.exceptions import ConnectionClosed, InvalidStatus
 
 from automaton_manager import VERSION
 from automaton_manager.agent import AgentOrders
+from automaton_manager.agent.HoyolabAccounts import HoyolabAccounts
 from automaton_manager.agent.LocalAutomatons import LocalAutomatons
 from automaton_manager.shared import WireProtocol
 
@@ -34,13 +35,15 @@ class Rejected(Exception):
 
 class Agent:
     def __init__(self, url: str, token: str, clientId: str, name: str,
-                 automatons: LocalAutomatons | None = None) -> None:
+                 automatons: LocalAutomatons | None = None, accounts: HoyolabAccounts | None = None) -> None:
         self.url = url
         self.token = token
         self.clientId = clientId
         self.name = name
         # None: a PC with no automatons configured (and the tests of the link itself)
         self.automatons = automatons
+        # None: the tests of the link itself
+        self.accounts = accounts
         self.connected = asyncio.Event()
         # the automatons as last sent to the manager (the desktop window shows them too)
         self.snapshot: list[dict] = []
@@ -75,6 +78,8 @@ class Agent:
             jobs = [self._Beat(socket), self._Listen(socket)]
             if self.automatons is not None:
                 jobs.append(self._Watch(socket))
+            if self.accounts is not None:
+                jobs.append(self._SendAccounts(socket))
             await _UntilOneEnds(jobs)
 
     async def _Beat(self, socket: ClientConnection) -> None:
@@ -92,6 +97,22 @@ class Agent:
                 await socket.send(WireProtocol.Encode(WireProtocol.AUTOMATONS, snapshot))
                 sent = snapshot
                 self.snapshot = snapshot
+            await asyncio.sleep(STATUS_SECONDS)
+
+    # Sends this PC's HoYoLAB accounts at once (Ultra's _push_accounts), then again whenever the saved file changes:
+    # a login or a Delete in the window.
+    async def _SendAccounts(self, socket: ClientConnection) -> None:
+        stamp: tuple[int, int] | None = None
+        sent: list[dict] | None = None
+        while True:
+            current = self.accounts.Stamp()
+            if (sent is None) or (current != stamp):
+                stamp = current
+                accounts = await asyncio.to_thread(self.accounts.Load)
+                if accounts != sent:
+                    await socket.send(WireProtocol.Encode(WireProtocol.ACCOUNTS, {"accounts": accounts}))
+                    log.debug("pushed %d account(s)", len(accounts))
+                    sent = accounts
             await asyncio.sleep(STATUS_SECONDS)
 
     async def _Listen(self, socket: ClientConnection) -> None:

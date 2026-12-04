@@ -13,6 +13,7 @@ from pathlib import Path
 from automaton_manager.agent import Standalone
 from automaton_manager.agent.Agent import Agent
 from automaton_manager.agent.AgentConfig import SERVER, AgentConfig
+from automaton_manager.agent.HoyolabAccounts import HoyolabAccounts
 from automaton_manager.agent.LocalAutomatons import LocalAutomatons
 
 STOP_TIMEOUT_SECONDS = 10
@@ -55,7 +56,7 @@ class Backend:
                 self.problem = "Set the server address and the agent token"
                 return
             self.agent = Agent(config.managerUrl, config.agentToken, config.clientId, config.name,
-                               LocalAutomatons(config.automatons))
+                               LocalAutomatons(config.automatons), HoyolabAccounts(self.dataDir))
             await self.agent.Run()
             return
         server, self.agent = Standalone.Build(self.dataDir)

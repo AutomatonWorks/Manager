@@ -20,6 +20,7 @@ import uvicorn
 from automaton_manager import VERSION
 from automaton_manager.agent.Agent import Agent
 from automaton_manager.agent.AgentConfig import AgentConfig
+from automaton_manager.agent.HoyolabAccounts import HoyolabAccounts
 from automaton_manager.agent.LocalAutomatons import LocalAutomatons
 from automaton_manager.agent.Standalone import RunStandalone
 from automaton_manager.auth.Reset import ResetLogin
@@ -67,7 +68,7 @@ def _RunAgent(dataDir: Path) -> int:
         print(f"Set managerUrl and agentToken in {dataDir / 'agent.json'} first.", file=sys.stderr)
         return 2
     agent = Agent(config.managerUrl, config.agentToken, config.clientId, config.name,
-                  LocalAutomatons(config.automatons))
+                  LocalAutomatons(config.automatons), HoyolabAccounts(dataDir))
     asyncio.run(agent.Run())
     return 0
 

@@ -13,6 +13,7 @@ import uvicorn
 
 from automaton_manager.agent.Agent import Agent
 from automaton_manager.agent.AgentConfig import AgentConfig
+from automaton_manager.agent.HoyolabAccounts import HoyolabAccounts
 from automaton_manager.agent.LocalAutomatons import LocalAutomatons
 from automaton_manager.server.App import CreateApp
 from automaton_manager.server.ServerConfig import ServerConfig
@@ -28,7 +29,7 @@ def Build(dataDir: Path, port: int | None = None) -> tuple[uvicorn.Server, Agent
     server = uvicorn.Server(uvicorn.Config(CreateApp(serverConfig, dataDir), host=LOCAL_HOST, port=listenPort,
                                            log_config=None, proxy_headers=False))
     agent = Agent(f"ws://{LOCAL_HOST}:{listenPort}/ws/agent", serverConfig.agentToken, agentConfig.clientId,
-                  agentConfig.name, LocalAutomatons(agentConfig.automatons))
+                  agentConfig.name, LocalAutomatons(agentConfig.automatons), HoyolabAccounts(dataDir))
     return server, agent
 
 

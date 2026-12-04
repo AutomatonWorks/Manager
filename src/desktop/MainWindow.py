@@ -14,6 +14,7 @@ from PySide6.QtWidgets import (
     QHBoxLayout,
     QLabel,
     QLineEdit,
+    QMenuBar,
     QPlainTextEdit,
     QPushButton,
     QRadioButton,
@@ -23,7 +24,9 @@ from PySide6.QtWidgets import (
 
 from automaton_manager import VERSION
 from automaton_manager.agent.AgentConfig import SERVER, STANDALONE, AgentConfig
+from automaton_manager.agent.HoyolabAccounts import HoyolabAccounts
 from automaton_manager.desktop.Backend import Backend
+from automaton_manager.desktop.hoyolab.AccountsMenu import AccountsMenu
 from automaton_manager.desktop.LogBuffer import LogBuffer
 
 REFRESH_MS = 1000
@@ -48,6 +51,7 @@ class MainWindow(QWidget):
         self.setWindowTitle(f"Automaton Manager v{VERSION}")
         self.resize(*WINDOW_SIZE)
         layout = QVBoxLayout(self)
+        layout.setMenuBar(self._BuildMenuBar())
         layout.addWidget(self._BuildConnection(openDashboard))
         layout.addWidget(self._BuildAutomatons())
         layout.addWidget(self._BuildLog(), 1)
@@ -56,6 +60,11 @@ class MainWindow(QWidget):
         self._timer.timeout.connect(self.Refresh)
         self._timer.start(REFRESH_MS)
         self.Refresh()
+
+    def _BuildMenuBar(self) -> QMenuBar:
+        bar = QMenuBar(self)
+        self.accountsMenu = AccountsMenu(self, HoyolabAccounts(self.backend.dataDir), bar.addMenu("Accounts"))
+        return bar
 
     def _BuildConnection(self, openDashboard: Callable[[], None]) -> QGroupBox:
         box = QGroupBox("Connection")
