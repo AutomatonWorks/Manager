@@ -10,6 +10,7 @@
   import SnoozePicker from './SnoozePicker.svelte';
   import SourcesModal from './SourcesModal.svelte';
   import UpcomingModal from './UpcomingModal.svelte';
+  import RowGrip from '../notes/RowGrip.svelte';
   import { calendar, gameInfo, refreshNow } from '../../lib/calendar.svelte';
   import type { CalendarRow, GameKey } from '../../lib/calendarTypes';
   import { snoozePicker } from '../../lib/snoozePicker.svelte';
@@ -67,6 +68,7 @@
       {/each}
     {/if}
   </div>
+  <RowGrip row="events" />
 </section>
 
 {#if completedGame !== null}

@@ -2,6 +2,7 @@
   /* The clients section: which cards exist and in what order. Keyed by clientId, so each card is built once
      and only its changed fields are touched by a poll: an open <select> or a focused control survives. */
   import ClientCard from './ClientCard.svelte';
+  import RowGrip from '../notes/RowGrip.svelte';
   import AutomatonSettingsModal from '../settings/AutomatonSettingsModal.svelte';
   import PresetStageModal from '../stage/PresetStageModal.svelte';
   import StageSelectModal from '../stage/StageSelectModal.svelte';
@@ -47,6 +48,7 @@
       />
     {/each}
   </div>
+  <RowGrip row="top" />
 </section>
 
 {#if settingsTarget !== null}

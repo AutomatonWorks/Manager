@@ -1,0 +1,274 @@
+/* Game notes, from Ultra's base.css and cards.css: the notes grid, the cards' lines with their severity dots and
+   meters, and the width grips on the cards' right edges. Flat: square corners, no shadows. */
+
+:root,
+:root[data-theme='dark'] {
+  --error: #e89494;
+  --meter-bg: #262a3a;
+}
+
+:root[data-theme='light'] {
+  --error: #9c3a44;
+  --meter-bg: #e4e7ee;
+}
+
+#notesSection {
+  grid-area: notes;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+#notesSection > #notes {
+  flex: 1 1 auto;
+}
+
+.section-head .section-age {
+  font-size: 12px;
+  color: var(--faint);
+  white-space: nowrap;
+}
+
+.section-head .section-age:empty {
+  display: none;
+}
+
+#notesSection .btn-refresh.busy svg {
+  animation: spin 0.8s linear infinite;
+}
+
+/* --note-cols is the Cards per row setting, stepped down by the viewport rather than obeyed literally: three
+   cards in a 500px column would be three slivers. */
+#notes {
+  display: grid;
+  gap: 18px;
+  grid-template-columns: 1fr;
+  grid-auto-rows: 1fr;
+}
+
+@media (min-width: 1150px) {
+  #notes[data-cols='2'],
+  #notes[data-cols='3'] {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (min-width: 1650px) {
+  #notes[data-cols='3'] {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+/* Once a card is dragged, the cards come in .note-row groups and each takes its own share of the width, wrapping
+   to a new line where it does not fit. */
+.note-row {
+  display: contents;
+}
+
+@media (min-width: 980px) {
+  #notes .card {
+    position: relative;
+  }
+
+  #notes[data-cols]:has(> .note-row) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .note-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-content: stretch;
+    gap: 18px;
+    min-width: 0;
+  }
+
+  /* a hair under the share: rounding up would push a full line's last card onto the next */
+  .note-row > .card {
+    flex: none;
+    width: max(220px, calc(var(--note-share) * (100% + 18px) - 18.1px));
+  }
+}
+
+/* ---------- width grip ----------
+   A strip lying in the gap beside the card's right edge, with a bar showing that the edge can be dragged. Always
+   drawn (a touch screen has no hover to reveal it), with a bigger strip for a finger. Below the two-column
+   breakpoint there is nothing to resize. */
+.note-grip {
+  display: none;
+}
+
+@media (min-width: 980px) {
+  .note-grip {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    right: -13px;
+    width: 16px;
+    cursor: col-resize;
+    touch-action: none;
+  }
+
+  .note-grip span {
+    width: 4px;
+    height: 32px;
+    max-height: 60%;
+    background: var(--faint);
+    opacity: 0.55;
+  }
+
+  .note-grip:hover span {
+    background: var(--accent);
+    opacity: 1;
+  }
+}
+
+@media (min-width: 980px) and (pointer: coarse) {
+  .note-grip {
+    right: -20px;
+    width: 28px;
+  }
+
+  .note-grip span {
+    width: 6px;
+    height: 44px;
+  }
+}
+
+/* ---------- empty and stale ---------- */
+#notes .empty.notes-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  height: 100%;
+  gap: 10px;
+  font-style: normal;
+  padding: 0;
+}
+
+#notes .notes-empty-text {
+  color: var(--fg);
+  font-size: 15px;
+}
+
+/* stands in for readings too old to trust */
+.note-stale {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 2px;
+  color: var(--dim);
+  font-size: 13px;
+}
+
+/* ---------- note lines with meters ---------- */
+#notes .line .txt::before {
+  content: '';
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  flex: none;
+  align-self: center;
+  background: var(--faint);
+}
+
+#notes .line .lbl.colon::after {
+  content: ':';
+}
+
+#notes .line.done .txt::before {
+  background: var(--done);
+  box-shadow: inset 0 0 0 1.5px var(--panel);
+}
+
+#notes .line.warn .txt::before {
+  background: var(--warn);
+  border-radius: 1px;
+}
+
+#notes .line.urgent .txt::before,
+#notes .line.error .txt::before {
+  border-radius: 1px;
+  transform: rotate(45deg);
+}
+
+#notes .line.urgent .txt::before {
+  background: var(--urgent);
+}
+
+#notes .line.error .txt::before {
+  background: var(--error);
+}
+
+#notes .line.error .val {
+  color: var(--error);
+}
+
+.meter {
+  height: 4px;
+  border-radius: var(--radius);
+  background: var(--meter-bg);
+  overflow: hidden;
+  margin-left: 14px;
+}
+
+.meter i {
+  display: block;
+  height: 100%;
+  border-radius: var(--radius);
+  background: var(--accent);
+}
+
+#notes .line.done .meter i {
+  background: var(--done);
+}
+
+#notes .line.warn .meter i {
+  background: var(--warn);
+}
+
+#notes .line.urgent .meter i {
+  background: var(--urgent);
+}
+
+/* Narrow card (three across a desktop, or a small phone): the value is a size smaller, and if one still does not
+   fit it drops to its own line rather than the label wrapping mid-word. */
+@container (max-width: 340px) {
+  #notes .line .txt {
+    flex-wrap: wrap;
+  }
+
+  #notes .line .val {
+    flex: none;
+    font-size: 12.5px;
+  }
+}
+
+/* nothing in a game-note card wraps: a narrowed card cuts its text short instead of growing taller (its width is
+   the user's) */
+#notes .note-title,
+#notes .card .sub,
+#notes .line .lbl,
+#notes .line .val {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+#notes .line .txt {
+  flex-wrap: nowrap;
+}
+
+/* the value's tail goes first ("- Thu 13:38"); the label only once it is most of the line */
+#notes .line .lbl {
+  flex: none;
+  max-width: 65%;
+}
+
+#notes .line .val {
+  flex: 0 1 auto;
+}

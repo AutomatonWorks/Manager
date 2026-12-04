@@ -6,6 +6,7 @@ import { fetchAuthState, logout } from './authApi';
 import { startCalendar } from './calendar.svelte';
 import { startLinks } from './links.svelte';
 import { startLive } from './live.svelte';
+import { startNotes } from './notes.svelte';
 
 export type SessionView = 'checking' | 'login' | 'setup' | 'in';
 
@@ -24,7 +25,7 @@ function stopPollers(): void {
 export function enter(): void {
   session.view = 'in';
   if (teardowns.length === 0) {
-    teardowns = [startLive(), startCalendar(), startLinks()];
+    teardowns = [startLive(), startCalendar(), startNotes(), startLinks()];
   }
 }
 

@@ -1,0 +1,124 @@
+/* The notes' live data: GET /api/notes polled like the clients, one pass at a time. A failed poll keeps what is on
+   screen: unknown is not empty. A snapshot older than ten minutes is not shown; the manager is asked for a poll
+   instead (Ultra's renderNotes). */
+
+import { errorText } from './api';
+import { toast, showMessage } from './dialogs.svelte';
+import { live } from './live.svelte';
+import { fetchNotes, fetchNotesColumns, refreshNotes } from './notesApi';
+import { clampColumns, isStale } from './notesLines';
+import type { NotesPayload } from './notesTypes';
+
+const POLL_MS = 8000;
+const DEFAULT_COLUMNS = 2;
+const SPIN_HOLD_MS = 500;
+
+export const notes = $state({
+  payload: null as NotesPayload | null,
+  /** the first answer landed, success or failure */
+  loaded: false,
+  /** the last poll's failure, '' once one succeeds */
+  error: '',
+  /** the Refresh button's spinner */
+  refreshing: false,
+  /** the Cards per row setting: a maximum, see notesCols */
+  columns: DEFAULT_COLUMNS,
+});
+
+let running: Promise<void> | null = null;
+let again = false;
+let staleRefresh: Promise<void> | null = null;
+
+// ask for a poll rather than spinning forever; guarded against a fetch storm
+function refreshStale(): void {
+  if (staleRefresh !== null) {
+    return;
+  }
+  staleRefresh = refreshNotes()
+    .then(() => reloadNotes())
+    .catch(() => {
+      // the spinner stays; the next poll retries
+    })
+    .finally(() => {
+      staleRefresh = null;
+    });
+}
+
+async function pass(): Promise<void> {
+  try {
+    notes.payload = await fetchNotes();
+    notes.error = '';
+    if (isStale(notes.payload.ageSeconds)) {
+      refreshStale();
+    }
+  } catch (error) {
+    notes.error = errorText(error);
+  } finally {
+    notes.loaded = true;
+  }
+}
+
+/** One pass at a time; a call that arrives mid-pass queues exactly one more, so a change is never dropped. */
+export function reloadNotes(): Promise<void> {
+  if (running !== null) {
+    again = true;
+    return running;
+  }
+  running = (async () => {
+    try {
+      await pass();
+      while (again) {
+        again = false;
+        await pass();
+      }
+    } finally {
+      running = null;
+      again = false;
+    }
+  })();
+  return running;
+}
+
+/** reloadNotes with the header's busy spinner, after something the user did. */
+export async function reloadNotesAfterAction(): Promise<void> {
+  live.busy = true;
+  try {
+    await reloadNotes();
+  } finally {
+    live.busy = false;
+  }
+}
+
+/** Loads the saved Cards per row; the default stays when the route fails. Returns the value now in force. */
+export async function loadNotesColumns(): Promise<number> {
+  try {
+    notes.columns = clampColumns(await fetchNotesColumns());
+  } catch {
+    // keeps the current value
+  }
+  return notes.columns;
+}
+
+/** The Refresh button: a poll cycle now, then the cards. */
+export async function refreshNow(): Promise<void> {
+  notes.refreshing = true;
+  try {
+    await refreshNotes();
+    toast('notes refreshed');
+    await reloadNotes();
+  } catch (error) {
+    await showMessage("Couldn't refresh the notes", errorText(error));
+  } finally {
+    setTimeout(() => {
+      notes.refreshing = false;
+    }, SPIN_HOLD_MS);
+  }
+}
+
+/** Starts the poll; returns the teardown. */
+export function startNotes(): () => void {
+  void loadNotesColumns();
+  void reloadNotes();
+  const poll = setInterval(() => void reloadNotes(), POLL_MS);
+  return () => clearInterval(poll);
+}

@@ -19,6 +19,8 @@ from automaton_manager.eventcalendar.CalendarService import CalendarService
 from automaton_manager.eventcalendar.sources.SourceFetch import CalendarSources, NetworkSources
 from automaton_manager.headerlinks.LinkIconFill import IconFiller
 from automaton_manager.headerlinks.PageFetch import FetchPage, PageFetcher
+from automaton_manager.hoyolab import NotesService
+from automaton_manager.hoyolab.HoyolabApi import HoyolabApi
 from automaton_manager.icons import IconUpdater
 from automaton_manager.icons.NpmSource import Fetch, Fetcher
 from automaton_manager.server.AgentLinks import AgentLinks
@@ -36,6 +38,7 @@ from automaton_manager.server.routes import (
     HeaderLinks,
     Health,
     Icons,
+    Notes,
     Push,
     Zzz,
 )
@@ -53,26 +56,34 @@ async def _Lifespan(app: FastAPI) -> AsyncIterator[None]:
     iconSync = IconUpdater.StartWeeklySync(context.dataDir, app.state.iconFetcher)
     poller = asyncio.create_task(CalendarPoller.RunPoller(context.calendar, context.push.Notify))
     backups = asyncio.create_task(BackupSchedule.RunBackups(context))
+    notes = asyncio.create_task(NotesService.RunPoller(context.notes)) if app.state.pollNotes else None
     try:
         yield
     finally:
         poller.cancel()
         backups.cancel()
+        if notes is not None:
+            notes.cancel()
         iconSync.Stop()
 
 
 def CreateApp(config: ServerConfig, dataDir: Path, webDir: Path = WEB_DIR,
               calendarSources: CalendarSources | None = None, iconFetcher: Fetcher = Fetch,
-              pageFetcher: PageFetcher = FetchPage, pushPost: PushPost = PostToPushService) -> FastAPI:
+              pageFetcher: PageFetcher = FetchPage, pushPost: PushPost = PostToPushService,
+              hoyolabApi: HoyolabApi | None = None, pollNotes: bool = True) -> FastAPI:
     # no /docs or /openapi.json: they would sit outside the login
     app = FastAPI(title="Automaton Manager", version=VERSION, lifespan=_Lifespan, docs_url=None, redoc_url=None,
                   openapi_url=None)
     calendar = CalendarService(dataDir, config.games, lambda: config.Save(dataDir),
                                calendarSources or NetworkSources(), thresholdOverrides=config.thresholds,
                                pollHours=lambda: config.calendarPollHours)
+    push = PushSender(dataDir, pushPost)
+    notes = NotesService.NotesService(dataDir, config, hoyolabApi or HoyolabApi(), push.Notify)
     app.state.context = ServerContext(config=config, registry=ClientRegistry(dataDir), links=AgentLinks(),
                                       dataDir=dataDir, calendar=calendar, sessions=SessionStore(dataDir),
-                                      throttle=LoginThrottle(), push=PushSender(dataDir, pushPost))
+                                      throttle=LoginThrottle(), push=push, notes=notes)
+    # off in the tests that drive RefreshOnce themselves
+    app.state.pollNotes = pollNotes
     app.state.iconFetcher = iconFetcher
     app.state.linkIcons = IconFiller(dataDir, pageFetcher)
     app.middleware("http")(AuthGate)
@@ -84,6 +95,7 @@ def CreateApp(config: ServerConfig, dataDir: Path, webDir: Path = WEB_DIR,
     app.include_router(Zzz.router)
     app.include_router(Calendar.router)
     app.include_router(AlertThresholds.router)
+    app.include_router(Notes.router)
     app.include_router(Icons.router)
     app.include_router(HeaderLinks.router)
     app.include_router(Debug.router)

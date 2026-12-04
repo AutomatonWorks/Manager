@@ -1,0 +1,126 @@
+"""The HoYoLAB notes as the server uses them (the notes half of Ultra's manager/poller.py and its NotesCache): the
+accounts, the last result, one refresh cycle at a time, and the escalation pushes.
+
+A cycle fetches the games that have an account with the game enabled AND are enabled on the dashboard, less the muted
+ones (a muted game is not fetched, shown nor pushed). It keeps polling with no browser or client connected: this is
+what sends notifications while the gaming PCs are off. Run by RunPoller from the app's lifespan.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import logging
+import threading
+import time
+from collections.abc import Callable
+from pathlib import Path
+
+from automaton_manager.alerts import Thresholds
+from automaton_manager.eventcalendar import Games
+from automaton_manager.hoyolab import NotesFetch
+from automaton_manager.hoyolab.AccountStore import AccountStore, EnabledGames
+from automaton_manager.hoyolab.HoyolabApi import HoyolabApi
+from automaton_manager.hoyolab.NoteEscalations import EscalationWatch
+from automaton_manager.server.ServerConfig import MIN_POLL_SECONDS, ServerConfig
+
+log = logging.getLogger("automaton_manager.notes")
+
+# (title, body) -> how many browsers took it; webpush.PushSender.Notify
+type Notify = Callable[[str, str], int]
+
+
+class NotesService:
+    def __init__(self, dataDir: Path, config: ServerConfig, api: HoyolabApi, notify: Notify) -> None:
+        self._dataDir = dataDir
+        self.config = config
+        self.accounts = AccountStore(dataDir)
+        self.api = api
+        self._notify = notify
+        self._watch = EscalationWatch()
+        self._stateLock = threading.Lock()
+        self._result: dict = NotesFetch.EmptyResult()
+        # epoch of the last good cycle, 0 = never
+        self._updated = 0.0
+        self._lastError = ""
+        # one cycle at a time: overlapping cycles finished out of order and re-pushed escalations
+        self._refreshLock = threading.Lock()
+        self._cyclesStarted = 0
+        self._lastCycle: tuple[int, dict | None] = (0, None)
+
+    def Snapshot(self) -> tuple[dict, float, str]:
+        with self._stateLock:
+            return self._result, self._updated, self._lastError
+
+    def SetError(self, message: str) -> None:
+        with self._stateLock:
+            self._lastError = message
+
+    def _Store(self, result: dict) -> None:
+        with self._stateLock:
+            self._result = result
+            self._updated = time.time()
+            self._lastError = ""
+
+    def Labels(self) -> dict[str, str]:
+        return {game: entry["label"] for game, entry in self.config.games.items()}
+
+    def EffectiveThresholds(self) -> dict:
+        return Thresholds.Effective(self.config.thresholds)
+
+    def PolledGames(self, accounts: list[dict]) -> list[str]:
+        accountGames = {game for account in accounts for game in EnabledGames(account)}
+        return sorted((accountGames & set(Games.VisibleGames(self.config.games))) - set(self.config.mutedGames))
+
+    def RefreshOnce(self) -> dict:
+        """One poll cycle, returning the raw result. Callers queued behind a cycle share the next one, never one that
+        started before they asked."""
+        askedAfter = self._cyclesStarted
+        with self._refreshLock:
+            number, result = self._lastCycle
+            if number > askedAfter:
+                return result
+            self._cyclesStarted += 1
+            number = self._cyclesStarted
+            result = self._RefreshLocked()
+            self._lastCycle = (number, result)
+            return result
+
+    def _RefreshLocked(self) -> dict:
+        accounts = self.accounts.Load()
+        games = self.PolledGames(accounts)
+        if games:
+            result = NotesFetch.Fetch(self._dataDir, accounts, self.api, games)
+        else:
+            result = NotesFetch.EmptyResult(len(accounts))
+        self._Store(result)
+        escalations = self._watch.Check(result, self.config.notesHidden, self.EffectiveThresholds())
+        for game, lines in escalations.items():
+            self._Push(game, lines)
+        return result
+
+    def _Push(self, game: str, lines: list[tuple[str, str]]) -> None:
+        body = "; ".join(text for text, _level in lines)
+        try:
+            sent = self._notify(f"{self.Labels().get(game, game)} notice", body)
+        except Exception as error:
+            log.warning("webpush send failed: %s", error)
+            return
+        if sent:
+            log.info("webpush sent to %d subscriber(s): %s", sent, body)
+
+    def RawExport(self) -> dict:
+        """Debug export: the untouched HoYoLAB response per visible game."""
+        return NotesFetch.FetchRaw(self.accounts.Load(), self.api, Games.VisibleGames(self.config.games))
+
+
+async def RunPoller(service: NotesService) -> None:
+    while True:
+        try:
+            result = await asyncio.to_thread(service.RefreshOnce)
+            log.debug("notes refreshed: %d game(s), %d account(s)", len(result.get("notes", {})),
+                      result.get("accounts", 0))
+        except Exception as error:
+            service.SetError(f"{type(error).__name__}: {error}")
+            log.warning("notes refresh failed: %s", error)
+        # read each cycle, so a change in Settings applies without a restart
+        await asyncio.sleep(max(MIN_POLL_SECONDS, int(service.config.managerPollInterval)))

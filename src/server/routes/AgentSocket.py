@@ -70,12 +70,18 @@ async def AgentSocket(socket: WebSocket) -> None:
     await _Serve(socket, context, hello.data)
 
 
-def _Received(context: ServerContext.ServerContext, clientId: str, message: WireProtocol.Message) -> None:
+async def _Received(context: ServerContext.ServerContext, clientId: str, message: WireProtocol.Message) -> None:
     context.registry.Touch(clientId)
     if message.verb == WireProtocol.AUTOMATONS:
         context.registry.SetAutomatons(clientId, message.data if isinstance(message.data, list) else [])
     elif message.verb == WireProtocol.COMMAND_RESULT:
         context.links.Resolve(message.requestId, message.data)
+    elif message.verb == WireProtocol.ACCOUNTS:
+        accounts = (message.data if isinstance(message.data, dict) else {}).get("accounts") or []
+        accounts = accounts if isinstance(accounts, list) else []
+        context.registry.SetAccountGames(clientId, accounts)
+        # encrypted file I/O: off the event loop
+        await asyncio.to_thread(context.notes.accounts.MergeFromClient, clientId, accounts)
 
 
 async def _Serve(socket: WebSocket, context: ServerContext.ServerContext, hello: dict) -> None:
@@ -86,7 +92,7 @@ async def _Serve(socket: WebSocket, context: ServerContext.ServerContext, hello:
     try:
         await socket.send_text(WireProtocol.Encode(WireProtocol.WELCOME, welcome))
         while True:
-            _Received(context, record.clientId, WireProtocol.Decode(await socket.receive_text()))
+            await _Received(context, record.clientId, WireProtocol.Decode(await socket.receive_text()))
     except WebSocketDisconnect:
         pass
     except ValueError as error:

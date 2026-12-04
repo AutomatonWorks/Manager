@@ -13,6 +13,7 @@ from automaton_manager.shared.JsonConfig import ConfigUnreadable, ReadConfig, Wr
 
 FILE_NAME = "server.json"
 DEFAULT_PORT = 8420
+MIN_POLL_SECONDS = 30
 
 
 @dataclass
@@ -39,6 +40,16 @@ class ServerConfig:
     backupKeep: int = 14
     # epoch of the last successful scheduled backup, so one missed while the manager was off runs at the next start
     backupAutoLast: float = 0.0
+    # seconds between HoYoLAB notes polls, at least MIN_POLL_SECONDS; see hoyolab.NotesService
+    managerPollInterval: int = 300
+    # game keys left out of notes polling, the notes pane and their pushes
+    mutedGames: list[str] = field(default_factory=list)
+    # {game: [line labels]} hidden from the notes pane (and silenced in its pushes)
+    notesHidden: dict[str, list] = field(default_factory=dict)
+    # game-note cards per row on a wide screen (1-3)
+    notesColumns: int = 2
+    # run orders carry "dummy": the agent runs its test automaton instead of the real one (Settings > Debug)
+    debugDummyMode: bool = False
 
     @classmethod
     def Load(cls, dataDir: Path) -> ServerConfig:

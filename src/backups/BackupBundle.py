@@ -10,7 +10,7 @@ import time
 from collections.abc import Callable
 
 from automaton_manager import VERSION as MANAGER_VERSION
-from automaton_manager.backups import CalendarSection, LinksSection, SettingsSections
+from automaton_manager.backups import CalendarSection, LinksSection, NotesSection, SettingsSections
 from automaton_manager.backups.BundleFormat import KIND, SECTIONS, VERSION, NewerVersionWarnings, ValidateBundle
 from automaton_manager.eventcalendar import Games
 from automaton_manager.server.ServerConfig import ServerConfig
@@ -23,6 +23,7 @@ _COLLECTORS: dict[str, Callable[[ServerContext], dict]] = {
     "links": LinksSection.Collect,
     "thresholds": SettingsSections.CollectThresholds,
     "games": SettingsSections.CollectGames,
+    "notes": NotesSection.Collect,
     "prefs": SettingsSections.CollectPrefs,
 }
 
@@ -31,6 +32,7 @@ _APPLIERS: dict[str, Applier] = {
     "links": LinksSection.Apply,
     "thresholds": SettingsSections.ApplyThresholds,
     "games": SettingsSections.ApplyGames,
+    "notes": NotesSection.Apply,
     "prefs": SettingsSections.ApplyPrefs,
 }
 
@@ -50,7 +52,9 @@ def EmptyBundle() -> dict:
         "thresholds": {"thresholds": {}},
         "games": {"games": {game: {field: entry[field] for field in SettingsSections.GAME_FIELDS}
                             for game, entry in Games.DefaultGameSettings().items()}},
-        "prefs": {"calendarPollHours": defaults.calendarPollHours},
+        "notes": {"notesHidden": {}},
+        "prefs": {"calendarPollHours": defaults.calendarPollHours,
+                  "managerPollInterval": defaults.managerPollInterval},
     }}
 
 

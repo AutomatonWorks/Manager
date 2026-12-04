@@ -14,7 +14,7 @@ test('General saves its fields, and a backup restores a link deleted after it', 
   await page.goto('/');
   await page.getByRole('button', { name: 'Settings', exact: true }).click();
   const settings = page.locator('#settingsModal');
-  await expect(settings.getByLabel('Game notes refresh interval')).toBeDisabled();
+  await expect(settings.getByLabel('Game notes refresh interval')).toBeEnabled();
   await expect(settings.getByRole('button', { name: 'MJPEG' })).toBeDisabled();
   await settings.getByLabel('Event calendar refresh interval').fill('3');
   await settings.getByLabel('Keep', { exact: true }).fill('7');

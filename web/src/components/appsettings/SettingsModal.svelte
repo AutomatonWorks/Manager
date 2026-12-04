@@ -15,12 +15,18 @@
   import { reloadCalendar } from '../../lib/calendar.svelte';
   import { fetchGames, setGameLayout } from '../../lib/calendarApi';
   import { toast } from '../../lib/dialogs.svelte';
+  import { fetchPollMinutes, savePollMinutes } from '../../lib/notesApi';
   import { loadStyle, reloadLinks, revertStyle, saveStyle } from '../../lib/links.svelte';
   import { createLink, deleteLink, fetchLinks, orderLinks, updateLink, type IconSettings, type LinkFields } from '../../lib/linksApi';
   import { applyDraft, beginDraft, putLink, type DraftLink, type LinksDraft, type LinksWriter } from '../../lib/linksDraft';
   import { clampedTable, fetchThresholds, saveThresholds, type ThresholdData } from '../../lib/thresholdsApi';
 
   let { onclose }: { onclose: () => void } = $props();
+
+  // a failed load leaves the field blank and unsaved, so one dead route cannot stop the other settings opening
+  function fetchNotesMinutes(): Promise<number | null> {
+    return fetchPollMinutes().catch(() => null);
+  }
 
   type Tab = 'general' | 'games' | 'thresholds' | 'links' | 'access' | 'debug';
   const TABS: [Tab, string][] = [
@@ -48,9 +54,9 @@
   const ready = $derived((general !== null) && (games !== null) && (thresholds !== null) && (links !== null) && (linkStyle !== null));
 
   onMount(() => {
-    Promise.all([fetchGames(), fetchThresholds(), fetchLinks(), loadStyle(), fetchPollHours(), fetchSchedule()])
-      .then(([list, table, linkPayload, style, pollHours, schedule]) => {
-        general = { pollHours, backupAuto: schedule.auto, backupIntervalHours: schedule.intervalHours, backupKeep: schedule.keep };
+    Promise.all([fetchGames(), fetchThresholds(), fetchLinks(), loadStyle(), fetchPollHours(), fetchSchedule(), fetchNotesMinutes()])
+      .then(([list, table, linkPayload, style, pollHours, schedule, notesMinutes]) => {
+        general = { notesMinutes, pollHours, backupAuto: schedule.auto, backupIntervalHours: schedule.intervalHours, backupKeep: schedule.keep };
         games = list.map((game) => ({ key: game.key, label: game.label, enabled: game.enabled }));
         thresholds = table;
         links = beginDraft(linkPayload.links);
@@ -72,6 +78,9 @@
     saving = true;
     error = '';
     try {
+      if (general.notesMinutes !== null) {
+        await savePollMinutes(general.notesMinutes);
+      }
       await savePollHours(general.pollHours);
       await saveSchedule({ auto: general.backupAuto, intervalHours: general.backupIntervalHours, keep: general.backupKeep });
       await setGameLayout(games.map((game) => ({ key: game.key, enabled: game.enabled })));

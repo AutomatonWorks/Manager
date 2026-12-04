@@ -1,5 +1,5 @@
 """The server.json parts of a backup: the alert threshold overrides, the games' order / enabled / region and the
-calendar refresh interval. What a bundle holds is held to the same limits the settings routes enforce; anything
+calendar and notes refresh intervals. What a bundle holds is held to the same limits the settings routes enforce; anything
 outside them is skipped with a warning instead of refusing the whole restore (Ultra's sanitize_thresholds and
 sanitize_prefs).
 """
@@ -9,6 +9,7 @@ from __future__ import annotations
 from automaton_manager.alerts import Thresholds
 from automaton_manager.backups.BundleFormat import IsInt, IsNumber
 from automaton_manager.eventcalendar import CalendarRefresh, Games
+from automaton_manager.server.ServerConfig import MIN_POLL_SECONDS
 from automaton_manager.server.ServerContext import ServerContext
 
 GAME_FIELDS = ("order", "enabled", "region")
@@ -100,20 +101,35 @@ def ApplyGames(context: ServerContext, section: dict, dryRun: bool) -> tuple[dic
 
 
 def CollectPrefs(context: ServerContext) -> dict:
-    return {"calendarPollHours": context.config.calendarPollHours}
+    return {"calendarPollHours": context.config.calendarPollHours,
+            "managerPollInterval": context.config.managerPollInterval}
 
 
 def ClampPollHours(hours: float) -> float:
     return max(CalendarRefresh.MIN_POLL_HOURS, min(CalendarRefresh.MAX_POLL_HOURS, hours))
 
 
+def _SanitizedPrefs(section: dict) -> tuple[dict, list[str]]:
+    """The present prefs the settings routes would accept, with their limits applied."""
+    prefs: dict = {}
+    warnings: list[str] = []
+    for field in ("calendarPollHours", "managerPollInterval"):
+        if field not in section:
+            continue
+        value = section[field]
+        if (field == "calendarPollHours") and IsNumber(value):
+            prefs[field] = ClampPollHours(value)
+        elif (field == "managerPollInterval") and IsInt(value):
+            prefs[field] = max(MIN_POLL_SECONDS, value)
+        else:
+            warnings.append(f"pref {field!r} skipped: {value!r} is not a valid value")
+    return prefs, warnings
+
+
 def ApplyPrefs(context: ServerContext, section: dict, dryRun: bool) -> tuple[dict, list[str]]:
-    if "calendarPollHours" not in section:
-        return {"set": 0}, []
-    hours = section["calendarPollHours"]
-    if not IsNumber(hours):
-        return {"set": 0}, [f"pref 'calendarPollHours' skipped: {hours!r} is not a valid value"]
-    if not dryRun:
-        context.config.calendarPollHours = ClampPollHours(hours)
+    prefs, warnings = _SanitizedPrefs(section)
+    if prefs and (not dryRun):
+        for field, value in prefs.items():
+            setattr(context.config, field, value)
         context.config.Save(context.dataDir)
-    return {"set": 1}, []
+    return {"set": len(prefs)}, warnings

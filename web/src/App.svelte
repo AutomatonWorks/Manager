@@ -1,10 +1,9 @@
 <script lang="ts">
-  /* The page shell, laid out as Ultra's index.html. Ultra's grid areas, in order, and what fills them later:
+  /* The page shell, laid out as Ultra's index.html. Ultra's grid areas, in order:
        "notes clients" / "events events" / "banners banners" from 980px up (one column below):
        #notesSection   Game notes (HoYoLAB)        left of the clients, 3fr : 2fr
        #eventsSection  Events & Reminders          full row under them
-       #bannersSection Current Banners (gacha)     full row at the bottom
-     #notesSection is still to come; styles/shell.css stacks the other three in one column. */
+       #bannersSection Current Banners (gacha)     full row at the bottom */
   import { onMount } from 'svelte';
   import AppHeader from './components/shell/AppHeader.svelte';
   import BannersSection from './components/calendar/BannersSection.svelte';
@@ -17,6 +16,7 @@
   import { dialog } from './lib/dialogs.svelte';
   import { live } from './lib/live.svelte';
   import { closeTopmost } from './lib/modalStack';
+  import { restoreRowHeights } from './lib/rowSize';
   import { bootSession, session } from './lib/session.svelte';
   import { installSheetSwipe, installTapTips, installViewportHeight } from './lib/touch';
 
@@ -31,6 +31,7 @@
   }
 
   onMount(() => {
+    restoreRowHeights();
     const teardowns = [bootSession(), installTapTips(), installViewportHeight(), installSheetSwipe()];
     return () => {
       for (const teardown of teardowns) {

@@ -39,6 +39,9 @@ class ClientRegistry:
         self._path = None if (dataDir is None) else (dataDir / FILE_NAME)
         self._clients: dict[str, ClientRecord] = {}
         self._known: dict[str, dict] = self._LoadKnown()
+        # {clientId: games its pushed HoYoLAB accounts have a UID for}; memory only, the accounts themselves are
+        # in hoyolab.AccountStore
+        self._accountGames: dict[str, list[str]] = {}
 
     def _LoadKnown(self) -> dict[str, dict]:
         if (self._path is None) or (not self._path.exists()):
@@ -79,6 +82,12 @@ class ClientRegistry:
                 record.automatons = automatons
                 self._Remember(record)
 
+    def SetAccountGames(self, clientId: str, accounts: list) -> None:
+        games = sorted({game for account in accounts if isinstance(account, dict)
+                        for game in (account.get("uids") or {})})
+        with self._lock:
+            self._accountGames[clientId] = games
+
     def Disconnect(self, record: ClientRecord) -> None:
         """Only removes this connection: a client that reconnected meanwhile keeps its new record."""
         with self._lock:
@@ -98,7 +107,8 @@ class ClientRegistry:
 
     def List(self) -> list[dict]:
         """Every known client, connected or not: {clientId, name, version, online, connectedAt, lastSeen,
-        automatons}. An offline client keeps the automatons it last had; their state is only valid while online."""
+        automatons, accountGames}. An offline client keeps the automatons it last had; their state is only valid while
+        online."""
         with self._lock:
             entries = [{**asdict(record), "online": True} for record in self._clients.values()]
             for clientId, known in self._known.items():
@@ -106,4 +116,6 @@ class ClientRegistry:
                     entries.append({"clientId": clientId, "name": known.get("name", ""),
                                     "version": known.get("version", ""), "online": False, "connectedAt": None,
                                     "lastSeen": known.get("lastSeen", 0), "automatons": known.get("automatons", [])})
+            for entry in entries:
+                entry["accountGames"] = list(self._accountGames.get(entry["clientId"], []))
         return sorted(entries, key=lambda entry: str(entry["name"]).lower())

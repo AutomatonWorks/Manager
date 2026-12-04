@@ -1,0 +1,73 @@
+/* The row grips (Ultra's ui/rowsize.js): the bottom edge of a row of sections is a handle for its height. The strip
+   lies in the gap that already sat between rows, so it costs no height; its bar says the edge can be dragged,
+   and the resize cursor and a bigger strip for a finger do the rest. Below the two-column breakpoint the rows are
+   just stacked cards and there is nothing to resize. */
+
+#notesSection,
+#clientsSection,
+#eventsSection,
+#bannersSection {
+  position: relative;
+}
+
+.row-grip {
+  display: none;
+}
+
+@media (min-width: 980px) {
+  .row-grip {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: -13px;
+    height: 16px;
+    cursor: row-resize;
+    touch-action: none;
+  }
+
+  .row-grip span {
+    width: 40px;
+    height: 4px;
+    background: var(--faint);
+    opacity: 0.55;
+  }
+
+  .row-grip:hover span,
+  .row-grip:focus-visible span {
+    background: var(--accent);
+    opacity: 1;
+  }
+
+  .row-grip:focus-visible {
+    outline: 2px solid var(--accent-line);
+    outline-offset: -3px;
+  }
+
+  #notesSection,
+  #clientsSection {
+    min-height: var(--row-top-h, 0);
+  }
+
+  #eventsSection {
+    min-height: var(--row-events-h, 0);
+  }
+
+  #bannersSection {
+    min-height: var(--row-banners-h, 0);
+  }
+}
+
+@media (min-width: 980px) and (pointer: coarse) {
+  .row-grip {
+    bottom: -20px;
+    height: 28px;
+  }
+
+  .row-grip span {
+    width: 56px;
+    height: 6px;
+  }
+}

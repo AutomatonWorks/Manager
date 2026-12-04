@@ -87,14 +87,14 @@ def test_BackUpNowStoresEverySectionAsVersion2(api):
     bundle = api.get(f"/api/backups/{name}").json()
     assert (bundle["kind"], bundle["version"]) == ("automaton-manager-backup", 2)
     sections = bundle["sections"]
-    assert list(sections) == ["calendar", "links", "thresholds", "games", "prefs"]
+    assert list(sections) == ["calendar", "links", "thresholds", "games", "notes", "prefs"]
     assert sorted(item["key"] for item in sections["calendar"]["items"]) == [FESTIVAL, USER_KEY]
     assert all("upstream" not in item for item in sections["calendar"]["items"])
     assert [link["name"] for link in sections["links"]["customLinks"]] == ["Wiki"]
     assert (sections["links"]["linkIconSize"], sections["links"]["linkIconRestyle"]) == (32, False)
     assert sections["thresholds"] == {"thresholds": {"zzz": {"events": {"lead_h": 48}}}}
     assert sections["games"]["games"]["genshin"] == {"order": 1, "enabled": False, "region": "europe"}
-    assert sections["prefs"] == {"calendarPollHours": 3}
+    assert sections["prefs"] == {"calendarPollHours": 3, "managerPollInterval": 300}
 
 
 def test_RestorePutsEverythingBackAndKeepsTheSourceCache(api, config):
@@ -171,8 +171,8 @@ def test_AMalformedBundleIsRefusedBeforeAnythingIsWritten(api, bundle, reason):
 
 
 def test_AnUnknownSectionIsRefused(api):
-    response = api.post("/api/backups/clear", json={"sections": ["notes"]})
-    assert (response.status_code, response.json()["detail"]) == (422, "unknown backup section(s): notes")
+    response = api.post("/api/backups/clear", json={"sections": ["schedules"]})
+    assert (response.status_code, response.json()["detail"]) == (422, "unknown backup section(s): schedules")
 
 
 def _Bundle(**sections):

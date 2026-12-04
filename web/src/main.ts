@@ -12,6 +12,8 @@ import './styles/calendarItem.css';
 import './styles/appSettings.css';
 import './styles/links.css';
 import './styles/banners.css';
+import './styles/notes.css';
+import './styles/rowSize.css';
 import './styles/login.css';
 
 const target = document.getElementById('app');

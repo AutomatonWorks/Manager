@@ -16,6 +16,9 @@ HELLO = "hello"  # first message: {protocol, clientId, name, version}
 HEARTBEAT = "heartbeat"
 AUTOMATONS = "automatons"  # this PC's automatons, sent after WELCOME and whenever they change: [{id, status, manifest?}]
 COMMAND_RESULT = "command_result"  # the reply to a COMMAND, with the same id
+# this PC's HoYoLAB accounts (with their tokens) for the manager's notes polling: {"accounts": [{ltoken_v2, ltuid_v2,
+# uids: {game: uid}, enabled?, nickname?}]}; each push replaces this PC's set
+ACCOUNTS = "accounts"
 
 # manager -> client agent
 WELCOME = "welcome"  # reply to HELLO: {protocol, serverTime, version}

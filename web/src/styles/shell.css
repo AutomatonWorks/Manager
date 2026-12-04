@@ -207,7 +207,7 @@ body.refreshing #staleBar {
 
 /* ---------- page layout ----------
    Ultra's grid: "notes clients" / "events events" / "banners banners" from 980px up, at
-   minmax(0, 3fr) minmax(0, 2fr). The notes pane is still to come, so the other three stack in one column. */
+   minmax(0, 3fr) minmax(0, 2fr); one column below, clients first. */
 main {
   max-width: 1880px;
   margin: 0 auto;
@@ -215,7 +215,14 @@ main {
   display: grid;
   gap: 30px 28px;
   grid-template-columns: 1fr;
-  grid-template-areas: 'clients' 'events' 'banners';
+  grid-template-areas: 'clients' 'notes' 'events' 'banners';
+}
+
+@media (min-width: 980px) {
+  main {
+    grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+    grid-template-areas: 'notes clients' 'events events' 'banners banners';
+  }
 }
 
 #clientsSection {

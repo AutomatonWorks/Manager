@@ -10,6 +10,7 @@ from fastapi import Request, WebSocket
 from automaton_manager.auth.LoginThrottle import LoginThrottle
 from automaton_manager.auth.SessionStore import SessionStore
 from automaton_manager.eventcalendar.CalendarService import CalendarService
+from automaton_manager.hoyolab.NotesService import NotesService
 from automaton_manager.server.AgentLinks import AgentLinks
 from automaton_manager.server.ClientRegistry import ClientRegistry
 from automaton_manager.server.ServerConfig import ServerConfig
@@ -29,6 +30,8 @@ class ServerContext:
     throttle: LoginThrottle
     # browser push notifications; see webpush.PushSender and routes.Push
     push: PushSender
+    # HoYoLAB accounts, the notes poller's last result and its pushes; see hoyolab.NotesService and routes.Notes
+    notes: NotesService
 
 
 def FromRequest(request: Request) -> ServerContext:

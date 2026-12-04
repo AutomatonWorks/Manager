@@ -73,6 +73,10 @@ def _Order(body: CommandRequest) -> dict:
 async def Command(clientId: str, body: CommandRequest, request: Request) -> dict:
     context = ServerContext.FromRequest(request)
     order = _Order(body)
+    if (order["order"] == "run") and context.config.debugDummyMode:
+        # Settings > Debug: proves the dispatch and status relay without touching a real game; the agent swaps in
+        # its dummy automaton for whatever was asked
+        order["dummy"] = True
     try:
         result = await context.links.Order(clientId, order, body.timeout)
     except ClientOffline:

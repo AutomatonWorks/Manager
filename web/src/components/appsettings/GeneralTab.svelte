@@ -1,5 +1,7 @@
 <script lang="ts" module>
   export interface GeneralDraft {
+    /** the notes refresh interval; null when the route did not answer, and then it is not saved */
+    notesMinutes: number | null;
     pollHours: number;
     backupAuto: boolean;
     backupIntervalHours: number;
@@ -10,7 +12,7 @@
 <script lang="ts">
   /* Settings > General (Ultra's General tab): the refresh intervals, the default video pipeline and the backups.
      The fields edit the draft the modal's Save sends; Back up now, Restore and Clear act at once, as in Ultra. The
-     notes interval (phase 5) and the video pipeline (phase 7) have no backend yet, so they show disabled. */
+     video pipeline (phase 7) has no backend yet, so it shows disabled. */
   import BackupActions from './BackupActions.svelte';
   import {
     clampWhole,
@@ -22,6 +24,7 @@
     MIN_KEEP,
     MIN_POLL_HOURS,
   } from '../../lib/backupsApi';
+  import { MIN_NOTES_MINUTES } from '../../lib/notesApi';
 
   let { draft = $bindable() }: { draft: GeneralDraft } = $props();
 
@@ -31,6 +34,11 @@
   const coverage = $derived(
     coverageText(clampWhole(typedInterval, MIN_BACKUP_HOURS, MAX_BACKUP_HOURS, MIN_BACKUP_HOURS), clampWhole(typedKeep, MIN_KEEP, MAX_KEEP, MIN_KEEP)),
   );
+
+  function setNotesMinutes(input: HTMLInputElement): void {
+    draft.notesMinutes = clampWhole(input.value, MIN_NOTES_MINUTES, Number.MAX_SAFE_INTEGER, MIN_NOTES_MINUTES);
+    input.value = String(draft.notesMinutes);
+  }
 
   function setPollHours(input: HTMLInputElement): void {
     draft.pollHours = clampWhole(input.value, MIN_POLL_HOURS, MAX_POLL_HOURS, draft.pollHours);
@@ -53,10 +61,18 @@
 <div class="settings-row">
   <div>
     <div>Game notes refresh interval</div>
-    <div class="desc">How often the manager re-polls HoYoLAB for notes. Arrives with the notes (phase 5).</div>
+    <div class="desc">How often the manager re-polls HoYoLAB for notes.</div>
   </div>
   <div class="number-field">
-    <input type="number" aria-label="Game notes refresh interval" min="1" step="1" disabled />
+    <input
+      id="pollIntervalInput"
+      type="number"
+      aria-label="Game notes refresh interval"
+      min={MIN_NOTES_MINUTES}
+      step="1"
+      value={draft.notesMinutes ?? ''}
+      onchange={(event) => setNotesMinutes(event.currentTarget)}
+    />
     <span class="sub">min</span>
   </div>
 </div>

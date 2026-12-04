@@ -1,16 +1,16 @@
 <script lang="ts">
-  /* Settings > Debug (Ultra's Debug tab): raw upstream JSON downloads. Dummy mode and the HoYoLAB export have no
-     backend yet, so they show disabled. Nothing here goes through the modal's Save. */
+  /* Settings > Debug (Ultra's Debug tab): raw upstream JSON downloads. Dummy mode has no backend yet, so it shows
+     disabled. Nothing here goes through the modal's Save. */
   import { errorText } from '../../lib/api';
   import { toast } from '../../lib/dialogs.svelte';
   import { downloadJson } from '../../lib/jsonDownload';
 
   let busy = $state(false);
 
-  async function exportEnnead(): Promise<void> {
+  async function exportJson(path: string, filename: string): Promise<void> {
     busy = true;
     try {
-      await downloadJson('/api/debug/ennead_export', 'ennead_export.json');
+      await downloadJson(path, filename);
     } catch (failure) {
       toast(`export failed: ${errorText(failure)}`);
     } finally {
@@ -29,14 +29,14 @@
 <div class="settings-row">
   <div>
     <div>Export HoYoLAB API JSON</div>
-    <div class="desc">The raw HoYoLAB response for the visible games, the data the notes card is built from. Arrives with the notes (phase 5).</div>
+    <div class="desc">The raw HoYoLAB response for the visible games, the data the notes card is built from.</div>
   </div>
-  <button disabled>Download</button>
+  <button data-testid="export-hoyo" disabled={busy} onclick={() => void exportJson('/api/debug/hoyo_export', 'hoyolab_export.json')}>Download</button>
 </div>
 <div class="settings-row">
   <div>
     <div>Export ennead.cc API JSON</div>
     <div class="desc">The raw api.ennead.cc response for the visible games, fetched now. The events and banner cards are built from it.</div>
   </div>
-  <button data-testid="export-ennead" disabled={busy} onclick={() => void exportEnnead()}>Download</button>
+  <button data-testid="export-ennead" disabled={busy} onclick={() => void exportJson('/api/debug/ennead_export', 'ennead_export.json')}>Download</button>
 </div>
