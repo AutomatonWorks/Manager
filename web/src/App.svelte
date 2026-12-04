@@ -39,9 +39,11 @@
     };
   });
 
-  // the body classes styles/shell.css keys on: booted (the loader goes), stale (dimmed), refreshing
+  // the body classes styles/shell.css keys on: booted (the loader goes), stale (dimmed), refreshing. The login and
+  // setup screens are booted too: no poll runs there, and index.html's watchdog would call the app hung.
   $effect(() => {
-    document.body.classList.toggle('booted', live.booted);
+    const loggedOut = (session.view === 'login') || (session.view === 'setup');
+    document.body.classList.toggle('booted', live.booted || loggedOut);
     document.body.classList.toggle('stale', live.booted && !live.reachable);
     document.body.classList.toggle('refreshing', live.refreshing);
   });
