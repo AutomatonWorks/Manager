@@ -30,6 +30,7 @@ from automaton_manager.auth.Reset import ResetLogin
 from automaton_manager.desktop.Desktop import RunDesktop
 from automaton_manager.server.App import CreateApp
 from automaton_manager.server.ServerConfig import ServerConfig
+from automaton_manager.shared import Discovery
 from automaton_manager.shared.DataDir import DefaultDataDir
 from automaton_manager.shared.JsonConfig import ConfigUnreadable
 
@@ -62,8 +63,14 @@ def _ResetPassword(dataDir: Path) -> int:
 
 def _Serve(dataDir: Path, host: str | None, port: int | None) -> int:
     config = ServerConfig.Load(dataDir)
-    # proxy_headers off: the login lockout must count the real peer, not an address a client can claim (routes.Auth)
-    uvicorn.run(CreateApp(config, dataDir), host=host or config.host, port=port or config.port, proxy_headers=False)
+    listenPort = port or config.port
+    stopDiscovery = Discovery.StartResponder(Discovery.PublicPort(listenPort))
+    try:
+        # proxy_headers off: the login lockout must count the real peer, not an address a client can claim
+        # (routes.Auth)
+        uvicorn.run(CreateApp(config, dataDir), host=host or config.host, port=listenPort, proxy_headers=False)
+    finally:
+        stopDiscovery()
     return 0
 
 

@@ -19,6 +19,7 @@ WAIT_SECONDS = 5
 FAKE_PIN = "4821"
 # invented values: never a real server or token
 FAKE_SERVER = "manager.example"
+FAKE_LAN_SERVER = "http://lan-manager.example:8421"
 FAKE_AGENT_URL = "wss://manager.example/ws/agent"
 FAKE_TOKEN = "invented-agent-token"
 
@@ -204,10 +205,14 @@ def _PinShown(window) -> bool:
     return any(label.text() == f"Pairing PIN: {FAKE_PIN}" for label in window.findChildren(QLabel))
 
 
-def test_PairingSavesTheServerAndConnects(window, monkeypatch) -> None:
-    from automaton_manager.desktop.window import ServerPairing
+def _FindOnLan(monkeypatch, result: str | None) -> None:
+    from automaton_manager.shared import Discovery
 
-    monkeypatch.setattr(ServerPairing, "AskServerAddress", lambda _owner, _current: FAKE_SERVER)
+    monkeypatch.setattr(Discovery, "Discover", lambda timeout=3.0: result)
+
+
+def test_ConnectingFindsTheServerOnTheLanThenPairs(window, monkeypatch) -> None:
+    _FindOnLan(monkeypatch, FAKE_LAN_SERVER)
     release = threading.Event()
     asked = {}
 
@@ -224,7 +229,7 @@ def test_PairingSavesTheServerAndConnects(window, monkeypatch) -> None:
     _WaitFor(lambda: window.backend.restarts == 1)
     saved = AgentConfig.Load(window.backend.dataDir)
     assert (saved.mode, saved.managerUrl, saved.agentToken) == (SERVER, FAKE_AGENT_URL, FAKE_TOKEN)
-    assert asked == {"serverUrl": FAKE_SERVER, "clientId": saved.clientId}
+    assert asked == {"serverUrl": FAKE_LAN_SERVER, "clientId": saved.clientId}
     assert window.remoteConnectAction.isChecked()
     assert window.serverAutostartAction.isChecked() is False
 
@@ -232,9 +237,7 @@ def test_PairingSavesTheServerAndConnects(window, monkeypatch) -> None:
 def test_CancellingThePairingTakesTheTickBack(window, monkeypatch) -> None:
     from PySide6.QtWidgets import QPushButton
 
-    from automaton_manager.desktop.window import ServerPairing
-
-    monkeypatch.setattr(ServerPairing, "AskServerAddress", lambda _owner, _current: FAKE_SERVER)
+    _FindOnLan(monkeypatch, FAKE_LAN_SERVER)
 
     def FakeRequest(serverUrl, clientId, name, onPin, cancel):
         # waits for Cancel, then ends without a result like the real one
@@ -253,9 +256,9 @@ def test_CancellingThePairingTakesTheTickBack(window, monkeypatch) -> None:
 
 
 def test_AFailedPairingShowsWhy(window, monkeypatch) -> None:
-    from automaton_manager.desktop.window import ManagerLink, ServerPairing
+    from automaton_manager.desktop.window import ManagerLink
 
-    monkeypatch.setattr(ServerPairing, "AskServerAddress", lambda _owner, _current: FAKE_SERVER)
+    _FindOnLan(monkeypatch, FAKE_LAN_SERVER)
     shown = []
     monkeypatch.setattr(ManagerLink.QMessageBox, "warning", lambda *args: shown.append(args[2]))
 
@@ -270,13 +273,93 @@ def test_AFailedPairingShowsWhy(window, monkeypatch) -> None:
     assert AgentConfig.Load(window.backend.dataDir).agentToken == ""
 
 
+def test_NothingFoundOnTheLanTakesTheTickBack(window, monkeypatch) -> None:
+    from automaton_manager.desktop.window import ManagerLink
+
+    _FindOnLan(monkeypatch, None)
+    shown = []
+    monkeypatch.setattr(ManagerLink.QMessageBox, "information", lambda *args: shown.append(args[2]))
+    window.remoteConnectAction.trigger()
+    _WaitFor(lambda: bool(shown))
+    assert shown[0].startswith("No manager found on this network.")
+    assert window.remoteConnectAction.isChecked() is False
+    assert AgentConfig.Load(window.backend.dataDir).mode == STANDALONE
+
+
+def _MenuAction(window, text: str):
+    from PySide6.QtGui import QAction
+
+    return next(action for action in window.findChildren(QAction) if action.text() == text)
+
+
+def test_PairWithAServerAsksForTheAddress(window, monkeypatch) -> None:
+    from automaton_manager.desktop.window import ServerPairing
+
+    monkeypatch.setattr(ServerPairing, "AskServerAddress", lambda _owner, _current: FAKE_SERVER)
+    asked = []
+
+    def FakeRequest(serverUrl, clientId, name, onPin, cancel):
+        asked.append(serverUrl)
+        return Pairing.PairResult(agentUrl=FAKE_AGENT_URL, agentToken=FAKE_TOKEN)
+
+    monkeypatch.setattr(Pairing, "RequestPairing", FakeRequest)
+    _MenuAction(window, "Pair with a server...").trigger()
+    _WaitFor(lambda: window.backend.restarts == 1)
+    assert asked == [FAKE_SERVER]
+
+
 def test_NoAddressMeansNoPairing(window, monkeypatch) -> None:
     from automaton_manager.desktop.window import ServerPairing
 
     monkeypatch.setattr(ServerPairing, "AskServerAddress", lambda _owner, _current: "")
-    window.remoteConnectAction.trigger()
-    assert window.remoteConnectAction.isChecked() is False
+    _MenuAction(window, "Pair with a server...").trigger()
+    assert window.backend.restarts == 0
     assert AgentConfig.Load(window.backend.dataDir).mode == STANDALONE
+
+
+def test_FindServerPairsWithTheServerItFinds(window, monkeypatch) -> None:
+    _Pair(window.backend.dataDir)
+    window.serverAutostartAction.setChecked(False)
+    window.remoteConnectAction.trigger()
+    assert window.webFind.isVisibleTo(window)
+    _FindOnLan(monkeypatch, FAKE_LAN_SERVER)
+    asked = []
+
+    def FakeRequest(serverUrl, clientId, name, onPin, cancel):
+        asked.append(serverUrl)
+        return Pairing.PairResult(agentUrl=FAKE_AGENT_URL, agentToken=FAKE_TOKEN)
+
+    monkeypatch.setattr(Pairing, "RequestPairing", FakeRequest)
+    window.webFind.click()
+    _WaitFor(lambda: asked == [FAKE_LAN_SERVER])
+    _WaitFor(lambda: window.webFind.text() == "Find server")
+
+
+def test_AddingAnAutomatonOffersASavedAccount(window, tmp_path: Path, monkeypatch) -> None:
+    from automaton_manager.agent.HoyolabAccounts import HoyolabAccounts
+    from automaton_manager.desktop.window import AccountReuse, Rows
+
+    def Seal(data: bytes) -> bytes:
+        return bytes(255 - byte for byte in data)
+
+    def Store(folder: Path) -> HoyolabAccounts:
+        return HoyolabAccounts(folder, protect=Seal, unprotect=Seal)
+
+    monkeypatch.setattr(Rows, "HoyolabAccounts", Store)
+    account = {"ltoken_v2": "invented-token", "ltuid_v2": "100000009", "uids": {"genshin": "700000001",
+                                                                                 "zzz": "1500000003"}}
+    Store(window.backend.dataDir).SetEnabled("100000009", "genshin", uid="700000001", baseAccount=account)
+    asked = []
+
+    def Answer(_owner, _title, text):
+        asked.append(text)
+        return AccountReuse.QMessageBox.StandardButton.Yes
+
+    monkeypatch.setattr(AccountReuse.QMessageBox, "question", Answer)
+    _PickFile(monkeypatch, _FakeExe(tmp_path, "ZZZ-Automaton"))
+    window.addButton.click()
+    assert asked == ["A saved HoYoLAB account (uid 1500000003) also has Zenless Zone Zero.\nUse it for ZZZ-Automaton?"]
+    assert Store(window.backend.dataDir).Load()[0]["enabled"] == ["genshin", "zzz"]
 
 
 def test_ThemeToggleIsSavedInDesktopJson(window) -> None:

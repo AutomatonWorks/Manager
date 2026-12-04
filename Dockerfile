@@ -32,6 +32,8 @@ RUN useradd --system --uid 10001 --no-create-home manager \
 USER manager
 VOLUME /data
 EXPOSE 8420
+# LAN discovery (shared/Discovery.py)
+EXPOSE 40422/udp
 HEALTHCHECK --interval=30s --timeout=5s --start-period=20s \
     CMD ["python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8420/api/health', timeout=4)"]
 # the data folder comes from AUTOMATON_MANAGER_DATA_DIR, so `podman exec <container> automaton-manager reset-password`

@@ -69,6 +69,7 @@ class ServerMixin:
         self.webPort.setVisible(not remote)
         self.webToggle.setVisible(not remote)
         self.webRestart.setVisible(not remote)
+        self.webFind.setVisible(remote)
         self.webToggle.setText("Stop server" if serving else "Start server")
         self.webRestart.setEnabled(serving)
         self.webLocalLabel.hide()
@@ -85,7 +86,7 @@ class ServerMixin:
         if self.backend.IsConnected() and url:
             self._ShowStatus(url, link=True)
         else:
-            self._ShowStatus(f"connecting to {url}..." if url else "not paired", link=False)
+            self._ShowStatus(f"connecting to {url}..." if url else "searching...", link=False)
 
     def _ShowStatus(self, text: str, link: bool) -> None:
         self.webStatus.setText(text)

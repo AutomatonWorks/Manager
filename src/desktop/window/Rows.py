@@ -12,7 +12,9 @@ from PySide6.QtWidgets import QFileDialog, QMessageBox
 from automaton_manager.agent import AutomatonManifest
 from automaton_manager.agent.AgentConfig import AgentConfig
 from automaton_manager.agent.AutomatonManifest import Manifest, ManifestError
+from automaton_manager.agent.HoyolabAccounts import HoyolabAccounts
 from automaton_manager.desktop.framework.Theme import TokensFor
+from automaton_manager.desktop.window.AccountReuse import OfferExistingAccounts
 from automaton_manager.desktop.window.AutomatonRow import AutomatonRow, EntryDataDir
 
 FILE_DIALOG_ARGS = ("Select the automaton executable", "", "Executables (*.exe);;All files (*.*)")
@@ -53,6 +55,7 @@ class RowsMixin:
         row = self._AddRow(entry)
         self._SaveRows()
         log.info("Added %s (%s)", row.name, entry["exe"])
+        OfferExistingAccounts(self, HoyolabAccounts(self.backend.dataDir), row.name)
 
     def _AddRow(self, entry: dict) -> AutomatonRow:
         iconColor = TokensFor(self.theme)["dim"]
