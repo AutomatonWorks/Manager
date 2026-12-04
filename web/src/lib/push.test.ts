@@ -9,13 +9,8 @@ describe('base64UrlToBytes', () => {
 });
 
 describe('bellTitle', () => {
-  it('says plainly why push cannot work here', () => {
-    expect(bellTitle('insecure', false)).toContain('HTTPS');
-    expect(bellTitle('unsupported', false)).toContain('does not support');
-  });
-
-  it('tells on from off', () => {
-    expect(bellTitle('ok', true)).toContain('ON');
-    expect(bellTitle('ok', false)).toBe('Enable push notifications');
+  it("tells on from off with Ultra's titles", () => {
+    expect(bellTitle(true)).toBe('Push notifications ON. Click to disable');
+    expect(bellTitle(false)).toBe('Enable push notifications');
   });
 });

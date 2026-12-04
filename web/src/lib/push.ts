@@ -3,29 +3,16 @@
 
 import { request } from './api';
 
-/** Push needs a secure context (HTTPS, or localhost) and a browser with service workers and PushManager. */
-export type PushSupport = 'ok' | 'insecure' | 'unsupported';
 
 const WORKER_URL = '/sw.js';
 const JSON_HEADERS = { 'Content-Type': 'application/json' };
 
-export function pushSupport(): PushSupport {
-  if (!window.isSecureContext) {
-    return 'insecure';
-  }
-  if (!('serviceWorker' in navigator) || !('PushManager' in window)) {
-    return 'unsupported';
-  }
-  return 'ok';
+/** Push needs a secure context (HTTPS, or localhost) and a browser with service workers and PushManager. */
+export function pushSupported(): boolean {
+  return window.isSecureContext && ('serviceWorker' in navigator) && ('PushManager' in window);
 }
 
-export function bellTitle(support: PushSupport, subscribed: boolean): string {
-  if (support === 'insecure') {
-    return 'Push notifications need HTTPS (or localhost): open the dashboard over HTTPS to enable them';
-  }
-  if (support === 'unsupported') {
-    return 'This browser does not support push notifications';
-  }
+export function bellTitle(subscribed: boolean): string {
   return subscribed ? 'Push notifications ON. Click to disable' : 'Enable push notifications';
 }
 
