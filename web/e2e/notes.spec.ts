@@ -221,12 +221,12 @@ test('dragging a card edge freezes the widths, and Reset layout puts the grid ba
   await expect(page.locator('#notes .note-row')).toHaveCount(1);
   const after = await first.boundingBox();
   expect(after?.width ?? 0).toBeGreaterThan(before.width + 40);
-  expect(await page.evaluate(() => localStorage.getItem('ua_notew_2'))).not.toBeNull();
+  expect(await page.evaluate(() => localStorage.getItem('ua_note_widths_2'))).not.toBeNull();
 
   await page.getByRole('button', { name: 'Manage' }).click();
   await page.getByRole('button', { name: 'Reset layout' }).click();
   await expect(page.locator('#notes .note-row')).toHaveCount(0);
-  expect(await page.evaluate(() => localStorage.getItem('ua_notew_2'))).toBeNull();
+  expect(await page.evaluate(() => localStorage.getItem('ua_note_widths_2'))).toBeNull();
 });
 
 test('the bottom edge of the row is a handle that adds height and is saved', async ({ page }) => {

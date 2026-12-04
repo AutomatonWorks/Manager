@@ -4,7 +4,7 @@
 import { addMissing, freezeShares, parseLayout, type Layout } from './noteWidths';
 import { storageGet, storageRemove, storageSet } from './storage';
 
-const KEY_PREFIX = 'ua_notew_';
+const KEY_PREFIX = 'ua_note_widths_';
 const COLUMN_SETS = [1, 2, 3];
 const RESET_SETS = [2, 3];
 
