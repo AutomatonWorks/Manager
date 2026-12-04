@@ -32,8 +32,9 @@ test('General saves its fields, and a backup restores a link deleted after it', 
   await settings.getByRole('button', { name: 'Back up now' }).click();
   await settings.getByRole('button', { name: 'Restore', exact: true }).click();
   const list = page.locator('#backupsModal');
-  const newest = list.locator('.sched-row').first();
-  await expect(newest.locator('.link-name')).toHaveText('Manual');
+  // turning automatic backups on makes one at once, in the same second as this one: pick the manual row by name
+  const newest = list.locator('.sched-row').filter({ has: page.locator('.link-name', { hasText: 'Manual' }) }).first();
+  await expect(newest).toBeVisible();
   await page.request.delete(`/api/links/${linkId}`);
 
   await newest.getByRole('button', { name: 'Restore' }).click();
