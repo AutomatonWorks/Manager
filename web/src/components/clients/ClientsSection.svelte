@@ -2,6 +2,7 @@
   /* The clients section: which cards exist and in what order. Keyed by clientId, so each card is built once
      and only its changed fields are touched by a poll: an open <select> or a focused control survives. */
   import ClientCard from './ClientCard.svelte';
+  import PairNotice from './PairNotice.svelte';
   import RowGrip from '../notes/RowGrip.svelte';
   import AutomatonSettingsModal from '../settings/AutomatonSettingsModal.svelte';
   import PresetStageModal from '../stage/PresetStageModal.svelte';
@@ -36,6 +37,9 @@
     <h2>Clients</h2>
     <span class="count" data-testid="clients-count">{clientsCount(live.clients)}</span>
   </div>
+  {#each live.pairs as pair (pair.id)}
+    <PairNotice {pair} />
+  {/each}
   <div id="clients">
     {#if live.clients.length === 0}
       <div class="empty clients-empty">No clients yet. Open the client on your PC.</div>

@@ -26,6 +26,7 @@ from automaton_manager.icons.NpmSource import Fetch, Fetcher
 from automaton_manager.server.AgentLinks import AgentLinks
 from automaton_manager.server.AuthGate import AuthGate
 from automaton_manager.server.ClientRegistry import ClientRegistry
+from automaton_manager.server.PairRequests import PairRequests
 from automaton_manager.server.routes import (
     AgentSocket,
     AlertThresholds,
@@ -39,6 +40,7 @@ from automaton_manager.server.routes import (
     Health,
     Icons,
     Notes,
+    Pair,
     Push,
     Zzz,
 )
@@ -81,7 +83,8 @@ def CreateApp(config: ServerConfig, dataDir: Path, webDir: Path = WEB_DIR,
     notes = NotesService.NotesService(dataDir, config, hoyolabApi or HoyolabApi(), push.Notify)
     app.state.context = ServerContext(config=config, registry=ClientRegistry(dataDir), links=AgentLinks(),
                                       dataDir=dataDir, calendar=calendar, sessions=SessionStore(dataDir),
-                                      throttle=LoginThrottle(), push=push, notes=notes)
+                                      throttle=LoginThrottle(), push=push, notes=notes,
+                                      pairing=PairRequests())
     # off in the tests that drive RefreshOnce themselves
     app.state.pollNotes = pollNotes
     app.state.iconFetcher = iconFetcher
@@ -90,6 +93,7 @@ def CreateApp(config: ServerConfig, dataDir: Path, webDir: Path = WEB_DIR,
     app.include_router(Health.router)
     app.include_router(Auth.router)
     app.include_router(Clients.router)
+    app.include_router(Pair.router)
     app.include_router(AgentSocket.router)
     app.include_router(Commands.router)
     app.include_router(Zzz.router)

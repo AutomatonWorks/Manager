@@ -17,3 +17,5 @@ web/node_modules/
 src/webui/
 web/test-results/
 web/playwright-report/
+# the exe built by scripts/BuildExe.py
+.compiled/

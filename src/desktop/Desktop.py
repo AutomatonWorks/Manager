@@ -1,4 +1,5 @@
-"""The `desktop` mode: elevates itself first, then runs the tray client until Quit."""
+"""The `desktop` mode: brings an already running client back instead of opening a second one, elevates itself, then
+runs the window and its tray until Quit."""
 
 from __future__ import annotations
 
@@ -6,22 +7,34 @@ import logging
 import sys
 from pathlib import Path
 
-from automaton_manager.desktop import Elevation
+from automaton_manager.desktop import Elevation, SingleInstance
 from automaton_manager.desktop.LogBuffer import LogBuffer
+
+# Qt's raw default OS font (~8.25pt on Windows) reads as tiny/aliased on every label with no explicit override
+BASE_FONT_POINT_SIZE = 10
 
 
 def RunDesktop(dataDir: Path, minimized: bool, argv: list[str]) -> int:
+    # Done BEFORE elevation so re-launching never pops a UAC prompt (a non-elevated launcher can still reach the
+    # elevated instance over the loopback control socket). --minimized (autostart) only probes: it must not yank the
+    # window out of the tray.
+    if SingleInstance.SignalExisting(show=not minimized):
+        return 0
     if not Elevation.IsAdmin():
         return 0 if Elevation.RelaunchElevated(argv) else 1
     # Qt is imported only here: the other modes (and the Linux server) never need it
     from PySide6.QtWidgets import QApplication
 
-    from automaton_manager.desktop.TrayApp import TrayApp
+    from automaton_manager.desktop.Backend import Backend
+    from automaton_manager.desktop.MainWindow import MainWindow
 
     logBuffer = LogBuffer()
     logging.getLogger().addHandler(logBuffer)
     app = QApplication(sys.argv[:1])
     app.setQuitOnLastWindowClosed(False)
-    tray = TrayApp(app, dataDir, logBuffer)
-    tray.Start(minimized)
+    font = app.font()
+    font.setPointSize(BASE_FONT_POINT_SIZE)
+    app.setFont(font)
+    window = MainWindow(Backend(dataDir), logBuffer)
+    window.Start(minimized)
     return app.exec()

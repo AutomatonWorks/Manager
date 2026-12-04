@@ -28,3 +28,9 @@ class LogBuffer(logging.Handler):
     def Lines(self) -> list[str]:
         with self._guard:
             return list(self._lines)
+
+    def Since(self, shownCount: int) -> tuple[list[str], int]:
+        """The lines logged after the first `shownCount` (as many as are still kept), and the count to pass next."""
+        with self._guard:
+            fresh = min(max(self.count - shownCount, 0), len(self._lines))
+            return list(self._lines)[len(self._lines) - fresh:], self.count

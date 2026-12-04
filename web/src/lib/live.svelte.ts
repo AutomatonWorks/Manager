@@ -2,6 +2,7 @@
    tick on. One store for the whole page, like Ultra's refreshAll. */
 
 import { ApiError, fetchClients, fetchHealth, type ClientInfo } from './api';
+import { fetchPendingPairs, type PendingPair } from './pairApi';
 
 const POLL_MS = 8000;
 // Longer than one poll without a good answer: what is on screen is not current (the PC slept, or the browser
@@ -12,6 +13,8 @@ const TELL_AFTER_MS = 250;
 
 export const live = $state({
   clients: [] as ClientInfo[],
+  /** PCs asking to join with a PIN, shown above the client cards */
+  pairs: [] as PendingPair[],
   /** the first answer landed, success or failure */
   booted: false,
   reachable: true,
@@ -50,7 +53,9 @@ function markReachable(ok: boolean): void {
 
 async function pass(): Promise<void> {
   try {
-    live.clients = await fetchClients();
+    const [clients, pairs] = await Promise.all([fetchClients(), fetchPendingPairs()]);
+    live.clients = clients;
+    live.pairs = pairs;
     markReachable(true);
   } catch (error) {
     // logged out is not down: marking it so would reload the page on the next good answer, after the login

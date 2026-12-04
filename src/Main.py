@@ -3,6 +3,7 @@
   serve        server mode: the manager for every client of the house (the Pi today)
   standalone   this PC hosts the manager and is its only client
   agent        this PC is a client of a remote manager (managerUrl and agentToken in agent.json)
+  pair         ask a remote manager to let this PC in with a PIN; writes agent.json for `agent`
   desktop      the Windows tray client: standalone or agent, as chosen in its window
   reset-password  the forgotten-password way back in; also wipes stored credentials
 """
@@ -13,13 +14,15 @@ import argparse
 import asyncio
 import logging
 import sys
+import threading
 from pathlib import Path
 
 import uvicorn
 
 from automaton_manager import VERSION
+from automaton_manager.agent import Pairing
 from automaton_manager.agent.Agent import Agent
-from automaton_manager.agent.AgentConfig import AgentConfig
+from automaton_manager.agent.AgentConfig import SERVER, AgentConfig
 from automaton_manager.agent.HoyolabAccounts import HoyolabAccounts
 from automaton_manager.agent.LocalAutomatons import LocalAutomatons
 from automaton_manager.agent.Standalone import RunStandalone
@@ -41,6 +44,8 @@ def _Arguments(argv: list[str] | None) -> argparse.Namespace:
     standalone = modes.add_parser("standalone", help="host the manager here, with this PC as its only client")
     standalone.add_argument("--port", type=int, default=None, help="listen port (server.json port by default)")
     modes.add_parser("agent", help="connect this PC to a remote manager")
+    pair = modes.add_parser("pair", help="join a remote manager with a PIN approved on its dashboard")
+    pair.add_argument("server_url", help="the manager's address, such as automanager.example.com or http://host:8420")
     desktop = modes.add_parser("desktop", help="the Windows tray client (standalone or connected to a server)")
     desktop.add_argument("--minimized", action="store_true", help="start in the tray, without the window")
     modes.add_parser("reset-password",
@@ -73,6 +78,28 @@ def _RunAgent(dataDir: Path) -> int:
     return 0
 
 
+def _ShowPin(pin: str) -> None:
+    print(f"PIN: {pin}")
+    print("Type it in the dashboard to approve this PC")
+
+
+def _Pair(dataDir: Path, serverUrl: str) -> int:
+    config = AgentConfig.Load(dataDir)
+    try:
+        result = Pairing.RequestPairing(serverUrl, config.clientId, config.name, _ShowPin, threading.Event())
+    except Pairing.PairingFailed as error:
+        print(error, file=sys.stderr)
+        return 1
+    if result is None:
+        return 1
+    config.mode = SERVER
+    config.managerUrl = result.agentUrl
+    config.agentToken = result.agentToken
+    config.Save(dataDir)
+    print(f"Approved. Saved to {dataDir / 'agent.json'}; start the agent with `automaton-manager agent`.")
+    return 0
+
+
 def Main(argv: list[str] | None = None) -> int:
     arguments = _Arguments(argv)
     logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] %(name)s: %(message)s")
@@ -87,6 +114,8 @@ def Main(argv: list[str] | None = None) -> int:
             return RunDesktop(dataDir, arguments.minimized, sys.argv[1:] if (argv is None) else argv)
         if arguments.mode == "reset-password":
             return _ResetPassword(dataDir)
+        if arguments.mode == "pair":
+            return _Pair(dataDir, arguments.server_url)
         return _RunAgent(dataDir)
     except ConfigUnreadable as error:
         print(f"Cannot read the settings, fix or delete the file: {error}", file=sys.stderr)

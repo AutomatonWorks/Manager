@@ -21,7 +21,7 @@ STOP_TIMEOUT_SECONDS = 10
 log = logging.getLogger("automaton_manager.desktop")
 
 
-def _WebUrl(managerUrl: str) -> str:
+def WebUrl(managerUrl: str) -> str:
     """The dashboard of a remote manager, from the agent's socket address."""
     base = managerUrl.replace("wss://", "https://", 1).replace("ws://", "http://", 1)
     return base.split("/ws/", 1)[0].rstrip("/") + "/"
@@ -32,12 +32,17 @@ class Backend:
         self.dataDir = dataDir
         self.agent: Agent | None = None
         self.problem = ""
+        # the agent.json mode of the last Start: standalone runs the local server, server only the agent
+        self.mode = ""
         self._loop: asyncio.AbstractEventLoop | None = None
         self._main: asyncio.Task | None = None
         self._thread: threading.Thread | None = None
 
     def Start(self) -> None:
+        if self.IsRunning():
+            return
         config = AgentConfig.Load(self.dataDir)
+        self.mode = config.mode
         self._loop = asyncio.new_event_loop()
         self._thread = threading.Thread(target=self._Run, args=(config,), name="manager-backend", daemon=True)
         self._thread.start()
@@ -63,6 +68,9 @@ class Backend:
         agentTask = asyncio.create_task(self.agent.Run())
         try:
             await server.serve()
+        except SystemExit:
+            # uvicorn exits when it cannot start, usually a port another program holds; its own log line says why
+            self.problem = "The local server could not start (is the port in use?). The log says why."
         finally:
             agentTask.cancel()
 
@@ -82,6 +90,29 @@ class Backend:
         self.Stop()
         self.Start()
 
+    def IsRunning(self) -> bool:
+        return (self._thread is not None) and self._thread.is_alive()
+
+    def IsServing(self) -> bool:
+        """The local server is up (standalone)."""
+        return self.IsRunning() and (self.mode != SERVER)
+
+    def ReloadAutomatons(self) -> None:
+        """agent.json's automatons changed in the window: the running agent takes the new list without dropping its
+        link (or, standalone, its server)."""
+        agent, loop = self.agent, self._loop
+        if (agent is None) or (loop is None) or loop.is_closed():
+            return
+        automatons = LocalAutomatons(AgentConfig.Load(self.dataDir).automatons)
+
+        async def Swap() -> None:
+            await asyncio.to_thread(automatons.Refresh)
+            agent.automatons = automatons
+
+        # the loop may be closing right now (Stop from another click); the next Start reads agent.json anyway
+        with contextlib.suppress(RuntimeError):
+            asyncio.run_coroutine_threadsafe(Swap(), loop)
+
     def IsConnected(self) -> bool:
         return (self.agent is not None) and self.agent.connected.is_set()
 
@@ -91,5 +122,5 @@ class Backend:
     def DashboardUrl(self) -> str:
         config = AgentConfig.Load(self.dataDir)
         if config.mode == SERVER:
-            return _WebUrl(config.managerUrl) if config.managerUrl else ""
+            return WebUrl(config.managerUrl) if config.managerUrl else ""
         return Standalone.DashboardUrl(self.dataDir)

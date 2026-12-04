@@ -13,7 +13,10 @@ from fastapi.responses import JSONResponse
 from automaton_manager.server import ServerContext
 
 SESSION_COOKIE = "am_session"
-OPEN_ROUTES = {("GET", "/api/health"), ("GET", "/api/auth"), ("POST", "/api/auth/setup"), ("POST", "/api/auth/login")}
+OPEN_ROUTES = {("GET", "/api/health"), ("GET", "/api/auth"), ("POST", "/api/auth/setup"), ("POST", "/api/auth/login"),
+               ("POST", "/api/pair/request")}
+# open routes ending in one more path segment: a PC that asked to pair polls its request by its secret id (routes.Pair)
+OPEN_PREFIXES = {("GET", "/api/pair/request/")}
 SAFE_METHODS = {"GET", "HEAD", "OPTIONS"}
 
 
@@ -26,11 +29,27 @@ def _ForeignOrigin(request: Request) -> bool:
     return urlsplit(origin).netloc != request.headers.get("host", "")
 
 
+def PeerAddress(request: Request) -> str:
+    """The direct peer, never X-Forwarded-For (uvicorn's proxy headers are off): a guesser who could pick the
+    address would get a fresh set of attempts each time. Behind a proxy every client shares the proxy's."""
+    return request.client.host if request.client else "?"
+
+
+def _IsOpen(method: str, path: str) -> bool:
+    if (method, path) in OPEN_ROUTES:
+        return True
+    for openMethod, prefix in OPEN_PREFIXES:
+        rest = path.removeprefix(prefix)
+        if (method == openMethod) and (rest != path) and (rest != "") and ("/" not in rest):
+            return True
+    return False
+
+
 async def AuthGate(request: Request, callNext: Callable[[Request], Awaitable[Response]]) -> Response:
     path = request.url.path
     if (request.method not in SAFE_METHODS) and _ForeignOrigin(request):
         return JSONResponse({"detail": "cross-site request refused"}, status_code=403)
-    if path.startswith("/api/") and ((request.method, path) not in OPEN_ROUTES):
+    if path.startswith("/api/") and not _IsOpen(request.method, path):
         sessions = ServerContext.FromRequest(request).sessions
         if not sessions.IsValid(request.cookies.get(SESSION_COOKIE, "")):
             return JSONResponse({"detail": "login required"}, status_code=401)

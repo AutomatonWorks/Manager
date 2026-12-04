@@ -20,7 +20,7 @@ from pydantic import BaseModel, Field, field_validator
 
 from automaton_manager.auth import UserStore
 from automaton_manager.server import ServerContext
-from automaton_manager.server.AuthGate import SESSION_COOKIE
+from automaton_manager.server.AuthGate import SESSION_COOKIE, PeerAddress
 
 log = logging.getLogger("automaton_manager.server")
 
@@ -53,12 +53,6 @@ class ChangeBody(BaseModel):
     password: str = Field(min_length=UserStore.MIN_LENGTH, max_length=MAX_FIELD)
 
 
-def _Address(request: Request) -> str:
-    # the direct peer, never X-Forwarded-For (uvicorn's proxy headers are off): a guesser who could pick the
-    # address would get a fresh set of attempts each time. Behind a proxy every login shares the proxy's.
-    return request.client.host if request.client else "?"
-
-
 def _OverHttps(request: Request) -> bool:
     """HTTPS is the user's choice: straight to the manager, or through a reverse proxy that says so in
     X-Forwarded-Proto. Nothing about the proxy is configured; a client faking the header only stops its own browser
@@ -80,7 +74,7 @@ def _Throttled[Result](request: Request, check: Callable[[], Result | None]) -> 
     """Runs a credentials check: 429 while the address is locked out (before the check, or a locked-out guesser
     would still learn the answer), 401 when it fails."""
     context = ServerContext.FromRequest(request)
-    address = _Address(request)
+    address = PeerAddress(request)
     wait = context.throttle.RetryAfter(address)
     if wait:
         log.warning("dashboard login refused: too many failures from %s", address)
@@ -110,7 +104,7 @@ def Setup(body: SetupBody, request: Request, response: Response) -> dict:
         if UserStore.IsSetUp(dataDir):
             raise HTTPException(409, "the dashboard is already set up")
         userId = UserStore.CreateFirst(dataDir, body.email, body.password)
-    log.info("dashboard user set up from %s", _Address(request))
+    log.info("dashboard user set up from %s", PeerAddress(request))
     _StartSession(request, response, userId)
     return {"ok": True}
 
@@ -120,7 +114,7 @@ def Login(body: LoginBody, request: Request, response: Response) -> dict:
     dataDir = ServerContext.FromRequest(request).dataDir
     userId = _Throttled(request, lambda: UserStore.Authenticate(dataDir, body.email, body.password))
     _StartSession(request, response, userId)
-    log.info("dashboard login from %s", _Address(request))
+    log.info("dashboard login from %s", PeerAddress(request))
     return {"ok": True}
 
 
@@ -140,5 +134,5 @@ def ChangePassword(body: ChangeBody, request: Request, response: Response) -> di
     UserStore.SetPassword(context.dataDir, userId, body.password)
     context.sessions.RevokeUser(userId)
     _StartSession(request, response, userId)
-    log.info("dashboard password changed from %s; the user's other sessions ended", _Address(request))
+    log.info("dashboard password changed from %s; the user's other sessions ended", PeerAddress(request))
     return {"ok": True}

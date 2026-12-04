@@ -1,151 +1,136 @@
-"""The desktop client's small window: how this PC connects (standalone or to a server), what the agent sees and
-the local log. Everything else lives in the web dashboard. Closing the window hides it to the tray."""
+"""The desktop client's window (Ultra's gui/app.py): assembles every mixin onto one QMainWindow subclass. Each mixin is
+logic only (the built UI lives in window/Layout.py); this file owns __init__ (the startup sequence) and Start, which
+brings up the tray, the single-instance listener, the timers and the backend. Closing the window hides it to the
+tray; Quit in the tray is the way out."""
 
 from __future__ import annotations
 
-from collections.abc import Callable
-
 from PySide6.QtCore import QTimer
 from PySide6.QtGui import QCloseEvent
-from PySide6.QtWidgets import (
-    QButtonGroup,
-    QFormLayout,
-    QGroupBox,
-    QHBoxLayout,
-    QLabel,
-    QLineEdit,
-    QMenuBar,
-    QPlainTextEdit,
-    QPushButton,
-    QRadioButton,
-    QVBoxLayout,
-    QWidget,
-)
+from PySide6.QtWidgets import QMainWindow
 
 from automaton_manager import VERSION
-from automaton_manager.agent.AgentConfig import SERVER, STANDALONE, AgentConfig
-from automaton_manager.agent.HoyolabAccounts import HoyolabAccounts
+from automaton_manager.desktop import Elevation, SingleInstance
 from automaton_manager.desktop.Backend import Backend
-from automaton_manager.desktop.hoyolab.AccountsMenu import AccountsMenu
+from automaton_manager.desktop.hoyolab.MainThreadCall import MainThreadCall
 from automaton_manager.desktop.LogBuffer import LogBuffer
+from automaton_manager.desktop.window.Instance import InstanceMixin
+from automaton_manager.desktop.window.Layout import LayoutMixin
+from automaton_manager.desktop.window.Log import LogMixin
+from automaton_manager.desktop.window.ManagerLink import ManagerLinkMixin
+from automaton_manager.desktop.window.Rows import RowsMixin
+from automaton_manager.desktop.window.Schedule import ScheduleMixin
+from automaton_manager.desktop.window.Server import ServerMixin
+from automaton_manager.desktop.window.Tray import TrayMixin
+from automaton_manager.desktop.window.UiState import UiStateMixin
 
+WINDOW_SIZE = (1400, 760)
+MIN_WINDOW_SIZE = (1000, 400)
+LOG_DRAIN_MS = 100
+# the agent's view of the automatons and the link state
 REFRESH_MS = 1000
-WINDOW_SIZE = (440, 580)
+SERVER_AUTOSTART_DELAY_MS = 300
 
 
-def AutomatonLine(entry: dict) -> str:
-    manifest = entry.get("manifest")
-    status = entry.get("status", {})
-    if manifest is None:
-        return f"{entry.get('id', '?')}: {status.get('problem', 'no manifest')}"
-    state = status.get("state", "")
-    return f"{manifest['app']} {manifest['appVersion']} (commons {manifest['commonsVersion']}): {state}"
+class WindowEvents(QMainWindow):
+    """Qt's event overrides, routed to the mixins' handlers."""
+
+    def closeEvent(self, event: QCloseEvent) -> None:
+        # the X button minimizes to tray (Tray's _OnClose); actual exit only happens via _Quit(), which calls close()
+        # for real after teardown
+        if self.quitting:
+            event.accept()
+            return
+        event.ignore()
+        self._OnClose()
+
+    def changeEvent(self, event) -> None:
+        super().changeEvent(event)
+        self._OnMinimize(event)
+
+    def resizeEvent(self, event) -> None:
+        super().resizeEvent(event)
+        self._OnConfigure(event)
+
+    def moveEvent(self, event) -> None:
+        super().moveEvent(event)
+        self._OnConfigure(event)
 
 
-class MainWindow(QWidget):
-    def __init__(self, backend: Backend, logBuffer: LogBuffer, openDashboard: Callable[[], None]) -> None:
+class MainWindow(LayoutMixin, ScheduleMixin, InstanceMixin, ManagerLinkMixin, UiStateMixin, RowsMixin, ServerMixin,
+                 LogMixin, TrayMixin, WindowEvents):
+    def __init__(self, backend: Backend, logBuffer: LogBuffer) -> None:
         super().__init__()
         self.backend = backend
         self.logBuffer = logBuffer
-        self._shownLogCount = -1
-        self.setWindowTitle(f"Automaton Manager v{VERSION}")
+        self.mainThread = MainThreadCall(self)
+        # False once _Quit() starts tearing down
+        self.alive = True
+        self.quitting = False
+        # constructed before ANY geometry call below: resizeEvent/moveEvent can fire as a side effect of
+        # resize()/setMinimumSize()/move() themselves, and _OnConfigure needs this timer to already exist
+        self._geomSaveTimer = QTimer(self)
+        self._geomSaveTimer.setSingleShot(True)
+        self._geomSaveTimer.timeout.connect(self._SaveUiState)
+
+        elevated = Elevation.IsAdmin()
+        self.setWindowTitle(f"Automaton Manager v{VERSION} " + ("(Administrator)" if elevated else "(NOT ELEVATED)"))
+        self.setWindowIcon(self.AppIcon())
         self.resize(*WINDOW_SIZE)
-        layout = QVBoxLayout(self)
-        layout.setMenuBar(self._BuildMenuBar())
-        layout.addWidget(self._BuildConnection(openDashboard))
-        layout.addWidget(self._BuildAutomatons())
-        layout.addWidget(self._BuildLog(), 1)
-        self._LoadConnection()
-        self._timer = QTimer(self)
-        self._timer.timeout.connect(self.Refresh)
-        self._timer.start(REFRESH_MS)
-        self.Refresh()
+        self.setMinimumSize(*MIN_WINDOW_SIZE)
 
-    def _BuildMenuBar(self) -> QMenuBar:
-        bar = QMenuBar(self)
-        self.accountsMenu = AccountsMenu(self, HoyolabAccounts(self.backend.dataDir), bar.addMenu("Accounts"))
-        return bar
+        self._InitState()
+        self._BuildMenubar()
+        self._BuildToolbar()
+        # hosts the list panel + side panel
+        self._BuildCentralWidget()
 
-    def _BuildConnection(self, openDashboard: Callable[[], None]) -> QGroupBox:
-        box = QGroupBox("Connection")
-        form = QFormLayout(box)
-        self.standaloneOption = QRadioButton("Standalone (this PC hosts the manager)")
-        self.serverOption = QRadioButton("Connect to a server")
-        self.modes = QButtonGroup(box)
-        self.modes.addButton(self.standaloneOption)
-        self.modes.addButton(self.serverOption)
-        form.addRow(self.standaloneOption)
-        form.addRow(self.serverOption)
-        self.urlField = QLineEdit()
-        self.urlField.setPlaceholderText("wss://manager.example/ws/agent")
-        self.tokenField = QLineEdit()
-        self.tokenField.setEchoMode(QLineEdit.EchoMode.Password)
-        form.addRow("Server address", self.urlField)
-        form.addRow("Agent token", self.tokenField)
-        self.serverOption.toggled.connect(self._ShowServerFields)
-        buttons = QHBoxLayout()
-        self.saveButton = QPushButton("Save and reconnect")
-        self.saveButton.clicked.connect(self.SaveConnection)
-        dashboardButton = QPushButton("Open dashboard")
-        dashboardButton.clicked.connect(openDashboard)
-        buttons.addWidget(self.saveButton)
-        buttons.addWidget(dashboardButton)
-        form.addRow(buttons)
-        self.statusLabel = QLabel()
-        form.addRow("Status", self.statusLabel)
-        return box
+        initial = self._LoadInitial()
+        # before _Populate/show: no flash of the wrong theme
+        self._ApplyTheme(initial.uiTheme)
+        if initial.windowGeometry:
+            self._RestoreGeometry(initial.windowGeometry)
+        self._Populate(initial)
 
-    def _BuildAutomatons(self) -> QGroupBox:
-        box = QGroupBox("Automatons on this PC")
-        layout = QVBoxLayout(box)
-        self.automatonsLabel = QLabel()
-        self.automatonsLabel.setWordWrap(True)
-        layout.addWidget(self.automatonsLabel)
-        return box
+    def _InitState(self) -> None:
+        self.rows: list = []
+        # replaced by _ApplyTheme(initial.uiTheme)
+        self.theme = "dark"
+        self.tray = None
+        self.instanceListener = None
+        self._pairing = None
+        self._managerConnected = False
+        self._shownServing = False
+        self._shownLogCount = 0
 
-    def _BuildLog(self) -> QGroupBox:
-        box = QGroupBox("Log")
-        layout = QVBoxLayout(box)
-        self.logView = QPlainTextEdit()
-        self.logView.setReadOnly(True)
-        self.logView.setMaximumBlockCount(1000)
-        layout.addWidget(self.logView)
-        return box
+    def Start(self, minimized: bool) -> None:
+        self._StartTimers()
+        self._StartBackground()
+        if minimized:
+            self.hide()
+        else:
+            self.show()
+        if self.remoteConnectVar.Get():
+            self.backend.Start()
+        elif self.serverAutostartVar.Get():
+            QTimer.singleShot(SERVER_AUTOSTART_DELAY_MS, self._StartServer)
 
-    def _LoadConnection(self) -> None:
-        config = AgentConfig.Load(self.backend.dataDir)
-        (self.serverOption if (config.mode == SERVER) else self.standaloneOption).setChecked(True)
-        self.urlField.setText(config.managerUrl)
-        self.tokenField.setText(config.agentToken)
-        self._ShowServerFields(config.mode == SERVER)
+    def _StartTimers(self) -> None:
+        self._logTimer = QTimer(self)
+        self._logTimer.timeout.connect(self._DrainLog)
+        self._logTimer.start(LOG_DRAIN_MS)
+        self._refreshTimer = QTimer(self)
+        self._refreshTimer.timeout.connect(self.Refresh)
+        self._refreshTimer.start(REFRESH_MS)
 
-    def _ShowServerFields(self, server: bool) -> None:
-        self.urlField.setEnabled(server)
-        self.tokenField.setEnabled(server)
-
-    def SaveConnection(self) -> None:
-        config = AgentConfig.Load(self.backend.dataDir)
-        config.mode = SERVER if self.serverOption.isChecked() else STANDALONE
-        config.managerUrl = self.urlField.text().strip()
-        config.agentToken = self.tokenField.text().strip()
-        config.Save(self.backend.dataDir)
-        self.backend.Restart()
-        self.Refresh()
-
-    def _StatusText(self) -> str:
-        if self.backend.problem:
-            return self.backend.problem
-        return "Connected to the manager" if self.backend.IsConnected() else "Connecting..."
+    def _StartBackground(self) -> None:
+        self._InitTray()
+        # Single-instance control channel: a second launch signals this listener, which brings the window back
+        # instead of opening a new one.
+        self.instanceListener = SingleInstance.InstanceListener({SingleInstance.VERB_SHOW: self._InstanceShow})
+        self.instanceListener.Start()
 
     def Refresh(self) -> None:
-        self.statusLabel.setText(self._StatusText())
-        lines = [AutomatonLine(entry) for entry in self.backend.Automatons()]
-        self.automatonsLabel.setText("\n".join(lines) if lines else "None set up")
-        if self.logBuffer.count != self._shownLogCount:
-            self._shownLogCount = self.logBuffer.count
-            self.logView.setPlainText("\n".join(self.logBuffer.Lines()))
-            self.logView.verticalScrollBar().setValue(self.logView.verticalScrollBar().maximum())
-
-    def closeEvent(self, event: QCloseEvent) -> None:
-        event.ignore()
-        self.hide()
+        self._RefreshRowStatus()
+        self._WatchServer()
+        self._WatchManagerLink()
