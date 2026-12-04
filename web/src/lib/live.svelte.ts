@@ -2,6 +2,7 @@
    tick on. One store for the whole page, like Ultra's refreshAll. */
 
 import { ApiError, fetchClients, fetchHealth, type ClientInfo } from './api';
+import { applyDashboardState, fetchDashboardState } from './dashboardState.svelte';
 import { fetchPendingPairs, type PendingPair } from './pairApi';
 
 const POLL_MS = 8000;
@@ -53,7 +54,8 @@ function markReachable(ok: boolean): void {
 
 async function pass(): Promise<void> {
   try {
-    const [clients, pairs] = await Promise.all([fetchClients(), fetchPendingPairs()]);
+    const [clients, pairs, dashboard] = await Promise.all([fetchClients(), fetchPendingPairs(), fetchDashboardState()]);
+    applyDashboardState(dashboard, clients.map((client) => client.clientId));
     live.clients = clients;
     live.pairs = pairs;
     markReachable(true);

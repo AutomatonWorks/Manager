@@ -1,0 +1,113 @@
+/* What the dashboard remembers per client, and the only writer of it (Ultra's clients/state.js).
+
+   It lives on the MANAGER (server/DashboardState.py), not in this tab: the dashboard is opened from whichever device
+   is to hand, so a queue staged on the phone has to be there on the desktop. `board` is the working copy, hydrated
+   from the server on every poll and pushed back on every change. */
+
+import { request } from './api';
+import { showMessage } from './dialogs.svelte';
+import type { SettingValues } from './settingsSchema';
+
+const SAVE_DEBOUNCE_MS = 400;
+
+/** A preset stage for the step's account, written by the agent right before the step runs. */
+export interface QueuedPreset {
+  account: string;
+  values: SettingValues;
+}
+
+/** One staged step: an automaton and a launch mode key (never a macro: those run only now). */
+export interface QueueStep {
+  automaton: string;
+  mode: string;
+  onFinish: string;
+  /** the stage picked for it, as the picker said it */
+  label?: string;
+  preset?: QueuedPreset;
+}
+
+/** The card's three dropdowns; mode is the picker value ('mode:<key>' or 'macro:<id>'). */
+export interface Selection {
+  automaton?: string;
+  mode?: string;
+  onFinish?: string;
+}
+
+interface DashboardStateBody {
+  clients: Record<string, { selection?: Selection; queue?: QueueStep[] }>;
+}
+
+export const board = $state({
+  selection: {} as Record<string, Selection>,
+  queue: {} as Record<string, QueueStep[]>,
+});
+
+// clients whose local edit has not landed yet, so the next poll does not overwrite it
+const pending: Record<string, boolean> = {};
+const timers: Record<string, ReturnType<typeof setTimeout>> = {};
+// clientId -> edit counter, so a finished save only clears its own edit
+const editSeq: Record<string, number> = {};
+
+export function saveClientState(clientId: string): void {
+  pending[clientId] = true;
+  const seq = (editSeq[clientId] ?? 0) + 1;
+  editSeq[clientId] = seq;
+  clearTimeout(timers[clientId]);
+  // debounced: picking through three dropdowns is one save, not three
+  timers[clientId] = setTimeout(() => {
+    void (async () => {
+      try {
+        await request(`/api/dashboard_state/${encodeURIComponent(clientId)}`, {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ selection: $state.snapshot(board.selection[clientId] ?? {}), queue: $state.snapshot(board.queue[clientId] ?? []) }),
+        });
+        if (editSeq[clientId] === seq) {
+          delete pending[clientId];
+        }
+      } catch (error) {
+        // stays pending: the next poll must not overwrite the edit this device still holds
+        await showMessage("Couldn't save", `The queue/selection for this client stayed on this device only: ${error instanceof Error ? error.message : String(error)}`);
+      }
+    })();
+  }, SAVE_DEBOUNCE_MS);
+}
+
+/** A change made on another device shows up here on the next poll; skipped for a client mid-save, so a slow round
+    trip cannot undo a local pick. A client that is gone takes its pick and its queue with it. */
+export function applyDashboardState(body: DashboardStateBody, keep: string[]): void {
+  for (const [clientId, entry] of Object.entries(body.clients)) {
+    if (pending[clientId]) {
+      continue;
+    }
+    if ((entry.selection !== undefined) && (Object.keys(entry.selection).length > 0)) {
+      board.selection[clientId] = entry.selection;
+    }
+    board.queue[clientId] = entry.queue ?? [];
+  }
+  for (const store of [board.selection, board.queue]) {
+    for (const clientId of Object.keys(store)) {
+      if (!keep.includes(clientId)) {
+        delete store[clientId];
+      }
+    }
+  }
+}
+
+export function fetchDashboardState(): Promise<DashboardStateBody> {
+  return request<DashboardStateBody>('/api/dashboard_state');
+}
+
+export function queueOf(clientId: string): QueueStep[] {
+  return board.queue[clientId] ?? [];
+}
+
+export function setQueue(clientId: string, steps: QueueStep[]): void {
+  board.queue[clientId] = steps;
+  saveClientState(clientId);
+}
+
+export function setSelection(clientId: string, selection: Selection): void {
+  board.selection[clientId] = selection;
+  saveClientState(clientId);
+}

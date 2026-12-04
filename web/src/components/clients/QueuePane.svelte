@@ -1,0 +1,75 @@
+<script lang="ts">
+  /* The card's Queue tab (Ultra's clients/queue.js): the staged steps and the two buttons under them. The queue is
+     kept on the manager (dashboardState), so it is the same on every device. */
+  import StepRow from './StepRow.svelte';
+  import type { ClientInfo } from '../../lib/api';
+  import type { StageOpen, StageTarget } from '../../lib/clients';
+  import { queueOf, setQueue, type QueueStep } from '../../lib/dashboardState.svelte';
+  import { finishConfirmation } from '../../lib/finish';
+  import { entryOf, moveStep } from '../../lib/queueSteps';
+  import { sendCmd } from '../../lib/runCommand';
+
+  interface Props {
+    client: ClientInfo;
+    onstage: (automatonId: string, target: StageTarget, open: StageOpen) => void;
+  }
+
+  let { client, onstage }: Props = $props();
+
+  let boxEl: HTMLDivElement;
+
+  const steps = $derived(queueOf(client.clientId));
+  const host = $derived(client.name || client.clientId);
+
+  // Always the LIVE queue: every poll replaces it, so a slow edit (the stage picker is a whole modal) would
+  // otherwise be written into a list nothing reads any more.
+  function change(index: number, next: QueueStep): void {
+    const live = [...queueOf(client.clientId)];
+    live[index] = next;
+    setQueue(client.clientId, live);
+  }
+
+  function remove(index: number): void {
+    setQueue(client.clientId, queueOf(client.clientId).filter((_step, position) => position !== index));
+  }
+
+  function move(from: number, to: number): void {
+    const live = queueOf(client.clientId);
+    if ((to < 0) || (to >= live.length)) {
+      return;
+    }
+    setQueue(client.clientId, moveStep(live, from, to));
+    // so the keyboard follows the step it just moved
+    requestAnimationFrame(() => {
+      const row = boxEl.querySelectorAll(':scope > .queue-row')[to];
+      (row?.firstElementChild as HTMLElement | null)?.focus();
+    });
+  }
+
+  function runQueue(): void {
+    const live = queueOf(client.clientId);
+    void sendCmd(client.clientId, 'run_queue', { queue: $state.snapshot(live) }, finishConfirmation(live, host));
+  }
+</script>
+
+<div class="client-queue" bind:this={boxEl} data-testid="client-queue">
+  {#if steps.length === 0}
+    <div class="empty">Nothing queued. Stage runs with + Queue.</div>
+  {:else}
+    {#each steps as step, index (index)}
+      <StepRow
+        {step}
+        index={index + 1}
+        entry={entryOf(step, client.automatons)}
+        onchange={(next) => change(index, next)}
+        ondelete={() => remove(index)}
+        onmove={move}
+        {onstage}
+      />
+    {/each}
+    <div class="queue-actions">
+      <button class="primary" disabled={!client.online} onclick={runQueue}>Run queue ({steps.length})</button>
+      <button class="quiet" onclick={() => setQueue(client.clientId, [])}>Clear</button>
+    </div>
+  {/if}
+</div>

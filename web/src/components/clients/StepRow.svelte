@@ -1,0 +1,202 @@
+<script lang="ts">
+  /* One queued step, as columns: number, automaton, mode, stage, end action (Ultra's ui/steprow.js). The cells are
+     the editor: the mode and the end action turn into a select in place, the stage re-opens its picker, and the
+     number is a drag handle (Alt with the arrow keys moves it too). Escape or clicking away leaves a cell as it was. */
+  import { tick } from 'svelte';
+  import type { AutomatonEntry } from '../../lib/api';
+  import { shortAutomaton, type PickedStage, type StageOpen, type StageTarget } from '../../lib/clients';
+  import type { QueueStep } from '../../lib/dashboardState.svelte';
+  import { FINISH_ACTIONS, finishShort } from '../../lib/finish';
+  import { startDrag } from '../../lib/queueDrag';
+  import { queueModeOptions, stepMode, stepStageTarget, withMode } from '../../lib/queueSteps';
+
+  interface Props {
+    step: QueueStep;
+    index: number;
+    entry: AutomatonEntry | undefined;
+    onchange: (next: QueueStep) => void;
+    ondelete: () => void;
+    onmove: (from: number, to: number) => void;
+    onstage: (automatonId: string, target: StageTarget, open: StageOpen) => void;
+  }
+
+  let { step, index, entry, onchange, ondelete, onmove, onstage }: Props = $props();
+
+  let editing = $state<'mode' | 'finish' | null>(null);
+  let rowEl: HTMLDivElement;
+  let gripEl: HTMLSpanElement;
+  let selectEl: HTMLSelectElement | undefined = $state();
+
+  const target = $derived(stepStageTarget(step, entry));
+  const modeText = $derived(stepMode(step, entry));
+  const stageText = $derived(step.label || (target !== null ? 'Pick a stage...' : ''));
+  const modeGroups = $derived(queueModeOptions(entry));
+  const finishText = $derived(finishShort(step.onFinish));
+
+  function pickStage(next: QueueStep, initial: QueueStep | null): Promise<PickedStage | null> {
+    const nextTarget = stepStageTarget(next, entry);
+    if (nextTarget === null) {
+      return Promise.resolve(null);
+    }
+    return new Promise((resolve) => onstage(next.automaton, nextTarget, { onFinish: next.onFinish, queue: { initial, resolve } }));
+  }
+
+  async function repick(): Promise<void> {
+    const picked = await pickStage(step, step);
+    if (picked !== null) {
+      onchange({ ...step, ...picked });
+    }
+  }
+
+  async function edit(cell: 'mode' | 'finish'): Promise<void> {
+    if (editing === cell) {
+      return;
+    }
+    editing = cell;
+    await tick();
+    selectEl?.focus();
+    // drop the list on the same click that opened the cell, instead of needing a second one
+    try {
+      selectEl?.showPicker();
+    } catch {
+      // not everywhere, and not important
+    }
+  }
+
+  async function chose(value: string): Promise<void> {
+    const cell = editing;
+    editing = null;
+    if (cell === 'finish') {
+      if (value && (value !== step.onFinish)) {
+        onchange({ ...step, onFinish: value });
+      }
+      return;
+    }
+    if ((!value) || (value === step.mode)) {
+      return;
+    }
+    const next = withMode(step, value);
+    if (stepStageTarget(next, entry) === null) {
+      onchange(next);
+      return;
+    }
+    // cancelling the pick leaves the step as it was
+    const picked = await pickStage(next, null);
+    if (picked !== null) {
+      onchange({ ...next, ...picked });
+    }
+  }
+
+  function cellKey(event: KeyboardEvent, open: () => void): void {
+    if ((event.key === 'Enter') || (event.key === ' ')) {
+      event.preventDefault();
+      open();
+    }
+  }
+
+  function gripKey(event: KeyboardEvent): void {
+    const direction = event.key === 'ArrowUp' ? -1 : event.key === 'ArrowDown' ? 1 : 0;
+    if ((direction === 0) || !event.altKey) {
+      return;
+    }
+    event.preventDefault();
+    onmove(index - 1, index - 1 + direction);
+  }
+</script>
+
+{#snippet editor(value: string, groups: { label: string; options: { value: string; label: string }[] }[])}
+  <select
+    class="qs-sel"
+    bind:this={selectEl}
+    {value}
+    onchange={(event) => void chose(event.currentTarget.value)}
+    onblur={() => (editing = null)}
+    onkeydown={(event) => {
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        event.stopPropagation();
+        editing = null;
+      }
+    }}
+  >
+    {#each groups as group (group.label)}
+      <optgroup label={group.label}>
+        {#each group.options as option (option.value)}
+          <option value={option.value}>{option.label}</option>
+        {/each}
+      </optgroup>
+    {/each}
+  </select>
+{/snippet}
+
+<div class="queue-row" bind:this={rowEl} data-testid="queue-row">
+  <span
+    class="qs-num"
+    bind:this={gripEl}
+    tabindex="0"
+    role="button"
+    aria-label="Step {index}. Drag, or Alt with the arrow keys, to reorder"
+    title="Drag to reorder"
+    onpointerdown={(event) => startDrag(event, gripEl, rowEl, onmove)}
+    onkeydown={gripKey}><span class="queue-num">{index}</span></span
+  >
+  <span class="qs-auto"><span class="tag">{shortAutomaton(step.automaton)}</span></span>
+  <span
+    class="qs-mode qs-edit"
+    tabindex="0"
+    role="button"
+    title="{modeText} (change what this runs)"
+    onclick={() => void edit('mode')}
+    onkeydown={(event) => cellKey(event, () => void edit('mode'))}
+  >
+    {#if editing === 'mode'}
+      {@render editor(step.mode, modeGroups)}
+    {:else}
+      <span class="qs-txt">{modeText}</span>
+    {/if}
+    <!-- the same stage stacked under the mode, for cards too narrow for its column -->
+    {#if stageText}
+      <span
+        class="qs-detail"
+        class:qs-edit={target !== null}
+        role="button"
+        tabindex="-1"
+        title={stageText}
+        onclick={(event) => {
+          event.stopPropagation();
+          void repick();
+        }}
+        onkeydown={(event) => cellKey(event, () => void repick())}><span class="qs-txt">{stageText}</span></span
+      >
+    {/if}
+  </span>
+  {#if target !== null}
+    <span
+      class="qs-stage qs-edit"
+      tabindex="0"
+      role="button"
+      title={step.label ? `${step.label} (change what it farms)` : 'Change what it farms'}
+      onclick={() => void repick()}
+      onkeydown={(event) => cellKey(event, () => void repick())}><span class="qs-txt">{stageText}</span></span
+    >
+  {:else}
+    <span class="qs-stage" title={stageText || undefined}><span class="qs-txt">{stageText}</span></span>
+  {/if}
+  <span
+    class="qs-finish qs-edit"
+    tabindex="0"
+    role="button"
+    title="{finishText} (change what happens to the game afterwards)"
+    onclick={() => void edit('finish')}
+    onkeydown={(event) => cellKey(event, () => void edit('finish'))}
+  >
+    {#if editing === 'finish'}
+      {@render editor(step.onFinish || 'none', [{ label: 'When it finishes', options: FINISH_ACTIONS.map(({ value, short }) => ({ value, label: short })) }])}
+    {:else}
+      <span class="qs-txt">{finishText}</span>
+    {/if}
+  </span>
+  <span class="qs-del">
+    <button class="icon quiet queue-del" title="Remove from the queue" aria-label="Remove from the queue" onclick={ondelete}>&times;</button>
+  </span>
+</div>

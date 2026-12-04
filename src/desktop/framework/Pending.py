@@ -4,11 +4,7 @@ in Ultra, disabled, and says why, with the same wording as the web dashboard's P
 from __future__ import annotations
 
 PHASE = "phase 6"
-RUN_QUEUE = "The run queue"
 SCHEDULES = "Schedules"
-TIMEOUTS = "Timeouts"
-WHEN_DONE = "The power action after a run"
-PRESENCE = "Starting an automaton beside a game opened without it"
 
 
 def PendingText(what: str) -> str:

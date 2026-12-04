@@ -10,11 +10,12 @@ import logging
 import threading
 from pathlib import Path
 
-from automaton_manager.agent import Standalone
+from automaton_manager.agent import GamePresence, Standalone
 from automaton_manager.agent.Agent import Agent
 from automaton_manager.agent.AgentConfig import SERVER, AgentConfig
 from automaton_manager.agent.HoyolabAccounts import HoyolabAccounts
 from automaton_manager.agent.LocalAutomatons import LocalAutomatons
+from automaton_manager.agent.RunEngine import RunEngine
 
 STOP_TIMEOUT_SECONDS = 10
 
@@ -37,6 +38,9 @@ class Backend:
         self._loop: asyncio.AbstractEventLoop | None = None
         self._main: asyncio.Task | None = None
         self._thread: threading.Thread | None = None
+        # this PC's automatons and its run engine outlive the agent: RUN ALL works with no link at all
+        self.automatons = LocalAutomatons(AgentConfig.Load(dataDir).automatons)
+        self.engine = RunEngine(lambda: self.automatons, lambda: AgentConfig.Load(self.dataDir).ToRunSettings())
 
     def Start(self) -> None:
         if self.IsRunning():
@@ -60,11 +64,11 @@ class Backend:
             if (config.managerUrl == "") or (config.agentToken == ""):
                 self.problem = "Set the server address and the agent token"
                 return
-            self.agent = Agent(config.managerUrl, config.agentToken, config.clientId, config.name,
-                               LocalAutomatons(config.automatons), HoyolabAccounts(self.dataDir))
+            self.agent = Agent(config.managerUrl, config.agentToken, config.clientId, config.name, self.automatons,
+                               HoyolabAccounts(self.dataDir), self.engine)
             await self.agent.Run()
             return
-        server, self.agent = Standalone.Build(self.dataDir)
+        server, self.agent = Standalone.Build(self.dataDir, automatons=self.automatons, engine=self.engine)
         agentTask = asyncio.create_task(self.agent.Run())
         try:
             await server.serve()
@@ -100,13 +104,15 @@ class Backend:
     def ReloadAutomatons(self) -> None:
         """agent.json's automatons changed in the window: the running agent takes the new list without dropping its
         link (or, standalone, its server)."""
+        automatons = LocalAutomatons(AgentConfig.Load(self.dataDir).automatons)
         agent, loop = self.agent, self._loop
         if (agent is None) or (loop is None) or loop.is_closed():
+            self.automatons = automatons
             return
-        automatons = LocalAutomatons(AgentConfig.Load(self.dataDir).automatons)
 
         async def Swap() -> None:
             await asyncio.to_thread(automatons.Refresh)
+            self.automatons = automatons
             agent.automatons = automatons
 
         # the loop may be closing right now (Stop from another click); the next Start reads agent.json anyway
@@ -124,3 +130,17 @@ class Backend:
         if config.mode == SERVER:
             return WebUrl(config.managerUrl) if config.managerUrl else ""
         return Standalone.DashboardUrl(self.dataDir)
+
+    @staticmethod
+    def PowerCapabilities() -> dict[str, bool]:
+        # imported here: the power calls load powrprof, which only Windows has
+        from automaton_manager.agent.windows import Power
+
+        return Power.PowerCapabilities()
+
+    def StartAutomaton(self, name: str) -> str:
+        """Starts the automaton beside its open game (the row's Start automaton); "" when it started, else why not."""
+        automaton = self.automatons.Lookup(name)
+        if automaton is None:
+            return f"unknown automaton '{name}'"
+        return GamePresence.StartAutomaton(self.automatons.platform, automaton)

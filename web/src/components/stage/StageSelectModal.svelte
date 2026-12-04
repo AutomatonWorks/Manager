@@ -6,13 +6,14 @@
        preset       a launch mode that needs a stage: the account's preset stage (and preset coffee, where the
                     automaton offers it) is written first, then the mode launches; no amount, the run spends
                     everything, so the preview uses the battery HoYoLAB last reported
-     Combat and interactive send the macro with a pick (typeId, stageId, amount, espresso). */
+     Combat and interactive send the macro with a pick (typeId, stageId, amount, espresso). Opened with `queue` (the
+     preset flow only: macros are never queued), confirming stages the pick for a queued step instead of running. */
   import { onMount, untrack } from 'svelte';
   import Modal from '../modal/Modal.svelte';
   import StageAmountPanel from './StageAmountPanel.svelte';
   import StageLists from './StageLists.svelte';
   import { errorText, type AutomatonEntry } from '../../lib/api';
-  import type { StageTarget } from '../../lib/clients';
+  import type { PickedStage, StageQueue, StageTarget } from '../../lib/clients';
   import { showMessage, toast } from '../../lib/dialogs.svelte';
   import { dispatchRun } from '../../lib/runCommand';
   import { readAccount, type Account } from '../../lib/settingsSession';
@@ -49,10 +50,12 @@
     hostname: string;
     entry: AutomatonEntry;
     target: StageTarget;
+    onFinish: string;
+    queue?: StageQueue;
     onclose: () => void;
   }
 
-  let { clientId, hostname, entry, target, onclose }: Props = $props();
+  let { clientId, hostname, entry, target, onFinish, queue, onclose }: Props = $props();
 
   // what the modal was opened for does not change while it is open
   const { automaton, stageKey, cardsKey, coffeeKey, amountFlow } = untrack(() => {
@@ -90,6 +93,17 @@
   const amount = $derived(type?.unit === 'runs' ? runs : battery);
   const dailiesDone = $derived(prefill.available && prefill.dailiesDone);
   const view = $derived(previewView(preview));
+  let settled = false;
+
+  // a queue caller is always answered, a cancel included
+  function close(picked: PickedStage | null = null): void {
+    if ((queue !== undefined) && !settled) {
+      settled = true;
+      queue.resolve(picked);
+    }
+    onclose();
+  }
+
   const problem = $derived(amountFlow !== null ? '' : accountProblem || (stageKey === undefined ? 'This automaton has no preset stage setting.' : ''));
 
   function placeStage(saved: { type: number; stage: number } | null): void {
@@ -102,10 +116,14 @@
     try {
       const loaded = await loadStageAccounts(clientId, automaton);
       accounts = loaded.accounts;
-      account = loaded.account;
+      const staged = queue?.initial?.preset;
+      account = (staged !== undefined) && loaded.accounts.some((option) => option.id === staged.account) ? staged.account : loaded.account;
       cards = savedCards(loaded.values, cardsKey);
       if (amountFlow === null) {
-        espresso = savedEspresso(loaded.values, coffeeKey);
+        espresso = savedEspresso(staged?.values ?? loaded.values, coffeeKey);
+      }
+      if (staged !== undefined) {
+        return staged.values;
       }
       if (loaded.accounts.length === 0) {
         accountProblem = 'This automaton has no accounts yet.';
@@ -137,7 +155,7 @@
       .catch(async (error: unknown) => {
         if (!closed) {
           await showMessage("Couldn't open the stage picker", errorText(error));
-          onclose();
+          close();
         }
       });
     return () => {
@@ -253,6 +271,11 @@
     if ((typeId === null) || (stageId === null)) {
       return;
     }
+    if ((queue !== undefined) && (stageKey !== undefined)) {
+      await persistCards();
+      close(queuedStage(stageKey, typeId, stageId));
+      return;
+    }
     working = true;
     const accepted = await sendStage(typeId, stageId);
     working = false;
@@ -261,22 +284,29 @@
     }
   }
 
+  // what the step farms, in words: the queue has no stage list to look the ids up in
+  function queuedStage(key: string, pickedType: number, pickedStage: number): PickedStage {
+    const name = types.find((candidate) => candidate.id === pickedType)?.stages.find((stage) => stage.id === pickedStage)?.name ?? '';
+    const coffee = coffeeKey === undefined ? {} : { [coffeeKey]: coffeeValue(espresso) };
+    return { label: name + (espresso ? ' + coffee' : ''), preset: { account, values: { ...coffee, [key]: { type: pickedType, stage: pickedStage } } } };
+  }
+
   async function sendStage(pickedType: number, pickedStage: number): Promise<boolean> {
     await persistCards();
     if (amountFlow === null) {
       const extra = coffeeKey === undefined ? {} : { [coffeeKey]: coffeeValue(espresso) };
-      return (stageKey !== undefined) && (await runPreset(clientId, automaton, account, stageKey, { type: pickedType, stage: pickedStage }, target.key, extra));
+      return (stageKey !== undefined) && (await runPreset(clientId, automaton, account, stageKey, { type: pickedType, stage: pickedStage }, target.key, extra, onFinish));
     }
     const pick = macroPick({ typeId: pickedType, stageId: pickedStage, amount, espresso }, amountFlow);
-    return dispatchRun(clientId, { automaton, macro: target.key, pick });
+    return dispatchRun(clientId, { automaton, macro: target.key, pick, onFinish });
   }
 </script>
 
-<Modal id="stageSelectModal" titleId="stageModalTitle" {onclose}>
+<Modal id="stageSelectModal" titleId="stageModalTitle" onclose={() => close()}>
   {#snippet head()}
     <h2 id="stageModalTitle">{target.label}: {automaton} @ {hostname}</h2>
     <span class="spacer"></span>
-    <button class="icon quiet" aria-label="Close" onclick={onclose}>&times;</button>
+    <button class="icon quiet" aria-label="Close" onclick={() => close()}>&times;</button>
   {/snippet}
   <div class="modal-body">
     <div class="zzz-cols">
@@ -301,14 +331,14 @@
     </div>
   </div>
   {#snippet foot()}
-    <button class="quiet" onclick={onclose}>Cancel</button>
+    <button class="quiet" onclick={() => close()}>Cancel</button>
     <button
       disabled={working || (stageId === null) || (type?.unit === 'runs')}
       title={type?.unit === 'runs' ? 'Notorious Hunt does not spend battery' : 'Pick the coffee and card count that need the fewest runs'}
       onclick={optimize}>Optimize runs</button
     >
     <button class="primary" disabled={working || loading || (stageId === null) || (problem !== '')} onclick={start}>
-      {confirmLabel(view.insufficient)}
+      {queue === undefined ? confirmLabel(view.insufficient) : 'Add to Queue'}
     </button>
   {/snippet}
 </Modal>

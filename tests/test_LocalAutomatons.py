@@ -5,7 +5,9 @@ from FakeAutomatons import PIPE, FakePlatform, InstallFake, ManifestJson
 
 from automaton_manager.agent import AgentOrders, AutomatonManifest
 from automaton_manager.agent.AutomatonManifest import ManifestError
-from automaton_manager.agent.LocalAutomatons import LocalAutomatons
+from automaton_manager.agent.LocalAutomatons import LocalAutomatons, OrderRefused
+from automaton_manager.agent.RunEngine import RunEngine
+from automaton_manager.agent.RunSteps import RunSettings
 
 
 def _Automatons(tmp_path, running=False, manifest=None):
@@ -83,16 +85,14 @@ def test_AClosedAppIsStartedWithTheRunOnItsCommandLine(tmp_path):
 ])
 def test_AClosedAppIsNeverStartedForSomethingItDoesNotOffer(tmp_path, kind, target, reason):
     automatons, platform, _exe = _Automatons(tmp_path)
-    reply = AgentOrders.Handle(automatons, {"order": "run", "automaton": "Fake-Automaton", "kind": kind,
-                                            "target": target, "runId": "r3"})
-    assert (reply["ok"], reply["error"]) == (False, "refused")
-    assert reason in reply["detail"]
+    with pytest.raises(OrderRefused, match=reason):
+        automatons.Run("Fake-Automaton", kind, target, "r3")
     assert not [call for call in platform.calls if call[0] == "start"]
 
 
 def test_SettingsUseTheCliWhenTheAppIsClosed(tmp_path):
     automatons, platform, exe = _Automatons(tmp_path)
-    reply = AgentOrders.Handle(automatons, {"order": "settings", "automaton": "Fake-Automaton",
+    reply = AgentOrders.Handle(automatons, RunEngine(lambda: automatons, RunSettings), {"order": "settings", "automaton": "Fake-Automaton",
                                             "request": {"op": "read", "account": "0"}})
     assert reply == {"ok": True, "applied": "now"}
     assert platform.calls[-1] == ("cli", str(exe), {"v": 1, "op": "read", "account": "0"})
@@ -101,7 +101,7 @@ def test_SettingsUseTheCliWhenTheAppIsClosed(tmp_path):
 @pytest.mark.parametrize("op", ["launch", "macro", "status", "delete"])
 def test_TheSettingsOrderCannotCarryOtherOps(tmp_path, op):
     automatons, platform, _exe = _Automatons(tmp_path)
-    reply = AgentOrders.Handle(automatons, {"order": "settings", "automaton": "Fake-Automaton",
+    reply = AgentOrders.Handle(automatons, RunEngine(lambda: automatons, RunSettings), {"order": "settings", "automaton": "Fake-Automaton",
                                             "request": {"op": op}})
     assert reply["error"] == "refused"
     assert not [call for call in platform.calls if call[0] == "cli"]
@@ -109,6 +109,5 @@ def test_TheSettingsOrderCannotCarryOtherOps(tmp_path, op):
 
 def test_AnUnknownAutomatonIsRefused(tmp_path):
     automatons, _platform, _exe = _Automatons(tmp_path)
-    reply = AgentOrders.Handle(automatons, {"order": "run", "automaton": "Other", "kind": "launch",
-                                            "target": "dailies", "runId": "r4"})
-    assert reply["error"] == "refused"
+    with pytest.raises(OrderRefused, match="no automaton Other"):
+        automatons.Run("Other", "launch", "dailies", "r4")

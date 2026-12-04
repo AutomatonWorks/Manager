@@ -178,7 +178,7 @@ test('combat: pick a stage, see the preview, and Run sends the macro with the pi
   expect(writesAndRuns(seen)).toEqual([
     {
       kind: 'run',
-      data: { automaton: 'Zed-Automaton', macro: 'farm', pick: { typeId: 2, stageId: 2, amount: 160, espresso: 0 } },
+      data: { automaton: 'Zed-Automaton', macro: 'farm', pick: { typeId: 2, stageId: 2, amount: 160, espresso: 0 }, onFinish: 'none' },
     },
   ]);
   expect(seen.previews.at(-1)).toMatchObject({ flow: 'combat', typeId: 2, stageId: 2, amount: 160 });
@@ -245,7 +245,7 @@ test('preset: the stage is written to the account first, then the launch mode go
   await expect(modal).toHaveCount(0);
   expect(writesAndRuns(seen)).toEqual([
     { kind: 'write', data: { op: 'write', account: '0', values: { PresetStage: { type: 2, stage: 2 } }, source: 'dashboard' } },
-    { kind: 'run', data: { automaton: 'Zed-Automaton', mode: 'preset_dailies' } },
+    { kind: 'run', data: { automaton: 'Zed-Automaton', mode: 'preset_dailies', onFinish: 'none' } },
   ]);
   expect(seen.previews).toEqual([]);
 });
@@ -266,7 +266,7 @@ test('an automaton with no stage macros gets the preset picker from its own cata
   await expect(modal).toHaveCount(0);
   expect(writesAndRuns(seen)).toEqual([
     { kind: 'write', data: { op: 'write', account: '0', values: { PresetStage: { type: 1, stage: 2 } }, source: 'dashboard' } },
-    { kind: 'run', data: { automaton: 'Rail-Automaton', mode: 'preset_dailies' } },
+    { kind: 'run', data: { automaton: 'Rail-Automaton', mode: 'preset_dailies', onFinish: 'none' } },
   ]);
 });
 

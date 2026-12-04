@@ -74,6 +74,8 @@ async def _Received(context: ServerContext.ServerContext, clientId: str, message
     context.registry.Touch(clientId)
     if message.verb == WireProtocol.AUTOMATONS:
         context.registry.SetAutomatons(clientId, message.data if isinstance(message.data, list) else [])
+    elif message.verb == WireProtocol.RUN_EVENT:
+        context.registry.SetRunState(clientId, message.data if isinstance(message.data, dict) else {})
     elif message.verb == WireProtocol.COMMAND_RESULT:
         context.links.Resolve(message.requestId, message.data)
     elif message.verb == WireProtocol.ACCOUNTS:

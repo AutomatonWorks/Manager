@@ -1,8 +1,27 @@
+"""The client list, removing a client, and what the dashboard remembers per client (Ultra's routes/clients.py).
+
+  GET    /api/clients                        -> {clients: [...]}
+  DELETE /api/clients/{clientId}             forgets the client and its staged queue
+  GET    /api/dashboard_state                -> {clients: {<clientId>: {selection, queue, updated}}}
+  PUT    /api/dashboard_state/{clientId}     {selection?, queue?} -> that client's slice, merged
+
+The dropdowns and the staged queue live on the manager on purpose: the same queue has to be visible from the phone
+that staged it and the desktop that runs it (server.DashboardState).
+"""
+
+from __future__ import annotations
+
 from fastapi import APIRouter, HTTPException, Request
+from pydantic import BaseModel
 
 from automaton_manager.server import ServerContext
 
 router = APIRouter()
+
+
+class DashboardStateRequest(BaseModel):
+    selection: dict | None = None
+    queue: list | None = None
 
 
 @router.get("/api/clients")
@@ -12,6 +31,18 @@ def ListClients(request: Request) -> dict:
 
 @router.delete("/api/clients/{clientId}")
 def ForgetClient(clientId: str, request: Request) -> dict:
-    if not ServerContext.FromRequest(request).registry.Forget(clientId):
+    context = ServerContext.FromRequest(request)
+    if not context.registry.Forget(clientId):
         raise HTTPException(404, "unknown client")
+    context.dashboard.Forget(clientId)
     return {"ok": True}
+
+
+@router.get("/api/dashboard_state")
+def GetDashboardState(request: Request) -> dict:
+    return ServerContext.FromRequest(request).dashboard.Load()
+
+
+@router.put("/api/dashboard_state/{clientId}")
+def PutDashboardState(clientId: str, body: DashboardStateRequest, request: Request) -> dict:
+    return ServerContext.FromRequest(request).dashboard.Update(clientId, selection=body.selection, queue=body.queue)

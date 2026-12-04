@@ -13,6 +13,7 @@ from automaton_manager.eventcalendar.CalendarService import CalendarService
 from automaton_manager.hoyolab.NotesService import NotesService
 from automaton_manager.server.AgentLinks import AgentLinks
 from automaton_manager.server.ClientRegistry import ClientRegistry
+from automaton_manager.server.DashboardState import DashboardState
 from automaton_manager.server.PairRequests import PairRequests
 from automaton_manager.server.ServerConfig import ServerConfig
 from automaton_manager.webpush.PushSender import PushSender
@@ -35,6 +36,8 @@ class ServerContext:
     notes: NotesService
     # PCs asking to join with a PIN; see server.PairRequests and routes.Pair
     pairing: PairRequests
+    # what each client card remembers: its dropdowns and its staged queue; see server.DashboardState
+    dashboard: DashboardState
 
 
 def FromRequest(request: Request) -> ServerContext:

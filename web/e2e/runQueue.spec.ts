@@ -1,0 +1,235 @@
+import { expect, test, type Locator, type Page, type Route } from '@playwright/test';
+
+// The run engine's side of the dashboard with real CDP clicks: game presence, Start missing automaton, Close game,
+// the End action, the staged queue (kept on the manager), Stop, the run log and the run facts. The manager runs standalone with
+// no automatons, so the automaton, its game and the run state are invented by page.route; the staged queue and the
+// picks go to the real manager.
+
+interface Command {
+  action: string;
+  data: Record<string, unknown>;
+}
+
+const MANIFEST = {
+  app: 'Test-Automaton',
+  appVersion: '1.2.3',
+  commonsVersion: '4.5.6',
+  launchModes: [
+    { key: 'launch_menu', label: 'Launch menu', needsStage: false, endsInGame: true },
+    { key: 'open_game', label: 'Open the game', needsStage: false, endsInGame: true },
+    { key: 'dailies', label: 'Do dailies', needsStage: false, endsInGame: false },
+  ],
+  macros: [{ id: 'claim_mail', label: 'Claim Mail', section: 'Individual macros', needsGui: false, stagePicker: null }],
+  remoteOps: ['status', 'launch', 'macro'],
+  remoteSettings: {},
+};
+
+function automaton(state: 'open' | 'stuck' | 'closed', missing: boolean): Record<string, unknown> {
+  return {
+    id: 'Test-Automaton',
+    status: missing ? { state: 'closed' } : { state: 'idle', macro: '', step: '', run: null, lastEnd: null },
+    manifest: MANIFEST,
+    game: { state, exe: 'D:/Games/Test/TestGame.exe', image: 'TestGame.exe' },
+    missing,
+  };
+}
+
+interface Scene {
+  automatons: Record<string, unknown>[];
+  run: Record<string, unknown> | null;
+  runAge: number | null;
+}
+
+async function withScene(page: Page, scene: Scene, commands: Command[]): Promise<void> {
+  await page.route('**/api/clients', async (route: Route) => {
+    const response = await route.fetch();
+    const body = await response.json();
+    Object.assign(body.clients[0], { automatons: scene.automatons, run: scene.run, runAge: scene.runAge });
+    await route.fulfill({ response, json: body });
+  });
+  await page.route('**/api/clients/*/command', async (route: Route) => {
+    const request = route.request().postDataJSON() as Command;
+    commands.push(request);
+    await route.fulfill({ json: { ok: true, result: { ok: true, accepted: request.action } } });
+  });
+}
+
+async function openCard(page: Page, scene: Scene, commands: Command[]): Promise<Locator> {
+  await withScene(page, scene, commands);
+  await page.goto('/');
+  const card = page.getByTestId('client-card');
+  await expect(card.locator('select.sel-mode')).toBeEnabled({ timeout: 15_000 });
+  return card;
+}
+
+// the picks and the queue live on the manager and every spec shares it: each test leaves them empty
+test.afterEach(async ({ page }) => {
+  await page.unrouteAll({ behavior: 'ignoreErrors' });
+  const clients = (await (await page.request.get('/api/clients')).json()).clients as { clientId: string }[];
+  for (const client of clients) {
+    await page.request.put(`/api/dashboard_state/${client.clientId}`, { data: { selection: {}, queue: [] } });
+  }
+});
+
+test('a game open without its automaton lights the badge and offers to start it', async ({ page }) => {
+  const commands: Command[] = [];
+  const card = await openCard(page, { automatons: [automaton('open', true)], run: null, runAge: null }, commands);
+
+  await expect(card.locator('.auto-badges .tag.open')).toHaveText('Test');
+  await expect(card.locator('.auto-badges .tag.open')).toHaveAttribute('data-tip', /Game open\nD:\/Games\/Test\/TestGame\.exe/);
+  await expect(card.locator('.tag.no-auto')).toHaveText('Test-Automaton not running');
+  // the game is open: the picker offers the macros
+  await expect(card.getByText('Macro', { exact: true })).toBeVisible();
+  await expect(card.locator('select.sel-mode option', { hasText: 'Do dailies' })).toHaveCount(0);
+
+  await card.getByRole('button', { name: 'Start missing automaton' }).click();
+  await expect.poll(() => commands.map((command) => command.action)).toEqual(['start_automaton']);
+  expect(commands[0].data).toEqual({ automaton: 'Test-Automaton' });
+});
+
+test('Close game asks first, and a stuck game is killed from its badge', async ({ page }) => {
+  const commands: Command[] = [];
+  const card = await openCard(page, { automatons: [automaton('stuck', false)], run: null, runAge: null }, commands);
+
+  const close = card.getByRole('button', { name: 'Close game' });
+  await expect(close).toHaveAttribute('title', "Kill Test-Automaton's stuck process");
+  await card.locator('.auto-badges .tag.stuck').click();
+  const dialog = page.getByRole('dialog', { name: 'Are you sure?' });
+  await expect(dialog).toContainText("Kill Test-Automaton's stuck process on");
+  await dialog.getByRole('button', { name: 'Cancel' }).click();
+  expect(commands).toEqual([]);
+
+  await close.click();
+  await dialog.getByRole('button', { name: 'Kill process' }).click();
+  await expect.poll(() => commands).toEqual([{ action: 'close_game', data: { automaton: 'Test-Automaton' } }]);
+});
+
+test('a run carries its End action, and closing the game afterwards asks first', async ({ page }) => {
+  const commands: Command[] = [];
+  const card = await openCard(page, { automatons: [automaton('closed', false)], run: null, runAge: null }, commands);
+
+  // the game is closed: launch modes only, never the launch menu
+  await expect(card.getByText('Launch mode', { exact: true })).toBeVisible();
+  await expect(card.locator('select.sel-mode option', { hasText: 'Claim Mail' })).toHaveCount(0);
+  await card.locator('select.sel-mode').selectOption({ label: 'Open the game' });
+  // a mode that ends in the game leaves it alone
+  await expect(card.locator('select.sel-finish')).toBeDisabled();
+  await card.locator('select.sel-mode').selectOption({ label: 'Do dailies' });
+  await card.locator('select.sel-finish').selectOption({ label: 'Close game' });
+  await card.getByRole('button', { name: 'Run', exact: true }).click();
+
+  const dialog = page.getByRole('dialog', { name: 'Are you sure?' });
+  await expect(dialog).toContainText('When this finishes it will close the game on');
+  await dialog.getByRole('button', { name: 'Run anyway' }).click();
+  await expect.poll(() => commands).toEqual([{ action: 'run', data: { automaton: 'Test-Automaton', mode: 'dailies', onFinish: 'close' } }]);
+});
+
+test('steps are staged with + Queue, kept on the manager, edited in place and run as one queue', async ({ page }) => {
+  const commands: Command[] = [];
+  const card = await openCard(page, { automatons: [automaton('closed', false)], run: null, runAge: null }, commands);
+
+  await card.locator('select.sel-mode').selectOption({ label: 'Do dailies' });
+  await card.getByRole('button', { name: '+ Queue' }).click();
+  // the first step shows the Queue tab
+  const queue = card.getByTestId('client-queue');
+  await expect(queue).toBeVisible();
+  await card.getByRole('tab', { name: 'Run' }).click();
+  await card.locator('select.sel-mode').selectOption({ label: 'Open the game' });
+  await card.getByRole('button', { name: '+ Queue' }).click();
+  await expect(card.getByRole('tab', { name: /Queue/ })).toContainText('2');
+
+  // the queue is the manager's: a reload keeps it
+  await page.waitForTimeout(600);
+  await page.reload();
+  await card.getByRole('tab', { name: /Queue/ }).click();
+  await expect(queue.getByTestId('queue-row')).toHaveCount(2);
+
+  await queue.getByTestId('queue-row').first().locator('.qs-finish').click();
+  await queue.locator('select.qs-sel').selectOption({ label: 'Minimize' });
+  await expect(queue.getByTestId('queue-row').first().locator('.qs-finish')).toHaveText('Minimize');
+  await queue.getByRole('button', { name: 'Step 2. Drag, or Alt with the arrow keys, to reorder' }).press('Alt+ArrowUp');
+  await expect(queue.getByTestId('queue-row').first().locator('.qs-mode')).toContainText('Open the game');
+
+  await queue.getByRole('button', { name: 'Run queue (2)' }).click();
+  await expect.poll(() => commands.map((command) => command.action)).toEqual(['run_queue']);
+  expect(commands[0].data).toEqual({
+    queue: [
+      { automaton: 'Test-Automaton', mode: 'open_game', onFinish: 'none' },
+      { automaton: 'Test-Automaton', mode: 'dailies', onFinish: 'minimize' },
+    ],
+  });
+
+  await queue.getByRole('button', { name: 'Clear' }).click();
+  await expect(queue).toContainText('Nothing queued. Stage runs with + Queue.');
+});
+
+test('Log shows what the run has logged so far, and says when the client cannot be read', async ({ page }) => {
+  const commands: Command[] = [];
+  const scene: Scene = { automatons: [automaton('open', false)], run: { state: 'running', automaton: 'Test-Automaton', step: 1, total: 1 }, runAge: 5 };
+  const card = await openCard(page, scene, commands);
+  const at = new Date(2026, 0, 1, 9, 5, 3).getTime() / 1000;
+  let reply: Record<string, unknown> | null = {
+    ok: true,
+    running: true,
+    lines: [
+      { t: at, level: 'INFO', msg: 'Starting run: 1 automaton(s) queued.' },
+      { t: at + 60, level: 'WARNING', msg: 'Stop requested; finishing the current step...' },
+    ],
+  };
+  // registered last, so it answers before the scene's route
+  await page.route('**/api/clients/*/command', async (route: Route) => {
+    if (reply === null) {
+      await route.fulfill({ status: 504, json: { detail: 'client did not respond in time' } });
+      return;
+    }
+    await route.fulfill({ json: { ok: true, result: reply } });
+  });
+
+  await card.getByRole('button', { name: 'Log', exact: true }).click();
+  const modal = page.getByRole('dialog', { name: /^Run log: / });
+  await expect(modal.locator('#logState')).toHaveText('running');
+  await expect(modal.locator('.log-line')).toHaveCount(2);
+  await expect(modal.locator('.log-line').first()).toContainText('09:05:03');
+  await expect(modal.locator('.log-line.lvl-warning .log-msg')).toHaveText('Stop requested; finishing the current step...');
+
+  reply = null;
+  await modal.getByRole('button', { name: 'Refresh the log' }).click();
+  await expect(modal.locator('#logState')).toHaveText('unreachable');
+  await expect(modal).toContainText("Couldn't read the log:");
+
+  reply = { ok: true, running: false, lines: [] };
+  await modal.getByRole('button', { name: 'Refresh the log' }).click();
+  await expect(modal).toContainText('Nothing logged yet on this client.');
+  await expect(modal.locator('#logState')).toHaveText('idle');
+  await modal.locator('.modal-foot button', { hasText: 'Close' }).click();
+  await expect(modal).toHaveCount(0);
+});
+
+test('a run in progress shows its step and can be stopped; the last one says how it ended', async ({ page }) => {
+  const commands: Command[] = [];
+  const scene: Scene = {
+    automatons: [automaton('open', false)],
+    run: { state: 'running', automaton: 'Test-Automaton', step: 2, total: 3 },
+    runAge: 65,
+  };
+  const card = await openCard(page, scene, commands);
+
+  const facts = card.getByTestId('run-facts');
+  await expect(facts).toContainText('Test-Automaton step 2/3');
+  await expect(facts.locator('.run-elapsed')).toHaveText(/^1m 0[5-9]s$/);
+  await expect(facts.locator('.meter i')).toHaveAttribute('style', /width: 67%/);
+  await expect(card.locator('.tag.no-auto')).toHaveCount(0);
+
+  await card.getByRole('button', { name: 'Stop', exact: true }).click();
+  const dialog = page.getByRole('dialog', { name: 'Are you sure?' });
+  await expect(dialog).toContainText('It finishes the step it is on first.');
+  await dialog.getByRole('button', { name: 'Stop' }).click();
+  await expect.poll(() => commands).toEqual([{ action: 'stop', data: {} }]);
+
+  scene.run = { state: 'idle', outcome: 'halted', reason: 'Test-Automaton: timed out after 1800s waiting for EndScreen' };
+  scene.runAge = null;
+  await page.reload();
+  await expect(facts).toContainText('Last run');
+  await expect(facts.locator('.run-halted')).toHaveText('halted (Test-Automaton: timed out after 1800s waiting for EndScreen)');
+  await expect(card.getByRole('button', { name: 'Stop', exact: true })).toBeDisabled();
+});

@@ -16,8 +16,9 @@ WHEN_DONE_LABELS = {"disable": "Do nothing", "sleep": "Suspend PC",
 WHEN_DONE_VALUES = {label: value for value, label in WHEN_DONE_LABELS.items()}
 
 
-def WhenDoneOptions() -> list[str]:
-    return [WHEN_DONE_LABELS[mode] for mode in WHEN_DONE_MODES]
+def WhenDoneOptions(capabilities: dict[str, bool]) -> list[str]:
+    """The power actions this PC supports: many ship with hibernate off or without S3 sleep."""
+    return [WHEN_DONE_LABELS[mode] for mode in WHEN_DONE_MODES if capabilities.get(mode, True)]
 
 
 def ModeOptions(launchModes: list[dict], current: str) -> tuple[list[str], dict[str, str], str]:

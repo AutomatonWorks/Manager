@@ -25,7 +25,7 @@ from PySide6.QtWidgets import (
 from automaton_manager import VERSION
 from automaton_manager.agent.HoyolabAccounts import HoyolabAccounts
 from automaton_manager.desktop import Autostart
-from automaton_manager.desktop.framework import Icons, Pending
+from automaton_manager.desktop.framework import Icons
 from automaton_manager.desktop.framework.Compat import BoolVar, Dropdown
 from automaton_manager.desktop.framework.Theme import RepolishApp, StylesheetFor, TokensFor
 from automaton_manager.desktop.hoyolab.AccountsMenu import AccountsMenu
@@ -131,15 +131,10 @@ class LayoutMixin:
                        "halts. 0 disables the watchdog.")
         note2.setObjectName("dim")
         grid.addWidget(note2, 3, 0, 1, 2)
-        for field in (self.gTimeout, self.gStall):
-            Pending.MarkPending(field, Pending.TIMEOUTS)
-        pending = QLabel(Pending.PendingText(Pending.TIMEOUTS))
-        pending.setObjectName("dim")
-        grid.addWidget(pending, 4, 0, 1, 2)
 
         closeButton = QPushButton("Close")
         closeButton.clicked.connect(dialog.close)
-        grid.addWidget(closeButton, 5, 0, 1, 2)
+        grid.addWidget(closeButton, 4, 0, 1, 2)
         self.timeoutsDialog = dialog
 
     def _OpenTimeoutsDialog(self) -> None:
@@ -236,8 +231,8 @@ class LayoutMixin:
         title.setFont(bold)
         settingsGrid.addWidget(title, 0, 0, 1, 2)
 
-        self.gWhenDone = self._LabeledDropdown(settingsGrid, 1, "When all games are done", WhenDoneOptions())
-        Pending.MarkPending(self.gWhenDone, Pending.WHEN_DONE)
+        self.gWhenDone = self._LabeledDropdown(settingsGrid, 1, "When all games are done",
+                                               WhenDoneOptions(self.backend.PowerCapabilities()))
         sideLayout.addWidget(settings)
 
     def _BuildRunBar(self, sideLayout: QVBoxLayout) -> None:
@@ -247,12 +242,13 @@ class LayoutMixin:
         self.runButton = QPushButton("RUN ALL")
         self.runButton.setObjectName("success")
         self.runButton.setFixedHeight(40)
-        Pending.MarkPending(self.runButton, Pending.RUN_QUEUE)
+        self.runButton.clicked.connect(self._StartRun)
         runLayout.addWidget(self.runButton)
         self.stopButton = QPushButton("STOP")
         self.stopButton.setObjectName("danger")
         self.stopButton.setFixedHeight(40)
-        Pending.MarkPending(self.stopButton, Pending.RUN_QUEUE)
+        self.stopButton.setEnabled(False)
+        self.stopButton.clicked.connect(self._StopRun)
         runLayout.addWidget(self.stopButton)
         sideLayout.addWidget(runBar)
 

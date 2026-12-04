@@ -15,21 +15,27 @@ from automaton_manager.agent.Agent import Agent
 from automaton_manager.agent.AgentConfig import AgentConfig
 from automaton_manager.agent.HoyolabAccounts import HoyolabAccounts
 from automaton_manager.agent.LocalAutomatons import LocalAutomatons
+from automaton_manager.agent.RunEngine import RunEngine
 from automaton_manager.server.App import CreateApp
 from automaton_manager.server.ServerConfig import ServerConfig
 
 LOCAL_HOST = "127.0.0.1"
 
 
-def Build(dataDir: Path, port: int | None = None) -> tuple[uvicorn.Server, Agent]:
+def Build(dataDir: Path, port: int | None = None, automatons: LocalAutomatons | None = None,
+          engine: RunEngine | None = None) -> tuple[uvicorn.Server, Agent]:
+    """`automatons` and `engine`: the desktop client's own, which outlive this agent; built here otherwise."""
     serverConfig = ServerConfig.Load(dataDir)
     agentConfig = AgentConfig.Load(dataDir)
     listenPort = serverConfig.port if port is None else port
     # log_config=None: the app's own logging (and the desktop window's log box) gets uvicorn's lines too
     server = uvicorn.Server(uvicorn.Config(CreateApp(serverConfig, dataDir), host=LOCAL_HOST, port=listenPort,
                                            log_config=None, proxy_headers=False))
+    local = automatons if (automatons is not None) else LocalAutomatons(agentConfig.automatons)
+    if engine is None:
+        engine = RunEngine(lambda: local, lambda: AgentConfig.Load(dataDir).ToRunSettings())
     agent = Agent(f"ws://{LOCAL_HOST}:{listenPort}/ws/agent", serverConfig.agentToken, agentConfig.clientId,
-                  agentConfig.name, LocalAutomatons(agentConfig.automatons), HoyolabAccounts(dataDir))
+                  agentConfig.name, local, HoyolabAccounts(dataDir), engine)
     return server, agent
 
 

@@ -12,6 +12,7 @@ from PySide6.QtGui import QIcon
 from PySide6.QtWidgets import QApplication, QMenu, QMessageBox, QStyle, QSystemTrayIcon
 
 from automaton_manager import VERSION
+from automaton_manager.agent import ReportMute
 from automaton_manager.desktop import Autostart
 
 # Ultra's app icon; the exe embeds the same file
@@ -81,6 +82,8 @@ class TrayMixin:
         # window size and theme persist regardless
         self._SaveUiState()
         self.backend.Stop()
+        # a plain start's restore thread is a daemon that dies with the process
+        ReportMute.FlushPendingRestores()
         if self.instanceListener is not None:
             self.instanceListener.Stop()
         if self.tray is not None:

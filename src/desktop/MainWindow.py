@@ -19,6 +19,7 @@ from automaton_manager.desktop.window.Layout import LayoutMixin
 from automaton_manager.desktop.window.Log import LogMixin
 from automaton_manager.desktop.window.ManagerLink import ManagerLinkMixin
 from automaton_manager.desktop.window.Rows import RowsMixin
+from automaton_manager.desktop.window.RunControl import AUTOSAVE_MS, RunControlMixin
 from automaton_manager.desktop.window.Schedule import ScheduleMixin
 from automaton_manager.desktop.window.Server import ServerMixin
 from automaton_manager.desktop.window.Tray import TrayMixin
@@ -57,8 +58,8 @@ class WindowEvents(QMainWindow):
         self._OnConfigure(event)
 
 
-class MainWindow(LayoutMixin, ScheduleMixin, InstanceMixin, ManagerLinkMixin, UiStateMixin, RowsMixin, ServerMixin,
-                 LogMixin, TrayMixin, WindowEvents):
+class MainWindow(LayoutMixin, ScheduleMixin, InstanceMixin, ManagerLinkMixin, UiStateMixin, RowsMixin,
+                 RunControlMixin, ServerMixin, LogMixin, TrayMixin, WindowEvents):
     def __init__(self, backend: Backend, logBuffer: LogBuffer) -> None:
         super().__init__()
         self.backend = backend
@@ -102,6 +103,9 @@ class MainWindow(LayoutMixin, ScheduleMixin, InstanceMixin, ManagerLinkMixin, Ui
         self._managerConnected = False
         self._shownServing = False
         self._shownLogCount = 0
+        self._savedRunOptions: dict = {}
+        # a RUN ALL from this window: its halt pops a modal, a run the dashboard started does not
+        self._localRun = False
 
     def Start(self, minimized: bool) -> None:
         self._StartTimers()
@@ -122,6 +126,9 @@ class MainWindow(LayoutMixin, ScheduleMixin, InstanceMixin, ManagerLinkMixin, Ui
         self._refreshTimer = QTimer(self)
         self._refreshTimer.timeout.connect(self.Refresh)
         self._refreshTimer.start(REFRESH_MS)
+        self._autosaveTimer = QTimer(self)
+        self._autosaveTimer.timeout.connect(self._AutosaveTick)
+        self._autosaveTimer.start(AUTOSAVE_MS)
 
     def _StartBackground(self) -> None:
         self._InitTray()
@@ -132,5 +139,6 @@ class MainWindow(LayoutMixin, ScheduleMixin, InstanceMixin, ManagerLinkMixin, Ui
 
     def Refresh(self) -> None:
         self._RefreshRowStatus()
+        self._WatchRun()
         self._WatchServer()
         self._WatchManagerLink()

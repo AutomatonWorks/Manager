@@ -7,7 +7,7 @@
   import AutomatonSettingsModal from '../settings/AutomatonSettingsModal.svelte';
   import PresetStageModal from '../stage/PresetStageModal.svelte';
   import StageSelectModal from '../stage/StageSelectModal.svelte';
-  import { clientsCount, type StageTarget } from '../../lib/clients';
+  import { clientsCount, type StageOpen, type StageTarget } from '../../lib/clients';
   import { live } from '../../lib/live.svelte';
 
   interface SettingsTarget {
@@ -17,6 +17,7 @@
 
   interface StageModalTarget extends SettingsTarget {
     target: StageTarget;
+    open: StageOpen;
   }
 
   let settingsTarget = $state<SettingsTarget | null>(null);
@@ -48,7 +49,11 @@
       <ClientCard
         {client}
         onsettings={(automatonId) => (settingsTarget = { clientId: client.clientId, automatonId })}
-        onstage={(automatonId, target) => (stageModal = { clientId: client.clientId, automatonId, target })}
+        onstage={(automatonId, target, open) => {
+          // a second request replaces an open one, which counts as cancelled
+          stageModal?.open.queue?.resolve(null);
+          stageModal = { clientId: client.clientId, automatonId, target, open };
+        }}
       />
     {/each}
   </div>
@@ -65,12 +70,15 @@
 {/if}
 
 {#if (stageModal !== null) && (stageClient !== undefined) && (stageEntry !== undefined)}
+  {#key stageModal}
   {#if stageModal.target.amountPicker}
     <StageSelectModal
       clientId={stageModal.clientId}
       hostname={stageClient.name || stageClient.clientId}
       entry={stageEntry}
       target={stageModal.target}
+      onFinish={stageModal.open.onFinish}
+      queue={stageModal.open.queue}
       onclose={() => (stageModal = null)}
     />
   {:else}
@@ -79,7 +87,10 @@
       hostname={stageClient.name || stageClient.clientId}
       entry={stageEntry}
       target={stageModal.target}
+      onFinish={stageModal.open.onFinish}
+      queue={stageModal.open.queue}
       onclose={() => (stageModal = null)}
     />
   {/if}
+  {/key}
 {/if}

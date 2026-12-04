@@ -19,7 +19,9 @@ COMMAND_RESULT = "command_result"  # the reply to a COMMAND, with the same id
 # this PC's HoYoLAB accounts (with their tokens) for the manager's notes polling: {"accounts": [{ltoken_v2, ltuid_v2,
 # uids: {game: uid}, enabled?, nickname?}]}; each push replaces this PC's set
 ACCOUNTS = "accounts"
-
+# the run engine's state, sent on connect and whenever it changes: {state: "running", automaton, step, total} or
+# {state: "idle", outcome?: "completed" | "halted", reason?}
+RUN_EVENT = "run_event"
 # manager -> client agent
 WELCOME = "welcome"  # reply to HELLO: {protocol, serverTime, version}
 REJECTED = "rejected"  # the manager refuses the client: {reason}; the socket closes right after

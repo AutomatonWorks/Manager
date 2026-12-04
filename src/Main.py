@@ -25,6 +25,7 @@ from automaton_manager.agent.Agent import Agent
 from automaton_manager.agent.AgentConfig import SERVER, AgentConfig
 from automaton_manager.agent.HoyolabAccounts import HoyolabAccounts
 from automaton_manager.agent.LocalAutomatons import LocalAutomatons
+from automaton_manager.agent.RunEngine import RunEngine
 from automaton_manager.agent.Standalone import RunStandalone
 from automaton_manager.auth.Reset import ResetLogin
 from automaton_manager.desktop.Desktop import RunDesktop
@@ -79,8 +80,10 @@ def _RunAgent(dataDir: Path) -> int:
     if (config.managerUrl == "") or (config.agentToken == ""):
         print(f"Set managerUrl and agentToken in {dataDir / 'agent.json'} first.", file=sys.stderr)
         return 2
-    agent = Agent(config.managerUrl, config.agentToken, config.clientId, config.name,
-                  LocalAutomatons(config.automatons), HoyolabAccounts(dataDir))
+    automatons = LocalAutomatons(config.automatons)
+    engine = RunEngine(lambda: automatons, lambda: AgentConfig.Load(dataDir).ToRunSettings())
+    agent = Agent(config.managerUrl, config.agentToken, config.clientId, config.name, automatons,
+                  HoyolabAccounts(dataDir), engine)
     asyncio.run(agent.Run())
     return 0
 

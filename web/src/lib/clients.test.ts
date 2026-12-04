@@ -1,18 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import type { AutomatonEntry, ClientInfo, Manifest } from './api';
-import {
-  automatonLabels,
-  badgeClass,
-  badgeTip,
-  canPick,
-  clientsCount,
-  runData,
-  runFacts,
-  runOptions,
-  settingsBlock,
-  stageTarget,
-  statePill,
-} from './clients';
+import { badgeClass, badgeTip, closeGameTitle, liveGames, missingAutomatons } from './clientBadges';
+import { automatonLabels, canPick, clientsCount, gameOpenOf, runData, runOptions, settingsBlock, stageTarget, statePill } from './clients';
+import { runFacts } from './runFacts';
 
 function manifest(overrides: Partial<Manifest> = {}): Manifest {
   return {
@@ -44,18 +34,8 @@ function idle(id: string, lastEnd: { status: 'completed' | 'error'; action: stri
   };
 }
 
-function running(id: string): AutomatonEntry {
-  return {
-    id,
-    status: {
-      state: 'running',
-      macro: 'Do dailies',
-      step: 'Claim mail',
-      run: { id: 'r1', kind: 'launch', target: 'dailies', startedAt: 1000, endedAt: null },
-      lastEnd: null,
-    },
-    manifest: manifest(),
-  };
+function withGame(id: string, state: 'open' | 'stuck' | 'closed', missing = false): AutomatonEntry {
+  return { ...idle(id), game: { state, exe: 'D:/Games/Test/TestGame.exe', image: 'TestGame.exe' }, missing };
 }
 
 function client(overrides: Partial<ClientInfo> = {}): ClientInfo {
@@ -67,6 +47,8 @@ function client(overrides: Partial<ClientInfo> = {}): ClientInfo {
     connectedAt: 100,
     lastSeen: 100,
     automatons: [],
+    run: null,
+    runAge: null,
     ...overrides,
   };
 }
@@ -90,45 +72,74 @@ describe('automaton badges', () => {
     expect(clash.get('ZZZ-Automaton')).toBe('ZZZ-Automaton');
   });
 
-  it('are green while the automaton is open, never for an offline PC', () => {
-    expect(badgeClass(idle('A'), true)).toBe('open');
-    expect(badgeClass(idle('A'), false)).toBe('');
-    expect(badgeClass({ id: 'A', status: { state: 'closed' } }, true)).toBe('');
+  it('are green while the game is open, amber while it is stuck, never lit for an offline PC', () => {
+    expect(badgeClass(withGame('A', 'open'), true)).toBe('open');
+    expect(badgeClass(withGame('A', 'stuck'), true)).toBe('stuck');
+    expect(badgeClass(withGame('A', 'closed'), true)).toBe('');
+    expect(badgeClass(withGame('A', 'open'), false)).toBe('');
     expect(badgeClass({ id: 'A', status: { state: 'broken', problem: 'no manifest' } }, true)).toBe('broken');
   });
 
-  it('show both versions and what runs in the bubble', () => {
-    const tip = badgeTip(running('ZZZ-Automaton'), true);
-    expect(tip).toBe('ZZZ-Automaton\nAutomaton open\nv1.2.3 - commons 4.5.6\nRunning - Do dailies - Claim mail');
+  it('say which game is watched, both versions, the step running and what is queued', () => {
+    const entry = withGame('ZZZ-Automaton', 'open');
+    const busy = client({ automatons: [entry], run: { state: 'running', automaton: 'ZZZ-Automaton', step: 2, total: 3 } });
+    expect(badgeTip(entry, busy, 2)).toBe(
+      'ZZZ-Automaton\nGame open\nD:/Games/Test/TestGame.exe\nv1.2.3 - commons 4.5.6\nRunning - step 2/3\n2 queued',
+    );
+    expect(badgeTip({ ...entry, game: { state: 'closed', exe: '', image: 'TestGame.exe' } }, client(), 0)).toBe(
+      'ZZZ-Automaton\nGame closed\nWatching TestGame.exe\nv1.2.3 - commons 4.5.6',
+    );
   });
 
-  it('never show an offline PC as running', () => {
-    expect(badgeTip(running('ZZZ-Automaton'), false)).not.toContain('Running');
+  it('offer to kill a stuck game, and never show an offline PC as running', () => {
+    expect(badgeTip(withGame('A', 'stuck'), client(), 0)).toContain('Stuck: process running, no window - click to kill');
+    const offline = client({ online: false, automatons: [withGame('A', 'open')] });
+    expect(badgeTip(withGame('A', 'open'), offline, 0)).toContain('PC offline: last known automaton');
+  });
+
+  it('name the games opened without their automaton, except mid-run or offline', () => {
+    const automatons = [withGame('A', 'open', true), withGame('B', 'open')];
+    expect(missingAutomatons(client({ automatons }))).toEqual(['A']);
+    expect(missingAutomatons(client({ automatons, run: { state: 'running', automaton: 'B', step: 1, total: 1 } }))).toEqual([]);
+    expect(missingAutomatons(client({ automatons, online: false }))).toEqual([]);
+  });
+});
+
+describe('close game', () => {
+  it('acts on the games with a live process and says why it is greyed out', () => {
+    const live = liveGames(client({ automatons: [withGame('A', 'open'), withGame('B', 'closed'), withGame('C', 'stuck')] }));
+    expect(live).toEqual([
+      { name: 'A', label: 'A', state: 'open' },
+      { name: 'C', label: 'C', state: 'stuck' },
+    ]);
+    expect(closeGameTitle(false, live)).toBe('This client is offline');
+    expect(closeGameTitle(true, [])).toBe('No game is open');
+    expect(closeGameTitle(true, live)).toBe('Pick which of the open games to close');
+    expect(closeGameTitle(true, [live[1]])).toBe("Kill C's stuck process");
   });
 });
 
 describe('run facts', () => {
-  it('list the runs in progress with their start', () => {
-    const facts = runFacts(client({ automatons: [running('ZZZ-Automaton'), idle('HSR-Automaton')] }));
-    expect(facts).toEqual([
-      { label: 'Run', cls: 'run-live', automaton: 'ZZZ-Automaton', text: 'Do dailies - Claim mail', startedAt: 1000 },
+  it('show the step of how many, the progress and the start on this clock', () => {
+    const busy = client({ run: { state: 'running', automaton: 'ZZZ-Automaton', step: 2, total: 4 }, runAge: 30 });
+    expect(runFacts(busy, 1000)).toEqual([
+      { label: 'Run', cls: 'run-live', automaton: 'ZZZ-Automaton', text: 'step 2/4', startedAt: 970, progress: 50 },
     ]);
+    const single = client({ run: { state: 'running', automaton: 'A', step: 1, total: 1 }, runAge: 0 });
+    expect(runFacts(single, 1000)[0]).toMatchObject({ text: 'in progress', progress: null });
   });
 
-  it('fall back to the latest run that ended', () => {
-    const facts = runFacts(
-      client({
-        automatons: [
-          idle('A', { status: 'completed', action: '', at: 10 }),
-          idle('B', { status: 'error', action: 'close', at: 20 }),
-        ],
-      }),
-    );
-    expect(facts).toEqual([{ label: 'Last run', cls: 'run-halted', automaton: 'B', text: 'error (close)', startedAt: null }]);
+  it('say how the last run ended and why', () => {
+    expect(runFacts(client({ run: { state: 'idle', outcome: 'completed', reason: '' } }), 0)).toEqual([
+      { label: 'Last run', cls: 'run-done', automaton: '', text: 'completed', startedAt: null, progress: null },
+    ]);
+    const halted = client({ run: { state: 'idle', outcome: 'halted', reason: 'A: timed out' } });
+    expect(runFacts(halted, 0)[0]).toMatchObject({ cls: 'run-halted', text: 'halted (A: timed out)' });
   });
 
-  it('say nothing for an offline PC', () => {
-    expect(runFacts(client({ online: false, automatons: [running('A')] }))).toEqual([]);
+  it('say nothing before any run, or for an offline PC', () => {
+    expect(runFacts(client({ run: { state: 'idle' } }), 0)).toEqual([]);
+    expect(runFacts(client({ online: false }), 0)).toEqual([]);
   });
 });
 
@@ -168,6 +179,15 @@ describe('the run picker', () => {
 
   it('offers nothing without a manifest', () => {
     expect(runOptions(undefined)).toEqual([]);
+  });
+
+  it('offers the macros while the game is open and the launch modes while it is closed', () => {
+    expect(runOptions(manifest(), true).map((group) => group.label)).toEqual(['Individual macros', 'Macros']);
+    expect(runOptions(manifest(), false).map((group) => group.label)).toEqual(['Launch modes']);
+    expect(gameOpenOf(withGame('A', 'open'))).toBe(true);
+    expect(gameOpenOf(withGame('A', 'stuck'))).toBe(false);
+    expect(gameOpenOf({ ...idle('A'), game: { state: 'closed', exe: '', image: '' } })).toBeNull();
+    expect(gameOpenOf(idle('A'))).toBeNull();
   });
 });
 

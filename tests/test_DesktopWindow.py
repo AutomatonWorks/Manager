@@ -1,14 +1,17 @@
-"""The desktop window (Qt offscreen) against a fake backend: the automaton rows saved to agent.json, the local/remote
-server toggles and pairing with a server by PIN (RequestPairing faked)."""
+"""The desktop window (Qt offscreen) against a fake backend: the automaton rows and their run options saved to
+agent.json, RUN ALL and STOP on the run engine, the game opened without its automaton, the local/remote server toggles
+and pairing with a server by PIN (RequestPairing faked)."""
 
 from __future__ import annotations
 
+import json
 import os
 import threading
 import time
 from pathlib import Path
 
 import pytest
+from FakeAutomatons import ManifestJson
 
 from automaton_manager.agent import Pairing
 from automaton_manager.agent.AgentConfig import SERVER, STANDALONE, AgentConfig
@@ -24,6 +27,36 @@ FAKE_AGENT_URL = "wss://manager.example/ws/agent"
 FAKE_TOKEN = "invented-agent-token"
 
 
+class FakeEngine:
+    """The run engine as the window sees it: what RUN ALL asked for, and a run that ends when the test says so."""
+
+    def __init__(self) -> None:
+        self.problems: list[str] = []
+        self.started: list[list] = []
+        self.running = False
+        self.stopEvent = threading.Event()
+        self.haltReason = ""
+
+    def IsRunning(self) -> bool:
+        return self.running
+
+    def StartLocal(self, steps: list) -> list[str]:
+        if self.problems:
+            return list(self.problems)
+        self.started.append(steps)
+        self.stopEvent = threading.Event()
+        self.haltReason = ""
+        self.running = True
+        return []
+
+    def Stop(self) -> None:
+        self.stopEvent.set()
+
+    def Finish(self, haltReason: str = "") -> None:
+        self.haltReason = haltReason
+        self.running = False
+
+
 class FakeBackend:
     def __init__(self, dataDir: Path) -> None:
         self.dataDir = dataDir
@@ -33,6 +66,9 @@ class FakeBackend:
         self.restarts = 0
         self.reloads = 0
         self.snapshot: list[dict] = []
+        self.engine = FakeEngine()
+        self.startedAutomatons: list[str] = []
+        self.startProblem = ""
 
     def Start(self) -> None:
         self.mode = AgentConfig.Load(self.dataDir).mode
@@ -63,6 +99,14 @@ class FakeBackend:
 
     def ReloadAutomatons(self) -> None:
         self.reloads += 1
+
+    @staticmethod
+    def PowerCapabilities() -> dict[str, bool]:
+        return {"sleep": True, "hibernate": False, "shutdown": True}
+
+    def StartAutomaton(self, name: str) -> str:
+        self.startedAutomatons.append(name)
+        return self.startProblem
 
 
 def test_ALocalServerThatDiesSaysWhy(window, monkeypatch) -> None:
@@ -375,3 +419,137 @@ def test_ThemeToggleIsSavedInDesktopJson(window) -> None:
     assert DesktopConfig.Load(window.backend.dataDir).uiTheme == "light"
     window.themeButton.click()
     assert DesktopConfig.Load(window.backend.dataDir).uiTheme == "dark"
+
+
+def _WriteManifest(folder: Path, app: str) -> None:
+    manifest = {**ManifestJson(), "app": app}
+    (folder / f"{app}.manifest.json").write_text(json.dumps(manifest), encoding="utf-8")
+
+
+def _AddAutomatons(window, tmp_path: Path, monkeypatch, names: tuple[str, ...]) -> None:
+    for name in names:
+        folder = tmp_path / name
+        folder.mkdir()
+        _WriteManifest(folder, name)
+        _PickFile(monkeypatch, _FakeExe(folder, name))
+        window.addButton.click()
+
+
+def _Messages(monkeypatch, module, kind: str) -> list[tuple[str, str]]:
+    shown: list[tuple[str, str]] = []
+    monkeypatch.setattr(module.QMessageBox, kind, lambda *args: shown.append(args[1:3]))
+    return shown
+
+
+def test_RunOptionsAreAutoSavedIntoAgentJson(window, tmp_path: Path, monkeypatch) -> None:
+    _AddAutomatons(window, tmp_path, monkeypatch, ("ZZZ-Automaton",))
+    row = window.rows[0]
+    row.enabled.setChecked(False)
+    row.launchMode.Set("Do dailies")
+    row.onFinish.Set("Close the game")
+    row.timeout.setText("900")
+    window.gTimeout.setText("1200")
+    window.gStall.setText("0")
+    window.gWhenDone.Set("Shutdown PC")
+    window._AutosaveTick()
+    saved = AgentConfig.Load(window.backend.dataDir)
+    assert saved.automatons[0] | {"exe": "", "dataDir": ""} == {"exe": "", "dataDir": "", "enabled": False,
+                                                              "launchMode": "dailies", "onFinish": "close",
+                                                              "timeout": 900}
+    assert (saved.launchTimeout, saved.stallTimeout, saved.whenDone) == (1200, 0, "shutdown")
+    assert window.autosaveLabel.text() == "Saved"
+
+
+def test_TheWindowOpensWithTheSavedRunOptions(tmp_path: Path, monkeypatch) -> None:
+    widgets = pytest.importorskip("PySide6.QtWidgets")
+    from automaton_manager.desktop import Autostart
+    from automaton_manager.desktop.MainWindow import MainWindow
+
+    folder = tmp_path / "GI-Automaton"
+    folder.mkdir()
+    _WriteManifest(folder, "GI-Automaton")
+    config = AgentConfig.Load(tmp_path)
+    config.automatons = [{"exe": _FakeExe(folder, "GI-Automaton"), "dataDir": "", "enabled": False,
+                          "launchMode": "dailies", "onFinish": "sleep", "timeout": 300}]
+    config.stallTimeout = 120
+    config.whenDone = "hibernate"
+    config.Save(tmp_path)
+    monkeypatch.setattr(Autostart, "IsEnabled", lambda: False)
+    app = widgets.QApplication.instance() or widgets.QApplication([])
+    shown = MainWindow(FakeBackend(tmp_path), LogBuffer())
+    row = shown.rows[0]
+    assert (row.enabled.isChecked(), row.launchMode.Get(), row.onFinish.Get(), row.timeout.text()) == (
+        False, "Do dailies", "Suspend PC", "300")
+    assert shown.gStall.text() == "120"
+    # this PC cannot hibernate: the option is not offered and the saved one falls back to doing nothing
+    assert [shown.gWhenDone.itemText(index) for index in range(shown.gWhenDone.count())] == [
+        "Do nothing", "Suspend PC", "Shutdown PC"]
+    assert shown.gWhenDone.Get() == "Do nothing"
+    shown.deleteLater()
+    app.processEvents()
+
+
+def test_RunAllRunsTheEnabledRowsTopToBottom(window, tmp_path: Path, monkeypatch) -> None:
+    _AddAutomatons(window, tmp_path, monkeypatch, ("ZZZ-Automaton", "GI-Automaton", "HSR-Automaton"))
+    window.rows[0].launchMode.Set("Do dailies")
+    window.rows[0].onFinish.Set("Minimize the game")
+    window.rows[1].enabled.setChecked(False)
+    window.rows[2].timeout.setText("600")
+    window.runButton.click()
+    steps = window.backend.engine.started[0]
+    assert [(step.automaton, step.target, step.onFinish, step.timeout) for step in steps] == [
+        ("ZZZ-Automaton", "dailies", "minimize", 0), ("HSR-Automaton", "", "none", 600)]
+    assert AgentConfig.Load(window.backend.dataDir).automatons[1]["enabled"] is False
+    assert (window.runButton.isEnabled(), window.stopButton.isEnabled()) == (False, True)
+    window.stopButton.click()
+    assert window.backend.engine.stopEvent.is_set()
+    assert window.stopButton.isEnabled() is False
+    window.backend.engine.Finish()
+    window.Refresh()
+    assert (window.runButton.isEnabled(), window.stopButton.isEnabled()) == (True, False)
+
+
+def test_RunAllSaysWhatToFixFirst(window, monkeypatch) -> None:
+    from automaton_manager.desktop.window import RunControl
+
+    shown = _Messages(monkeypatch, RunControl, "critical")
+    window.backend.engine.problems = ["No automatons are enabled."]
+    window.runButton.click()
+    assert shown == [("Can't start the run", "Fix these first:\n\n- No automatons are enabled.")]
+    assert window.runButton.isEnabled()
+
+
+def test_AHaltedLocalRunSaysWhyButARemoteOneDoesNot(window, monkeypatch) -> None:
+    from automaton_manager.desktop.window import RunControl
+
+    shown = _Messages(monkeypatch, RunControl, "critical")
+    window.runButton.click()
+    window.backend.engine.Finish("ZZZ-Automaton: timed out after 1800s waiting for EndScreen")
+    window.Refresh()
+    window.Refresh()
+    assert shown == [("Run stopped", "ZZZ-Automaton: timed out after 1800s waiting for EndScreen")]
+    # a run the dashboard started still greys the buttons out, and ends without a modal
+    window.backend.engine.running = True
+    window.Refresh()
+    assert window.runButton.isEnabled() is False
+    window.backend.engine.Finish("GI-Automaton: exited")
+    window.Refresh()
+    assert len(shown) == 1
+
+
+def test_AGameOpenWithoutItsAutomatonOffersToStartIt(window, tmp_path: Path, monkeypatch) -> None:
+    from automaton_manager.desktop.window import Rows
+
+    warned = _Messages(monkeypatch, Rows, "warning")
+    _AddAutomatons(window, tmp_path, monkeypatch, ("ZZZ-Automaton",))
+    row = window.rows[0]
+    window.backend.snapshot = [{"id": "ZZZ-Automaton", "status": {"state": "closed"}, "missing": True}]
+    window.Refresh()
+    assert row.missingLabel.isVisibleTo(window) and row.startButton.isVisibleTo(window)
+    window.backend.startProblem = "ZZZ-Automaton's game isn't open"
+    row.startButton.click()
+    assert warned == [("Start automaton", "ZZZ-Automaton's game isn't open")]
+    window.backend.startProblem = ""
+    row.startButton.click()
+    assert window.backend.startedAutomatons == ["ZZZ-Automaton", "ZZZ-Automaton"]
+    assert not row.startButton.isVisibleTo(window)

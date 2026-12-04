@@ -36,24 +36,120 @@ def InstallFake(folder: Path, manifest: dict | None = None) -> Path:
 
 
 class FakePlatform(SimpleNamespace):
-    """`running` = the app is open (the pipe answers with `pipeReplies`); every call lands in `calls`."""
+    """`running` = the app is open (the pipe answers with `pipeReplies`); every call lands in `calls`.
+
+    The PC's processes and windows are invented too: `processes` {pid: exe name}, `windows` [FakeWindow], and a
+    process listed in `unkillable` survives every kill (an anti-cheat protected game)."""
 
     def __init__(self, running: bool = False) -> None:
-        super().__init__(running=running, calls=[], pipeReplies={})
+        super().__init__(running=running, calls=[], pipeReplies={}, processes={}, windows=[], hung=set(),
+                         unkillable=set(), nextPid=4242)
 
     def SendRequest(self, pipeName, request, timeoutMs=5000):
         self.calls.append(("pipe", pipeName, request))
         if not self.running:
             return None
-        return self.pipeReplies.get(request["op"], {"ok": True, "state": "idle", "run": None, "lastEnd": None})
+        reply = self.pipeReplies.get(request["op"], {"ok": True, "state": "idle", "run": None, "lastEnd": None})
+        return reply(request) if callable(reply) else reply
 
     def ExportManifest(self, exe, timeoutSeconds=60):
         self.calls.append(("export", exe))
 
     def StartRun(self, exe, kind, target, runId, pick=None):
         self.calls.append(("start", exe, kind, target, runId, pick))
-        return 4242
+        self.processes[self.nextPid] = Path(exe).name
+        return self.nextPid
 
     def SettingsCli(self, exe, request, timeoutSeconds=60):
         self.calls.append(("cli", exe, request))
         return {"ok": True, "applied": "now"}
+
+    def StartPlain(self, exe):
+        self.calls.append(("plain", exe))
+        self.processes[self.nextPid + 1] = Path(exe).name
+        return self.nextPid + 1
+
+    def _Names(self) -> set[str]:
+        return {name.casefold() for name in self.processes.values()}
+
+    def RunningImageNames(self, images):
+        return {image.casefold() for image in images if image} & self._Names()
+
+    def ImagesWithWindow(self, images):
+        owners = {self.processes.get(window.pid, "").casefold() for window in self.windows}
+        return {image.casefold() for image in images if image} & owners
+
+    def PidsByName(self, image):
+        return {pid for pid, name in self.processes.items() if name.casefold() == image.casefold()}
+
+    def AnyProcessByName(self, image):
+        return bool(self.PidsByName(image))
+
+    def IsAlive(self, pid):
+        return pid in self.processes
+
+    def WindowsByProcess(self, image):
+        return [window for window in self.windows if self.processes.get(window.pid, "").casefold() == image.casefold()]
+
+    def MinimizeWindow(self, hwnd):
+        self.calls.append(("minimize", hwnd))
+
+    def IsWindowHung(self, hwnd):
+        return hwnd in self.hung
+
+    def _Kill(self, pid) -> None:
+        if pid not in self.unkillable:
+            self.processes.pop(pid, None)
+            self.windows = [window for window in self.windows if window.pid != pid]
+
+    def ForceCloseGame(self, window):
+        self.calls.append(("close", window.hwnd))
+        self._Kill(window.pid)
+        return window.pid not in self.processes
+
+    def KillProcessesByName(self, image):
+        victims = self.PidsByName(image)
+        for pid in victims:
+            self._Kill(pid)
+        return len(victims)
+
+    def PowerAction(self, mode):
+        self.calls.append(("power", mode))
+
+
+class FakeWindow(SimpleNamespace):
+    def __init__(self, hwnd: int, title: str, pid: int) -> None:
+        super().__init__(hwnd=hwnd, title=title, pid=pid)
+
+
+def SetGameExe(exe: Path, gameExe: str) -> None:
+    """The fake automaton's conf, naming the game it launches."""
+    (exe.parent / "Fake-Automaton.conf").write_text(f"[General]\ngame_exe={gameExe}\n", encoding="utf-8")
+
+
+class ScriptedAutomaton:
+    """The open fake automaton taking runs through its pipe and ending each one as the endings say, in order:
+    "completed" or "error" (its end screen's status), "silent" (over without an end screen) or "never" (it keeps
+    running). asked is the end screen's action, which the manager must ignore."""
+
+    def __init__(self, platform: FakePlatform, endings: list[str], asked: str = "") -> None:
+        self.endings = list(endings)
+        self.asked = asked
+        self.runs: list[str] = []
+        platform.running = True
+        platform.pipeReplies["launch"] = self._Take
+        platform.pipeReplies["status"] = self._Status
+
+    def _Take(self, request: dict) -> dict:
+        self.runs.append(request["runId"])
+        return {"ok": True, "runId": request["runId"]}
+
+    def _Status(self, _request: dict) -> dict:
+        if not self.runs:
+            return {"ok": True, "state": "idle", "run": None, "lastEnd": None}
+        runId = self.runs[-1]
+        ending = self.endings[len(self.runs) - 1]
+        if ending == "never":
+            return {"ok": True, "state": "running", "run": {"id": runId, "endedAt": None}, "lastEnd": None}
+        lastEnd = None if (ending == "silent") else {"runId": runId, "status": ending, "action": self.asked, "at": 2.0}
+        return {"ok": True, "state": "idle", "run": {"id": runId, "endedAt": 2.0}, "lastEnd": lastEnd}

@@ -107,6 +107,7 @@ export async function runPreset(
   stage: StagePick,
   mode: string,
   extra: SettingValues = {},
+  onFinish = 'none',
 ): Promise<boolean> {
   try {
     await writeAccount(clientId, automaton, account, { ...extra, [stageKey]: stage });
@@ -114,5 +115,5 @@ export async function runPreset(
     await showMessage("Couldn't save the preset stage", errorText(error));
     return false;
   }
-  return dispatchRun(clientId, { automaton, mode });
+  return dispatchRun(clientId, { automaton, mode, onFinish });
 }

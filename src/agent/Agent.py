@@ -17,11 +17,14 @@ from automaton_manager import VERSION
 from automaton_manager.agent import AgentOrders
 from automaton_manager.agent.HoyolabAccounts import HoyolabAccounts
 from automaton_manager.agent.LocalAutomatons import LocalAutomatons
+from automaton_manager.agent.RunEngine import RunEngine
+from automaton_manager.agent.RunSteps import RunSettings
 from automaton_manager.shared import WireProtocol
 
 HEARTBEAT_SECONDS = 15
 # how often the automatons' state is checked; only a change goes to the manager
 STATUS_SECONDS = 3
+RUN_STATE_SECONDS = 0.5
 FIRST_RETRY_SECONDS = 1
 MAX_RETRY_SECONDS = 30
 WELCOME_TIMEOUT_SECONDS = 10
@@ -35,7 +38,8 @@ class Rejected(Exception):
 
 class Agent:
     def __init__(self, url: str, token: str, clientId: str, name: str,
-                 automatons: LocalAutomatons | None = None, accounts: HoyolabAccounts | None = None) -> None:
+                 automatons: LocalAutomatons | None = None, accounts: HoyolabAccounts | None = None,
+                 engine: RunEngine | None = None) -> None:
         self.url = url
         self.token = token
         self.clientId = clientId
@@ -44,6 +48,8 @@ class Agent:
         self.automatons = automatons
         # None: the tests of the link itself
         self.accounts = accounts
+        # runs and queues; default limits when the owner keeps none (the tests of the link itself)
+        self.engine = engine if (engine is not None) else RunEngine(lambda: self.automatons, RunSettings)
         self.connected = asyncio.Event()
         # the automatons as last sent to the manager (the desktop window shows them too)
         self.snapshot: list[dict] = []
@@ -78,6 +84,7 @@ class Agent:
             jobs = [self._Beat(socket), self._Listen(socket)]
             if self.automatons is not None:
                 jobs.append(self._Watch(socket))
+                jobs.append(self._SendRunState(socket))
             if self.accounts is not None:
                 jobs.append(self._SendAccounts(socket))
             await _UntilOneEnds(jobs)
@@ -115,6 +122,17 @@ class Agent:
                     sent = accounts
             await asyncio.sleep(STATUS_SECONDS)
 
+    # Ultra pushed every run change as it happened; here the engine's state is checked twice a second and only a change
+    # goes up, starting with the state at connect, so a run that outlived a dropped link still shows.
+    async def _SendRunState(self, socket: ClientConnection) -> None:
+        sent = None
+        while True:
+            state = self.engine.State()
+            if state != sent:
+                await socket.send(WireProtocol.Encode(WireProtocol.RUN_EVENT, state))
+                sent = state
+            await asyncio.sleep(RUN_STATE_SECONDS)
+
     async def _Listen(self, socket: ClientConnection) -> None:
         async for raw in socket:
             message = WireProtocol.Decode(raw)
@@ -125,7 +143,7 @@ class Agent:
         if self.automatons is None:
             reply = {"ok": False, "error": "refused", "detail": "no automatons on this PC"}
         else:
-            reply = await asyncio.to_thread(AgentOrders.Handle, self.automatons, message.data)
+            reply = await asyncio.to_thread(AgentOrders.Handle, self.automatons, self.engine, message.data)
         try:
             await socket.send(WireProtocol.Encode(WireProtocol.COMMAND_RESULT, reply, message.requestId))
         except ConnectionClosed:

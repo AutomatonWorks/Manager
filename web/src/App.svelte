@@ -10,10 +10,13 @@
   import CalendarSection from './components/calendar/CalendarSection.svelte';
   import ClientsSection from './components/clients/ClientsSection.svelte';
   import ConfirmDialog from './components/modal/ConfirmDialog.svelte';
+  import PickDialog from './components/modal/PickDialog.svelte';
+  import RunLogModal from './components/modal/RunLogModal.svelte';
+  import { runLog } from './lib/runLog.svelte';
   import Toast from './components/modal/Toast.svelte';
   import NotesSection from './components/notes/NotesSection.svelte';
   import LoginScreen from './components/shell/LoginScreen.svelte';
-  import { dialog } from './lib/dialogs.svelte';
+  import { dialog, pickDialog } from './lib/dialogs.svelte';
   import { live } from './lib/live.svelte';
   import { closeTopmost } from './lib/modalStack';
   import { restoreRowHeights } from './lib/rowSize';
@@ -71,6 +74,14 @@
 {/if}
 
 <Toast />
+{#if runLog.current !== null}
+  {#key runLog.current}
+    <RunLogModal target={runLog.current} />
+  {/key}
+{/if}
+{#if pickDialog.current !== null}
+  <PickDialog request={pickDialog.current} />
+{/if}
 {#if dialog.current !== null}
   <ConfirmDialog request={dialog.current} />
 {/if}

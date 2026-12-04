@@ -137,6 +137,25 @@
   background: color-mix(in srgb, var(--warn) 10%, transparent);
 }
 
+/* clickable: a stuck process (running, no window) offers a kill on click */
+.tag.stuck {
+  color: var(--warn);
+  border-color: color-mix(in srgb, var(--warn) 40%, transparent);
+  background: color-mix(in srgb, var(--warn) 10%, transparent);
+  cursor: pointer;
+}
+
+.tag.stuck:hover,
+.tag.stuck:focus-visible {
+  border-color: var(--warn);
+}
+
+.tag.no-auto {
+  color: var(--warn);
+  border-color: color-mix(in srgb, var(--warn) 40%, transparent);
+  background: color-mix(in srgb, var(--warn) 10%, transparent);
+}
+
 .run-live {
   color: var(--accent);
   font-weight: 600;
@@ -161,6 +180,10 @@
 
 .run-elapsed::before {
   content: '- ';
+}
+
+.facts .meter {
+  margin: 5px 0 0;
 }
 
 /* ---------- the automatons, beside the hostname ---------- */
@@ -213,6 +236,25 @@
 
 .card-tab {
   font-size: 12.5px;
+}
+
+.tab-count {
+  display: inline-block;
+  min-width: 17px;
+  padding: 0 5px;
+  margin-left: 3px;
+  border-radius: var(--radius);
+  background: var(--line2);
+  color: var(--dim);
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 17px;
+  text-align: center;
+}
+
+.card-tab.active .tab-count {
+  background: var(--accent);
+  color: #fff;
 }
 
 /* Takes whatever height the card has left over, with a floor for when this card IS the tallest. Absolutely
@@ -278,6 +320,11 @@
   min-width: 90px;
 }
 
+.client-actions .f-finish {
+  flex: 2 1 0;
+  min-width: 80px;
+}
+
 .client-actions .btn-cog {
   flex: 0 0 auto;
   padding: 7px 9px;
@@ -321,6 +368,215 @@
 
 .client-actions .btn-refresh.busy svg {
   animation: spin 0.8s linear infinite;
+}
+
+/* ---------- the staged run queue (Ultra's .client-queue) ----------
+   One grid for the whole list, each row display:contents: a grid per row would size its columns alone. The
+   separator lives on the cells, since a row with no box cannot carry one. Mode and stage share the leftover,
+   biased to the mode. */
+.client-queue {
+  display: grid;
+  font-size: 12.5px;
+  grid-template-columns: auto auto minmax(90px, 1.4fr) minmax(0, 1fr) auto auto;
+}
+
+.queue-row {
+  display: contents;
+}
+
+/* every cell names its own column, so hiding one (the stage, on a narrow card) leaves the rest in place */
+.qs-num {
+  grid-column: 1;
+}
+
+.qs-auto {
+  grid-column: 2;
+}
+
+.qs-mode {
+  grid-column: 3;
+}
+
+.qs-stage {
+  grid-column: 4;
+}
+
+.qs-finish {
+  grid-column: 5;
+}
+
+.qs-del {
+  grid-column: 6;
+}
+
+.queue-row > * {
+  display: flex;
+  align-items: center;
+  padding: 5px;
+}
+
+.queue-row > *:first-child {
+  padding-left: 0;
+}
+
+.queue-row > *:last-child {
+  padding-right: 0;
+  justify-content: flex-end;
+}
+
+.queue-row + .queue-row > * {
+  border-top: 1px solid var(--line);
+}
+
+.queue-actions,
+.client-queue > .empty {
+  grid-column: 1 / -1;
+}
+
+.queue-num {
+  width: 18px;
+  height: 18px;
+  border-radius: var(--radius);
+  font-size: 10.5px;
+  font-weight: 700;
+  color: #fff;
+  background: var(--accent);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* the column is sized by the widest badge; each badge then fills its cell */
+.qs-auto > .tag {
+  flex: 1;
+  margin: 0;
+  font-weight: 600;
+  text-align: center;
+}
+
+.qs-mode {
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: center;
+  min-width: 0;
+}
+
+.qs-stage,
+.qs-finish {
+  min-width: 0;
+  color: var(--fg);
+}
+
+.qs-txt {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* the stage under the mode instead of in its own column: narrow cards only */
+.qs-detail {
+  display: none;
+  font-size: 11.5px;
+  color: var(--accent);
+}
+
+.queue-del {
+  padding: 2px 6px;
+}
+
+.queue-del:hover {
+  color: var(--danger);
+  border-color: var(--danger);
+}
+
+/* the cells are the editor: no pencils, no edit mode, just a pointer and a dashed underline on hover */
+.qs-edit {
+  cursor: pointer;
+}
+
+.qs-edit > .qs-txt {
+  border-bottom: 1px dashed transparent;
+}
+
+.qs-edit:hover > .qs-txt,
+.qs-edit:focus-visible > .qs-txt {
+  border-bottom-color: var(--line2);
+  color: var(--accent);
+}
+
+.qs-edit:focus {
+  outline: none;
+}
+
+.qs-edit:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+.qs-sel {
+  width: 100%;
+  min-width: 0;
+  font-size: 12.5px;
+  padding: 2px 4px;
+}
+
+/* the number is the grab handle; touch-action stops a drag scrolling the pane */
+.qs-num {
+  touch-action: none;
+}
+
+.qs-num > .queue-num {
+  cursor: grab;
+}
+
+.qs-num:focus {
+  outline: none;
+}
+
+.qs-num:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+.queue-row.dragging > * {
+  opacity: 0.45;
+}
+
+.queue-row > .drop-before {
+  box-shadow: inset 0 2px 0 var(--accent);
+}
+
+.queue-row > .drop-after {
+  box-shadow: inset 0 -2px 0 var(--accent);
+}
+
+/* the queue's own actions stay put while its rows scroll under them: a fixed-height pane would otherwise hide them
+   behind the third queued step */
+.queue-actions {
+  display: flex;
+  gap: 8px;
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px solid var(--line);
+}
+
+.client-pane .queue-actions {
+  position: sticky;
+  bottom: 0;
+  background: var(--panel);
+  margin-top: 0;
+  padding: 8px 0 0;
+}
+
+/* one row taller beats two columns of three ellipsed characters each */
+@container (max-width: 430px) {
+  .qs-stage {
+    display: none;
+  }
+
+  .qs-detail {
+    display: block;
+  }
 }
 
 @media (max-width: 640px) {

@@ -1,19 +1,31 @@
 """The orders the manager sends this PC's agent (WireProtocol.COMMAND) and their replies.
 
   {"order": "run", "automaton": <app>, "kind": "launch" | "macro", "target": <key or id>, "runId": <id>,
-   "pick": {"typeId": 3, ...}}                 pick: optional, macros only (a stage pick, see StagePick)
+   "onFinish": "none" | "minimize" | "close" | "sleep", "pick": {"typeId": 3, ...}}
+                                               pick: optional, macros only (a stage pick, see StagePick)
+  {"order": "runQueue", "runId": <id>, "queue": [{"automaton": <app>, "mode": <key>, "onFinish": ...,
+   "preset": {"account": <id>, "values": {...}}}]}     preset: optional, written to the account before the step
+  {"order": "stop"}                            halts the run at the step it is on
+  {"order": "closeGame", "automaton": <app>}   force-closes that automaton's game (no automaton: every game)
+  {"order": "startAutomaton", "automaton": <app>}   starts the automaton beside its open game
   {"order": "settings", "automaton": <app>, "request": {"op": "accounts" | "schema" | "read" | "write", ...}}
   {"order": "refresh"}                         re-reads the manifests (an automaton was updated)
+  {"order": "getLog"}                          what the run has logged so far: {"ok", "running", "lines": [{t, level,
+                                               msg}]}
 
-The reply is the automaton's own reply, or {"ok": false, "error": "refused" | "failed", "detail": "..."} when the
-agent would not or could not pass the order on.
+A run or a queue is accepted at once and goes on in the run engine; how it went comes back as the run state
+(WireProtocol.RUN_EVENT). The other replies are the automaton's or the agent's own, or {"ok": false, "error":
+"refused" | "failed", "detail": "..."} when the agent would not or could not pass the order on.
 """
 
 from __future__ import annotations
 
 import logging
 
-from automaton_manager.agent.LocalAutomatons import LocalAutomatons, OrderRefused
+from automaton_manager.agent import GameActions, GamePresence
+from automaton_manager.agent.LocalAutomatons import RUN_KINDS, LocalAutomatons, OrderRefused
+from automaton_manager.agent.RunEngine import RunEngine
+from automaton_manager.agent.RunSteps import RunStep
 from automaton_manager.shared import StagePick
 
 log = logging.getLogger("automaton_manager.agent")
@@ -35,25 +47,81 @@ def _Pick(order: dict) -> dict[str, int] | None:
         raise OrderRefused(str(error)) from error
 
 
-def _Dispatch(automatons: LocalAutomatons, order: dict) -> dict:
-    kind = order.get("order")
+def _Finish(order: dict) -> str:
+    # a step that names no finish action means "do nothing", never something stored elsewhere
+    return str(order.get("onFinish") or "none")
+
+
+def _RunStep(order: dict) -> RunStep:
+    kind = _Text(order, "kind")
+    if kind not in RUN_KINDS:
+        raise OrderRefused(f"unknown run kind {kind}")
+    pick = _Pick(order)
+    if (pick is not None) and (kind != "macro"):
+        raise OrderRefused("only a macro takes a stage pick")
+    return RunStep(_Text(order, "automaton"), kind, _Text(order, "target"), _Finish(order), pick=pick)
+
+
+def _QueueSteps(order: dict) -> list[RunStep]:
+    queue = order.get("queue")
+    if not isinstance(queue, list):
+        raise OrderRefused("queue is missing")
+    steps = []
+    for raw in queue:
+        if not isinstance(raw, dict):
+            raise OrderRefused("a queue step is not an object")
+        preset = raw.get("preset") if isinstance(raw.get("preset"), dict) else None
+        steps.append(RunStep(_Text(raw, "automaton"), "launch", str(raw.get("mode") or ""), _Finish(raw),
+                             preset=preset))
+    return steps
+
+
+def _StartAutomaton(automatons: LocalAutomatons, name: str) -> dict:
+    automaton = automatons.Lookup(name)
+    if automaton is None:
+        return {"ok": False, "error": "failed", "detail": f"unknown automaton '{name}'"}
+    error = GamePresence.StartAutomaton(automatons.platform, automaton)
+    if error:
+        log.warning("Could not start %s: %s", name, error)
+        return {"ok": False, "error": "failed", "detail": error}
+    log.info("Started %s beside its open game.", name)
+    return {"ok": True}
+
+
+def _RunOrder(engine: RunEngine, kind: str, order: dict) -> dict:
     if kind == "run":
-        return automatons.Run(_Text(order, "automaton"), _Text(order, "kind"), _Text(order, "target"),
-                              _Text(order, "runId"), _Pick(order))
+        return engine.StartRemote([_RunStep(order)], _Text(order, "runId"), queue=False)
+    return engine.StartRemote(_QueueSteps(order), _Text(order, "runId"), queue=True)
+
+
+def _Dispatch(automatons: LocalAutomatons, engine: RunEngine, order: dict) -> dict:
+    kind = order.get("order")
+    if kind in ("run", "runQueue"):
+        return _RunOrder(engine, kind, order)
+    if kind == "stop":
+        engine.Stop()
+        return {"ok": True, "accepted": "stop"}
+    if kind == "closeGame":
+        name = order.get("automaton")
+        return GameActions.CloseGames(automatons.platform, automatons, name if isinstance(name, str) else None, log)
+    if kind == "startAutomaton":
+        return _StartAutomaton(automatons, _Text(order, "automaton"))
     if kind == "settings":
         return automatons.Settings(_Text(order, "automaton"), order.get("request"))
     if kind == "refresh":
         automatons.Refresh()
         return {"ok": True}
+    if kind == "getLog":
+        return engine.LogReply()
     raise OrderRefused(f"unknown order {kind}")
 
 
-def Handle(automatons: LocalAutomatons, order) -> dict:
+def Handle(automatons: LocalAutomatons, engine: RunEngine, order) -> dict:
     """Blocking (pipes, processes): the agent calls it off its event loop."""
     if not isinstance(order, dict):
         return {"ok": False, "error": "refused", "detail": "not an order"}
     try:
-        return _Dispatch(automatons, order)
+        return _Dispatch(automatons, engine, order)
     except OrderRefused as refused:
         return {"ok": False, "error": "refused", "detail": str(refused)}
     # the pipe, the command line or the automaton itself failed: the dashboard shows why, the agent keeps going

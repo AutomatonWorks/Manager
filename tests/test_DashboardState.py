@@ -1,0 +1,46 @@
+"""What the dashboard remembers per client (routes.Clients, server.DashboardState): the dropdowns and the staged queue,
+merged slice by slice, cleaned of what the agent does not read, and dropped with the client."""
+
+from __future__ import annotations
+
+from conftest import FAKE_CLIENT_ID, FAKE_CLIENT_NAME
+
+
+def _Put(client, body: dict) -> dict:
+    response = client.put(f"/api/dashboard_state/{FAKE_CLIENT_ID}", json=body)
+    response.raise_for_status()
+    return response.json()
+
+
+def test_TheStateStartsEmpty(client):
+    assert client.get("/api/dashboard_state").json() == {"clients": {}}
+
+
+def test_ASelectionAndAQueueAreKeptAndMergedApart(client):
+    _Put(client, {"selection": {"automaton": "Fake-Automaton", "mode": "mode:dailies", "onFinish": "minimize"}})
+    step = {"automaton": "Fake-Automaton", "mode": "dailies", "onFinish": "close", "label": "Alpha",
+            "preset": {"account": "0", "values": {"PresetStage": {"type": 2, "stage": 1}}}}
+    _Put(client, {"queue": [step]})
+    entry = client.get("/api/dashboard_state").json()["clients"][FAKE_CLIENT_ID]
+    assert entry["selection"] == {"automaton": "Fake-Automaton", "mode": "mode:dailies", "onFinish": "minimize"}
+    assert entry["queue"] == [step]
+
+
+def test_AStepKeepsOnlyWhatTheAgentReads(client):
+    raw = [{"automaton": "Fake-Automaton", "mode": "dailies", "script": "format c:", "preset": {"values": {}}},
+           {"mode": "dailies"}, "nonsense"]
+    [step] = _Put(client, {"queue": raw})["queue"]
+    assert step == {"automaton": "Fake-Automaton", "onFinish": "none", "mode": "dailies"}
+
+
+def test_AnOversizedQueueIsCut(client):
+    queue = [{"automaton": "Fake-Automaton", "mode": "dailies"}] * 60
+    assert len(_Put(client, {"queue": queue})["queue"]) == 50
+
+
+def test_ForgettingAClientDropsItsState(client):
+    registry = client.app.state.context.registry
+    registry.Disconnect(registry.Connect(FAKE_CLIENT_ID, FAKE_CLIENT_NAME, "1.0.0"))
+    _Put(client, {"queue": [{"automaton": "Fake-Automaton", "mode": "dailies"}]})
+    client.delete(f"/api/clients/{FAKE_CLIENT_ID}").raise_for_status()
+    assert client.get("/api/dashboard_state").json() == {"clients": {}}

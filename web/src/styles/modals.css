@@ -38,7 +38,8 @@
 }
 
 /* the shared confirm / error dialog is callable from inside any other modal, so it is always the top layer */
-#confirmModal {
+#confirmModal,
+#pickModal {
   z-index: 60;
 }
 
@@ -58,8 +59,27 @@
   overflow: hidden;
 }
 
-#confirmModal .modal {
+#confirmModal .modal,
+#pickModal .modal {
   max-width: 440px;
+}
+
+.pick-desc {
+  margin: 0 0 12px;
+  white-space: pre-line;
+}
+
+.pick-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.pick-list button {
+  width: 100%;
+  text-align: left;
+  padding: 11px 14px;
+  font-size: 14px;
 }
 
 .modal-head {
@@ -218,7 +238,8 @@
     transition: transform 0.18s ease;
   }
 
-  #confirmModal .modal {
+  #confirmModal .modal,
+  #pickModal .modal {
     max-width: none;
   }
 

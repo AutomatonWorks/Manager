@@ -2,12 +2,13 @@
   /* The preset stage picker for an automaton with no stage macros (HSR): the stage the launch mode farms is
      chosen from the automaton's own catalog, written to the account's preset stage, then the mode launches.
      The run spends whatever the game holds; for HSR the preview uses the Trailblaze Power HoYoLAB last reported,
-     and Echo of War with no attempts left this week cannot be started. */
+     and Echo of War with no attempts left this week cannot be started. Opened with `queue`, confirming stages the
+     pick for a queued step instead (Ultra's queue mode): nothing is written until the step's turn. */
   import { onMount, untrack } from 'svelte';
   import Modal from '../modal/Modal.svelte';
   import StageSelect from '../settings/StageSelect.svelte';
   import { errorText, type AutomatonEntry } from '../../lib/api';
-  import type { StageTarget } from '../../lib/clients';
+  import type { PickedStage, StageQueue, StageTarget } from '../../lib/clients';
   import { showMessage } from '../../lib/dialogs.svelte';
   import {
     fetchHsrPrefill,
@@ -19,7 +20,7 @@
     type HsrPreview,
   } from '../../lib/hsrPower';
   import { readAccount, type Account } from '../../lib/settingsSession';
-  import type { SettingValues, StagePick } from '../../lib/settingsSchema';
+  import { stageType, type SettingValues, type StagePick } from '../../lib/settingsSchema';
   import { entrySchema, loadStageAccounts, presetStageField, runPreset, savedStage } from '../../lib/stageAccount';
 
   interface Props {
@@ -27,10 +28,12 @@
     hostname: string;
     entry: AutomatonEntry;
     target: StageTarget;
+    onFinish: string;
+    queue?: StageQueue;
     onclose: () => void;
   }
 
-  let { clientId, hostname, entry, target, onclose }: Props = $props();
+  let { clientId, hostname, entry, target, onFinish, queue, onclose }: Props = $props();
 
   const { automaton, schema, stageKey, hsr } = untrack(() => {
     const parsed = entrySchema(entry);
@@ -51,6 +54,21 @@
   let previewSeq = 0;
 
   const view = $derived(hsrPreviewView(preview));
+  let settled = false;
+
+  // a queue caller is always answered, a cancel included
+  function close(picked: PickedStage | null = null): void {
+    if ((queue !== undefined) && !settled) {
+      settled = true;
+      queue.resolve(picked);
+    }
+    onclose();
+  }
+
+  function stagedAccount(found: Account[], fallback: string): string {
+    const staged = queue?.initial?.preset?.account;
+    return (staged !== undefined) && found.some((option) => option.id === staged) ? staged : fallback;
+  }
 
   onMount(() => {
     const seq = ++readSeq;
@@ -66,9 +84,9 @@
           return;
         }
         accounts = found.accounts;
-        account = found.account;
+        account = stagedAccount(found.accounts, found.account);
         values = found.values;
-        value = savedStage(found.values, stageKey, schema?.stages);
+        value = savedStage(queue?.initial?.preset?.values ?? found.values, stageKey, schema?.stages);
         message = found.accounts.length === 0 ? 'This automaton has no accounts yet.' : '';
         loaded = found.accounts.length > 0;
       })
@@ -125,8 +143,13 @@
     if ((value === null) || (stageKey === undefined)) {
       return;
     }
+    if (queue !== undefined) {
+      const name = stageType(schema?.stages, value.type)?.stages.find((stage) => stage.id === value?.stage)?.name ?? '';
+      close({ label: name, preset: { account, values: { [stageKey]: value } } });
+      return;
+    }
     working = true;
-    const accepted = await runPreset(clientId, automaton, account, stageKey, value, target.key);
+    const accepted = await runPreset(clientId, automaton, account, stageKey, value, target.key, {}, onFinish);
     working = false;
     if (accepted) {
       onclose();
@@ -134,11 +157,11 @@
   }
 </script>
 
-<Modal id="presetStageModal" titleId="presetStageTitle" {onclose}>
+<Modal id="presetStageModal" titleId="presetStageTitle" onclose={() => close()}>
   {#snippet head()}
     <h2 id="presetStageTitle">{target.label}: {automaton} @ {hostname}</h2>
     <span class="spacer"></span>
-    <button class="icon quiet" aria-label="Close" onclick={onclose}>&times;</button>
+    <button class="icon quiet" aria-label="Close" onclick={() => close()}>&times;</button>
   {/snippet}
   <div class="modal-body">
     {#if message}
@@ -176,7 +199,9 @@
     {/if}
   </div>
   {#snippet foot()}
-    <button class="quiet" onclick={onclose}>Cancel</button>
-    <button class="primary" disabled={!loaded || (value === null) || working || view.blocked} onclick={start}>Run</button>
+    <button class="quiet" onclick={() => close()}>Cancel</button>
+    <button class="primary" disabled={!loaded || (value === null) || working || ((queue === undefined) && view.blocked)} onclick={start}
+      >{queue === undefined ? 'Run' : 'Add to Queue'}</button
+    >
   {/snippet}
 </Modal>

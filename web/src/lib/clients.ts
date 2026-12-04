@@ -1,7 +1,8 @@
-/* What a client card says, worked out from the API data alone: the state pill, the automaton badges and
-   their bubbles, the run facts, and the options of the run picker. No DOM here, so all of it is testable. */
+/* What a client card says, worked out from the API data alone: the state pill and the options of the run picker
+   (the badges are clientBadges.ts, the run facts runFacts.ts). No DOM here, so all of it is testable. */
 
 import type { AutomatonEntry, ClientInfo, MacroDef, Manifest } from './api';
+import type { QueuedPreset, QueueStep } from './dashboardState.svelte';
 import { ago } from './format';
 
 /** Never offered from the dashboard: it opens the automaton's own menu on the PC. */
@@ -36,117 +37,8 @@ export function statePill(client: ClientInfo, nowSeconds: number): { cls: string
   return { cls: 'offline', text: `offline - ${ago(nowSeconds - client.lastSeen)}` };
 }
 
-/** Green while the automaton is open on that PC, amber when its manifest is broken. Never green offline. */
-export function badgeClass(entry: AutomatonEntry, online: boolean): string {
-  if (entry.status.state === 'broken') {
-    return 'broken';
-  }
-  if (online && ((entry.status.state === 'idle') || (entry.status.state === 'running'))) {
-    return 'open';
-  }
-  return '';
-}
-
-function stateLine(entry: AutomatonEntry, online: boolean): string {
-  const status = entry.status;
-  if (status.state === 'broken') {
-    return `Broken: ${status.problem}`;
-  }
-  if (!online) {
-    return 'PC offline: last known automaton';
-  }
-  return status.state === 'closed' ? 'Automaton closed' : 'Automaton open';
-}
-
 export function versionLine(manifest: Manifest): string {
   return `v${manifest.appVersion} - commons ${manifest.commonsVersion}`;
-}
-
-function runLine(entry: AutomatonEntry): string {
-  const status = entry.status;
-  if ((status.state !== 'idle') && (status.state !== 'running')) {
-    return '';
-  }
-  if (status.state === 'running') {
-    const what = [status.macro, status.step].filter(Boolean).join(' - ');
-    return what ? `Running - ${what}` : 'Running';
-  }
-  if (status.lastEnd !== null) {
-    const action = status.lastEnd.action ? ` (${status.lastEnd.action})` : '';
-    return `Last run: ${status.lastEnd.status}${action}`;
-  }
-  return '';
-}
-
-/* What the badge can't fit: which automaton it is, both its versions, what it is doing. No ticking value in
-   here, so a poll that changes nothing leaves the bubble alone. */
-export function badgeTip(entry: AutomatonEntry, online: boolean): string {
-  const lines = [entry.id, stateLine(entry, online)];
-  if (entry.manifest !== undefined) {
-    lines.push(versionLine(entry.manifest));
-  }
-  // an offline PC's run state is stale: never show it as running
-  const run = online ? runLine(entry) : '';
-  if (run) {
-    lines.push(run);
-  }
-  return lines.join('\n');
-}
-
-export interface RunFact {
-  label: 'Run' | 'Last run';
-  cls: 'run-live' | 'run-done' | 'run-halted';
-  automaton: string;
-  text: string;
-  startedAt: number | null;
-}
-
-function liveFacts(client: ClientInfo): RunFact[] {
-  const facts: RunFact[] = [];
-  for (const entry of client.automatons) {
-    const status = entry.status;
-    if (status.state === 'running') {
-      facts.push({
-        label: 'Run',
-        cls: 'run-live',
-        automaton: entry.id,
-        text: [status.macro, status.step].filter(Boolean).join(' - ') || 'in progress',
-        startedAt: status.run?.startedAt ?? null,
-      });
-    }
-  }
-  return facts;
-}
-
-function lastRunFact(client: ClientInfo): RunFact[] {
-  let latest: RunFact | null = null;
-  let latestAt = -Infinity;
-  for (const entry of client.automatons) {
-    const status = entry.status;
-    if (((status.state === 'idle') || (status.state === 'running')) && (status.lastEnd !== null)) {
-      if (status.lastEnd.at > latestAt) {
-        latestAt = status.lastEnd.at;
-        const action = status.lastEnd.action ? ` (${status.lastEnd.action})` : '';
-        latest = {
-          label: 'Last run',
-          cls: status.lastEnd.status === 'completed' ? 'run-done' : 'run-halted',
-          automaton: entry.id,
-          text: `${status.lastEnd.status}${action}`,
-          startedAt: null,
-        };
-      }
-    }
-  }
-  return latest === null ? [] : [latest];
-}
-
-/** The runs in progress, else the last one that ended. Nothing for an offline PC: what it had is stale. */
-export function runFacts(client: ClientInfo): RunFact[] {
-  if (!client.online) {
-    return [];
-  }
-  const live = liveFacts(client);
-  return live.length > 0 ? live : lastRunFact(client);
 }
 
 export interface PickerOption {
@@ -176,6 +68,26 @@ export interface StageTarget {
   amountPicker: boolean;
 }
 
+/** What a stage modal resolves for a queued step: the stage in words, and the account settings the agent writes
+    right before the step runs. */
+export interface PickedStage {
+  label: string;
+  preset: QueuedPreset;
+}
+
+/** A stage modal opened to stage a step instead of running it (Ultra's queue mode): confirming resolves the pick,
+    closing resolves null. initial is the queued step being re-pointed, or null for a fresh one. */
+export interface StageQueue {
+  initial: QueueStep | null;
+  resolve: (picked: PickedStage | null) => void;
+}
+
+/** How a card opens a stage modal: the run's end action, and the queue variant when it stages instead of running. */
+export interface StageOpen {
+  onFinish: string;
+  queue?: StageQueue;
+}
+
 /** What the Run button opens for a picker value, or null when the run needs no stage. */
 export function stageTarget(manifest: Manifest | undefined, value: string): StageTarget | null {
   if (manifest === undefined) {
@@ -191,8 +103,10 @@ export function stageTarget(manifest: Manifest | undefined, value: string): Stag
   return (macro !== undefined) && (flow !== null) ? { flow, key: macro.id, label: macro.label, amountPicker } : null;
 }
 
-/** The run picker: the launch modes in manifest order, then the macros grouped by their menu section. */
-export function runOptions(manifest: Manifest | undefined): PickerGroup[] {
+/** The run picker (Ultra's fillModes): the macros grouped by their menu section while the game is open, the launch
+    modes in manifest order while it is closed, since a macro drives a game that is already up. gameOpen null: the
+    PC does not know the automaton's game (no game exe in its settings), so both are offered. */
+export function runOptions(manifest: Manifest | undefined, gameOpen: boolean | null = null): PickerGroup[] {
   if (manifest === undefined) {
     return [];
   }
@@ -200,8 +114,11 @@ export function runOptions(manifest: Manifest | undefined): PickerGroup[] {
   const modes = manifest.launchModes
     .filter((mode) => mode.key !== LAUNCH_MENU_KEY)
     .map((mode) => ({ value: MODE_PREFIX + mode.key, label: mode.label, disabled: false }));
-  if (modes.length > 0) {
+  if ((gameOpen !== true) && (modes.length > 0)) {
     groups.push({ label: 'Launch modes', options: modes });
+  }
+  if (gameOpen === false) {
+    return groups;
   }
   const sections = new Map<string, PickerOption[]>();
   for (const macro of manifest.macros) {
@@ -223,6 +140,24 @@ export function runOptions(manifest: Manifest | undefined): PickerGroup[] {
 
 export function isMacroPick(value: string): boolean {
   return value.startsWith(MACRO_PREFIX);
+}
+
+/** The launch mode key of a picker value, or '' for a macro. */
+export function modeKey(value: string): string {
+  return value.startsWith(MODE_PREFIX) ? value.slice(MODE_PREFIX.length) : '';
+}
+
+/** The picker value of a launch mode key. */
+export function modeValue(key: string): string {
+  return MODE_PREFIX + key;
+}
+
+/** Whether the picked automaton's game is open, or null when its PC does not know which game that is. */
+export function gameOpenOf(entry: AutomatonEntry | undefined): boolean | null {
+  if ((entry?.game === undefined) || (entry.game.image === '')) {
+    return null;
+  }
+  return entry.game.state === 'open';
 }
 
 /** The command data for a picker value: modes and macros go by key and id, never by position. */

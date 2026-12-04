@@ -13,6 +13,7 @@ from PySide6.QtWidgets import QMessageBox
 from automaton_manager.agent.AgentConfig import FILE_NAME as AGENT_FILE_NAME
 from automaton_manager.agent.AgentConfig import SERVER, AgentConfig
 from automaton_manager.desktop.DesktopConfig import DesktopConfig
+from automaton_manager.desktop.window.RunOptions import WHEN_DONE_LABELS
 from automaton_manager.server.ServerConfig import FILE_NAME as SERVER_FILE_NAME
 from automaton_manager.server.ServerConfig import ServerConfig
 from automaton_manager.shared.JsonConfig import ConfigUnreadable, ReadConfig
@@ -48,8 +49,15 @@ class UiStateMixin:
             self.webPort.setText(str(ReadConfig(ServerConfig, self.backend.dataDir / SERVER_FILE_NAME).port))
         except ConfigUnreadable as error:
             log.warning("could not read the server settings: %s", error)
+        self.gTimeout.setText(str(agentConfig.launchTimeout))
+        self.gStall.setText(str(agentConfig.stallTimeout))
+        whenDoneLabel = WHEN_DONE_LABELS.get(agentConfig.whenDone, WHEN_DONE_LABELS["disable"])
+        if whenDoneLabel not in [self.gWhenDone.itemText(index) for index in range(self.gWhenDone.count())]:
+            whenDoneLabel = WHEN_DONE_LABELS["disable"]
+        self.gWhenDone.Set(whenDoneLabel)
         for entry in agentConfig.automatons:
             self._AddRow(entry)
+        self._savedRunOptions = self._GatherRunOptions()
         self.pathLabel.setText(str(self.backend.dataDir / AGENT_FILE_NAME))
         self._SyncServerPanel()
 

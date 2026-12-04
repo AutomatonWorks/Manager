@@ -1,44 +1,75 @@
 <script lang="ts">
-  /* The Run pane (Ultra's clients/pickers.js + run_row.js): Game, Launch mode / macro, the cogwheel for the
-     automaton's settings, and Run. Ultra's End action picker and + Queue button slot in after the mode
-     picker and after Run once the run contract carries a finish action and the queue exists. */
+  /* The Run pane (Ultra's clients/pickers.js + run_row.js): Game, Launch mode / Macro, End action, the cogwheel for
+     the automaton's settings, Run and + Queue. The picks are remembered on the manager (dashboardState), so the
+     card reads the same on every device. The list is the macros while the game is open and the launch modes while it
+     is closed. Run needs the client online because it dispatches now; + Queue does not, since staging ahead for a
+     machine about to be woken is the point. */
   import { type ClientInfo } from '../../lib/api';
-  import { automatonLabels, canPick, isMacroPick, runData, runOptions, settingsBlock, stageTarget, type StageTarget } from '../../lib/clients';
+  import {
+    automatonLabels,
+    canPick,
+    gameOpenOf,
+    isMacroPick,
+    modeKey,
+    runData,
+    runOptions,
+    settingsBlock,
+    stageTarget,
+    type StageOpen,
+    type StageTarget,
+  } from '../../lib/clients';
+  import { board, queueOf, setQueue, setSelection, type QueueStep } from '../../lib/dashboardState.svelte';
+  import { FINISH_ACTIONS, finishConfirmation } from '../../lib/finish';
+  import { MACRO_ONLY_NOW, QUEUE_TITLE } from '../../lib/queueSteps';
   import { dispatchRun } from '../../lib/runCommand';
 
   interface Props {
     client: ClientInfo;
     onsettings: (automatonId: string) => void;
-    onstage: (automatonId: string, target: StageTarget) => void;
+    onstage: (automatonId: string, target: StageTarget, open: StageOpen) => void;
+    /** the first step staged: the card shows its Queue tab */
+    onqueued: () => void;
   }
 
-  let { client, onsettings, onstage }: Props = $props();
+  let { client, onsettings, onstage, onqueued }: Props = $props();
 
-  let chosenAutomaton = $state('');
-  let chosenPick = $state('');
   let sending = $state(false);
 
+  const saved = $derived(board.selection[client.clientId] ?? {});
   // a pick that vanished from the client's data falls back instead of pointing at nothing
   const automatonId = $derived(
-    client.automatons.some((entry) => entry.id === chosenAutomaton) ? chosenAutomaton : (client.automatons[0]?.id ?? ''),
+    client.automatons.some((entry) => entry.id === saved.automaton) ? (saved.automaton ?? '') : (client.automatons[0]?.id ?? ''),
   );
   const entry = $derived(client.automatons.find((candidate) => candidate.id === automatonId));
   const labels = $derived(automatonLabels(client.automatons));
-  const groups = $derived(runOptions(entry?.manifest));
-  const pick = $derived(canPick(groups, chosenPick) ? chosenPick : '');
+  const gameOpen = $derived(gameOpenOf(entry));
+  const groups = $derived(runOptions(entry?.manifest, gameOpen));
+  const pick = $derived((saved.automaton === automatonId) && canPick(groups, saved.mode ?? '') ? (saved.mode ?? '') : '');
+  // ends_in_game modes leave the player in the game on purpose, so closing or minimizing it would defeat them
+  const forceNone = $derived(entry?.manifest?.launchModes.find((mode) => mode.key === modeKey(pick))?.endsInGame ?? false);
+  const finish = $derived(forceNone ? 'none' : (saved.onFinish ?? 'none'));
   const problem = $derived(entry?.status.state === 'broken' ? entry.status.problem : '');
   const cogBlock = $derived(settingsBlock(client.online, entry));
+  const macro = $derived(isMacroPick(pick));
+  const host = $derived(client.name || client.clientId);
+  // the list is macros while the game is open and launch modes while it is closed: a fixed label would be wrong half
+  // the time
+  const modeLabel = $derived(gameOpen === true ? 'Macro' : gameOpen === false ? 'Launch mode' : isMacroPick(pick) ? 'Macro' : 'Launch mode');
 
-  function chooseAutomaton(id: string): void {
-    chosenAutomaton = id;
-    chosenPick = '';
+  function save(automaton: string, mode: string, onFinish: string): void {
+    setSelection(client.clientId, { automaton, mode, onFinish });
+  }
+
+  function chooseMode(value: string): void {
+    const ends = entry?.manifest?.launchModes.find((mode) => mode.key === modeKey(value))?.endsInGame ?? false;
+    save(automatonId, value, ends ? 'none' : (saved.onFinish ?? 'none'));
   }
 
   async function run(): Promise<void> {
     // a run that farms a stage asks which one first; the stage modal sends it
     const stage = stageTarget(entry?.manifest, pick);
     if (stage !== null) {
-      onstage(automatonId, stage);
+      onstage(automatonId, stage, { onFinish: finish });
       return;
     }
     const data = runData(automatonId, pick);
@@ -47,17 +78,52 @@
     }
     sending = true;
     try {
-      await dispatchRun(client.clientId, data);
+      // running asks nothing; only what cannot be taken back afterwards does
+      await dispatchRun(client.clientId, { ...data, onFinish: finish }, finishConfirmation([{ onFinish: finish }], host));
     } finally {
       sending = false;
     }
+  }
+
+  function stage(step: QueueStep): void {
+    const wasEmpty = queueOf(client.clientId).length === 0;
+    setQueue(client.clientId, [...queueOf(client.clientId), step]);
+    // the Queue tab on the FIRST step only: every time would send the user back to Run for the next one
+    if (wasEmpty) {
+      onqueued();
+    }
+  }
+
+  // same picker, queue variant: it resolves the pick for us to stage instead of dispatching it
+  function queue(): void {
+    const mode = modeKey(pick);
+    if ((automatonId === '') || (mode === '')) {
+      return;
+    }
+    const step = { automaton: automatonId, mode, onFinish: finish };
+    const target = stageTarget(entry?.manifest, pick);
+    if (target === null) {
+      stage(step);
+      return;
+    }
+    onstage(automatonId, target, {
+      onFinish: finish,
+      queue: {
+        initial: null,
+        resolve: (picked) => {
+          if (picked !== null) {
+            stage({ ...step, ...picked });
+          }
+        },
+      },
+    });
   }
 </script>
 
 <div class="client-actions">
   <label class="sel-field f-auto">
     <span>Game</span>
-    <select class="sel-auto" value={automatonId} onchange={(event) => chooseAutomaton(event.currentTarget.value)}>
+    <select class="sel-auto" value={automatonId} onchange={(event) => save(event.currentTarget.value, '', saved.onFinish ?? 'none')}>
       {#each client.automatons as automaton (automaton.id)}
         <option value={automaton.id} title={automaton.id}>{labels.get(automaton.id)}</option>
       {:else}
@@ -66,8 +132,8 @@
     </select>
   </label>
   <label class="sel-field f-mode">
-    <span>{isMacroPick(pick) ? 'Macro' : 'Launch mode'}</span>
-    <select class="sel-mode" value={pick} onchange={(event) => (chosenPick = event.currentTarget.value)}>
+    <span>{modeLabel}</span>
+    <select class="sel-mode" value={pick} onchange={(event) => chooseMode(event.currentTarget.value)}>
       <option value="" disabled>Select an option</option>
       {#if problem}
         <option value="" disabled>{problem}</option>
@@ -78,6 +144,20 @@
             <option value={option.value} disabled={option.disabled}>{option.label}</option>
           {/each}
         </optgroup>
+      {/each}
+    </select>
+  </label>
+  <label class="sel-field f-finish">
+    <span>End action</span>
+    <select
+      class="sel-finish"
+      value={finish}
+      disabled={forceNone}
+      title="What to do with the game when the run finishes"
+      onchange={(event) => save(automatonId, pick, event.currentTarget.value)}
+    >
+      {#each FINISH_ACTIONS as action (action.value)}
+        <option value={action.value}>{action.label}</option>
       {/each}
     </select>
   </label>
@@ -95,5 +175,5 @@
     >
   </button>
   <button class="primary" disabled={!client.online || (pick === '') || sending} onclick={run}>Run</button>
-  <button disabled title="The run queue is not ported yet (phase 6)">+ Queue</button>
+  <button disabled={(pick === '') || macro} title={macro ? MACRO_ONLY_NOW : QUEUE_TITLE} onclick={queue}>+ Queue</button>
 </div>

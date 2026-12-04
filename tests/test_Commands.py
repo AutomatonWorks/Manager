@@ -55,23 +55,65 @@ def test_TheClientListCarriesItsAutomatons(wired):
     assert [mode["key"] for mode in automaton["manifest"]["launchModes"]] == ["open_game", "dailies"]
 
 
-def test_ARunFromTheDashboardStartsTheClosedAutomaton(wired):
+def _Starts(platform):
+    return [call for call in platform.calls if call[0] == "start"]
+
+
+def _Run(server):
+    return server.Clients()[0]["run"] or {}
+
+
+def test_ARunFromTheDashboardStartsTheClosedAutomatonAndShowsAsRunning(wired):
     server, platform = wired
     response = _Command(server, {"action": "run", "data": {"automaton": "Fake-Automaton", "mode": "dailies"}})
-    assert response.status_code == 200
-    assert response.json()["result"]["started"] is True
-    [start] = [call for call in platform.calls if call[0] == "start"]
-    assert start[2:4] == ("launch", "dailies")
+    assert response.json() == {"ok": True, "result": {"ok": True, "accepted": "run"}}
+    _WaitFor(lambda: _Starts(platform))
+    assert _Starts(platform)[0][2:4] == ("launch", "dailies")
+    _WaitFor(lambda: _Run(server).get("state") == "running")
+    assert (_Run(server)["automaton"], _Run(server)["step"], _Run(server)["total"]) == ("Fake-Automaton", 1, 1)
+    assert server.Clients()[0]["runAge"] >= 0
+
+    assert _Command(server, {"action": "stop"}).json()["result"] == {"ok": True, "accepted": "stop"}
+    _WaitFor(lambda: _Run(server).get("state") == "idle")
+    assert _Run(server) == {"state": "idle", "outcome": "halted", "reason": "aborted"}
+    assert server.Clients()[0]["runAge"] is None
 
 
 def test_ARunWithAPickReachesTheAutomatonsCommandLine(wired):
     server, platform = wired
     pick = {"typeId": 3, "stageId": 12, "amount": 160, "espresso": 0}
-    response = _Command(server, {"action": "run", "data": {"automaton": "Fake-Automaton", "macro": "farm",
-                                                            "pick": pick}})
-    assert response.json()["result"]["started"] is True
-    [start] = [call for call in platform.calls if call[0] == "start"]
+    _Command(server, {"action": "run", "data": {"automaton": "Fake-Automaton", "macro": "farm", "pick": pick}})
+    _WaitFor(lambda: _Starts(platform))
+    [start] = _Starts(platform)
     assert (start[2], start[3], start[5]) == ("macro", "farm", pick)
+    _Command(server, {"action": "stop"})
+
+
+def test_AQueueThatCannotStartSaysWhyInTheRunState(wired):
+    server, platform = wired
+    queue = [{"automaton": "Fake-Automaton", "mode": "launch_menu", "onFinish": "none"}]
+    response = _Command(server, {"action": "run_queue", "data": {"queue": queue}})
+    assert response.json()["result"] == {"ok": True, "accepted": "run_queue"}
+    _WaitFor(lambda: _Run(server).get("outcome") == "halted")
+    assert "no launch mode chosen" in _Run(server)["reason"]
+    assert not _Starts(platform)
+
+
+@pytest.mark.parametrize("data", [{"automaton": "Fake-Automaton", "mode": "dailies", "onFinish": "explode"},
+                                  {"queue": [{"automaton": "Fake-Automaton"}]}, {"queue": "all"}])
+def test_ABadRunOrQueueIsA422(wired, data):
+    server, platform = wired
+    action = "run_queue" if ("queue" in data) else "run"
+    assert _Command(server, {"action": action, "data": data}).status_code == 422
+    assert not _Starts(platform)
+
+
+def test_CloseGameAndStartAutomatonAnswerWithTheAgentsResult(wired):
+    server, _platform = wired
+    closed = _Command(server, {"action": "close_game", "data": {"automaton": "Fake-Automaton"}})
+    assert closed.json()["result"] == {"ok": True, "closed": []}
+    started = _Command(server, {"action": "start_automaton", "data": {"automaton": "Fake-Automaton"}})
+    assert started.json()["result"] == {"ok": False, "error": "failed", "detail": "Fake-Automaton's game isn't open"}
 
 
 @pytest.mark.parametrize("pick", [{}, [], "typeId=3", {"typeId": True}, {"typeId": 1.5}, {"typeId": 1_000_001},
@@ -109,3 +151,9 @@ def test_AnOfflineClientIsA409(liveServer):
 def test_AnUnknownActionIsA422(wired):
     server, _platform = wired
     assert _Command(server, {"action": "format"}).status_code == 422
+
+
+def test_TheLogButtonGetsTheRunsLinesSoFar(wired):
+    server, _platform = wired
+    response = _Command(server, {"action": "get_log"})
+    assert response.json()["result"] == {"ok": True, "running": False, "lines": []}

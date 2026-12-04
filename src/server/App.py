@@ -26,6 +26,7 @@ from automaton_manager.icons.NpmSource import Fetch, Fetcher
 from automaton_manager.server.AgentLinks import AgentLinks
 from automaton_manager.server.AuthGate import AuthGate
 from automaton_manager.server.ClientRegistry import ClientRegistry
+from automaton_manager.server.DashboardState import DashboardState
 from automaton_manager.server.PairRequests import PairRequests
 from automaton_manager.server.routes import (
     AgentSocket,
@@ -85,7 +86,7 @@ def CreateApp(config: ServerConfig, dataDir: Path, webDir: Path = WEB_DIR,
     app.state.context = ServerContext(config=config, registry=ClientRegistry(dataDir), links=AgentLinks(),
                                       dataDir=dataDir, calendar=calendar, sessions=SessionStore(dataDir),
                                       throttle=LoginThrottle(), push=push, notes=notes,
-                                      pairing=PairRequests())
+                                      pairing=PairRequests(), dashboard=DashboardState(dataDir))
     # off in the tests that drive RefreshOnce themselves
     app.state.pollNotes = pollNotes
     app.state.iconFetcher = iconFetcher

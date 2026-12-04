@@ -1,6 +1,6 @@
 """One automaton row of the window's list (Ultra's gui/widgets.py AutomatonRow): enabled tick, name and status, the
 finish action, timeout and launch mode, and the log, up, down and delete buttons. A row is one entry of agent.json's
-`automatons`; its run options belong to the local run queue, which has no backend yet."""
+`automatons`, with the run options RUN ALL reads: enabled, launchMode, onFinish and timeout."""
 
 from __future__ import annotations
 
@@ -23,9 +23,15 @@ from PySide6.QtWidgets import (
 )
 
 from automaton_manager.agent.AutomatonManifest import Manifest
-from automaton_manager.desktop.framework import Icons, Pending
+from automaton_manager.desktop.framework import Icons
 from automaton_manager.desktop.framework.Compat import Dropdown
-from automaton_manager.desktop.window.RunOptions import FINISH_ACTIONS, FINISH_LABELS, ModeOptions
+from automaton_manager.desktop.window.RunOptions import (
+    FINISH_ACTIONS,
+    FINISH_LABELS,
+    FINISH_VALUES,
+    ModeOptions,
+    SafeInt,
+)
 
 DEFAULT_ICON_COLOR = "#ecf0f5"
 
@@ -38,7 +44,7 @@ def EntryDataDir(entry: dict) -> Path:
 
 class AutomatonRow(QFrame):
     def __init__(self, parent: QWidget, entry: dict, manifest: Manifest | None, onDelete: Callable,
-                 onMove: Callable, iconColor: str = DEFAULT_ICON_COLOR) -> None:
+                 onMove: Callable, onStart: Callable, iconColor: str = DEFAULT_ICON_COLOR) -> None:
         super().__init__(parent)
         self.setObjectName("panel")
         self.setFrameShape(QFrame.Shape.StyledPanel)
@@ -53,8 +59,7 @@ class AutomatonRow(QFrame):
         outer = QHBoxLayout(self)
         outer.setContentsMargins(8, 6, 8, 6)
         self.enabled = QCheckBox()
-        self.enabled.setChecked(True)
-        Pending.MarkPending(self.enabled, Pending.RUN_QUEUE)
+        self.enabled.setChecked(bool(entry.get("enabled", True)))
         outer.addWidget(self.enabled, 0, Qt.AlignmentFlag.AlignTop)
 
         middle = QWidget()
@@ -62,14 +67,13 @@ class AutomatonRow(QFrame):
         middleLayout.setContentsMargins(0, 0, 0, 0)
         outer.addWidget(middle, 1)
         middleLayout.addWidget(self._BuildHeader())
-        middleLayout.addWidget(self._BuildControls())
+        middleLayout.addWidget(self._BuildControls(onStart))
 
         # line 3: launch mode on its own row so long labels have room to breathe
-        options, self._modeLabels, selected = ModeOptions(self._launchModes, "")
+        options, self._modeLabels, selected = ModeOptions(self._launchModes, str(entry.get("launchMode", "")))
         self.launchMode = Dropdown()
         self.launchMode.addItems(options)
         self.launchMode.Set(selected)
-        Pending.MarkPending(self.launchMode, Pending.RUN_QUEUE)
         middleLayout.addWidget(self.launchMode)
 
         outer.addWidget(self._BuildActions(iconColor), 0, Qt.AlignmentFlag.AlignTop)
@@ -96,23 +100,24 @@ class AutomatonRow(QFrame):
         headerLayout.addWidget(self.missingLabel)
         return header
 
-    def _BuildControls(self) -> QWidget:
+    def _BuildControls(self, onStart: Callable) -> QWidget:
         # line 2: on_finish action + timeout
         controls = QWidget()
         controlsLayout = QHBoxLayout(controls)
         controlsLayout.setContentsMargins(0, 2, 0, 2)
         self.onFinish = Dropdown()
         self.onFinish.addItems([FINISH_LABELS[action] for action in FINISH_ACTIONS])
-        self.onFinish.Set(FINISH_LABELS["none"])
-        Pending.MarkPending(self.onFinish, Pending.RUN_QUEUE)
+        action = self.entry.get("onFinish", "none")
+        self.onFinish.Set(FINISH_LABELS[action if (action in FINISH_ACTIONS) else "none"])
         controlsLayout.addWidget(self.onFinish)
         self.timeout = QLineEdit()
         self.timeout.setPlaceholderText("timeout")
         self.timeout.setFixedWidth(74)
-        Pending.MarkPending(self.timeout, Pending.TIMEOUTS)
+        if self.entry.get("timeout"):
+            self.timeout.setText(str(self.entry["timeout"]))
         controlsLayout.addWidget(self.timeout)
         self.startButton = QPushButton("Start automaton")
-        Pending.MarkPending(self.startButton, Pending.PRESENCE)
+        self.startButton.clicked.connect(lambda: onStart(self))
         self.startButton.hide()
         controlsLayout.addWidget(self.startButton)
         controlsLayout.addStretch(1)
@@ -144,6 +149,10 @@ class AutomatonRow(QFrame):
         button.clicked.connect(onClick)
         return button
 
+    def SetAutomatonMissing(self, missing: bool) -> None:
+        self.missingLabel.setVisible(missing)
+        self.startButton.setVisible(missing)
+
     def SetStatus(self, text: str) -> None:
         self.statusLabel.setText("   " + text)
 
@@ -169,4 +178,6 @@ class AutomatonRow(QFrame):
             QMessageBox.critical(self, "Log file", f"Could not open {logPath}:\n{error}")
 
     def ToEntry(self) -> dict:
-        return dict(self.entry)
+        return {**self.entry, "enabled": bool(self.enabled.isChecked()),
+                "launchMode": self._modeLabels.get(self.launchMode.Get(), ""),
+                "onFinish": FINISH_VALUES.get(self.onFinish.Get(), "none"), "timeout": SafeInt(self.timeout.text())}

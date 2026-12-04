@@ -2,7 +2,8 @@
 manager may give them (start a mode or a macro, read or write account settings).
 
 The agent only ever reaches an automaton through its manifest's remote API: its pipe while it runs, its
-command line while it is closed. Nothing here reads or writes an automaton's conf, accounts or save files.
+command line while it is closed. Nothing here reads or writes an automaton's conf, accounts or save files; the one
+exception, its game exe, is GamePresence's.
 The Windows calls come in through `platform` (agent.windows by default), so the logic is testable anywhere.
 """
 
@@ -14,7 +15,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from types import SimpleNamespace
 
-from automaton_manager.agent import AutomatonManifest
+from automaton_manager.agent import AutomatonManifest, GamePresence
 from automaton_manager.agent.AutomatonManifest import Manifest, ManifestError
 
 SETTINGS_OPS = ("accounts", "schema", "read", "write")
@@ -41,16 +42,24 @@ class LocalAutomaton:
 
 def DefaultPlatform() -> SimpleNamespace:
     # imported here: the Windows modules load pywin32, and the server side (Linux) imports this module too
-    from automaton_manager.agent.windows import AutomatonPipe, AutomatonProcess
+    from automaton_manager.agent.windows import AutomatonPipe, AutomatonProcess, GameWindows, Power, Processes
 
-    return SimpleNamespace(SendRequest=AutomatonPipe.SendRequest, ExportManifest=AutomatonProcess.ExportManifest,
-                           StartRun=AutomatonProcess.StartRun, SettingsCli=AutomatonProcess.RemoteSettingsCli)
+    return SimpleNamespace(
+        SendRequest=AutomatonPipe.SendRequest, ExportManifest=AutomatonProcess.ExportManifest,
+        StartRun=AutomatonProcess.StartRun, SettingsCli=AutomatonProcess.RemoteSettingsCli,
+        StartPlain=AutomatonProcess.StartPlain, RunningImageNames=Processes.RunningImageNames,
+        PidsByName=Processes.PidsByName, AnyProcessByName=Processes.AnyProcessByName, IsAlive=Processes.IsAlive,
+        KillProcessesByName=Processes.KillProcessesByName, ImagesWithWindow=GameWindows.ImagesWithWindow,
+        WindowsByProcess=GameWindows.WindowsByProcess, MinimizeWindow=GameWindows.MinimizeWindow,
+        IsWindowHung=GameWindows.IsWindowHung, ForceCloseGame=GameWindows.ForceCloseGame,
+        PowerAction=Power.PowerAction)
 
 
 class LocalAutomatons:
     def __init__(self, entries: list[dict], platform: SimpleNamespace | None = None) -> None:
         self._platform = platform
         self.automatons = [self._Entry(entry) for entry in entries]
+        self._loaded = False
 
     # loaded on first use: a standalone with no automatons (the Linux e2e run) never touches pywin32
     @property
@@ -69,6 +78,12 @@ class LocalAutomatons:
     def Refresh(self) -> None:
         for automaton in self.automatons:
             self._Refresh(automaton)
+        self._loaded = True
+
+    # A run started from the desktop window before the agent ever connected still needs the manifests.
+    def EnsureLoaded(self) -> None:
+        if not self._loaded:
+            self.Refresh()
 
     def _Refresh(self, automaton: LocalAutomaton) -> None:
         automaton.manifest = None
@@ -98,6 +113,10 @@ class LocalAutomatons:
                 return automaton
         raise OrderRefused(f"no automaton {automatonId} on this PC")
 
+    def Lookup(self, automatonId: str) -> LocalAutomaton | None:
+        """The automaton by id, a broken one included (its id is then its exe's name)."""
+        return next((automaton for automaton in self.automatons if automaton.automatonId == automatonId), None)
+
     def _Ask(self, automaton: LocalAutomaton, request: dict) -> dict | None:
         """The running app's reply, or None when it is closed."""
         return self.platform.SendRequest(automaton.manifest.remoteApi.pipe, {"v": 1, **request})
@@ -111,9 +130,16 @@ class LocalAutomatons:
         return {key: reply.get(key) for key in ("state", "macro", "step", "run", "lastEnd")}
 
     def Snapshot(self) -> list[dict]:
+        """Every automaton with its status, its manifest and its game: open, stuck or closed, the exe it watches,
+        and whether the game is open without the automaton (missing)."""
+        states = GamePresence.GameStates(self.platform, self.automatons)
+        missing = set(GamePresence.MissingAutomatons(self.platform, self.automatons, states))
         snapshot = []
         for automaton in self.automatons:
-            entry = {"id": automaton.automatonId, "status": self.Status(automaton)}
+            entry = {"id": automaton.automatonId, "status": self.Status(automaton),
+                     "game": {"state": states.get(automaton.automatonId, GamePresence.CLOSED),
+                              "exe": GamePresence.GameExe(automaton), "image": GamePresence.GameImage(automaton)},
+                     "missing": automaton.automatonId in missing}
             if automaton.manifest is not None:
                 entry["manifest"] = automaton.manifest.ToJson()
             snapshot.append(entry)
@@ -135,7 +161,7 @@ class LocalAutomatons:
         self._CheckClosedRun(automaton.manifest, kind, target, pick)
         pid = self.platform.StartRun(str(automaton.exe), kind, target, runId, pick)
         log.info("started %s for run %s (%s %s), pid %d", automaton.automatonId, runId, kind, target, pid)
-        return {"ok": True, "runId": runId, "started": True}
+        return {"ok": True, "runId": runId, "started": True, "pid": pid}
 
     # The app checks a run itself when it is open; a closed app is checked against its manifest before it starts.
     @staticmethod

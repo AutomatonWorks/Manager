@@ -73,6 +73,16 @@ def StartRun(exe: str, kind: str, target: str, runId: str, pick: dict[str, int] 
     return process.pid
 
 
+def StartPlain(exe: str) -> int:
+    """Starts the automaton with no remote run, beside a game that is already open: it only arms its hotkeys."""
+    exePath = _CheckedExe(exe)
+    process = subprocess.Popen(
+        [str(exePath)], cwd=str(exePath.parent),
+        creationflags=(subprocess.DETACHED_PROCESS | subprocess.CREATE_NEW_PROCESS_GROUP),
+        stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    return process.pid
+
+
 def _CheckedExe(exe: str) -> Path:
     exePath = Path(exe)
     if (not exePath.is_absolute()) or (exePath.suffix.lower() != ".exe") or (not exePath.is_file()):

@@ -10,7 +10,6 @@ from PySide6.QtCore import QTimer
 from PySide6.QtWidgets import QFileDialog, QMessageBox
 
 from automaton_manager.agent import AutomatonManifest
-from automaton_manager.agent.AgentConfig import AgentConfig
 from automaton_manager.agent.AutomatonManifest import Manifest, ManifestError
 from automaton_manager.agent.HoyolabAccounts import HoyolabAccounts
 from automaton_manager.desktop.framework.Theme import TokensFor
@@ -60,7 +59,7 @@ class RowsMixin:
     def _AddRow(self, entry: dict) -> AutomatonRow:
         iconColor = TokensFor(self.theme)["dim"]
         row = AutomatonRow(self.listFrame, entry, ReadManifest(entry), onDelete=self._DeleteRow,
-                           onMove=self._MoveRow, iconColor=iconColor)
+                           onMove=self._MoveRow, onStart=self._StartRowAutomaton, iconColor=iconColor)
         self.rows.append(row)
         self._RegridRows()
         return row
@@ -92,9 +91,7 @@ class RowsMixin:
         """Writes the rows to agent.json (read fresh, so the rest of it stays as the agent or the pairing left it) and
         hands the new list to the running agent."""
         try:
-            config = AgentConfig.Load(self.backend.dataDir)
-            config.automatons = [row.ToEntry() for row in self.rows]
-            config.Save(self.backend.dataDir)
+            self._WriteRunOptions(self._GatherRunOptions())
         except Exception as error:
             QMessageBox.critical(self, "Save", f"Could not save:\n{error}")
             return
@@ -108,6 +105,14 @@ class RowsMixin:
         for index, row in enumerate(self.rows):
             entry = snapshot[index] if (len(snapshot) == len(self.rows)) else None
             row.SetStatus(StatusText(entry))
+            row.SetAutomatonMissing(bool(entry and entry.get("missing")))
+
+    def _StartRowAutomaton(self, row: AutomatonRow) -> None:
+        error = self.backend.StartAutomaton(row.name)
+        if error:
+            QMessageBox.warning(self, "Start automaton", error)
+            return
+        row.SetAutomatonMissing(False)
 
 
 def StatusText(entry: dict | None) -> str:

@@ -42,6 +42,8 @@ class ClientRegistry:
         # {clientId: games its pushed HoYoLAB accounts have a UID for}; memory only, the accounts themselves are
         # in hoyolab.AccountStore
         self._accountGames: dict[str, list[str]] = {}
+        # {clientId: {run, runStartedAt}}; memory only: a run reported before a restart or a dropped link is stale
+        self._runs: dict[str, dict] = {}
 
     def _LoadKnown(self) -> dict[str, dict]:
         if (self._path is None) or (not self._path.exists()):
@@ -66,6 +68,9 @@ class ClientRegistry:
                               automatons=list(known.get("automatons", [])))
         with self._lock:
             self._clients[clientId] = record
+            # a stale running state from a run whose last report never arrived must not survive a reconnect; the agent
+            # sends its current one right after
+            self._runs.pop(clientId, None)
             self._Remember(record)
         return record
 
@@ -88,6 +93,17 @@ class ClientRegistry:
         with self._lock:
             self._accountGames[clientId] = games
 
+    def SetRunState(self, clientId: str, state: dict) -> None:
+        """The run engine's state as the agent reported it. Its start is stamped once per run, not per step, so the
+        dashboard shows how long the whole run has been going."""
+        with self._lock:
+            previous = self._runs.get(clientId, {})
+            wasRunning = (previous.get("run") or {}).get("state") == "running"
+            startedAt = None
+            if state.get("state") == "running":
+                startedAt = previous.get("runStartedAt") if wasRunning else time.time()
+            self._runs[clientId] = {"run": state, "runStartedAt": startedAt}
+
     def Disconnect(self, record: ClientRecord) -> None:
         """Only removes this connection: a client that reconnected meanwhile keeps its new record."""
         with self._lock:
@@ -107,8 +123,9 @@ class ClientRegistry:
 
     def List(self) -> list[dict]:
         """Every known client, connected or not: {clientId, name, version, online, connectedAt, lastSeen,
-        automatons, accountGames}. An offline client keeps the automatons it last had; their state is only valid while
-        online."""
+        automatons, accountGames, run, runAge}. An offline client keeps the automatons it last had; their state is
+        only valid while online. run (the engine's state) and runAge (seconds since the run started) are None
+        offline."""
         with self._lock:
             entries = [{**asdict(record), "online": True} for record in self._clients.values()]
             for clientId, known in self._known.items():
@@ -116,6 +133,15 @@ class ClientRegistry:
                     entries.append({"clientId": clientId, "name": known.get("name", ""),
                                     "version": known.get("version", ""), "online": False, "connectedAt": None,
                                     "lastSeen": known.get("lastSeen", 0), "automatons": known.get("automatons", [])})
+            now = time.time()
             for entry in entries:
                 entry["accountGames"] = list(self._accountGames.get(entry["clientId"], []))
+                entry.update(self._RunFields(entry["clientId"], entry["online"], now))
         return sorted(entries, key=lambda entry: str(entry["name"]).lower())
+
+    def _RunFields(self, clientId: str, online: bool, now: float) -> dict:
+        run = self._runs.get(clientId) if online else None
+        if run is None:
+            return {"run": None, "runAge": None}
+        startedAt = run["runStartedAt"]
+        return {"run": dict(run["run"]), "runAge": None if (startedAt is None) else round(now - startedAt, 1)}

@@ -52,11 +52,30 @@ export type AutomatonStatus =
       lastEnd: LastEnd | null;
     };
 
+export type GameState = 'open' | 'stuck' | 'closed';
+
+/** The game the automaton launches, as the PC sees it: open (it has a window), stuck (a process left without one)
+    or closed. exe is the full path from the automaton's settings, image the process name the PC looks for. */
+export interface GameInfo {
+  state: GameState;
+  exe: string;
+  image: string;
+}
+
 export interface AutomatonEntry {
   id: string;
   status: AutomatonStatus;
   manifest?: Manifest;
+  /** absent from a client that predates game presence */
+  game?: GameInfo;
+  /** the game is open and the automaton is not running beside it (started from HoYoPlay) */
+  missing?: boolean;
 }
+
+/** The run engine of the PC: one step of how many while it runs, how the last run ended after. */
+export type RunState =
+  | { state: 'running'; automaton: string; step: number; total: number }
+  | { state: 'idle'; outcome?: 'completed' | 'halted'; reason?: string };
 
 export interface ClientInfo {
   clientId: string;
@@ -66,6 +85,10 @@ export interface ClientInfo {
   connectedAt: number | null;
   lastSeen: number;
   automatons: AutomatonEntry[];
+  /** null while offline */
+  run: RunState | null;
+  /** seconds since the run started; null when none runs */
+  runAge: number | null;
 }
 
 export interface Health {

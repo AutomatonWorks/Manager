@@ -1,19 +1,47 @@
 <script lang="ts">
-  /* The automatons as badges beside the hostname: green while the automaton is open, amber when its
-     manifest is broken, greyed while the PC is offline (what it had is shown, none of it is current).
-     The bubble (data-tip) says which automaton, both its versions and what it is doing. */
-  import type { AutomatonEntry } from '../../lib/api';
-  import { automatonLabels, badgeClass, badgeTip } from '../../lib/clients';
+  /* The automatons as badges beside the hostname (Ultra's buildBadgeStrip/updateBadges): green while the PC sees the
+     automaton's game open, amber when the game is stuck (a process left without a window: click to kill it) or the
+     manifest is broken, greyed while the PC is offline. Then a "<name> not running" tag for each game opened without
+     its automaton. The bubble (data-tip) says the rest. */
+  import type { ClientInfo } from '../../lib/api';
+  import { badgeClass, badgeTip, missingAutomatons } from '../../lib/clientBadges';
+  import { automatonLabels } from '../../lib/clients';
+  import { queueOf } from '../../lib/dashboardState.svelte';
+  import { sendCmd } from '../../lib/runCommand';
 
-  let { automatons, online }: { automatons: AutomatonEntry[]; online: boolean } = $props();
+  let { client }: { client: ClientInfo } = $props();
 
-  const labels = $derived(automatonLabels(automatons));
+  const labels = $derived(automatonLabels(client.automatons));
+  const missing = $derived(missingAutomatons(client));
+  const queue = $derived(queueOf(client.clientId));
+
+  function killStuck(name: string): void {
+    void sendCmd(client.clientId, 'close_game', { automaton: name }, `Kill ${name}'s stuck process on ${client.name || client.clientId}?`, 'Kill process');
+  }
+
+  function onKey(event: KeyboardEvent, name: string): void {
+    if ((event.key === 'Enter') || (event.key === ' ')) {
+      event.preventDefault();
+      killStuck(name);
+    }
+  }
 </script>
 
-<span class="auto-badges" class:stale={!online}>
-  {#each automatons as entry (entry.id)}
-    <!-- focusable so a keyboard can open the bubble, the way a hover does -->
-    <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
-    <span class="tag {badgeClass(entry, online)}" tabindex="0" role="note" data-tip={badgeTip(entry, online)}>{labels.get(entry.id)}</span>
+<span class="auto-badges" class:stale={!client.online}>
+  {#each client.automatons as entry (entry.id)}
+    {@const cls = badgeClass(entry, client.online)}
+    {@const tip = badgeTip(entry, client, queue.filter((step) => step.automaton === entry.id).length)}
+    {#if cls === 'stuck'}
+      <span class="tag stuck" tabindex="0" role="button" data-tip={tip} onclick={() => killStuck(entry.id)} onkeydown={(event) => onKey(event, entry.id)}
+        >{labels.get(entry.id)}</span
+      >
+    {:else}
+      <!-- focusable so a keyboard can open the bubble, the way a hover does -->
+      <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
+      <span class="tag {cls}" tabindex="0" role="note" data-tip={tip}>{labels.get(entry.id)}</span>
+    {/if}
+  {/each}
+  {#each missing as name (name)}
+    <span class="tag no-auto">{name} not running</span>
   {/each}
 </span>
