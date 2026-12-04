@@ -25,8 +25,8 @@ class FakeClock:
         return self.now
 
 
-def _Ask(client) -> dict:
-    answer = client.post("/api/pair/request", json=ASK)
+def _Ask(client, clientId: str = FAKE_CLIENT_ID) -> dict:
+    answer = client.post("/api/pair/request", json={**ASK, "clientId": clientId})
     assert answer.status_code == 200, answer.text
     return answer.json()
 
@@ -115,22 +115,22 @@ def test_AnUnknownPollIdIsNotFound(client):
 
 
 def test_FivePendingPerAddressThenTooMany(client):
-    for _ask in range(5):
-        _Ask(client)
-    assert client.post("/api/pair/request", json=ASK).status_code == 429
+    for index in range(5):
+        _Ask(client, f"pc-{index}")
+    assert client.post("/api/pair/request", json={**ASK, "clientId": "pc-5"}).status_code == 429
 
 
 def test_TwentyPendingInTotalThenTooMany():
     requests = PairRequests.PairRequests()
     for index in range(20):
-        requests.Create(FAKE_CLIENT_ID, FAKE_CLIENT_NAME, f"192.0.2.{index}")
+        requests.Create(f"pc-{index}", FAKE_CLIENT_NAME, f"192.0.2.{index}")
     with pytest.raises(PairRequests.TooManyRequests):
         requests.Create(FAKE_CLIENT_ID, FAKE_CLIENT_NAME, "192.0.2.200")
 
 
 def test_AnsweredRequestsFreeTheirSlot(client):
-    for _ask in range(5):
-        _Ask(client)
+    for index in range(5):
+        _Ask(client, f"pc-{index}")
     client.post("/api/pair/reject", json={"id": client.get("/api/pair/pending").json()["pending"][0]["id"]})
     _Ask(client)
 
@@ -189,6 +189,19 @@ def test_RequestPairingStopsWhenCancelled(liveServer):
     approver = Approver(liveServer, "wait")
     threading.Timer(0.3, cancel.set).start()
     assert Pairing.RequestPairing(liveServer.baseUrl, FAKE_CLIENT_ID, FAKE_CLIENT_NAME, approver, cancel) is None
+    assert liveServer.http.get("/api/pair/pending").json()["pending"] == []
+
+
+def test_AskingAgainFromTheSamePcReplacesItsOpenRequest():
+    from automaton_manager.server.PairRequests import PairRequests
+
+    requests = PairRequests()
+    first = requests.Create(FAKE_CLIENT_ID, FAKE_CLIENT_NAME, "lan")
+    requests.Create("another-pc", "Other", "lan")
+    second = requests.Create(FAKE_CLIENT_ID, FAKE_CLIENT_NAME, "lan")
+    assert [entry["id"] for entry in requests.PendingList()] == [requests.PendingList()[0]["id"], second.id]
+    assert first.id not in [entry["id"] for entry in requests.PendingList()]
+    assert requests.Poll(first.pollId) is None
 
 
 def test_RequestPairingRaisesWhenTheServerIsUnreachable():

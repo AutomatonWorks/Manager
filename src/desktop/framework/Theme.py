@@ -70,11 +70,13 @@ def StylesheetFor(theme: str) -> str:
     QMenuBar {{ background: {t['panel']}; color: {t['fg']}; border-bottom: 1px solid {t['line']}; }}
     QMenuBar::item {{ padding: 5px 10px; background: transparent; }}
     QMenuBar::item:selected {{ background: {t['panel2']}; border-radius: 6px; }}
-    QMenu {{ background: {t['panel']}; color: {t['fg']}; border: 1px solid {t['line']}; padding: 4px; }}
-    QMenu::item {{ padding: 6px 24px 6px 10px; border-radius: 6px; }}
-    QMenu::item:selected {{ background: {t['accent_bg']}; }}
-    QMenu::item:disabled {{ color: {t['faint']}; }}
-    QMenu::separator {{ height: 1px; background: {t['line']}; margin: 4px 6px; }}
+    /* only the window's menus (they have a parent): the tray menu has none and keeps Windows' own look, like
+       Ultra's pystray menu */
+    QWidget QMenu {{ background: {t['panel']}; color: {t['fg']}; border: 1px solid {t['line']}; padding: 4px; }}
+    QWidget QMenu::item {{ padding: 6px 24px 6px 10px; border-radius: 6px; }}
+    QWidget QMenu::item:selected {{ background: {t['accent_bg']}; }}
+    QWidget QMenu::item:disabled {{ color: {t['faint']}; }}
+    QWidget QMenu::separator {{ height: 1px; background: {t['line']}; margin: 4px 6px; }}
 
     QPushButton {{ font-size: 13px; color: {t['fg']}; background: {t['panel2']};
                   border: 1px solid {t['line2']}; border-radius: 9px; padding: 7px 14px; }}

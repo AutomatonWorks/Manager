@@ -87,6 +87,17 @@ def _PollOnce(pollUrl: str, failures: int) -> tuple[dict | None, int]:
         return None, failures + 1
 
 
+def _Withdraw(pollUrl: str) -> None:
+    """Cancelled here: the request leaves the dashboard at once instead of waiting out its 10 minutes. Best effort,
+    the server forgets it on its own anyway."""
+    request = urllib.request.Request(pollUrl, method="DELETE")
+    try:
+        with urllib.request.urlopen(request, timeout=TIMEOUT_SECONDS):
+            pass
+    except (OSError, ValueError):
+        pass
+
+
 def RequestPairing(serverUrl: str, clientId: str, name: str, onPin: Callable[[str], None],
                    cancel: threading.Event) -> PairResult | None:
     """Blocking. Calls onPin(pin) once the server answered, then polls until approved (returns PairResult), cancel
@@ -105,4 +116,5 @@ def RequestPairing(serverUrl: str, clientId: str, name: str, onPin: Callable[[st
             raise PairingFailed("The request was rejected on the dashboard.")
         if state == "expired":
             raise PairingFailed("Nobody approved it in time. Ask again.")
+    _Withdraw(pollUrl)
     return None

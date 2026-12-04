@@ -16,6 +16,9 @@ from automaton_manager.desktop import Autostart
 
 # Ultra's app icon; the exe embeds the same file
 ICON_PATH = Path(__file__).resolve().parent.parent / "automaton_manager.ico"
+# the tray menu keeps Windows' own look, like Ultra's pystray menu: the theme's menu rules only reach menus with a
+# parent, and this undoes its app-wide text colour with the system palette's
+TRAY_MENU_STYLE = "QMenu { color: palette(window-text); } QMenu::item:disabled { color: palette(placeholder-text); }"
 
 log = logging.getLogger("automaton_manager.desktop")
 
@@ -23,6 +26,7 @@ log = logging.getLogger("automaton_manager.desktop")
 class TrayMixin:
     def _InitTray(self) -> None:
         menu = QMenu()
+        menu.setStyleSheet(TRAY_MENU_STYLE)
         menu.addAction("Open", self._Restore)
         menu.addSeparator()
         self.trayStartServer = menu.addAction("Start server", self._StartServer)

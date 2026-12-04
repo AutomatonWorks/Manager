@@ -20,7 +20,8 @@ from automaton_manager.server.ServerConfig import ServerConfig
 COOKIE = "am_session"
 # open without a session: what the login page, the health probe and a PC asking to pair need
 OPEN_ROUTES = {("GET", "/api/health"), ("GET", "/api/auth"), ("POST", "/api/auth/setup"), ("POST", "/api/auth/login"),
-               ("POST", "/api/pair/request"), ("GET", "/api/pair/request/{pollId}")}
+               ("POST", "/api/pair/request"), ("GET", "/api/pair/request/{pollId}"),
+               ("DELETE", "/api/pair/request/{pollId}")}
 NEW_PASSWORD = "another-invented-pass"
 
 

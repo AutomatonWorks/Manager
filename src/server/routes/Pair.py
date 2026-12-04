@@ -2,6 +2,7 @@
 
   POST /api/pair/request          {clientId, name}  -> {pollId, pin, expiresIn}; open; 429 over the limits
   GET  /api/pair/request/{pollId}                   -> {state}; open; approved adds {agentToken, agentPath}, once
+  DELETE /api/pair/request/{pollId}                 -> {ok}; open; the PC cancelled, 404 if no longer pending
   GET  /api/pair/pending                            -> {pending: [{id, name, clientId, createdAt}]}
   POST /api/pair/approve          {id, pin}         -> {ok}; 400 wrong PIN, 404 no such pending request
   POST /api/pair/reject           {id}              -> {ok}; 404 no such pending request
@@ -74,6 +75,14 @@ def PollPairing(pollId: str, request: Request) -> dict:
         return {"state": state, "agentToken": ServerContext.FromRequest(request).config.agentToken,
                 "agentPath": AGENT_PATH}
     return {"state": state}
+
+
+@router.delete("/api/pair/request/{pollId}")
+def WithdrawPairing(pollId: str, request: Request) -> dict:
+    if not _Requests(request).Withdraw(pollId):
+        raise HTTPException(404, "unknown pairing request")
+    log.info("a pairing request was cancelled on its PC")
+    return {"ok": True}
 
 
 @router.get("/api/pair/pending")

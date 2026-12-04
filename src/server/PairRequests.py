@@ -85,6 +85,9 @@ class PairRequests:
         now = self._clock()
         with self._lock:
             self._Tidy(now)
+            # the same PC asking again (its client closed or restarted without cancelling) replaces its open request
+            for older in [request for request in self._Pending() if request.clientId == clientId]:
+                del self._byPollId[older.pollId]
             pending = self._Pending()
             fromAddress = [request for request in pending if request.address == address]
             if (len(fromAddress) >= MAX_PER_ADDRESS) or (len(pending) >= MAX_TOTAL):
@@ -127,6 +130,16 @@ class PairRequests:
                 request.state = REJECTED
                 request.closedAt = now
             return request
+
+    def Withdraw(self, pollId: str) -> bool:
+        """The asking PC cancelled: its pending request goes away. False for an unknown or already answered one."""
+        with self._lock:
+            self._Tidy(self._clock())
+            request = self._byPollId.get(pollId)
+            if (request is None) or (request.state != PENDING):
+                return False
+            del self._byPollId[pollId]
+            return True
 
     def Poll(self, pollId: str) -> str | None:
         """The request's state, None for an unknown pollId. Any answer but pending is given once: the request is

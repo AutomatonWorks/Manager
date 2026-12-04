@@ -15,11 +15,22 @@ from automaton_manager.desktop.hoyolab.MainThreadCall import MainThreadCall, Qui
 
 TITLE = "Pair with a server"
 ADDRESS_DIALOG_SIZE = (380, 150)
-PIN_DIALOG_SIZE = (380, 170)
+PIN_DIALOG_SIZE = (380, 195)
 PIN_POINT_SIZE = 28
 
 # called with the PairResult (None when cancelled or failed) and the failure message ("" unless it failed)
 type PairingDone = Callable[[object | None, str], None]
+
+
+def DashboardAddress(serverUrl: str) -> str:
+    """The address as the browser opens it; what was typed when it is not an address (pairing then says why)."""
+    # imported here: the module belongs to the agent and is only needed once someone pairs
+    from automaton_manager.agent import Pairing
+
+    try:
+        return Pairing.NormalizeServerUrl(serverUrl)
+    except Pairing.PairingFailed:
+        return serverUrl
 
 
 def AskServerAddress(owner: QWidget, current: str) -> str:
@@ -53,6 +64,10 @@ class PairingDialog:
         layout = QVBoxLayout(self.dialog)
         self.pinLabel = QLabel("Contacting the server...")
         layout.addWidget(self.pinLabel)
+        # the server it found or was given, linked: its dashboard is where the PIN gets approved
+        serverLabel = QLabel(f'Server: <a href="{DashboardAddress(serverUrl)}">{DashboardAddress(serverUrl)}</a>')
+        serverLabel.setOpenExternalLinks(True)
+        layout.addWidget(serverLabel)
         self.hintLabel = QLabel("")
         self.hintLabel.setObjectName("dim")
         self.hintLabel.setWordWrap(True)

@@ -15,8 +15,9 @@ from automaton_manager.server import ServerContext
 SESSION_COOKIE = "am_session"
 OPEN_ROUTES = {("GET", "/api/health"), ("GET", "/api/auth"), ("POST", "/api/auth/setup"), ("POST", "/api/auth/login"),
                ("POST", "/api/pair/request")}
-# open routes ending in one more path segment: a PC that asked to pair polls its request by its secret id (routes.Pair)
-OPEN_PREFIXES = {("GET", "/api/pair/request/")}
+# open routes ending in one more path segment: a PC that asked to pair polls or cancels its request by its secret id
+# (routes.Pair)
+OPEN_PREFIXES = {("GET", "/api/pair/request/"), ("DELETE", "/api/pair/request/")}
 SAFE_METHODS = {"GET", "HEAD", "OPTIONS"}
 
 

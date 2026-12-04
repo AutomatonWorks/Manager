@@ -211,6 +211,13 @@ def _FindOnLan(monkeypatch, result: str | None) -> None:
     monkeypatch.setattr(Discovery, "Discover", lambda timeout=3.0: result)
 
 
+def _ServerShown(window) -> str:
+    from PySide6.QtWidgets import QLabel
+
+    label = next(label for label in window.findChildren(QLabel) if label.text().startswith("Server: "))
+    return label.text().split('"')[1]
+
+
 def test_ConnectingFindsTheServerOnTheLanThenPairs(window, monkeypatch) -> None:
     _FindOnLan(monkeypatch, FAKE_LAN_SERVER)
     release = threading.Event()
@@ -225,6 +232,7 @@ def test_ConnectingFindsTheServerOnTheLanThenPairs(window, monkeypatch) -> None:
     monkeypatch.setattr(Pairing, "RequestPairing", FakeRequest)
     window.remoteConnectAction.trigger()
     _WaitFor(lambda: _PinShown(window))
+    assert _ServerShown(window) == FAKE_LAN_SERVER
     release.set()
     _WaitFor(lambda: window.backend.restarts == 1)
     saved = AgentConfig.Load(window.backend.dataDir)
