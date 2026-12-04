@@ -78,6 +78,32 @@ def test_TheInteractivePreviewAddsTheCoffeeUnlessDailiesAreDone(seeded):
     assert (done["batterySpent"], sum(done["runs"])) == (100, 100)
 
 
+def test_ThePresetPreviewCountsTheCoffeeItsDailiesClaimFirst(seeded):
+    withCoffee = seeded.post(_Url("preview"), json=_Pick(flow="preset", amount=100)).json()
+    assert (withCoffee["batterySpent"], sum(withCoffee["runs"])) == (180, 180)
+    espresso = seeded.post(_Url("preview"), json=_Pick(flow="preset", amount=100, espresso=True)).json()
+    assert espresso["batterySpent"] == 160
+    done = seeded.post(_Url("preview"), json=_Pick(flow="preset", amount=100, dailiesDone=True)).json()
+    assert done["batterySpent"] == 100
+
+
+def test_APresetWithAnEmptyBatteryAndTheDailiesDoneRunsNothing(seeded):
+    body = seeded.post(_Url("preview"), json=_Pick(flow="preset", amount=0, dailiesDone=True)).json()
+    assert (body["batterySpent"], body["runs"]) == (0, [])
+
+
+def test_OptimizeWorksForThePresetFlow(seeded):
+    body = seeded.post(_Url("optimize"), json=_Pick(flow="preset", amount=100)).json()
+    assert body["applies"] is True
+    chosen = seeded.post(_Url("preview"), json=_Pick(flow="preset", amount=100, espresso=body["espresso"],
+                                                     cards=body["cards"])).json()
+    assert chosen["runs"] == body["runs"]
+
+
+def test_ThePrefillIsEmptyWithoutNotes(client):
+    assert client.get("/api/zzz/prefill").json() == {"available": False}
+
+
 def test_NotoriousHuntCountsRunsAndClampsThem(seeded):
     assert seeded.post(_Url("preview"), json=_Pick(typeId=6, amount=3)).json() == {"notoriousRuns": 3}
     assert seeded.post(_Url("preview"), json=_Pick(typeId=6, amount=99)).json() == {"notoriousRuns": 9}
@@ -91,7 +117,7 @@ def test_ABurnoutStageTakesTwoChargesPerRun(seeded):
 
 
 @pytest.mark.parametrize("changes", [
-    {"stageId": 99}, {"typeId": 99}, {"flow": "preset"}, {"amount": -1}, {"amount": 10000}, {"cards": 6},
+    {"stageId": 99}, {"typeId": 99}, {"flow": "farm"}, {"amount": -1}, {"amount": 10000}, {"cards": 6},
     {"cards": 0}, {"automaton": "Odd-Automaton"},
 ])
 def test_ABadPreviewRequestIsA422(seeded, changes):

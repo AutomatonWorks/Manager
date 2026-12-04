@@ -3,8 +3,9 @@
      stage.
        combat       a macro whose stage picker is "combat": amount sent, no coffee
        interactive  a macro whose stage picker is "interactive": amount and coffee sent
-       preset       a launch mode that needs a stage: the account's preset stage is written first, then the mode
-                    launches; no amount, the run spends everything
+       preset       a launch mode that needs a stage: the account's preset stage (and preset coffee, where the
+                    automaton offers it) is written first, then the mode launches; no amount, the run spends
+                    everything, so the preview uses the battery HoYoLAB last reported
      Combat and interactive send the macro with a pick (typeId, stageId, amount, espresso). */
   import { onMount, untrack } from 'svelte';
   import Modal from '../modal/Modal.svelte';
@@ -17,21 +18,27 @@
   import { readAccount, type Account } from '../../lib/settingsSession';
   import type { SettingValues } from '../../lib/settingsSchema';
   import {
+    coffeeValue,
     entrySchema,
     loadStageAccounts,
     maxCardsField,
+    presetCoffeeField,
     presetStageField,
     runPreset,
     saveCards,
     savedCards,
+    savedEspresso,
     savedStage,
   } from '../../lib/stageAccount';
   import {
     fetchOptimize,
+    fetchPrefill,
     fetchPreview,
     fetchStages,
+    NO_PREFILL,
     type AmountFlow,
     type PickQuery,
+    type Prefill,
     type PreviewReply,
     type StageTypeInfo,
   } from '../../lib/stageApi';
@@ -48,12 +55,13 @@
   let { clientId, hostname, entry, target, onclose }: Props = $props();
 
   // what the modal was opened for does not change while it is open
-  const { automaton, stageKey, cardsKey, amountFlow } = untrack(() => {
+  const { automaton, stageKey, cardsKey, coffeeKey, amountFlow } = untrack(() => {
     const schema = entrySchema(entry);
     return {
       automaton: entry.id,
       stageKey: presetStageField(schema)?.key,
       cardsKey: maxCardsField(schema)?.key,
+      coffeeKey: presetCoffeeField(schema)?.key,
       amountFlow: (target.flow === 'preset' ? null : target.flow) as AmountFlow | null,
     };
   });
@@ -74,11 +82,13 @@
   let preview = $state<PreviewReply | null>(null);
   let previewError = $state('');
   let working = $state(false);
+  let prefill = $state<Prefill>(NO_PREFILL);
   let previewSeq = 0;
 
   const types = $derived(amountFlow === null ? allTypes.filter((type) => type.presetAllowed) : allTypes);
   const type = $derived(types.find((candidate) => candidate.id === typeId));
   const amount = $derived(type?.unit === 'runs' ? runs : battery);
+  const dailiesDone = $derived(prefill.available && prefill.dailiesDone);
   const view = $derived(previewView(preview));
   const problem = $derived(amountFlow !== null ? '' : accountProblem || (stageKey === undefined ? 'This automaton has no preset stage setting.' : ''));
 
@@ -94,6 +104,9 @@
       accounts = loaded.accounts;
       account = loaded.account;
       cards = savedCards(loaded.values, cardsKey);
+      if (amountFlow === null) {
+        espresso = savedEspresso(loaded.values, coffeeKey);
+      }
       if (loaded.accounts.length === 0) {
         accountProblem = 'This automaton has no accounts yet.';
       }
@@ -107,13 +120,18 @@
 
   onMount(() => {
     let closed = false;
-    Promise.all([fetchStages(clientId, automaton), loadAccount()])
-      .then(([found, values]) => {
+    Promise.all([fetchStages(clientId, automaton), loadAccount(), fetchPrefill()])
+      .then(([found, values, reading]) => {
         if (closed) {
           return;
         }
         allTypes = found;
+        prefill = reading;
         placeStage((amountFlow === null) && (stageKey !== undefined) && (values !== null) ? savedStage(values, stageKey) : null);
+        // the reading lands in the battery field; Notorious Hunt's runs are never guessed from it
+        if ((amountFlow !== null) && reading.available && (type?.unit !== 'runs')) {
+          setAmount(reading.batteryCurrent);
+        }
         loading = false;
       })
       .catch(async (error: unknown) => {
@@ -130,7 +148,7 @@
   function selectType(id: number): void {
     typeId = id;
     stageId = types.find((candidate) => candidate.id === id)?.stages[0]?.id ?? null;
-    if (types.find((candidate) => candidate.id === id)?.coffee === 'off') {
+    if ((amountFlow !== null) && (types.find((candidate) => candidate.id === id)?.coffee === 'off')) {
       espresso = false;
     }
   }
@@ -144,15 +162,19 @@
     }
   }
 
-  function query(flow: AmountFlow): PickQuery | null {
+  // The preset flow spends whatever the game holds, so its amount is HoYoLAB's battery; without a reading there is
+  // nothing to preview (the run still starts and reads its own).
+  function query(): PickQuery | null {
     if ((typeId === null) || (stageId === null)) {
       return null;
     }
-    return { automaton, flow, typeId, stageId, amount, espresso, dailiesDone: false, cards };
+    const flow = amountFlow ?? 'preset';
+    const pickAmount = amountFlow === null ? (prefill.available ? prefill.batteryCurrent : 0) : amount;
+    return { automaton, flow, typeId, stageId, amount: pickAmount, espresso, dailiesDone, cards };
   }
 
   $effect(() => {
-    const request = amountFlow === null ? null : query(amountFlow);
+    const request = (amountFlow === null) && (!prefill.available) ? null : query();
     const seq = ++previewSeq;
     previewError = '';
     if (request === null) {
@@ -175,7 +197,7 @@
 
   // Fills the controls in and previews; deliberately does NOT start the run, so the user sees what it chose.
   async function optimize(): Promise<void> {
-    const request = amountFlow === null ? null : query(amountFlow);
+    const request = query();
     if (request === null) {
       return;
     }
@@ -187,8 +209,8 @@
       } else if (reply.runs.length === 0) {
         toast('Not enough battery for a run');
       } else {
-        // the coffee is the user's to pick only where the macro claims it: inert in the combat flow's math
-        if ((type?.coffee === 'choose') && (amountFlow === 'interactive')) {
+        // the coffee is the user's to pick only where it is drunk: inert in the combat flow's math
+        if ((type?.coffee === 'choose') && (amountFlow !== 'combat') && ((amountFlow !== null) || (coffeeKey !== undefined))) {
           espresso = reply.espresso;
         }
         if (reply.cardsApply) {
@@ -221,6 +243,7 @@
     try {
       const read = await readAccount(clientId, automaton, id);
       placeStage(stageKey === undefined ? null : savedStage(read.values, stageKey));
+      espresso = savedEspresso(read.values, coffeeKey);
     } catch (error) {
       await showMessage("Couldn't read the account", errorText(error));
     }
@@ -239,10 +262,11 @@
   }
 
   async function sendStage(pickedType: number, pickedStage: number): Promise<boolean> {
-    if (amountFlow === null) {
-      return (stageKey !== undefined) && (await runPreset(clientId, automaton, account, stageKey, { type: pickedType, stage: pickedStage }, target.key));
-    }
     await persistCards();
+    if (amountFlow === null) {
+      const extra = coffeeKey === undefined ? {} : { [coffeeKey]: coffeeValue(espresso) };
+      return (stageKey !== undefined) && (await runPreset(clientId, automaton, account, stageKey, { type: pickedType, stage: pickedStage }, target.key, extra));
+    }
     const pick = macroPick({ typeId: pickedType, stageId: pickedStage, amount, espresso }, amountFlow);
     return dispatchRun(clientId, { automaton, macro: target.key, pick });
   }
@@ -262,6 +286,9 @@
         {type}
         {amount}
         {espresso}
+        {dailiesDone}
+        presetCoffee={coffeeKey !== undefined}
+        {prefill}
         preview={view}
         {previewError}
         {problem}
@@ -275,13 +302,11 @@
   </div>
   {#snippet foot()}
     <button class="quiet" onclick={onclose}>Cancel</button>
-    {#if amountFlow !== null}
-      <button
-        disabled={working || (stageId === null) || (type?.unit === 'runs')}
-        title={type?.unit === 'runs' ? 'Notorious Hunt does not spend battery' : 'Pick the coffee and card count that need the fewest runs'}
-        onclick={optimize}>Optimize runs</button
-      >
-    {/if}
+    <button
+      disabled={working || (stageId === null) || (type?.unit === 'runs')}
+      title={type?.unit === 'runs' ? 'Notorious Hunt does not spend battery' : 'Pick the coffee and card count that need the fewest runs'}
+      onclick={optimize}>Optimize runs</button
+    >
     <button class="primary" disabled={working || loading || (stageId === null) || (problem !== '')} onclick={start}>
       {confirmLabel(view.insufficient)}
     </button>

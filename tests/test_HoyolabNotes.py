@@ -189,6 +189,12 @@ def test_AnAgentsAccountsArriveOverTheSocketAndTheirTokensNeverShow(api, dataDir
 
 # ---- routes ----
 
+def test_TheStageModalPrefillReadsThePolledZzzNote(api):
+    api.post("/api/refresh")
+    assert api.get("/api/zzz/prefill").json() == {"available": True, "batteryCurrent": 100, "batteryMax": 240,
+                                                  "dailiesDone": True, "stale": None}
+
+
 def test_TheNotesPayloadHasUltrasShape(api):
     assert api.post("/api/refresh").json() == {"ok": True, "games": 3}
     notes = api.get("/api/notes").json()

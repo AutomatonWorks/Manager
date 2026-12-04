@@ -6,7 +6,10 @@ manifest (remoteSettings.stages), so a stage list is never older than the automa
   POST /api/clients/{clientId}/zzz/preview                  -> {"batterySpent", "runs"} | {"notoriousRuns"}
   POST /api/clients/{clientId}/zzz/optimize                 -> {"applies": false} | {"applies": true, "espresso",
                                                                 "cards", "cardsApply", "batterySpent", "runs"}
-Previews are for the combat and interactive flows only; the Manager has no battery reading for the preset flow.
+  GET  /api/zzz/prefill                                     -> {"available": false} | {"available": true,
+                                                                "batteryCurrent", "batteryMax", "dailiesDone", "stale"}
+The preset flow's amount is the prefill's battery: the run spends whatever the game holds, and HoYoLAB's last
+reading is the Manager's only view of it.
 """
 
 from __future__ import annotations
@@ -16,7 +19,7 @@ from typing import Literal
 from fastapi import APIRouter, HTTPException, Request
 from pydantic import BaseModel, Field
 
-from automaton_manager.games.zzz import FlowPreview, StageCatalog, StageListing
+from automaton_manager.games.zzz import FlowPreview, NotesPrefill, StageCatalog, StageListing
 from automaton_manager.server import ServerContext
 
 router = APIRouter()
@@ -24,7 +27,7 @@ router = APIRouter()
 
 class PickBody(BaseModel):
     automaton: str
-    flow: Literal["combat", "interactive"]
+    flow: Literal["combat", "interactive", "preset"]
     typeId: int
     stageId: int
     amount: int = Field(ge=0, le=9999)
@@ -52,6 +55,12 @@ def _Catalog(request: Request, clientId: str, automaton: str) -> dict[int, Stage
 
 def _Pick(body: PickBody) -> FlowPreview.Pick:
     return FlowPreview.Pick(body.typeId, body.stageId, body.amount, body.espresso, body.cards)
+
+
+@router.get("/api/zzz/prefill")
+def Prefill(request: Request) -> dict:
+    result, _updated, _error = ServerContext.FromRequest(request).notes.Snapshot()
+    return NotesPrefill.Prefill(result)
 
 
 @router.get("/api/clients/{clientId}/zzz/stages")

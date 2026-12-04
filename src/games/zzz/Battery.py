@@ -106,8 +106,12 @@ def PreviewBonus(typeID: int, *, withDailies: bool, espresso: bool) -> int:
 
 
 def Preview(typeID: int, amount: int, *, withDailies: bool, espresso: bool, cards: int,
-            burnout: bool) -> tuple[int, list[int]]:
-    """(battery spent, runs) the picker shows for an amount (StagePreview.SpentAndRuns)."""
+            burnout: bool, claimedFirst: bool = False) -> tuple[int, list[int]]:
+    """(battery spent, runs) the picker shows for an amount (StagePreview.SpentAndRuns). claimedFirst is the preset
+    suite (DoDailiesEnergyPreset): its dailies claim today's coffee before anything is farmed, so the coffee joins
+    the amount and the rounding is the plain one (Ultra's preview_for_flow "preset")."""
+    if claimedFirst:
+        amount += StageRules.CoffeeBonus(espresso)
     bonus = PreviewBonus(typeID, withDailies=withDailies, espresso=espresso)
     if bonus:
         spent = RoundEnergy(amount, typeID, bonus) + bonus
@@ -116,7 +120,8 @@ def Preview(typeID: int, amount: int, *, withDailies: bool, espresso: bool, card
     return spent, SplitBattery(spent, typeID, cards=cards, burnout=burnout)
 
 
-def OptimalRuns(typeID: int, amount: int, *, withDailies: bool, cards: int, burnout: bool) -> tuple[bool, int]:
+def OptimalRuns(typeID: int, amount: int, *, withDailies: bool, cards: int, burnout: bool,
+                claimedFirst: bool = False) -> tuple[bool, int]:
     """The (espresso, cards) needing the fewest runs (StagePreview.OptimalRuns): fewest runs, then the evenest
     split, then the smaller run, then the most battery, then the most cards. A type whose units per run are fixed
     keeps Special and the cards it was given."""
@@ -127,7 +132,7 @@ def OptimalRuns(typeID: int, amount: int, *, withDailies: bool, cards: int, burn
     for espresso in coffeeChoices:
         for cardCount in cardChoices:
             spent, runs = Preview(typeID, amount, withDailies=withDailies, espresso=espresso, cards=cardCount,
-                                  burnout=burnout)
+                                  burnout=burnout, claimedFirst=claimedFirst)
             key = _RunsRank(spent, runs, cardCount)
             if (best is None) or (key < best[0]):
                 best = (key, espresso, cardCount)

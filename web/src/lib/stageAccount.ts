@@ -21,6 +21,10 @@ import { loadAccounts, readAccount, writeAccount, type Account } from './setting
 const MAX_CARDS_KEY = 'max_cards_per_run';
 const CARDS_MIN = 1;
 const CARDS_MAX = 5;
+// ZZZ's PresetModeCoffee: the coffee the preset launch modes drink, in battery (60 is Espresso, 80 Special)
+const PRESET_COFFEE_SETTING = 'presetmodecoffee';
+const ESPRESSO = 60;
+const SPECIAL = 80;
 
 export function entrySchema(entry: AutomatonEntry | undefined): SettingsSchema | undefined {
   const parsed = readSchema(entry?.manifest?.remoteSettings);
@@ -38,6 +42,18 @@ export function presetStageField(schema: SettingsSchema | undefined): FieldDef |
 
 export function maxCardsField(schema: SettingsSchema | undefined): FieldDef | undefined {
   return findField(schema, (field) => field.key.toLowerCase() === MAX_CARDS_KEY);
+}
+
+export function presetCoffeeField(schema: SettingsSchema | undefined): FieldDef | undefined {
+  return findField(schema, (field) => field.key.toLowerCase() === PRESET_COFFEE_SETTING);
+}
+
+export function savedEspresso(values: SettingValues, key: string | undefined): boolean {
+  return (key !== undefined) && (values[key] === ESPRESSO);
+}
+
+export function coffeeValue(espresso: boolean): number {
+  return espresso ? ESPRESSO : SPECIAL;
 }
 
 /** The account's preset stage, or null when none is set or the catalog no longer has it. */
@@ -81,7 +97,8 @@ export async function saveCards(clientId: string, automaton: string, account: st
   }
 }
 
-/** The preset flow: the account's preset stage first, then the launch mode. False when either was refused. */
+/** The preset flow: the account's preset stage (and the other preset settings in `extra`, such as the coffee)
+    first, then the launch mode. False when either was refused. */
 export async function runPreset(
   clientId: string,
   automaton: string,
@@ -89,9 +106,10 @@ export async function runPreset(
   stageKey: string,
   stage: StagePick,
   mode: string,
+  extra: SettingValues = {},
 ): Promise<boolean> {
   try {
-    await writeAccount(clientId, automaton, account, { [stageKey]: stage });
+    await writeAccount(clientId, automaton, account, { ...extra, [stageKey]: stage });
   } catch (error) {
     await showMessage("Couldn't save the preset stage", errorText(error));
     return false;

@@ -1,5 +1,5 @@
-/* The stage modal's routes (server/routes/Zzz.py): a client's stage catalog with the rules of each type, and the
-   preview and Optimize for the two flows that send an amount. */
+/* The stage modal's routes (server/routes/Zzz.py): a client's stage catalog with the rules of each type, the
+   preview and Optimize for every flow, and the battery prefill from the HoYoLAB notes. */
 
 import { request } from './api';
 
@@ -25,9 +25,12 @@ export interface StageTypeInfo {
 /** combat and interactive send an amount; preset never does */
 export type AmountFlow = 'combat' | 'interactive';
 
+/** every flow previews; preset's amount is the HoYoLAB battery */
+export type PreviewFlow = AmountFlow | 'preset';
+
 export interface PickQuery {
   automaton: string;
-  flow: AmountFlow;
+  flow: PreviewFlow;
   typeId: number;
   stageId: number;
   amount: number;
@@ -41,6 +44,13 @@ export type PreviewReply = { notoriousRuns: number } | { batterySpent: number; r
 export type OptimizeReply =
   | { applies: false }
   | { applies: true; espresso: boolean; cards: number; cardsApply: boolean; batterySpent: number; runs: number[] };
+
+/** The battery and dailies the notes poller last read for ZZZ (GET /api/zzz/prefill). */
+export type Prefill =
+  | { available: false }
+  | { available: true; batteryCurrent: number; batteryMax: number; dailiesDone: boolean; stale: string | null };
+
+export const NO_PREFILL: Prefill = { available: false };
 
 function url(clientId: string, action: string): string {
   return `/api/clients/${encodeURIComponent(clientId)}/zzz/${action}`;
@@ -65,4 +75,13 @@ export function fetchPreview(clientId: string, query: PickQuery): Promise<Previe
 
 export function fetchOptimize(clientId: string, query: PickQuery): Promise<OptimizeReply> {
   return post<OptimizeReply>(clientId, 'optimize', query);
+}
+
+/** Like Ultra, a failed read is no reading at all: the modal then asks for the amount. */
+export async function fetchPrefill(): Promise<Prefill> {
+  try {
+    return await request<Prefill>('/api/zzz/prefill');
+  } catch {
+    return NO_PREFILL;
+  }
 }

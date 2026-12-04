@@ -1,7 +1,7 @@
 /* What the stage modal says and sends, worked out without the DOM (Ultra's zzz/state.js, coffee.js and
    preview.js): the amount field, the coffee row, the preview lines, the button label and the pick. */
 
-import type { AmountFlow, CoffeeMode, PreviewReply, StageTypeInfo } from './stageApi';
+import type { AmountFlow, CoffeeMode, Prefill, PreviewFlow, PreviewReply, StageTypeInfo } from './stageApi';
 
 export type { CoffeeMode };
 
@@ -29,21 +29,53 @@ export function clampAmount(spec: AmountSpec, value: unknown): number {
   return Math.min(spec.max, Math.max(spec.min, whole));
 }
 
-export interface CoffeeView {
-  /** the type fixes the coffee (Area Patrol is always Special) */
-  locked: boolean;
-  label: string;
+export type CoffeeView =
+  /** today's coffee is already claimed (dailies done), so there is nothing to choose */
+  | { claimed: true }
+  /** locked: the type fixes the coffee (Area Patrol is always Special) */
+  | { claimed: false; locked: boolean; label: string };
+
+export interface CoffeeState {
+  espresso: boolean;
+  dailiesDone: boolean;
+  /** the automaton offers its preset coffee as a setting the preset flow can write */
+  presetChoice: boolean;
 }
 
-/** The coffee row, or null when there is none: the combat flow ignores it and Notorious Hunt has no bonus. */
-export function coffeeView(flow: AmountFlow | 'preset', mode: CoffeeMode, espresso: boolean): CoffeeView | null {
-  if ((flow !== 'interactive') || (mode === 'hidden')) {
+/** The coffee section (Ultra's zzz/coffee.js), or null when there is none: the combat flow ignores the coffee and
+    Notorious Hunt has no bonus. The interactive checkbox is the bonus the macro claims; the preset one is the coffee
+    the preset run drinks, for every type. */
+export function coffeeView(flow: PreviewFlow, mode: CoffeeMode, state: CoffeeState): CoffeeView | null {
+  if ((flow === 'combat') || ((flow === 'interactive') && (mode === 'hidden'))) {
     return null;
   }
-  if (mode === 'off') {
-    return { locked: true, label: 'Special only' };
+  if (state.dailiesDone) {
+    return { claimed: true };
   }
-  return { locked: false, label: espresso ? 'Espresso (+60)' : 'Special (+80)' };
+  if (flow === 'preset') {
+    return state.presetChoice ? { claimed: false, locked: false, label: state.espresso ? 'Espresso (60)' : 'Special (80)' } : null;
+  }
+  if (mode === 'off') {
+    return { claimed: false, locked: true, label: 'Special only' };
+  }
+  return { claimed: false, locked: false, label: state.espresso ? 'Espresso (+60)' : 'Special (+80)' };
+}
+
+export interface PrefillNote {
+  text: string;
+  /** an hours-old reading would run the wrong amount, so it is a warning */
+  stale: boolean;
+}
+
+/** The line under the amount (Ultra's renderPrefillNote); null where there is none. */
+export function prefillNote(flow: PreviewFlow, type: StageTypeInfo | undefined, prefill: Prefill): PrefillNote | null {
+  if ((flow === 'preset') || (type?.unit === 'runs')) {
+    return null;
+  }
+  if (!prefill.available) {
+    return { text: 'No live HoYoLAB battery reading available. Enter an amount manually.', stale: false };
+  }
+  return prefill.stale === null ? null : { text: `HoYoLAB reading is stale (as of ${prefill.stale})`, stale: true };
 }
 
 export interface PreviewView {

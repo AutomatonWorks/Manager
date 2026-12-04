@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import type { PreviewReply, StageTypeInfo } from './stageApi';
-import { amountSpec, clampAmount, coffeeView, confirmLabel, macroPick, NOT_ENOUGH, previewView, startingStage } from './stageModal';
+import { NO_PREFILL, type Prefill, type PreviewReply, type StageTypeInfo } from './stageApi';
+import { amountSpec, clampAmount, coffeeView, confirmLabel, macroPick, NOT_ENOUGH, prefillNote, previewView, startingStage } from './stageModal';
 
 function stageType(id: number, overrides: Partial<StageTypeInfo> = {}): StageTypeInfo {
   return {
@@ -36,16 +36,51 @@ describe('the amount field', () => {
 });
 
 describe('the coffee row', () => {
-  it('is only there for the interactive flow', () => {
-    expect(coffeeView('combat', 'choose', false)).toBeNull();
-    expect(coffeeView('preset', 'choose', false)).toBeNull();
-    expect(coffeeView('interactive', 'choose', false)).toEqual({ locked: false, label: 'Special (+80)' });
-    expect(coffeeView('interactive', 'choose', true)).toEqual({ locked: false, label: 'Espresso (+60)' });
+  const choose = { espresso: false, dailiesDone: false, presetChoice: true };
+
+  it('is never there for the combat flow', () => {
+    expect(coffeeView('combat', 'choose', choose)).toBeNull();
+    expect(coffeeView('combat', 'choose', { ...choose, dailiesDone: true })).toBeNull();
+  });
+
+  it('is the claimed coffee for the interactive bonus', () => {
+    expect(coffeeView('interactive', 'choose', choose)).toEqual({ claimed: false, locked: false, label: 'Special (+80)' });
+    expect(coffeeView('interactive', 'choose', { ...choose, espresso: true })).toEqual({ claimed: false, locked: false, label: 'Espresso (+60)' });
   });
 
   it('is gone for a type with no bonus and locked for a type fixed to Special', () => {
-    expect(coffeeView('interactive', 'hidden', false)).toBeNull();
-    expect(coffeeView('interactive', 'off', true)).toEqual({ locked: true, label: 'Special only' });
+    expect(coffeeView('interactive', 'hidden', choose)).toBeNull();
+    expect(coffeeView('interactive', 'off', { ...choose, espresso: true })).toEqual({ claimed: false, locked: true, label: 'Special only' });
+  });
+
+  it('is the coffee the preset run drinks, for any type, when the automaton offers it', () => {
+    expect(coffeeView('preset', 'off', { ...choose, espresso: true })).toEqual({ claimed: false, locked: false, label: 'Espresso (60)' });
+    expect(coffeeView('preset', 'choose', { ...choose, presetChoice: false })).toBeNull();
+  });
+
+  it('says the coffee is already claimed once the dailies are done', () => {
+    expect(coffeeView('interactive', 'choose', { ...choose, dailiesDone: true })).toEqual({ claimed: true });
+    expect(coffeeView('preset', 'choose', { ...choose, dailiesDone: true, presetChoice: false })).toEqual({ claimed: true });
+    expect(coffeeView('interactive', 'hidden', { ...choose, dailiesDone: true })).toBeNull();
+  });
+});
+
+describe('the prefill note', () => {
+  const battery = stageType(2);
+  const live: Prefill = { available: true, batteryCurrent: 120, batteryMax: 240, dailiesDone: false, stale: null };
+
+  it('asks for the amount without a reading and warns about an old one', () => {
+    expect(prefillNote('combat', battery, NO_PREFILL)?.stale).toBe(false);
+    expect(prefillNote('combat', battery, live)).toBeNull();
+    expect(prefillNote('interactive', battery, { ...live, stale: 'Mon 09:15' })).toEqual({
+      text: 'HoYoLAB reading is stale (as of Mon 09:15)',
+      stale: true,
+    });
+  });
+
+  it('is not there for the preset flow or a type that counts runs', () => {
+    expect(prefillNote('preset', battery, NO_PREFILL)).toBeNull();
+    expect(prefillNote('combat', stageType(6, { unit: 'runs' }), NO_PREFILL)).toBeNull();
   });
 });
 
