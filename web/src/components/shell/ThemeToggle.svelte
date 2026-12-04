@@ -1,0 +1,28 @@
+<script lang="ts">
+  /* The light / dark toggle of Ultra's header, also on the login screen. */
+  import { currentTheme, toggleTheme, type Theme } from '../../lib/theme';
+
+  let { extraClass = '' }: { extraClass?: string } = $props();
+
+  let theme = $state<Theme>(currentTheme());
+</script>
+
+<button
+  class="icon quiet {extraClass}"
+  type="button"
+  title="Toggle light / dark"
+  aria-label="Toggle light / dark"
+  onclick={() => (theme = toggleTheme())}
+>
+  {#if theme === 'light'}
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"
+      ><circle cx="12" cy="12" r="4.2" /><path
+        d="M12 2.5v2.4M12 19.1v2.4M4.3 4.3l1.7 1.7M18 18l1.7 1.7M2.5 12h2.4M19.1 12h2.4M4.3 19.7 6 18M18 6l1.7-1.7"
+      /></svg
+    >
+  {:else}
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"
+      ><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4 8.5 8.5 0 1 0 20 14.5Z" /></svg
+    >
+  {/if}
+</button>

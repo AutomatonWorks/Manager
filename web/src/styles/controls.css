@@ -74,6 +74,8 @@ button.icon {
 
 select,
 input[type='text'],
+input[type='email'],
+input[type='password'],
 input[type='number'] {
   font: inherit;
   font-size: 13px;
@@ -428,6 +430,8 @@ input:disabled {
   /* 16px is the threshold under which mobile Safari zooms the page in on focus */
   select,
   input[type='text'],
+  input[type='email'],
+  input[type='password'],
   input[type='number'] {
     font-size: 16px;
   }

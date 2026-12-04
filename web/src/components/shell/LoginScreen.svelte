@@ -3,6 +3,7 @@
      none, and whoever opens it first creates it, as in Ultra). The email is there for more users later. */
   import { onMount } from 'svelte';
   import ForgotPassword from './ForgotPassword.svelte';
+  import ThemeToggle from './ThemeToggle.svelte';
   import { ApiError } from '../../lib/api';
   import { emailProblem, login, MIN_PASSWORD_LENGTH, newPasswordProblem, setupPassword } from '../../lib/authApi';
   import { enter, session } from '../../lib/session.svelte';
@@ -63,6 +64,7 @@
 </script>
 
 <div id="loginScreen">
+  <ThemeToggle extraClass="login-theme" />
   <div class="login-card">
     <img src="/icon-192.png" alt="Automaton Manager logo" />
     <h1>Automaton Manager</h1>

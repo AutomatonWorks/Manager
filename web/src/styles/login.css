@@ -1,4 +1,4 @@
-/* ---------- login screen (Ultra's #loginScreen; flat like the rest: no page gradient, no logo shadow) ---------- */
+/* ---------- login screen (Ultra's #loginScreen, flat like the rest of the app) ---------- */
 #loginScreen {
   display: flex;
   position: fixed;
@@ -40,18 +40,23 @@
   gap: 12px;
 }
 
+.login-card input[type='email'],
 .login-card input[type='password'] {
   width: 100%;
   font-size: 16px;
   padding: 13px 16px;
-  border-radius: 12px;
   text-align: center;
 }
 
 .login-card button.primary {
   font-size: 15px;
   padding: 12px;
-  border-radius: 12px;
+}
+
+.login-theme {
+  position: absolute;
+  top: 14px;
+  right: 14px;
 }
 
 .login-intro {
@@ -81,7 +86,7 @@
   text-align: left;
   background: var(--panel);
   border: 1px solid var(--line);
-  border-radius: 12px;
+  border-radius: var(--radius);
   padding: 12px 15px;
 }
 
