@@ -8,12 +8,22 @@ from collections import deque
 
 MAX_LINES = 500
 FORMAT = "%(asctime)s [%(levelname)s] %(name)s: %(message)s"
+# uvicorn logs its everyday lines (startup, every connection) under "uvicorn.error"; shown so they don't read as errors
+DISPLAY_NAMES = {"uvicorn.error": "uvicorn"}
+
+
+class _Formatter(logging.Formatter):
+    def format(self, record: logging.LogRecord) -> str:
+        # a copy: the other handlers keep the real logger name
+        shown = logging.makeLogRecord(record.__dict__)
+        shown.name = DISPLAY_NAMES.get(record.name, record.name)
+        return super().format(shown)
 
 
 class LogBuffer(logging.Handler):
     def __init__(self, maxLines: int = MAX_LINES) -> None:
         super().__init__()
-        self.setFormatter(logging.Formatter(FORMAT, "%H:%M:%S"))
+        self.setFormatter(_Formatter(FORMAT, "%H:%M:%S"))
         self._lines: deque[str] = deque(maxlen=maxLines)
         self._guard = threading.Lock()
         # bumped on every line, so the window repaints only when something new arrived

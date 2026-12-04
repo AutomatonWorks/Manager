@@ -50,6 +50,15 @@ def test_LogBufferKeepsTheLastLines() -> None:
     assert [line.rsplit(": ", 1)[1] for line in lines] == ["line 1", "line 2"]
 
 
+def test_UvicornsEverydayLinesDoNotReadAsErrors() -> None:
+    buffer = LogBuffer()
+    record = logging.LogRecord("uvicorn.error", logging.INFO, __file__, 1, "Application startup complete.", None,
+                               None)
+    buffer.handle(record)
+    assert buffer.Lines()[0].endswith("[INFO] uvicorn: Application startup complete.")
+    assert record.name == "uvicorn.error"
+
+
 
 def test_LogBufferHandsOutOnlyTheNewLines() -> None:
     buffer = LogBuffer(maxLines=3)
