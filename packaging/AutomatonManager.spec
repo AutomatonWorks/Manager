@@ -67,7 +67,8 @@ exe = EXE(
     pyz, a.scripts, a.binaries, a.datas, [],
     name=NAME,
     console=opts.console,
-    upx=True,
+    # no UPX: it compressed DLLs the frozen client then crashed on at start (a segfault, no error shown)
+    upx=False,
     uac_admin=not opts.no_admin,
     version=str(ROOT / "build" / "version_info.txt"),
     icon=[str(SOURCE / "desktop" / "automaton_manager.ico")],
