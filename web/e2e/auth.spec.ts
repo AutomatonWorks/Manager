@@ -12,13 +12,19 @@ async function logIn(page: Page, password: string): Promise<void> {
   await page.getByRole('button', { name: 'Unlock' }).click();
 }
 
+async function openLoginScreen(page: Page): Promise<void> {
+  await page.goto('/');
+  // the screen focuses the email field a moment after it shows: a fill before that lands the text in it
+  await expect(page.getByPlaceholder('Email')).toBeFocused();
+}
+
 async function openAccessTab(page: Page): Promise<void> {
   await page.getByRole('button', { name: 'Settings', exact: true }).click();
   await page.locator('#settingsModal').getByRole('tab', { name: 'Access' }).click();
 }
 
 test('the login screen refuses a wrong password, lets the right one in and logs out', async ({ page }) => {
-  await page.goto('/');
+  await openLoginScreen(page);
   await expect(page.locator('#loginScreen')).toBeVisible();
   await expect(page.locator('main')).toHaveCount(0);
 
@@ -39,7 +45,7 @@ test('the login screen refuses a wrong password, lets the right one in and logs 
 });
 
 test('Settings > Access changes the password and this browser stays in', async ({ page, baseURL }) => {
-  await page.goto('/');
+  await openLoginScreen(page);
   await logIn(page, PASSWORD);
   await expect(page.getByText('manager online')).toBeVisible({ timeout: 15_000 });
   // The change ends every session, the shared one the other specs use too. Whatever happens here, the finally puts
