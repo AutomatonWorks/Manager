@@ -25,10 +25,15 @@ def test_TheManifestIsReadByKey():
                                              "needsGui": True, "stagePicker": None}
 
 
-@pytest.mark.parametrize("version", [4, 6, None])
-def test_AnUnknownManifestVersionIsRefusedWithTheReason(version):
-    with pytest.raises(ManifestError, match="not supported"):
+@pytest.mark.parametrize(("version", "message"), [
+    (4, "Fake-Automaton is outdated. Update it to the latest version."),
+    (None, "Fake-Automaton is outdated. Update it to the latest version."),
+    (6, "Fake-Automaton is newer than this Automaton Manager. Update Automaton Manager."),
+])
+def test_AnUnknownManifestVersionSaysWhatToUpdate(version, message):
+    with pytest.raises(ManifestError) as refused:
         AutomatonManifest.Parse(ManifestJson(version))
+    assert str(refused.value) == message
 
 
 def test_AManifestWithoutRemoteApiIsRefused():
@@ -60,7 +65,7 @@ def test_ABrokenManifestIsReportedNotHidden(tmp_path):
     automatons, _platform, _exe = _Automatons(tmp_path, manifest=ManifestJson(4))
     [entry] = automatons.Snapshot()
     assert entry["status"]["state"] == "broken"
-    assert "not supported" in entry["status"]["problem"]
+    assert entry["status"]["problem"] == "Fake-Automaton is outdated. Update it to the latest version."
 
 
 def test_ARunGoesThroughThePipeWhenTheAppIsOpen(tmp_path):
