@@ -105,10 +105,44 @@ jobs:
           path: web/test-results/
           retention-days: 7
 
+  changes:
+    # a push that only touches the Windows client (window, agent's Windows code, exe packaging, tests) leaves the
+    # server image as it is; anything else, or no usable "before" commit, rebuilds it
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      server: ${{ steps.diff.outputs.server }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+
+      - name: Server files changed
+        id: diff
+        env:
+          BEFORE: ${{ github.event.before }}
+          EVENT: ${{ github.event_name }}
+        run: |
+          if [ "$EVENT" != "push" ] || ! git cat-file -e "${BEFORE}^{commit}" 2>/dev/null; then
+            echo "server=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          serverFiles=$(git diff --name-only "$BEFORE" "$GITHUB_SHA" \
+            | grep -vE '^(src/desktop/|src/agent/windows/|packaging/|tests/|scripts/BuildExe\.py$|build\.py$|run\.py$|src/VERSION$)' \
+            || true)
+          if [ -n "$serverFiles" ]; then
+            echo "server=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "server=false" >> "$GITHUB_OUTPUT"
+          fi
+
   image:
-    # the server-mode image, published only from main once the gates pass: on a push or with a release
-    needs: [python, web]
-    if: (github.ref == 'refs/heads/main') && ((github.event_name == 'push') || inputs.publishImage)
+    # the server-mode image, published only from main once the gates pass: on a push that changed server files, or
+    # with a release
+    needs: [python, web, changes]
+    if: >-
+      (github.ref == 'refs/heads/main')
+      && (((github.event_name == 'push') && (needs.changes.outputs.server == 'true')) || inputs.publishImage)
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     permissions:
