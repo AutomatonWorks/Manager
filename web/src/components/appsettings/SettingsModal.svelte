@@ -1,12 +1,14 @@
 <script lang="ts">
-  /* The Settings modal (Ultra's #settingsModal), opened from the header, with Ultra's six tabs. Tabs edit a draft;
-     Save sends every loaded tab, Cancel drops them. Access and Debug act at once instead. */
-  import { onMount } from 'svelte';
+  /* The Settings modal (Ultra's #settingsModal), opened from the header, with Ultra's six tabs plus Sources (the
+     calendar's source switches and filter rules). Tabs edit a draft; Save sends every loaded tab, Cancel drops
+     them. Access and Debug act at once instead. "Hide events like this..." opens it on Sources with a rule. */
+  import { onMount, untrack } from 'svelte';
   import AccessTab from './AccessTab.svelte';
   import DebugTab from './DebugTab.svelte';
   import GamesTab, { type GameDraft } from './GamesTab.svelte';
   import GeneralTab, { type GeneralDraft } from './GeneralTab.svelte';
   import LinksTab from './LinksTab.svelte';
+  import SourcesTab from './SourcesTab.svelte';
   import ThresholdsTab from './ThresholdsTab.svelte';
   import LinkEditorModal from '../links/LinkEditorModal.svelte';
   import Modal from '../modal/Modal.svelte';
@@ -14,32 +16,50 @@
   import { fetchPollHours, fetchSchedule, savePollHours, saveSchedule } from '../../lib/backupsApi';
   import { reloadCalendar } from '../../lib/calendar.svelte';
   import { fetchGames, setGameLayout } from '../../lib/calendarApi';
+  import { createRule, deleteRule, fetchRules, fetchSources, setSource, updateRule } from '../../lib/calendarFiltersApi';
+  import type { FilterRule, GameInfo, SourceReport } from '../../lib/calendarTypes';
   import { toast } from '../../lib/dialogs.svelte';
   import { fetchPollMinutes, savePollMinutes } from '../../lib/notesApi';
   import { loadStyle, reloadLinks, revertStyle, saveStyle } from '../../lib/links.svelte';
   import { createLink, deleteLink, fetchLinks, orderLinks, updateLink, type IconSettings, type LinkFields } from '../../lib/linksApi';
   import { applyDraft, beginDraft, putLink, type DraftLink, type LinksDraft, type LinksWriter } from '../../lib/linksDraft';
+  import type { SettingsTab } from '../../lib/settingsLaunch.svelte';
+  import { applySourcesDraft, beginSourcesDraft, type SourcesDraft, type SourcesWriter } from '../../lib/sourcesDraft';
   import { clampedTable, fetchThresholds, saveThresholds, type ThresholdData } from '../../lib/thresholdsApi';
 
-  let { onclose }: { onclose: () => void } = $props();
+  interface Props {
+    /** the tab it opens on */
+    tab?: SettingsTab;
+    /** a new filter rule for the Sources tab's editor to open on */
+    rule?: FilterRule | null;
+    onclose: () => void;
+  }
+
+  let { tab: startTab = 'general', rule = null, onclose }: Props = $props();
 
   // a failed load leaves the field blank and unsaved, so one dead route cannot stop the other settings opening
   function fetchNotesMinutes(): Promise<number | null> {
     return fetchPollMinutes().catch(() => null);
   }
 
-  type Tab = 'general' | 'games' | 'thresholds' | 'links' | 'access' | 'debug';
+  type Tab = SettingsTab;
   const TABS: [Tab, string][] = [
     ['general', 'General'],
     ['games', 'Games'],
     ['thresholds', 'Alert thresholds'],
     ['links', 'Links'],
+    ['sources', 'Sources'],
     ['access', 'Access'],
     ['debug', 'Debug'],
   ];
   const LINKS_WRITER: LinksWriter = { remove: deleteLink, create: createLink, update: updateLink, order: orderLinks };
+  const SOURCES_WRITER: SourcesWriter = { setSource, create: createRule, update: updateRule, remove: deleteRule };
 
-  let tab = $state<Tab>('general');
+  let tab = $state<Tab>(untrack(() => startTab));
+  let pendingRule = $state<FilterRule | null>(untrack(() => rule));
+  let sources = $state<SourcesDraft | null>(null);
+  let sourceReport = $state<SourceReport>({});
+  let gameList = $state<GameInfo[]>([]);
   let general = $state<GeneralDraft | null>(null);
   let games = $state<GameDraft[] | null>(null);
   let thresholds = $state<ThresholdData | null>(null);
@@ -51,11 +71,16 @@
   let editing = $state<DraftLink | null | undefined>(undefined);
   let error = $state('');
   let saving = $state(false);
-  const ready = $derived((general !== null) && (games !== null) && (thresholds !== null) && (links !== null) && (linkStyle !== null));
+  const ready = $derived((general !== null) && (games !== null) && (thresholds !== null) && (links !== null) && (linkStyle !== null)
+    && (sources !== null));
 
   onMount(() => {
-    Promise.all([fetchGames(), fetchThresholds(), fetchLinks(), loadStyle(), fetchPollHours(), fetchSchedule(), fetchNotesMinutes()])
-      .then(([list, table, linkPayload, style, pollHours, schedule, notesMinutes]) => {
+    Promise.all([fetchGames(), fetchThresholds(), fetchLinks(), loadStyle(), fetchPollHours(), fetchSchedule(), fetchNotesMinutes(),
+      fetchSources(), fetchRules()])
+      .then(([list, table, linkPayload, style, pollHours, schedule, notesMinutes, report, rules]) => {
+        sources = beginSourcesDraft(report, rules);
+        sourceReport = report;
+        gameList = list;
         general = { notesMinutes, pollHours, backupAuto: schedule.auto, backupIntervalHours: schedule.intervalHours, backupKeep: schedule.keep };
         games = list.map((game) => ({ key: game.key, label: game.label, enabled: game.enabled }));
         thresholds = table;
@@ -72,7 +97,7 @@
   });
 
   async function save(): Promise<void> {
-    if ((general === null) || (games === null) || (thresholds === null) || (links === null) || (linkStyle === null)) {
+    if ((general === null) || (games === null) || (thresholds === null) || (links === null) || (linkStyle === null) || (sources === null)) {
       return;
     }
     saving = true;
@@ -87,6 +112,7 @@
       await saveThresholds(clampedTable($state.snapshot(thresholds.thresholds)));
       await saveStyle($state.snapshot(linkStyle));
       await applyDraft(links, LINKS_WRITER);
+      await applySourcesDraft(sources, SOURCES_WRITER);
     } catch (failure) {
       error = `Failed: ${errorText(failure)}`;
       return;
@@ -118,7 +144,7 @@
     {/each}
   </div>
   <div class="modal-body">
-    {#if (general === null) || (games === null) || (thresholds === null) || (links === null) || (linkStyle === null)}
+    {#if (general === null) || (games === null) || (thresholds === null) || (links === null) || (linkStyle === null) || (sources === null)}
       <div class="empty">{error || 'Loading...'}</div>
     {:else if tab === 'general'}
       <GeneralTab bind:draft={general} />
@@ -128,6 +154,8 @@
       <ThresholdsTab bind:data={thresholds} />
     {:else if tab === 'links'}
       <LinksTab bind:draft={links} bind:style={linkStyle} types={linkTypes} onedit={(link) => (editing = link)} />
+    {:else if tab === 'sources'}
+      <SourcesTab bind:draft={sources} report={sourceReport} games={gameList} startRule={pendingRule} onstarted={() => (pendingRule = null)} />
     {:else if tab === 'access'}
       <AccessTab />
     {:else}

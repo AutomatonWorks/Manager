@@ -9,13 +9,14 @@ from __future__ import annotations
 
 import logging
 
-from automaton_manager.eventcalendar import Games, Merge
+from automaton_manager.eventcalendar import Games, Merge, SourceSwitches
 from automaton_manager.eventcalendar.CalendarStore import CalendarStore, GameEntry
 from automaton_manager.eventcalendar.ChallengeCadence import ChallengeCadenceDays
 from automaton_manager.eventcalendar.ItemShape import ORIGIN_AUTOMATONWORKS, ORIGIN_ENNEAD
 from automaton_manager.eventcalendar.SourceMatcher import DiscrepancyReport, MatchItems
 from automaton_manager.eventcalendar.sources import AutomatonWorksApi, Ennead, EnneadBanners
 from automaton_manager.eventcalendar.sources.SourceFetch import CalendarSources
+from automaton_manager.eventcalendar.SourceSwitches import SOURCE_AUTOMATONWORKS, SOURCE_ENNEAD
 
 log = logging.getLogger("automaton_manager.calendar")
 
@@ -36,13 +37,22 @@ def _RetrySoon(now: float, pollHours: float) -> float:
     return now - (pollHours * HOUR) + RETRY_SECONDS
 
 
-def _TryFetch(fetch, source: str, game: str) -> object | None:
+def _TryFetch(fetch, source: str, game: str) -> tuple[object | None, str | None]:
+    """(payload, None) or (None, the reason it failed)."""
     try:
-        return fetch(game)
+        return fetch(game), None
     except Exception as error:
         log.warning("%s calendar fetch for %s failed, retrying in %d min: %s", source, game, RETRY_SECONDS // 60,
                     error)
-        return None
+        return None, str(error) or type(error).__name__
+
+
+def _SetStatus(data: dict, game: str, source: str, now: float, error: str | None) -> None:
+    """A success records when; a failure records why and keeps the last success's time."""
+    status = GameEntry(data, game)["source_status"][source]
+    if error is None:
+        status["ok_at"] = now
+    status["error"] = error
 
 
 def ApplyRegions(data: dict, settings: dict[str, dict]) -> bool:
@@ -61,6 +71,7 @@ def _MergeEnnead(data: dict, game: str, payload: object, settings: dict[str, dic
         log.warning("Ennead sent %s a calendar it cannot read, retrying in %d min: %s", game, RETRY_SECONDS // 60,
                     error)
         entry["fetched"] = _RetrySoon(now, pollHours)
+        _SetStatus(data, game, SOURCE_ENNEAD, now, f"unreadable calendar: {error}")
         return
     shift = Games.EnneadShiftSeconds(settings, game)
     for item in items:
@@ -72,6 +83,7 @@ def _MergeEnnead(data: dict, game: str, payload: object, settings: dict[str, dic
     entry["banners"] = banners
     entry["challenges"] = challenges
     entry["fetched"] = now
+    _SetStatus(data, game, SOURCE_ENNEAD, now, None)
 
 
 def _StoredEnneadItems(entry: dict) -> list[dict]:
@@ -95,16 +107,30 @@ def _MergeAutomatonWorks(data: dict, game: str, document: object, settings: dict
         log.warning("AutomatonWorks API document for %s refused: %s", game, error)
         entry["aw_document"] = {"error": str(error)}
         entry["aw_fetched"] = now
+        _SetStatus(data, game, SOURCE_AUTOMATONWORKS, now, f"document refused: {error}")
         return
     enneadItems = _StoredEnneadItems(entry)
     supersededBy = {apiItem["key"]: enneadItem["key"] for enneadItem, apiItem in MatchItems(enneadItems, items)}
-    Merge.UpsertFromSource(data, game, [item for item in items if item["key"] not in supersededBy],
-                           ORIGIN_AUTOMATONWORKS, now)
+    # twins are stored too: with Ennead switched off for the game, they are what shows (Rendering)
+    Merge.UpsertFromSource(data, game, items, ORIGIN_AUTOMATONWORKS, now)
     _MarkSuperseded(entry, items, supersededBy)
     entry["aw_offset"] = offset
     entry["discrepancies"] = DiscrepancyReport(enneadItems, items, now)
     entry["aw_document"] = {field: document.get(field) for field in ("version", "revision", "updated_at")}
     entry["aw_fetched"] = now
+    _SetStatus(data, game, SOURCE_AUTOMATONWORKS, now, None)
+
+
+def _DueGames(data: dict, settings: dict[str, dict], source: str, field: str, now: float, force: bool,
+              pollHours: float) -> list[str]:
+    """The games whose copy of this source is due; a source switched off for a game is never fetched for it."""
+    return [game for game in Games.GAME_KEYS
+            if SourceSwitches.IsOn(settings, game, source)
+            and _IsDue(GameEntry(data, game)[field], now, force, pollHours)]
+
+
+def _FetchAll(fetch, label: str, games: list[str]) -> dict[str, tuple[object | None, str | None]]:
+    return {game: _TryFetch(fetch, label, game) for game in games}
 
 
 def Refresh(store: CalendarStore, sources: CalendarSources, settings: dict[str, dict], now: float,
@@ -112,23 +138,25 @@ def Refresh(store: CalendarStore, sources: CalendarSources, settings: dict[str, 
     with store.Transaction() as (data, mark):
         if ApplyRegions(data, settings):
             mark()
-        enneadDue = [game for game in Games.GAME_KEYS if _IsDue(GameEntry(data, game)["fetched"], now, force, pollHours)]
-        awDue = [game for game in Games.GAME_KEYS if _IsDue(GameEntry(data, game)["aw_fetched"], now, force, pollHours)]
+        enneadDue = _DueGames(data, settings, SOURCE_ENNEAD, "fetched", now, force, pollHours)
+        awDue = _DueGames(data, settings, SOURCE_AUTOMATONWORKS, "aw_fetched", now, force, pollHours)
     if not (enneadDue or awDue):
         return
-    enneadPayloads = {game: _TryFetch(sources.fetchEnnead, "Ennead", game) for game in enneadDue}
-    awDocuments = {game: _TryFetch(sources.fetchAutomatonWorks, "AutomatonWorks API", game) for game in awDue}
+    enneadPayloads = _FetchAll(sources.fetchEnnead, "Ennead", enneadDue)
+    awDocuments = _FetchAll(sources.fetchAutomatonWorks, "AutomatonWorks API", awDue)
     with store.Transaction() as (data, mark):
         # the region may have changed while the lock was released
         ApplyRegions(data, settings)
-        for game, payload in enneadPayloads.items():
-            if payload is None:
+        for game, (payload, error) in enneadPayloads.items():
+            if error is not None:
                 GameEntry(data, game)["fetched"] = _RetrySoon(now, pollHours)
+                _SetStatus(data, game, SOURCE_ENNEAD, now, error)
             else:
                 _MergeEnnead(data, game, payload, settings, now, pollHours)
-        for game, document in awDocuments.items():
-            if document is None:
+        for game, (document, error) in awDocuments.items():
+            if error is not None:
                 GameEntry(data, game)["aw_fetched"] = _RetrySoon(now, pollHours)
+                _SetStatus(data, game, SOURCE_AUTOMATONWORKS, now, error)
             else:
                 _MergeAutomatonWorks(data, game, document, settings, now)
         mark()

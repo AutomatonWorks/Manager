@@ -1,0 +1,155 @@
+import { expect, test, type Page, type Route } from '@playwright/test';
+
+// Calendar filters against the real manager: "Hide events like this..." on a seeded user item opens Settings >
+// Sources with the rule prefilled, the "N hidden" toggle, and the rule list there (a bad regex refused with the
+// server's reason, delete). "Same as..." needs one item from each source, which a test cannot make the real feeds
+// publish: there /api/calendar gets two invented source rows added by page.route, and the link routes are answered
+// by page.route too.
+
+const KEY = 'zzz:file:manual:UserE2eTcg';
+const NAME = 'E2E Genius TCG: Heated Battle';
+const ENNEAD_KEY = 'zzz:events:9001:E2E Card Clash';
+const API_KEY = 'zzz:aw:events:e2e-tcg-heated-battle';
+const HOUR = 3600;
+const DAY = 86400;
+
+async function clearRules(page: Page): Promise<void> {
+  const rules = ((await (await page.request.get('/api/calendar/rules')).json()) as { rules: { id: string }[] }).rules;
+  for (const rule of rules) {
+    await page.request.delete(`/api/calendar/rules/${rule.id}`);
+  }
+}
+
+function zzzCard(page: Page) {
+  return page.locator('[data-testid="event-card"][data-game="zzz"]');
+}
+
+function cardRow(page: Page, key: string) {
+  return zzzCard(page).locator(`[data-testid="cal-row"][data-key="${key}"]`);
+}
+
+test.afterEach(async ({ page }) => {
+  await clearRules(page);
+});
+
+test('Hide events like this, the hidden toggle, and the rule list in Sources', async ({ page }) => {
+  await clearRules(page);
+  const now = Math.floor(Date.now() / 1000);
+  const seeded = await page.request.post('/api/calendar/items', {
+    data: { game: 'zzz', key: KEY, category: 'event', name: NAME, startTime: now - HOUR, endTime: now + (3 * DAY) },
+  });
+  expect(seeded.ok()).toBeTruthy();
+  await page.goto('/');
+  await expect(cardRow(page, KEY)).toBeVisible({ timeout: 15_000 });
+
+  await cardRow(page, KEY).getByRole('button', { name: 'Edit item' }).click();
+  const item = page.locator('#reminderModal');
+  await expect(item.getByTestId('origin-badge')).toHaveAttribute('data-tip', 'Custom, local only');
+  await item.getByRole('button', { name: 'Hide events like this...' }).click();
+  await expect(item).toHaveCount(0);
+  const settings = page.locator('#settingsModal');
+  await expect(settings.getByRole('tab', { name: 'Sources' })).toHaveAttribute('aria-selected', 'true');
+  const editor = page.locator('#ruleEditorModal');
+  await expect(editor.getByLabel('Title text')).toHaveValue('e2e genius tcg heated battle');
+  await expect(editor.getByLabel('Game')).toHaveValue('zzz');
+  await expect(editor.getByLabel('Type')).toHaveValue('event');
+  await expect(editor.getByRole('button', { name: 'Hide' })).toHaveAttribute('aria-pressed', 'true');
+  await editor.getByLabel('Title text').fill('e2e genius tcg');
+  await editor.getByRole('button', { name: 'Add' }).click();
+  await expect(editor).toHaveCount(0);
+  const rule = settings.getByTestId('filter-rules').locator('.rule-item');
+  await expect(rule).toHaveText(/Hide: ZZZ, Events, Any source, contains "e2e genius tcg"/);
+  await expect(settings.getByLabel('AutomatonWorks API for Zenless Zone Zero')).toBeChecked();
+  await settings.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(settings).toHaveCount(0);
+  await expect(cardRow(page, KEY)).toHaveCount(0);
+
+  const toggle = zzzCard(page).getByRole('button', { name: '1 hidden' });
+  await toggle.click();
+  await expect(cardRow(page, KEY)).toHaveClass(/is-hidden/);
+  await expect(cardRow(page, KEY).locator('.cal-hidden')).toHaveText('hidden');
+  await toggle.click();
+  await expect(cardRow(page, KEY)).toHaveCount(0);
+
+  await page.getByRole('button', { name: 'Settings', exact: true }).click();
+  await settings.getByRole('tab', { name: 'Sources' }).click();
+  await rule.getByRole('button', { name: 'Edit' }).click();
+  await editor.getByRole('button', { name: 'Regex' }).click();
+  await editor.getByLabel('Title text').fill('e2e(');
+  await editor.getByRole('button', { name: 'Apply' }).click();
+  await settings.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(settings.getByRole('alert')).toContainText('invalid regex');
+  await settings.getByRole('button', { name: 'Cancel' }).click();
+  await expect(settings).toHaveCount(0);
+
+  await page.getByRole('button', { name: 'Settings', exact: true }).click();
+  await settings.getByRole('tab', { name: 'Sources' }).click();
+  await expect(rule).toHaveText(/contains "e2e genius tcg"/);
+  await rule.getByRole('button', { name: 'Delete' }).click();
+  await page.getByRole('dialog', { name: 'Delete the rule?' }).getByRole('button', { name: 'Delete' }).click();
+  await expect(rule).toHaveCount(0);
+  await settings.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(settings).toHaveCount(0);
+  await expect(cardRow(page, KEY)).toBeVisible();
+  await expect(zzzCard(page).getByRole('button', { name: /hidden$/ })).toHaveCount(0);
+});
+
+function sourceRow(key: string, origin: string, name: string, now: number) {
+  const start = now - HOUR;
+  const end = now + (2 * DAY);
+  return {
+    key, fileKey: key, game: 'zzz', origin, category: 'event', name, startTime: start, endTime: end,
+    baseStart: start, baseEnd: end, done: false, doneOccurrence: null, redH: null, amberH: null, leadH: null,
+    repeatDays: 0, repeatMonthlyDay: 0, daysPerWeek: 0, doneCount: 0, doneWeek: null, remindAt: null,
+    reminderDueAt: null, snoozedUntil: null, icon: '', userEdited: false, multiplier: 0, upstream: null,
+    serverFields: [], supersededBy: null, level: 'normal', soon: true, preview: false, pending: false,
+    snoozed: false, snoozeMax: end, recurring: false, reminderDue: false, editedFields: [], revertable: false,
+    hidden: false, muted: false, twin: null,
+  };
+}
+
+test('Same as links an Ennead item with its AutomatonWorks API twin, and Unlink undoes it', async ({ page }) => {
+  let linked = false;
+  const sent: unknown[] = [];
+  await page.route('**/api/calendar', async (route: Route) => {
+    const answer = await route.fetch();
+    const payload = await answer.json();
+    const now = Math.floor(Date.now() / 1000);
+    const ennead = sourceRow(ENNEAD_KEY, 'api', 'E2E Card Clash', now);
+    const api = sourceRow(API_KEY, 'automatonworks', 'E2E "TCG" Heated Battle', now);
+    payload.items.zzz = [
+      ...(payload.items.zzz ?? []),
+      linked ? { ...ennead, twin: { key: API_KEY, name: api.name, origin: 'automatonworks', linked: true } } : ennead,
+      ...(linked ? [] : [api]),
+    ];
+    await route.fulfill({ response: answer, json: payload });
+  });
+  await page.route('**/api/calendar/links', async (route: Route) => {
+    sent.push({ method: route.request().method(), body: route.request().postDataJSON() });
+    linked = route.request().method() === 'POST';
+    await route.fulfill({ json: linked ? { linked: true } : { ok: true } });
+  });
+  await page.goto('/');
+  await expect(cardRow(page, API_KEY)).toBeVisible({ timeout: 15_000 });
+
+  await cardRow(page, ENNEAD_KEY).getByRole('button', { name: 'Edit item' }).click();
+  const item = page.locator('#reminderModal');
+  await expect(item.getByTestId('origin-badge')).toHaveAttribute('data-tip', 'From Ennead (api.ennead.cc)');
+  await item.getByRole('button', { name: 'Same as...' }).click();
+  const picker = page.locator('#linkPickerModal');
+  await picker.getByLabel('Search').fill('nothing like it');
+  await expect(picker.locator('.link-pick')).toHaveCount(0);
+  await picker.getByLabel('Search').fill('tcg');
+  await picker.getByRole('button', { name: /E2E "TCG" Heated Battle/ }).click();
+  await expect(item).toHaveCount(0);
+  expect(sent[0]).toEqual({ method: 'POST', body: { key: ENNEAD_KEY, otherKey: API_KEY } });
+  await expect(cardRow(page, API_KEY)).toHaveCount(0);
+
+  await cardRow(page, ENNEAD_KEY).getByRole('button', { name: 'Edit item' }).click();
+  await expect(item.getByTestId('origin-badge')).toHaveAttribute(
+    'data-tip', 'From Ennead (api.ennead.cc) and the AutomatonWorks API ("E2E "TCG" Heated Battle", linked by you)');
+  await item.getByRole('button', { name: 'Unlink' }).click();
+  await expect(item).toHaveCount(0);
+  expect(sent[1]).toEqual({ method: 'DELETE', body: { key: ENNEAD_KEY } });
+  await expect(cardRow(page, API_KEY)).toBeVisible();
+});

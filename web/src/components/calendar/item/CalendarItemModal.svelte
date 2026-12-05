@@ -2,7 +2,9 @@
   /* Create or edit a calendar item (Ultra's calendar/item-modal.js), tabbed like Settings: General, Recurrence,
      Alert thresholds and, for a saved item, Notify. Every item is edited the same way whoever created it; editing a
      source item pins the fields that changed, which show an "edited" mark and can be reverted. A new item can be
-     prefilled from pasted JSON, a saved one shared as JSON. */
+     prefilled from pasted JSON, a saved one shared as JSON. The origin badge names where the item came from; a saved
+     one can start a filter rule ("Hide events like this...") and a source item can be linked by hand to its twin in
+     the other source ("Same as..."). */
   import { untrack } from 'svelte';
   import IconPicker from '../../icons/IconPicker.svelte';
   import Icon from '../../icons/Icon.svelte';
@@ -11,14 +13,18 @@
   import ItemJsonPopup from './ItemJsonPopup.svelte';
   import ItemRecurrenceTab from './ItemRecurrenceTab.svelte';
   import ItemThresholdsTab from './ItemThresholdsTab.svelte';
+  import OriginBadge from './OriginBadge.svelte';
+  import LinkPickerModal from '../LinkPickerModal.svelte';
   import { errorText } from '../../../lib/api';
-  import { calendar, gameInfo, offsetHours, reloadCalendar, removeItem, revert } from '../../../lib/calendar.svelte';
+  import { calendar, gameInfo, offsetHours, reloadCalendar, removeItem, revert, unlinkSame } from '../../../lib/calendar.svelte';
   import { createItem, editItem, setReminder } from '../../../lib/calendarApi';
+  import { canLink, ruleLike } from '../../../lib/calendarFilters';
   import { buildFields, itemForm, notifyDays } from '../../../lib/calendarItemForm';
   import { applyImported, itemJson, parseItemJson } from '../../../lib/calendarItemJson';
   import type { CalendarRow, GameKey } from '../../../lib/calendarTypes';
   import { toast } from '../../../lib/dialogs.svelte';
   import { NOTICE_ICON } from '../../../lib/iconsValue';
+  import { openSettings } from '../../../lib/settingsLaunch.svelte';
 
   interface Props {
     game: GameKey;
@@ -29,7 +35,7 @@
   }
 
   type Tab = 'general' | 'recurrence' | 'alerts' | 'notify';
-  type Popup = 'none' | 'icon' | 'share' | 'import';
+  type Popup = 'none' | 'icon' | 'share' | 'import' | 'link';
 
   let { game, item, onmonth, onclose }: Props = $props();
 
@@ -92,6 +98,20 @@
     }
   }
 
+  async function unlink(): Promise<void> {
+    if ((item !== null) && (await unlinkSame(item))) {
+      onclose();
+    }
+  }
+
+  function hideLikeThis(): void {
+    if (item !== null) {
+      const rule = ruleLike(item);
+      onclose();
+      openSettings('sources', rule);
+    }
+  }
+
   async function copyJson(text: string): Promise<string> {
     try {
       await navigator.clipboard.writeText(text);
@@ -118,8 +138,24 @@
 
 <Modal id="reminderModal" titleId="remTitle" {onclose}>
   {#snippet head()}
+    <OriginBadge {item} />
     <h2 id="remTitle">{(item === null) ? 'New item' : 'Edit item'}</h2>
+    {#if item?.hidden}
+      <span class="rem-filter-mark" title="A filter rule hides it">hidden</span>
+    {:else if item?.muted}
+      <span class="rem-filter-mark" title="A filter rule mutes it: it never notifies">muted</span>
+    {/if}
     <span class="spacer"></span>
+    {#if (item !== null) && canLink(item)}
+      {#if item.twin?.linked}
+        <button class="icon quiet" title='Unlink from "{item.twin.name}"' aria-label="Unlink" onclick={() => void unlink()}><Icon glyph="link" size="16px" /></button>
+      {:else}
+        <button class="icon quiet" title="Same as... (link to the other source's item)" aria-label="Same as..." onclick={() => (popup = 'link')}><Icon glyph="link" size="16px" /></button>
+      {/if}
+    {/if}
+    {#if item !== null}
+      <button class="icon quiet" title="Hide events like this..." aria-label="Hide events like this..." onclick={hideLikeThis}><Icon glyph="hide" size="16px" /></button>
+    {/if}
     <button class="icon quiet" title="Month view" aria-label="Month view" onclick={onmonth}><Icon glyph="date" size="16px" /></button>
     {#if item?.revertable}
       <button class="icon quiet" title="Revert to the original" aria-label="Revert to the original" onclick={() => void revertAll()}><Icon glyph="undo" size="16px" /></button>
@@ -179,6 +215,8 @@
   />
 {:else if (popup === 'share') && (item !== null)}
   <ItemJsonPopup title="Share event JSON" value={JSON.stringify(itemJson(item, Date.now() / 1000), null, 2)} readonly actionLabel="Copy to clipboard" onaction={copyJson} onclose={() => (popup = 'none')} />
+{:else if (popup === 'link') && (item !== null)}
+  <LinkPickerModal row={item} rows={calendar.payload?.items[game] ?? []} onlinked={onclose} onclose={() => (popup = 'none')} />
 {:else if popup === 'import'}
   <ItemJsonPopup title="Import event JSON" value="" readonly={false} actionLabel="Save" onaction={importJson} onclose={() => (popup = 'none')} />
 {/if}

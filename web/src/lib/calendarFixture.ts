@@ -46,6 +46,9 @@ export function makeRow(fields: Partial<CalendarRow> = {}): CalendarRow {
     reminderDue: false,
     editedFields: [],
     revertable: false,
+    hidden: false,
+    muted: false,
+    twin: null,
     ...fields,
   };
 }

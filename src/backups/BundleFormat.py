@@ -11,10 +11,10 @@ VERSION = 2
 ULTRA_VERSION = 1
 
 # in the order a restore applies them
-SECTIONS = ("calendar", "links", "thresholds", "games", "notes", "prefs", "schedules")
+SECTIONS = ("calendar", "calendarFilters", "links", "thresholds", "games", "notes", "prefs", "schedules")
 
 # the field each section keeps its rows in, and the JSON type it must have
-_SECTION_FIELDS = {"calendar": ("items", list), "links": ("customLinks", list), "thresholds": ("thresholds", dict),
+_SECTION_FIELDS = {"calendar": ("items", list), "calendarFilters": ("rules", list), "links": ("customLinks", list), "thresholds": ("thresholds", dict),
                    "games": ("games", dict), "notes": ("notesHidden", dict), "schedules": ("schedules", list)}
 
 

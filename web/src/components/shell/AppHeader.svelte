@@ -12,8 +12,8 @@
   import { headerLinks, reloadLinks } from '../../lib/links.svelte';
   import { createLink, type LinkFields } from '../../lib/linksApi';
   import { live } from '../../lib/live.svelte';
+  import { closeSettings, openSettings, settingsLaunch } from '../../lib/settingsLaunch.svelte';
 
-  let settingsOpen = $state(false);
   let addingLink = $state(false);
 
   // the "+" tile has no Save of its own to wait for, so it writes through
@@ -46,7 +46,7 @@
       <PushBell />
       <ThemeToggle />
       <span class="spinner hdr-busy" class:show={live.busy} role="status" aria-label="Refreshing" title="Refreshing..."></span>
-      <button class="icon quiet" title="Settings" aria-label="Settings" onclick={() => (settingsOpen = true)}>
+      <button class="icon quiet" title="Settings" aria-label="Settings" onclick={() => openSettings()}>
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"
           ><line x1="4" y1="7" x2="20" y2="7" /><circle cx="9.5" cy="7" r="2.1" /><line x1="4" y1="17" x2="20" y2="17" /><circle
             cx="14.5"
@@ -59,8 +59,8 @@
   </div>
 </header>
 
-{#if settingsOpen}
-  <SettingsModal onclose={() => (settingsOpen = false)} />
+{#if settingsLaunch.open}
+  <SettingsModal tab={settingsLaunch.tab} rule={settingsLaunch.rule} onclose={closeSettings} />
 {/if}
 {#if addingLink}
   <LinkEditorModal link={null} types={headerLinks.types} defaultType={headerLinks.defaultType} onsave={addLink} onclose={() => (addingLink = false)} />

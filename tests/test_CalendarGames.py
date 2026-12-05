@@ -24,9 +24,12 @@ def test_AFileWithoutGamesGetsTheDefaults(dataDir):
 
 
 def test_SavedSettingsAreKeptAndMissingFieldsFilled(dataDir):
-    _Write(dataDir, {"agentToken": "kept", "games": {"hsr": {"region": "asia", "order": -1}}})
+    _Write(dataDir, {"agentToken": "kept", "games": {"hsr": {"region": "asia", "order": -1},
+                                                    "zzz": {"sources": {"ennead": False}}}})
     config = ServerConfig.Load(dataDir)
-    assert config.games["hsr"] == {"label": "Honkai: Star Rail", "order": -1, "region": "asia", "enabled": True}
+    assert config.games["hsr"] == {"label": "Honkai: Star Rail", "order": -1, "region": "asia", "enabled": True,
+                                   "sources": {"ennead": True, "automatonworks": True}}
+    assert config.games["zzz"]["sources"] == {"ennead": False, "automatonworks": True}
     assert Games.OrderedGames(config.games)[0] == "hsr"
     assert Games.EnneadShiftSeconds(config.games, "hsr") == 0
     assert Games.EnneadShiftSeconds(config.games, "zzz") == 7 * 3600
@@ -43,7 +46,9 @@ def test_OnlyEnabledGamesShowAndAllStartEnabled():
 
 
 @pytest.mark.parametrize("games", [[], {"wuwa": {}}, {"zzz": "europe"}, {"zzz": {"region": "moon"}},
-                                   {"zzz": {"order": "first"}}, {"zzz": {"label": 3}}, {"zzz": {"enabled": "yes"}}])
+                                   {"zzz": {"order": "first"}}, {"zzz": {"label": 3}}, {"zzz": {"enabled": "yes"}},
+                                   {"zzz": {"sources": {"rss": True}}}, {"zzz": {"sources": {"ennead": 1}}},
+                                   {"zzz": {"sources": []}}])
 def test_ABadGamesBlockIsReportedAndNeverOverwritten(dataDir, games):
     path = _Write(dataDir, {"agentToken": "", "games": games})
     before = path.read_text()

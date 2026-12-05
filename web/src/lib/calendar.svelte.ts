@@ -14,6 +14,7 @@ import {
   setSnooze,
 } from './calendarApi';
 import { doneBody } from './calendarDone';
+import { linkItems, unlinkItem } from './calendarFiltersApi';
 import { currentWeekStart } from './calendarReset';
 import type { CalendarPayload, CalendarRow, Discrepancies, GameInfo, GameKey, Region } from './calendarTypes';
 import { askConfirm, showMessage, toast } from './dialogs.svelte';
@@ -29,6 +30,8 @@ export const calendar = $state({
   error: '',
   /** a Refresh (every source fetched now) is under way */
   refreshing: false,
+  /** the lists also show the items a HIDE rule catches, marked hidden */
+  showHidden: false,
 });
 
 let running: Promise<void> | null = null;
@@ -177,4 +180,13 @@ export async function loadDiscrepancies(): Promise<Discrepancies | null> {
     await showMessage("Couldn't read the discrepancies", errorText(error));
     return null;
   }
+}
+
+/** "Same as...": the two items are one event; the Ennead one is shown, the API one kept as its twin. */
+export function linkSame(row: CalendarRow, other: CalendarRow): Promise<boolean> {
+  return attempt("Couldn't link the items", () => linkItems(row.fileKey, other.fileKey), 'linked');
+}
+
+export function unlinkSame(row: CalendarRow): Promise<boolean> {
+  return attempt("Couldn't unlink the items", () => unlinkItem(row.fileKey), 'unlinked');
 }

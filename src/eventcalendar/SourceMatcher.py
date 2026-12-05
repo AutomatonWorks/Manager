@@ -5,8 +5,9 @@ overlapping windows (Ennead's ids are numbers, the API's are slugs, so ids never
 
 Which source wins for a matched pair: Ennead. It is the principal source for events, challenges and banners, and
 its items carry Ultra's keys, which keeps imported done/snooze/reminder state attached. The API's twin is kept in
-the store but marked superseded_by and never shown. What only the API publishes (bounties with their multiplier,
-store, battle pass, patch, pre-download, maintenance, new stages, burnout) has no Ennead twin and is shown as is.
+the store but marked superseded_by and never shown while Ennead is on for its game. What only the API publishes
+(bounties with their multiplier, store, battle pass, patch, pre-download, maintenance, new stages, burnout) has no
+Ennead twin and is shown as is. Twins whose titles differ too much are paired by hand instead (ManualLinks).
 
 The report exists to validate the scraper: matched pairs whose start or end differ by more than DATE_TOLERANCE,
 and items only one source lists (API events against Ennead events still running or to come).

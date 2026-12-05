@@ -1,7 +1,8 @@
 <script lang="ts">
   /* Events & Reminders (Ultra's #eventsSection): one card per game, the month view, the sources report with each
      game's server region, and Refresh, which fetches every source now. Owns the calendar's modals and the one
-     snooze picker. */
+     snooze picker. Items a HIDE filter rule catches are left out of every list and the month view unless the
+     "N hidden" toggle shows them. */
   import Icon from '../icons/Icon.svelte';
   import CompletedModal from './CompletedModal.svelte';
   import EventCard from './EventCard.svelte';
@@ -12,7 +13,8 @@
   import UpcomingModal from './UpcomingModal.svelte';
   import RowGrip from '../notes/RowGrip.svelte';
   import { calendar, gameInfo, refreshNow } from '../../lib/calendar.svelte';
-  import type { CalendarRow, GameKey } from '../../lib/calendarTypes';
+  import { hiddenCount, shownRows } from '../../lib/calendarFilters';
+  import type { CalendarPayload, CalendarRow, GameKey } from '../../lib/calendarTypes';
   import { snoozePicker } from '../../lib/snoozePicker.svelte';
 
   /** What the item modal (create / edit) opens on: item null is a new item for the game. An edit target always
@@ -29,8 +31,17 @@
   let itemTarget = $state<ItemTarget | null>(null);
 
   function rowsOf(game: GameKey): CalendarRow[] {
-    return calendar.payload?.items[game] ?? [];
+    return shownRows(calendar.payload?.items[game] ?? [], calendar.showHidden);
   }
+
+  const shownPayload = $derived<CalendarPayload | null>(
+    (calendar.payload === null)
+      ? null
+      : {
+          ...calendar.payload,
+          items: Object.fromEntries(Object.entries(calendar.payload.items).map(([game, rows]) => [game, shownRows(rows, calendar.showHidden)])),
+        },
+  );
 
   function oncreate(game: GameKey): void {
     itemTarget = { game, item: null };
@@ -59,6 +70,9 @@
         <EventCard
           {game}
           rows={rowsOf(game.key)}
+          hidden={hiddenCount(calendar.payload.items[game.key] ?? [])}
+          showHidden={calendar.showHidden}
+          ontogglehidden={() => (calendar.showHidden = !calendar.showHidden)}
           oncompleted={() => (completedGame = game.key)}
           onupcoming={() => (upcomingGame = game.key)}
           oncreate={() => oncreate(game.key)}
@@ -84,8 +98,8 @@
   <CalendarItemModal game={itemTarget.game} item={itemTarget.item} onmonth={() => (monthOpen = true)} onclose={() => (itemTarget = null)} />
 {/if}
 <!-- after the item modal: the month view opens over it, so a half-filled item survives a look at the month -->
-{#if monthOpen && (calendar.payload !== null)}
-  <MonthModal payload={calendar.payload} onclose={() => (monthOpen = false)} />
+{#if monthOpen && (shownPayload !== null)}
+  <MonthModal payload={shownPayload} onclose={() => (monthOpen = false)} />
 {/if}
 {#if (snoozePicker.row !== null) && (snoozePicker.anchor !== null)}
   {#key snoozePicker.anchor}

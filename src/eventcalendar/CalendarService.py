@@ -8,11 +8,12 @@ from collections.abc import Callable
 from pathlib import Path
 
 from automaton_manager.alerts import Thresholds
-from automaton_manager.eventcalendar import CalendarRefresh, Games
+from automaton_manager.eventcalendar import CalendarRefresh, CalendarRules, Games, ManualLinks, SourceSwitches
 from automaton_manager.eventcalendar.CalendarStore import CalendarStore, GameEntry
 from automaton_manager.eventcalendar.ChallengeCadence import DEFAULT_CHALLENGE_CADENCE_DAYS
 from automaton_manager.eventcalendar.ItemEdits import PopDueReminders
 from automaton_manager.eventcalendar.ItemShape import CATEGORIES, CATEGORY_LABELS, PruneExpired
+from automaton_manager.eventcalendar.ItemVisibility import Verdict, VerdictFor
 from automaton_manager.eventcalendar.Rendering import ItemsFor
 from automaton_manager.eventcalendar.sources.SourceFetch import CalendarSources
 
@@ -55,7 +56,8 @@ class CalendarService:
         with self.store.Transaction() as (data, mark):
             pruned = PruneExpired(data, now)
             popped, changed = PopDueReminders(data, now)
-            if pruned or changed:
+            dropped = ManualLinks.DropDangling(data)
+            if pruned or changed or dropped:
                 mark()
         return popped
 
@@ -94,7 +96,8 @@ class CalendarService:
         tzByGame = {game: Games.ServerTimezone(self.gameSettings, game) for game in games}
         table = Thresholds.Effective(self.thresholdOverrides)
         with self.store.Transaction() as (data, _mark):
-            items = ItemsFor(data, games, now, {game: table[game]["events"] for game in games}, tzByGame)
+            items = ItemsFor(data, games, now, {game: table[game]["events"] for game in games}, tzByGame,
+                             self.VerdictIn(data))
             banners = {game: GameEntry(data, game)["banners"] for game in games}
             cadence = CalendarRefresh.CadenceByGame(data)
             gameInfo = [self._GameInfo(data, game, cadence[game]) for game in games]
@@ -125,4 +128,32 @@ class CalendarService:
 
     def Discrepancies(self) -> dict:
         with self.store.Transaction() as (data, _mark):
-            return {game: GameEntry(data, game)["discrepancies"] for game in Games.OrderedGames(self.gameSettings)}
+            return {game: ManualLinks.WithoutLinked(GameEntry(data, game)["discrepancies"], GameEntry(data, game))
+                    for game in Games.OrderedGames(self.gameSettings)}
+
+    def VerdictIn(self, data: dict) -> Verdict:
+        """What the source switches and the filter rules make of each item of this store snapshot."""
+        return VerdictFor(self.gameSettings, CalendarRules.Rules(data))
+
+    def SetSource(self, game: str, source: str, enabled: bool) -> None:
+        SourceSwitches.SetSource(self.gameSettings, game, source, enabled)
+        self._saveSettings()
+
+    def SourceReport(self, now: float | None = None) -> dict:
+        """{game: {source: {enabled, ok_at, error, shown}}} for every game; shown counts the items the source has
+        on the calendar now (not a twin, not hidden by a rule, not switched off)."""
+        now = self._clock() if (now is None) else now
+        games = Games.OrderedGames(self.gameSettings)
+        tzByGame = {game: Games.ServerTimezone(self.gameSettings, game) for game in games}
+        with self.store.Transaction() as (data, _mark):
+            rows = ItemsFor(data, games, now, {}, tzByGame, self.VerdictIn(data))
+            status = {game: GameEntry(data, game)["source_status"] for game in games}
+        return {game: {source: {"enabled": SourceSwitches.IsOn(self.gameSettings, game, source),
+                                **status[game][source],
+                                "shown": _ShownCount(rows[game], SourceSwitches.ORIGIN_OF_SOURCE[source])}
+                       for source in SourceSwitches.SOURCE_NAMES}
+                for game in games}
+
+
+def _ShownCount(rows: list[dict], origin: str) -> int:
+    return len({row["file_key"] for row in rows if (row["origin"] == origin) and not row["hidden"]})

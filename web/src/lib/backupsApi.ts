@@ -28,6 +28,7 @@ export interface ApplyResult {
 /** [key, label]: the sections of a bundle in the order a restore applies them. */
 export const SECTIONS: [string, string][] = [
   ['calendar', 'Calendar (reminders, edited events)'],
+  ['calendarFilters', 'Calendar sources, filter rules and links'],
   ['links', 'Header links'],
   ['thresholds', 'Alert thresholds'],
   ['games', 'Games (order, enabled, region)'],

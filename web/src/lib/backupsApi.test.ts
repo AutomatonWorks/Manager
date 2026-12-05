@@ -47,7 +47,7 @@ describe('describeCounts', () => {
 
 describe('sections', () => {
   it('offers every section the manager backs up, in restore order', () => {
-    expect(SECTION_KEYS).toEqual(['calendar', 'links', 'thresholds', 'games', 'notes', 'prefs', 'schedules']);
+    expect(SECTION_KEYS).toEqual(['calendar', 'calendarFilters', 'links', 'thresholds', 'games', 'notes', 'prefs', 'schedules']);
     expect(sectionLabel('schedules')).toBe('Schedules');
     expect(sectionLabel('unknown')).toBe('unknown');
   });

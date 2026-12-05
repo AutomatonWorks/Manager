@@ -36,6 +36,7 @@ from automaton_manager.server.routes import (
     Auth,
     Backups,
     Calendar,
+    CalendarFilters,
     Clients,
     Commands,
     Debug,
@@ -118,6 +119,7 @@ def CreateApp(config: ServerConfig, dataDir: Path, webDir: Path = WEB_DIR,
     app.include_router(Zzz.router)
     app.include_router(Hsr.router)
     app.include_router(Calendar.router)
+    app.include_router(CalendarFilters.router)
     app.include_router(AlertThresholds.router)
     app.include_router(Notes.router)
     app.include_router(Icons.router)

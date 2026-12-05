@@ -1,0 +1,126 @@
+/* The calendar's source switches, filter rules and "Same as..." links: the item modal's origin badge, the rows a HIDE
+   rule catches when they are shown, the "N hidden" toggle, Settings > Sources and the link picker. */
+
+/* ---------- origin badge: ring colour per source, dashed = lives only here ---------- */
+.origin-badge {
+  --src: var(--line2);
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
+  color: var(--src);
+  border: 2px solid var(--src);
+  background: color-mix(in srgb, var(--src) 14%, transparent);
+}
+
+.origin-badge.ennead {
+  --src: var(--src-ennead);
+}
+
+.origin-badge.ours {
+  --src: var(--src-ours);
+}
+
+.origin-badge.local {
+  --src: var(--src-local);
+  border-style: dashed;
+}
+
+/* the bubble opens below and rightwards: the badge sits at the modal's top-left corner */
+.origin-badge[data-tip]::after {
+  bottom: auto;
+  top: calc(100% + 7px);
+  left: 0;
+  right: auto;
+  white-space: normal;
+  width: max-content;
+  max-width: min(360px, 80vw);
+}
+
+.rem-filter-mark {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--faint);
+  border: 1px solid var(--line2);
+  border-radius: var(--radius);
+  padding: 1px 6px;
+}
+
+/* ---------- hidden rows, listed only on request ---------- */
+.line.is-hidden {
+  opacity: 0.55;
+}
+
+.cal-tag.cal-hidden {
+  color: var(--faint);
+  border-color: var(--line2);
+}
+
+.hidden-toggle {
+  font-size: 12px;
+}
+
+.hidden-toggle[aria-pressed='true'] {
+  border-color: var(--accent-line);
+  color: var(--accent);
+}
+
+/* ---------- Settings > Sources: the source switches and the rules ---------- */
+.source-row .sub {
+  display: block;
+}
+
+.source-error {
+  color: var(--urgent);
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+
+.rule-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.rule-item:last-child {
+  border-bottom: none;
+}
+
+.rule-text {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.rule-actions {
+  display: flex;
+  gap: 4px;
+}
+
+/* ---------- the "Same as..." picker ---------- */
+#linkPickerModal input[type='search'] {
+  width: 100%;
+  margin: 8px 0;
+}
+
+.link-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  max-height: 50vh;
+  overflow-y: auto;
+}
+
+.link-pick {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  text-align: left;
+  padding: 7px 10px;
+}

@@ -46,7 +46,7 @@ ITEM_DEFAULTS = {
     "upstream": None,
     # AutomatonWorks API fields given in server time, so a region change can move them (see Merge)
     "server_fields": [],
-    # the Ennead item this one duplicates; a superseded item is kept but never shown
+    # the Ennead item this one duplicates; kept, and shown only while Ennead is switched off for the game
     "superseded_by": None,
 }
 

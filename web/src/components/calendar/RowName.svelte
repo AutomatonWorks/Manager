@@ -1,6 +1,6 @@
 <script lang="ts">
   /* The left of every calendar row: its icon (a notice falls back to the warning triangle), the name, the x2/x3
-     drop bonus, and the tags: recurring (Upcoming only, #10), snoozed, and "edited" with which source fields the
+     drop bonus, and the tags: hidden (by a filter rule, listed on request), recurring (Upcoming only, #10), snoozed, and "edited" with which source fields the
      item no longer follows. Rendered straight into the row's .txt. */
   import Icon from '../icons/Icon.svelte';
   import { editedTip } from '../../lib/calendarRows';
@@ -29,6 +29,9 @@
 {/if}
 {#if showRecurring && row.recurring}
   <span class="cal-recurring" title="Recurring" aria-label="Recurring"><Icon glyph="repeat" size="13px" /></span>
+{/if}
+{#if row.hidden}
+  <span class="cal-tag cal-hidden" title="A filter rule hides it">hidden</span>
 {/if}
 {#if row.editedFields.length > 0}
   <!-- svelte-ignore a11y_no_noninteractive_tabindex -->

@@ -11,6 +11,7 @@ from dataclasses import dataclass
 from automaton_manager.eventcalendar import Games
 from automaton_manager.eventcalendar.CalendarService import CalendarService
 from automaton_manager.eventcalendar.ItemShape import GameOfKey
+from automaton_manager.eventcalendar.ItemVisibility import MayNotify
 from automaton_manager.eventcalendar.Timing import CurrentOccurrence
 
 log = logging.getLogger("automaton_manager.calendar")
@@ -36,13 +37,15 @@ def _RetryDeadline(service: CalendarService, item: dict, game: str, now: float) 
 
 
 def DueReminders(service: CalendarService, keys: list[str], now: float) -> list[DueReminder]:
-    """What the pushes need, read right after the tick that popped these keys."""
+    """What the pushes need, read right after the tick that popped these keys. An item a rule hides or mutes, or one
+    whose source is switched off, is left out: it stays due on its row, it is just never pushed."""
     data = service.store.Load()
+    verdict = service.VerdictIn(data)
     reminders = []
     for key in keys:
         game = GameOfKey(key)
         item = data["games"].get(game, {}).get("items", {}).get(key)
-        if item is None:
+        if (item is None) or not MayNotify(verdict(game, item)):
             continue
         reminders.append(DueReminder(key, game, item.get("name", ""), _RetryDeadline(service, item, game, now)))
     return reminders

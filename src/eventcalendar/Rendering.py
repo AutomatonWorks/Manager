@@ -3,16 +3,20 @@ done recurring or repeatable item, with its traffic-light level and countdown da
 
 Rows keep the stored fields and add: file_key (the stored key; a preview's key ends in ":next"), the occurrence's
 start_time/end_time with the stored window in base_start/base_end, level, soon, preview, pending, snoozed,
-snooze_max (the latest a snooze may run to), recurring, reminder_due, edited_fields and revertable.
+snooze_max (the latest a snooze may run to), recurring, reminder_due, edited_fields and revertable; and from the
+filters: hidden (a HIDE rule catches it), muted (a MUTE rule does) and twin (the other source's item it stands in
+for, see ManualLinks).
 """
 
 from __future__ import annotations
 
 from datetime import UTC, timezone
 
-from automaton_manager.eventcalendar import Levels
+from automaton_manager.eventcalendar import Levels, ManualLinks
+from automaton_manager.eventcalendar.CalendarRules import ACTION_HIDE, ACTION_MUTE
 from automaton_manager.eventcalendar.ItemEdits import EditedFields
 from automaton_manager.eventcalendar.ItemShape import CATEGORY_ORDER, DAY, ORIGIN_USER, PAST_RETENTION_DAYS, IsSnoozed
+from automaton_manager.eventcalendar.ItemVisibility import VERDICT_OFF, ShowAll, Verdict
 from automaton_manager.eventcalendar.Timing import (
     REPEAT_PREVIEW_SECONDS,
     CurrentOccurrence,
@@ -80,22 +84,50 @@ def _OccurrenceRows(item: dict, now: float, thresholds: dict, tz: timezone) -> l
 
 
 def ItemRows(item: dict, now: float, thresholds: dict, tz: timezone) -> list[dict]:
-    if (item.get("start_time") is None) or (item.get("end_time") is None) or item.get("superseded_by"):
+    if (item.get("start_time") is None) or (item.get("end_time") is None):
         return []
     if item.get("days_per_week") and (item["start_time"] <= now <= item["end_time"]):
         return _RepeatableRows(item, now, thresholds, tz)
     return _OccurrenceRows(item, now, thresholds, tz)
 
 
+def _StandsIn(items: dict, winnerKey: str | None, game: str, verdict: Verdict) -> bool:
+    """Whether a twin is left out because its winner stands in for it; not when the winner's source is switched
+    off, which would leave the event shown by neither."""
+    if not winnerKey:
+        return False
+    winner = items.get(winnerKey)
+    return (winner is None) or (verdict(game, winner) != VERDICT_OFF)
+
+
+def _GameRows(entry: dict, game: str, now: float, thresholds: dict, tz: timezone, verdict: Verdict) -> list[dict]:
+    """Every row of one game, minus the twins another source's item stands in for and the items of a source switched
+    off. A row a HIDE rule catches is kept, marked hidden, so the web can show it on request."""
+    items = entry.get("items") or {}
+    linked = ManualLinks.Links(entry)
+    twins = ManualLinks.TwinsByEnneadKey(entry)
+    rows = []
+    for item in items.values():
+        if _StandsIn(items, linked.get(item["key"]) or item.get("superseded_by"), game, verdict):
+            continue
+        action = verdict(game, item)
+        if action == VERDICT_OFF:
+            continue
+        for row in ItemRows(item, now, thresholds, tz):
+            row["hidden"] = action == ACTION_HIDE
+            row["muted"] = action == ACTION_MUTE
+            row["twin"] = twins.get(item["key"])
+            rows.append(row)
+    return rows
+
+
 def ItemsFor(data: dict, games: list[str], now: float, thresholdsByGame: dict[str, dict],
-             tzByGame: dict[str, timezone]) -> dict[str, list[dict]]:
+             tzByGame: dict[str, timezone], verdict: Verdict = ShowAll) -> dict[str, list[dict]]:
     """{game: rows}, sorted by category and then by end, soonest first."""
     result = {}
     for game in games:
-        items = (data["games"].get(game) or {}).get("items") or {}
-        thresholds = thresholdsByGame.get(game, {})
-        tz = tzByGame.get(game, UTC)
-        rows = [row for item in items.values() for row in ItemRows(item, now, thresholds, tz)]
+        rows = _GameRows(data["games"].get(game) or {}, game, now, thresholdsByGame.get(game, {}),
+                         tzByGame.get(game, UTC), verdict)
         rows.sort(key=lambda row: (CATEGORY_ORDER.get(row["category"], len(CATEGORY_ORDER)),
                                    row["end_time"] or LAST_SORT_KEY))
         result[game] = rows

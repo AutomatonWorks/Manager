@@ -69,6 +69,20 @@ export interface CalendarRow extends StoredItem {
   /** store field names ("start_time") that no longer match the source */
   editedFields: string[];
   revertable: boolean;
+  /** a HIDE filter rule catches it: listed only while hidden items are shown */
+  hidden: boolean;
+  /** a MUTE filter rule catches it: shown, never notifies */
+  muted: boolean;
+  /** the other source's item this one stands in for (matched by title, or linked by hand) */
+  twin: TwinInfo | null;
+}
+
+export interface TwinInfo {
+  key: string;
+  name: string;
+  origin: Origin;
+  /** linked by hand with Same as...; false when matched by title */
+  linked: boolean;
 }
 
 /** A game's calendar thresholds: percentages of an item's own window, and hours before its start. */
@@ -214,3 +228,32 @@ export interface GameDiscrepancies {
 
 /** null for a game whose two sources have not both been fetched yet */
 export type Discrepancies = Partial<Record<GameKey, GameDiscrepancies | null>>;
+
+/** a calendar source, as the switches and the rules name it */
+export type SourceName = 'ennead' | 'automatonworks';
+
+export interface SourceStatus {
+  enabled: boolean;
+  /** unix time of the last successful fetch; 0 for never */
+  okAt: number;
+  /** why the last fetch failed; null when it worked */
+  error: string | null;
+  /** items it has on the calendar now (not a twin, not hidden by a rule) */
+  shown: number;
+}
+
+export type SourceReport = Partial<Record<GameKey, Record<SourceName, SourceStatus>>>;
+
+export type RuleAction = 'hide' | 'mute';
+export type RuleMatch = 'contains' | 'regex';
+
+/** A filter rule (eventcalendar/CalendarRules.py). */
+export interface FilterRule {
+  id: string;
+  game: GameKey | 'any';
+  source: SourceName | 'user' | 'any';
+  category: Category | 'any';
+  match: RuleMatch;
+  text: string;
+  action: RuleAction;
+}

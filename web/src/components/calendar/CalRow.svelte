@@ -19,7 +19,7 @@
   const status = $derived(calStatus(row, clock.now));
 </script>
 
-<div class="line {status.level} cal-row" class:notice={row.category === 'notice'} data-testid="cal-row" data-key={row.key}>
+<div class="line {status.level} cal-row" class:notice={row.category === 'notice'} class:is-hidden={row.hidden} data-testid="cal-row" data-key={row.key}>
   <div class="cal-lead" class:void={row.preview}><LeadButtons {row} /></div>
   <div class="txt">
     <RowName {row} />

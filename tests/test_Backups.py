@@ -87,7 +87,7 @@ def test_BackUpNowStoresEverySectionAsVersion2(api):
     bundle = api.get(f"/api/backups/{name}").json()
     assert (bundle["kind"], bundle["version"]) == ("automaton-manager-backup", 2)
     sections = bundle["sections"]
-    assert list(sections) == ["calendar", "links", "thresholds", "games", "notes", "prefs", "schedules"]
+    assert list(sections) == ["calendar", "calendarFilters", "links", "thresholds", "games", "notes", "prefs", "schedules"]
     assert sorted(item["key"] for item in sections["calendar"]["items"]) == [FESTIVAL, USER_KEY]
     assert all("upstream" not in item for item in sections["calendar"]["items"])
     assert [link["name"] for link in sections["links"]["customLinks"]] == ["Wiki"]

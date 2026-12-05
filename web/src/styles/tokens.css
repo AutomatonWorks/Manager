@@ -17,6 +17,10 @@
   --done: #8fe0a0;
   --warn: #edbb74;
   --urgent: #ff8398;
+  /* where a calendar item came from (Ultra's origin badge) */
+  --src-ennead: #ff9e64;
+  --src-ours: #7aa2f7;
+  --src-local: #73daca;
   --ok: #7bd88f;
   --off: #565b68;
   --danger: #f7768e;
@@ -43,6 +47,9 @@
   --done: #1f9d5c;
   --warn: #b45309;
   --urgent: #cc3d52;
+  --src-ennead: #c2570c;
+  --src-ours: #3b5fd9;
+  --src-local: #0f8a78;
   --ok: #1f9d5c;
   --off: #b0b5c2;
   --danger: #cc3d52;

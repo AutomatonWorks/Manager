@@ -23,7 +23,7 @@
   let { row, text, level, statusClass = '', showRecurring = false, lead, onedit }: Props = $props();
 </script>
 
-<div class="line {level} compl-row" data-testid="cal-modal-row" data-key={row.key}>
+<div class="line {level} compl-row" class:is-hidden={row.hidden} data-testid="cal-modal-row" data-key={row.key}>
   <div class="cal-lead">{@render lead()}</div>
   <div class="compl-left">
     <div class="txt"><RowName {row} {showRecurring} showSnoozed /></div>
