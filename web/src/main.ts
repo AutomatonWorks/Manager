@@ -7,6 +7,7 @@ import './styles/clients.css';
 import './styles/schedules.css';
 import './styles/modals.css';
 import './styles/runLog.css';
+import './styles/video.css';
 import './styles/stage.css';
 import './styles/calendar.css';
 import './styles/calendarMonth.css';

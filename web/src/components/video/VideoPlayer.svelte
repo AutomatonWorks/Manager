@@ -1,0 +1,168 @@
+<script lang="ts">
+  /* The live player (Ultra's video modal): the chrome OVERLAYS the picture instead of sitting in bars around it and
+     auto-hides while the pointer is idle, so a stream you are only watching is edge to edge. Fullscreen targets the
+     shell so the overlay comes with it. FPS and Bitrate are per-stream picks; changing either reconnects, and both
+     are remembered per device. */
+  import { onMount, untrack } from 'svelte';
+  import { toast } from '../../lib/dialogs.svelte';
+  import { focusFirst, restoreFocus, trapTab } from '../../lib/focusTrap';
+  import { live } from '../../lib/live.svelte';
+  import { registerDialog } from '../../lib/modalStack';
+  import { videoApi } from '../../lib/videoApi';
+  import { createChromeIdle } from '../../lib/video/chromeIdle';
+  import { closePlayer, toggleFullscreen } from '../../lib/video/player.svelte';
+  import {
+    BITRATE_CHOICES,
+    BITRATE_KEY,
+    DEFAULT_BITRATE,
+    DEFAULT_FPS,
+    FPS_CHOICES,
+    FPS_KEY,
+    savedPick,
+    savePick,
+  } from '../../lib/video/quality';
+  import { VideoSession, type VideoTarget } from '../../lib/video/session';
+
+  let { target }: { target: VideoTarget } = $props();
+
+  const PLAYER_LAYER = 30;
+
+  let shellEl: HTMLDivElement;
+  let chromeEl: HTMLDivElement;
+  let videoEl: HTMLVideoElement;
+  let stateText = $state('');
+  let idle = $state(false);
+  let fps = $state(savedPick(FPS_KEY, FPS_CHOICES, DEFAULT_FPS));
+  let bitrate = $state(savedPick(BITRATE_KEY, BITRATE_CHOICES, DEFAULT_BITRATE));
+
+  const watched = untrack(() => target);
+  const chrome = createChromeIdle(
+    (value) => (idle = value),
+    () => chromeEl.matches(':hover'),
+  );
+  const session = new VideoSession(
+    { api: videoApi, createPc: (config) => new RTCPeerConnection(config) },
+    {
+      onState: (text) => (stateText = text),
+      onTrack: (stream) => {
+        videoEl.srcObject = stream;
+        if (stream === null) {
+          videoEl.pause();
+        } else {
+          videoEl.play().catch(() => {});
+        }
+      },
+      onToast: toast,
+    },
+  );
+
+  const title = $derived(`${watched.label}${watched.automaton ? `: ${watched.automaton}` : ''}`);
+
+  function connect(): Promise<void> {
+    return session.connect(watched, fps, bitrate);
+  }
+
+  function pickFps(value: string): void {
+    fps = value;
+    savePick(FPS_KEY, value);
+    void connect();
+  }
+
+  function pickBitrate(value: string): void {
+    bitrate = value;
+    savePick(BITRATE_KEY, value);
+    void connect();
+  }
+
+  // "f" toggles fullscreen while watching, like every other video player
+  function onKeydown(event: KeyboardEvent): void {
+    const tag = (event.target as HTMLElement | null)?.tagName ?? '';
+    if (((event.key === 'f') || (event.key === 'F')) && !/^(INPUT|SELECT|TEXTAREA)$/.test(tag)) {
+      toggleFullscreen(shellEl);
+    }
+  }
+
+  // the client list tells the player its client dropped
+  $effect(() => {
+    const client = live.clients.find((candidate) => candidate.clientId === watched.clientId);
+    if ((client === undefined) || !client.online) {
+      untrack(() => session.endOffline());
+    }
+  });
+
+  onMount(() => {
+    const previous = document.activeElement;
+    const unregister = registerDialog(PLAYER_LAYER, closePlayer);
+    const focusTimer = setTimeout(() => focusFirst(shellEl), 30);
+    chrome.wake();
+    void connect();
+    return () => {
+      clearTimeout(focusTimer);
+      unregister();
+      chrome.stop();
+      session.close();
+      if (document.fullscreenElement !== null) {
+        void document.exitFullscreen().catch(() => {});
+      }
+      restoreFocus(previous);
+    };
+  });
+</script>
+
+<svelte:document onkeydown={onKeydown} />
+
+<div class="modal-backdrop" id="videoModal" style:z-index={PLAYER_LAYER} role="presentation">
+  <div
+    class="video-shell"
+    class:idle
+    id="videoShell"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="videoTitle"
+    tabindex="-1"
+    bind:this={shellEl}
+    onmousemove={chrome.wake}
+    onmousedown={chrome.wake}
+    ontouchstart={chrome.wake}
+    onkeydown={(event) => {
+      chrome.wake();
+      trapTab(event, shellEl);
+    }}
+  >
+    <div class="video-stage" role="presentation" ondblclick={() => toggleFullscreen(shellEl)}>
+      <video id="videoEl" playsinline muted autoplay bind:this={videoEl}></video>
+    </div>
+    <div class="video-chrome" class:idle id="videoChrome" bind:this={chromeEl}>
+      <div class="video-top">
+        <strong id="videoTitle">{title}</strong>
+        <span class="state" id="videoState">{stateText}</span>
+        <span class="spacer"></span>
+        <button class="vbtn" id="videoClose" aria-label="Close the player" title="Close (Esc)" onclick={closePlayer}>&times;</button>
+      </div>
+      <div class="video-bottom">
+        <label
+          >FPS
+          <select id="videoFps" value={fps} onchange={(event) => pickFps(event.currentTarget.value)}>
+            {#each FPS_CHOICES as choice (choice.value)}
+              <option value={choice.value}>{choice.label}</option>
+            {/each}
+          </select>
+        </label>
+        <label
+          >Bitrate
+          <select id="videoStreamQuality" value={bitrate} onchange={(event) => pickBitrate(event.currentTarget.value)}>
+            {#each BITRATE_CHOICES as choice (choice.value)}
+              <option value={choice.value}>{choice.label}</option>
+            {/each}
+          </select>
+        </label>
+        <span class="spacer"></span>
+        <button class="vbtn" id="videoFull" title="Fullscreen (f)" onclick={() => toggleFullscreen(shellEl)}>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"
+            ><path d="M8 3H5a2 2 0 0 0-2 2v3M16 3h3a2 2 0 0 1 2 2v3M8 21H5a2 2 0 0 1-2-2v-3M16 21h3a2 2 0 0 0 2-2v-3" /></svg
+          >
+        </button>
+      </div>
+    </div>
+  </div>
+</div>

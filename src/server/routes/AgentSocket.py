@@ -76,8 +76,11 @@ async def _Received(context: ServerContext.ServerContext, clientId: str, message
         context.registry.SetAutomatons(clientId, message.data if isinstance(message.data, list) else [])
     elif message.verb == WireProtocol.RUN_EVENT:
         context.registry.SetRunState(clientId, message.data if isinstance(message.data, dict) else {})
-    elif message.verb == WireProtocol.COMMAND_RESULT:
+    elif message.verb in (WireProtocol.COMMAND_RESULT, WireProtocol.VIDEO_ANSWER):
         context.links.Resolve(message.requestId, message.data)
+    elif message.verb == WireProtocol.VIDEO_ENDED:
+        ended = message.data if isinstance(message.data, dict) else {}
+        context.video.Ended(str(ended.get("streamId", "")), str(ended.get("reason", "")))
     elif message.verb == WireProtocol.ACCOUNTS:
         accounts = (message.data if isinstance(message.data, dict) else {}).get("accounts") or []
         accounts = accounts if isinstance(accounts, list) else []
@@ -91,6 +94,8 @@ async def _Serve(socket: WebSocket, context: ServerContext.ServerContext, hello:
     record = context.registry.Connect(hello["clientId"], hello["name"], hello["version"],
                                       mac if isinstance(mac, str) else "", ip if isinstance(ip, str) else "")
     context.links.Attach(record.clientId, socket)
+    features = hello.get("features")
+    context.video.AgentJoined(record.clientId, features if isinstance(features, list) else [])
     log.info("agent %s (%s) connected", record.name, record.clientId)
     welcome = {"protocol": WireProtocol.PROTOCOL_VERSION, "serverTime": time.time(), "version": VERSION}
     try:
@@ -104,5 +109,7 @@ async def _Serve(socket: WebSocket, context: ServerContext.ServerContext, hello:
         await socket.close(code=CLOSE_BAD_HELLO)
     finally:
         context.links.Detach(record.clientId, socket)
+        if not context.links.IsConnected(record.clientId):
+            context.video.AgentLeft(record.clientId)
         context.registry.Disconnect(record)
         log.info("agent %s (%s) left", record.name, record.clientId)

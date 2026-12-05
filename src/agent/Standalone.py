@@ -44,6 +44,11 @@ def DashboardUrl(dataDir: Path) -> str:
 
 
 async def RunStandalone(dataDir: Path, port: int | None = None) -> None:
+    # imported here: it lives with the Windows modules, which the Linux standalone never loads
+    from automaton_manager.agent.windows import Firewall
+
+    # video calls take inbound UDP in this process
+    Firewall.EnsureInBackground()
     server, agent = Build(dataDir, port)
     agentTask = asyncio.create_task(agent.Run())
     try:

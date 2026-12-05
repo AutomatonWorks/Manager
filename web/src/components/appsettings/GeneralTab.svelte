@@ -10,9 +10,8 @@
 </script>
 
 <script lang="ts">
-  /* Settings > General (Ultra's General tab): the refresh intervals, the default video pipeline and the backups.
-     The fields edit the draft the modal's Save sends; Back up now, Restore and Clear act at once, as in Ultra. The
-     video pipeline (phase 7) has no backend yet, so it shows disabled. */
+  /* Settings > General (Ultra's General tab): the refresh intervals and the backups.
+     The fields edit the draft the modal's Save sends; Back up now, Restore and Clear act at once, as in Ultra. */
   import BackupActions from './BackupActions.svelte';
   import {
     clampWhole,
@@ -95,18 +94,6 @@
     <span class="sub">h</span>
   </div>
 </div>
-<div class="settings-row">
-  <div>
-    <div>Default video pipeline</div>
-    <div class="desc">
-      Which stream type the Watch button opens with. Either can still be picked manually per-stream from the video player itself. Arrives with video (phase 7).
-    </div>
-  </div>
-  <div class="seg">
-    <button type="button" class="seg-btn active" disabled>WebRTC</button>
-    <button type="button" class="seg-btn" disabled>MJPEG</button>
-  </div>
-</div>
 <hr class="settings-sep" />
 <div class="settings-row">
   <div>
@@ -170,9 +157,5 @@
 
   .last-row {
     border-bottom: none;
-  }
-
-  .seg {
-    margin-bottom: 0;
   }
 </style>

@@ -43,8 +43,9 @@ datas = [
 ]
 binaries = []
 hiddenimports = []
-# uvicorn picks its protocol implementations by name at runtime
-for package in ("uvicorn", "websockets"):
+# uvicorn picks its protocol implementations by name at runtime; the video modules import aiortc and av only when a
+# stream starts, and av keeps its FFmpeg DLLs beside the package
+for package in ("uvicorn", "websockets", "aiortc", "av"):
     packageDatas, packageBinaries, packageHidden = collect_all(package)
     datas += packageDatas
     binaries += packageBinaries

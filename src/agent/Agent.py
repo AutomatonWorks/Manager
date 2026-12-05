@@ -10,16 +10,18 @@ from __future__ import annotations
 import asyncio
 import logging
 from collections.abc import Callable
+from typing import Any
 
 from websockets.asyncio.client import ClientConnection, connect
 from websockets.exceptions import ConnectionClosed, InvalidStatus
 
 from automaton_manager import VERSION
-from automaton_manager.agent import AgentOrders, LanAddress
+from automaton_manager.agent import AgentOrders, GamePresence, LanAddress
 from automaton_manager.agent.HoyolabAccounts import HoyolabAccounts
 from automaton_manager.agent.LocalAutomatons import LocalAutomatons
 from automaton_manager.agent.RunEngine import RunEngine
 from automaton_manager.agent.RunSteps import RunSettings
+from automaton_manager.agent.video import VideoStreams
 from automaton_manager.shared import WireProtocol
 
 HEARTBEAT_SECONDS = 15
@@ -87,13 +89,19 @@ class Agent:
             await self._Introduce(socket)
             self.connected.set()
             log.info("connected to the manager at %s", self.url)
-            jobs = [self._Beat(socket), self._Listen(socket)]
+            video = VideoStreams.VideoStreams(lambda verb, data, requestId: self._Reply(socket, verb, data, requestId),
+                                              self._GameImage)
+            jobs = [self._Beat(socket), self._Listen(socket, video)]
             if self.automatons is not None:
                 jobs.append(self._Watch(socket))
                 jobs.append(self._SendRunState(socket))
             if self.accounts is not None:
                 jobs.append(self._SendAccounts(socket))
-            await _UntilOneEnds(jobs)
+            try:
+                await _UntilOneEnds(jobs)
+            finally:
+                # every stream ends with the link, the offers still being answered too
+                await video.CloseAll()
 
     async def _Beat(self, socket: ClientConnection) -> None:
         while True:
@@ -139,11 +147,26 @@ class Agent:
                 sent = state
             await asyncio.sleep(RUN_STATE_SECONDS)
 
-    async def _Listen(self, socket: ClientConnection) -> None:
+    async def _Listen(self, socket: ClientConnection, video: VideoStreams.VideoStreams) -> None:
         async for raw in socket:
             message = WireProtocol.Decode(raw)
             if message.verb == WireProtocol.COMMAND:
                 asyncio.create_task(self._Answer(socket, message))
+            elif message.verb == WireProtocol.VIDEO_OFFER:
+                video.StartOffer(message.data, message.requestId)
+            elif message.verb == WireProtocol.VIDEO_STOP:
+                video.StartStop(message.data)
+
+    async def _Reply(self, socket: ClientConnection, verb: str, data: dict, requestId: Any) -> None:
+        try:
+            await socket.send(WireProtocol.Encode(verb, data, requestId))
+        except ConnectionClosed:
+            log.info("the manager left before the %s message", verb)
+
+    def _GameImage(self, automatonId: str) -> str:
+        """The game exe of that automaton, "" when this PC has no such automaton (its stream shows the card)."""
+        automaton = None if (self.automatons is None) else self.automatons.Lookup(automatonId)
+        return "" if (automaton is None) else GamePresence.GameImage(automaton)
 
     async def _Answer(self, socket: ClientConnection, message: WireProtocol.Message) -> None:
         if self.automatons is None:
@@ -157,7 +180,8 @@ class Agent:
 
     async def _Introduce(self, socket: ClientConnection) -> None:
         hello = {"protocol": WireProtocol.PROTOCOL_VERSION, "clientId": self.clientId, "name": self.name,
-                 "version": VERSION, "mac": await asyncio.to_thread(self.mac), "ip": await asyncio.to_thread(self.ip)}
+                 "version": VERSION, "mac": await asyncio.to_thread(self.mac), "ip": await asyncio.to_thread(self.ip),
+                 "features": VideoStreams.Features()}
         await socket.send(WireProtocol.Encode(WireProtocol.HELLO, hello))
         reply = WireProtocol.Decode(await asyncio.wait_for(socket.recv(), WELCOME_TIMEOUT_SECONDS))
         if reply.verb == WireProtocol.REJECTED:

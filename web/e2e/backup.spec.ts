@@ -15,7 +15,7 @@ test('General saves its fields, and a backup restores a link deleted after it', 
   await page.getByRole('button', { name: 'Settings', exact: true }).click();
   const settings = page.locator('#settingsModal');
   await expect(settings.getByLabel('Game notes refresh interval')).toBeEnabled();
-  await expect(settings.getByRole('button', { name: 'MJPEG' })).toBeDisabled();
+  await expect(settings.getByRole('button', { name: 'MJPEG' })).toHaveCount(0);
   await settings.getByLabel('Event calendar refresh interval').fill('3');
   await settings.getByLabel('Keep', { exact: true }).fill('7');
   await expect(settings.getByTestId('backup-coverage')).toHaveText('7 x 12h is about 4 days of history.');

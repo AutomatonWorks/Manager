@@ -24,7 +24,7 @@ from automaton_manager.hoyolab.HoyolabApi import HoyolabApi
 from automaton_manager.icons import IconUpdater
 from automaton_manager.icons.NpmSource import Fetch, Fetcher
 from automaton_manager.schedules import Scheduler
-from automaton_manager.server import CommandDispatch, HostProbe, WakeOnLan
+from automaton_manager.server import CommandDispatch, HostProbe, VideoStreams, WakeOnLan
 from automaton_manager.server.AgentLinks import AgentLinks
 from automaton_manager.server.AuthGate import AuthGate
 from automaton_manager.server.ClientRegistry import ClientRegistry
@@ -48,6 +48,7 @@ from automaton_manager.server.routes import (
     Pair,
     Push,
     Schedules,
+    Video,
     Wake,
     Zzz,
 )
@@ -71,6 +72,7 @@ async def _Lifespan(app: FastAPI) -> AsyncIterator[None]:
 
     scheduler = asyncio.create_task(Scheduler.RunScheduler(context.dataDir, DispatchScheduled))
     hostProbe = asyncio.create_task(HostProbe.RunHostProbe(context.registry, app.state.ping))
+    videoSessions = asyncio.create_task(VideoStreams.RunSessionChecks(context.video))
     try:
         yield
     finally:
@@ -78,6 +80,7 @@ async def _Lifespan(app: FastAPI) -> AsyncIterator[None]:
         backups.cancel()
         scheduler.cancel()
         hostProbe.cancel()
+        videoSessions.cancel()
         if notes is not None:
             notes.cancel()
         iconSync.Stop()
@@ -97,11 +100,13 @@ def CreateApp(config: ServerConfig, dataDir: Path, webDir: Path = WEB_DIR,
                                pollHours=lambda: config.calendarPollHours)
     push = PushSender(dataDir, pushPost)
     notes = NotesService.NotesService(dataDir, config, hoyolabApi or HoyolabApi(), push.Notify)
-    app.state.context = ServerContext(config=config, registry=ClientRegistry(dataDir), links=AgentLinks(),
-                                      dataDir=dataDir, calendar=calendar, sessions=SessionStore(dataDir),
+    sessions = SessionStore(dataDir)
+    links = AgentLinks()
+    app.state.context = ServerContext(config=config, registry=ClientRegistry(dataDir), links=links,
+                                      dataDir=dataDir, calendar=calendar, sessions=sessions,
                                       throttle=LoginThrottle(), push=push, notes=notes,
                                       pairing=PairRequests(), dashboard=DashboardState(dataDir),
-                                      sendPacket=sendPacket)
+                                      sendPacket=sendPacket, video=VideoStreams.VideoStreams(links, sessions.IsValid))
     # off in the tests that drive RefreshOnce themselves
     app.state.pollNotes = pollNotes
     app.state.iconFetcher = iconFetcher
@@ -114,6 +119,7 @@ def CreateApp(config: ServerConfig, dataDir: Path, webDir: Path = WEB_DIR,
     app.include_router(Pair.router)
     app.include_router(AgentSocket.router)
     app.include_router(Commands.router)
+    app.include_router(Video.router)
     app.include_router(Schedules.router)
     app.include_router(Wake.router)
     app.include_router(Zzz.router)

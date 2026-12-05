@@ -32,6 +32,10 @@ class AgentLinks:
 
     async def Order(self, clientId: str, order: dict, timeoutSeconds: float) -> dict:
         """The agent's reply; ClientOffline when it is not connected, TimeoutError when it never answers."""
+        return await self.Request(clientId, WireProtocol.COMMAND, order, timeoutSeconds)
+
+    async def Request(self, clientId: str, verb: str, data: dict, timeoutSeconds: float) -> dict:
+        """Sends a verb whose reply carries the same id (COMMAND, VIDEO_OFFER) and waits for that reply."""
         socket = self._sockets.get(clientId)
         if socket is None:
             raise ClientOffline(clientId)
@@ -39,10 +43,16 @@ class AgentLinks:
         future = asyncio.get_running_loop().create_future()
         self._pending[orderId] = future
         try:
-            await socket.send_text(WireProtocol.Encode(WireProtocol.COMMAND, order, orderId))
+            await socket.send_text(WireProtocol.Encode(verb, data, orderId))
             return await asyncio.wait_for(future, timeoutSeconds)
         finally:
             self._pending.pop(orderId, None)
+
+    async def Tell(self, clientId: str, verb: str, data: dict) -> None:
+        """A message with no reply; nothing happens when the agent is not connected."""
+        socket = self._sockets.get(clientId)
+        if socket is not None:
+            await socket.send_text(WireProtocol.Encode(verb, data))
 
     def Resolve(self, orderId, reply) -> None:
         future = self._pending.get(orderId)

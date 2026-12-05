@@ -83,6 +83,11 @@ def _RunAgent(dataDir: Path) -> int:
     if (config.managerUrl == "") or (config.agentToken == ""):
         print(f"Set managerUrl and agentToken in {dataDir / 'agent.json'} first.", file=sys.stderr)
         return 2
+    # imported here: it lives with the Windows modules, which the other modes never load
+    from automaton_manager.agent.windows import Firewall
+
+    # video calls take inbound UDP in this process
+    Firewall.EnsureInBackground()
     automatons = LocalAutomatons(config.automatons)
     engine = RunEngine(lambda: automatons, lambda: AgentConfig.Load(dataDir).ToRunSettings())
     agent = Agent(config.managerUrl, config.agentToken, config.clientId, config.name, automatons,

@@ -11,6 +11,10 @@ from dataclasses import dataclass
 from automaton_manager.agent.windows import Processes
 
 SW_MINIMIZE = 6
+SM_XVIRTUALSCREEN = 76
+SM_YVIRTUALSCREEN = 77
+SM_CXVIRTUALSCREEN = 78
+SM_CYVIRTUALSCREEN = 79
 WM_CLOSE = 0x0010
 CLOSE_GRACE_SECONDS = 6.0
 CLOSE_POLL_SECONDS = 0.3
@@ -27,6 +31,11 @@ _user32.GetWindowTextW.argtypes = [wintypes.HWND, wintypes.LPWSTR, ctypes.c_int]
 _user32.ShowWindow.argtypes = [wintypes.HWND, ctypes.c_int]
 _user32.PostMessageW.argtypes = [wintypes.HWND, wintypes.UINT, wintypes.WPARAM, wintypes.LPARAM]
 _user32.GetWindowThreadProcessId.argtypes = [wintypes.HWND, ctypes.POINTER(wintypes.DWORD)]
+_user32.IsIconic.argtypes = [wintypes.HWND]
+_user32.IsIconic.restype = wintypes.BOOL
+_user32.GetWindowRect.argtypes = [wintypes.HWND, ctypes.POINTER(wintypes.RECT)]
+_user32.GetWindowRect.restype = wintypes.BOOL
+_user32.GetSystemMetrics.argtypes = [ctypes.c_int]
 
 
 @dataclass(frozen=True)
@@ -88,6 +97,26 @@ def ImagesWithWindow(imageNames) -> set[str]:
 
 def MinimizeWindow(hwnd: int) -> None:
     _user32.ShowWindow(hwnd, SW_MINIMIZE)
+
+
+def IsWindowMinimized(hwnd: int) -> bool:
+    return bool(_user32.IsIconic(hwnd))
+
+
+def WindowRect(hwnd: int) -> tuple[int, int, int, int] | None:
+    """(left, top, right, bottom) in desktop coordinates, or None when the window is gone."""
+    rect = wintypes.RECT()
+    if not _user32.GetWindowRect(hwnd, ctypes.byref(rect)):
+        return None
+    return rect.left, rect.top, rect.right, rect.bottom
+
+
+def VirtualScreenRect() -> tuple[int, int, int, int]:
+    """(left, top, right, bottom) of the desktop spanning every monitor."""
+    left = _user32.GetSystemMetrics(SM_XVIRTUALSCREEN)
+    top = _user32.GetSystemMetrics(SM_YVIRTUALSCREEN)
+    return (left, top, left + _user32.GetSystemMetrics(SM_CXVIRTUALSCREEN),
+            top + _user32.GetSystemMetrics(SM_CYVIRTUALSCREEN))
 
 
 def IsWindowHung(hwnd: int) -> bool:

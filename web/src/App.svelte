@@ -13,7 +13,9 @@
   import InputDialog from './components/modal/InputDialog.svelte';
   import PickDialog from './components/modal/PickDialog.svelte';
   import RunLogModal from './components/modal/RunLogModal.svelte';
+  import VideoPlayer from './components/video/VideoPlayer.svelte';
   import { runLog } from './lib/runLog.svelte';
+  import { player } from './lib/video/player.svelte';
   import Toast from './components/modal/Toast.svelte';
   import NotesSection from './components/notes/NotesSection.svelte';
   import LoginScreen from './components/shell/LoginScreen.svelte';
@@ -72,6 +74,12 @@
     <CalendarSection />
     <BannersSection />
   </main>
+
+  {#if player.current !== null}
+    {#key player.current}
+      <VideoPlayer target={player.current} />
+    {/key}
+  {/if}
 {/if}
 
 <Toast />

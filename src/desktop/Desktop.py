@@ -25,6 +25,7 @@ def RunDesktop(dataDir: Path, minimized: bool, argv: list[str]) -> int:
     # Qt is imported only here: the other modes (and the Linux server) never need it
     from PySide6.QtWidgets import QApplication
 
+    from automaton_manager.agent.windows import Firewall
     from automaton_manager.desktop.Backend import Backend
     from automaton_manager.desktop.MainWindow import MainWindow
 
@@ -35,6 +36,8 @@ def RunDesktop(dataDir: Path, minimized: bool, argv: list[str]) -> int:
     font = app.font()
     font.setPointSize(BASE_FONT_POINT_SIZE)
     app.setFont(font)
+    # video calls and the local server take inbound traffic in this process
+    Firewall.EnsureInBackground()
     window = MainWindow(Backend(dataDir), logBuffer)
     window.Start(minimized)
     return app.exec()

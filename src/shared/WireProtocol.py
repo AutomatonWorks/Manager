@@ -11,8 +11,11 @@ from typing import Any, NamedTuple
 
 PROTOCOL_VERSION = 1
 
+# what an agent can do beyond the base protocol, listed in HELLO's "features"
+FEATURE_VIDEO = "video"
+
 # client agent -> manager
-HELLO = "hello"  # first message: {protocol, clientId, name, version, mac?, ip?}
+HELLO = "hello"  # first message: {protocol, clientId, name, version, mac?, ip?, features?: [str]}
 HEARTBEAT = "heartbeat"
 AUTOMATONS = "automatons"  # this PC's automatons, sent after WELCOME and whenever they change: [{id, status, manifest?}]
 COMMAND_RESULT = "command_result"  # the reply to a COMMAND, with the same id
@@ -22,10 +25,19 @@ ACCOUNTS = "accounts"
 # the run engine's state, sent on connect and whenever it changes: {state: "running", automaton, step, total} or
 # {state: "idle", outcome?: "completed" | "halted", reason?}
 RUN_EVENT = "run_event"
+# the reply to a VIDEO_OFFER, with the same id: {sdp, type} or {error}
+VIDEO_ANSWER = "video_answer"
+# a stream this PC ended on its own (the viewer went away, ICE failed, capture gave up): {streamId, reason}
+VIDEO_ENDED = "video_ended"
 # manager -> client agent
 WELCOME = "welcome"  # reply to HELLO: {protocol, serverTime, version}
 REJECTED = "rejected"  # the manager refuses the client: {reason}; the socket closes right after
 COMMAND = "command"  # an order for this PC (agent.AgentOrders), answered by COMMAND_RESULT with the same id
+# a browser's WebRTC offer to watch an automaton's game window, answered by VIDEO_ANSWER with the same id:
+# {streamId, sdp, type, automaton, fps, maxWidth, maxBitrate, iceServers: [{urls, username?, credential?}]}
+VIDEO_OFFER = "video_offer"
+# end one stream: {streamId}. Every stream also ends when the link to the manager drops.
+VIDEO_STOP = "video_stop"
 
 
 class Message(NamedTuple):

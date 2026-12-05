@@ -4,6 +4,8 @@ dynamic = ["version"]
 description = "Runs, schedules and watches the automatons from one dashboard, alone on a PC or as a server for several"
 requires-python = ">=3.14"
 dependencies = [
+    "aiortc>=1.15 ; sys_platform == 'win32'",
+    "av>=17.1 ; sys_platform == 'win32'",
     "cryptography>=46",
     "fastapi>=0.120",
     "pyside6-essentials>=6.11.2 ; sys_platform == 'win32'",
@@ -28,6 +30,8 @@ automaton_manager = ["VERSION", "webui/**/*", "desktop/automaton_manager.ico"]
 
 [dependency-groups]
 dev = [
+    "aiortc>=1.15",
+    "av>=17.1",
     "complexipy>=9.0.0",
     "httpx>=0.28",
     "pylint>=4.0",

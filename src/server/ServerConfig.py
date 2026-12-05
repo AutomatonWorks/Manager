@@ -53,6 +53,10 @@ class ServerConfig:
     # {clientId: MAC} set on the dashboard; wins over the MAC the agent reports, which can be a virtual adapter that
     # never wakes the physical machine (server.WakeOnLan)
     wolMacs: dict[str, str] = field(default_factory=dict)
+    # a coturn for watching a PC from outside its LAN (server.IceServers): its host, and the shared secret it checks
+    # credentials against (use-auth-secret). Empty host: LAN only. Edited in this file only, as in Ultra.
+    turnHost: str = ""
+    turnSecret: str = ""
 
     @classmethod
     def Load(cls, dataDir: Path) -> ServerConfig:
@@ -64,6 +68,9 @@ class ServerConfig:
             raise ConfigUnreadable(f"{dataDir / FILE_NAME}: {error}") from error
         if config.agentToken == "":
             config.agentToken = secrets.token_urlsafe(32)
+            config.Save(dataDir)
+        if config.turnSecret == "":
+            config.turnSecret = secrets.token_urlsafe(32)
             config.Save(dataDir)
         return config
 

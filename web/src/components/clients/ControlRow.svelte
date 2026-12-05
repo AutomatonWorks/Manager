@@ -1,12 +1,15 @@
 <script lang="ts">
   /* The row under the card's panes (Ultra's buildControlRow/updateControls): Start missing automaton (only while a game
-     is open without its automaton), Stop, Close game, Watch, Log and Refresh. Watch is phase 7, so it stays disabled. */
+     is open without its automaton), Stop, Close game, Watch, Log and Refresh. Watch opens the live player on the automaton picked in the card's Game selector. */
   import { errorText, refusalText, sendCommand, type ClientInfo } from '../../lib/api';
   import { closeGameTitle, liveGames, missingAutomatons } from '../../lib/clientBadges';
+  import { board } from '../../lib/dashboardState.svelte';
   import { askPick, showMessage } from '../../lib/dialogs.svelte';
   import { refreshAfterAction } from '../../lib/live.svelte';
   import { openLogModal } from '../../lib/runLog.svelte';
   import { sendCmd } from '../../lib/runCommand';
+  import { currentPick } from '../../lib/runPick';
+  import { watchClient } from '../../lib/video/player.svelte';
 
   let { client }: { client: ClientInfo } = $props();
 
@@ -16,6 +19,7 @@
   const missing = $derived(missingAutomatons(client));
   const running = $derived(client.run?.state === 'running');
   const live = $derived(liveGames(client));
+  const watchAutomaton = $derived(currentPick(client, board.selection[client.clientId] ?? {}).automatonId);
 
   // asks which one when there are several
   async function startMissing(event: MouseEvent): Promise<void> {
@@ -82,7 +86,7 @@
   {/if}
   <button class="danger" disabled={!client.online || !running} title="Stop after the current step finishes" onclick={stop}>Stop</button>
   <button disabled={!client.online || (live.length === 0)} title={closeGameTitle(client.online, live)} onclick={closeGame}>Close game</button>
-  <button disabled title="Video is not ported yet (phase 7)">Watch</button>
+  <button disabled={!client.online || (client.automatons.length === 0)} onclick={() => void watchClient(client.clientId, watchAutomaton)}>Watch</button>
   <button disabled={!client.online} title="What this client's run has logged so far" onclick={() => openLogModal(client.clientId, host)}
     >Log</button
   >
