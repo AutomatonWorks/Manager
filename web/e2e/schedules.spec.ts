@@ -67,7 +67,7 @@ test('the current pick is scheduled from the Schedules tab, then disabled and de
   await expect(pane).toHaveText('Nothing scheduled. Use Schedule on the Run tab.');
   await expect(card.getByRole('button', { name: 'Schedule queue' })).toBeDisabled();
 
-  await card.getByRole('tab', { name: 'Run' }).click();
+  await card.getByRole('tab', { name: 'Run', exact: true }).click();
   await card.locator('select.sel-mode').selectOption({ label: 'Do dailies' });
   await card.getByRole('tab', { name: 'Schedules' }).click();
   await card.getByRole('button', { name: 'Schedule run' }).click();
@@ -125,7 +125,7 @@ test('the staged queue is scheduled as one run_queue, with no wake', async ({ pa
   const card = await openCard(page, { online: false });
   await card.locator('select.sel-mode').selectOption({ label: 'Do dailies' });
   await card.getByRole('button', { name: '+ Queue' }).click();
-  await card.getByRole('tab', { name: 'Run' }).click();
+  await card.getByRole('tab', { name: 'Run', exact: true }).click();
   await card.getByRole('button', { name: '+ Queue' }).click();
   await card.getByRole('tab', { name: /Schedules/ }).click();
   await card.getByRole('button', { name: 'Schedule queue' }).click();

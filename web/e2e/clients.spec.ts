@@ -20,7 +20,7 @@ test('the shell shows the manager and the local client', async ({ page }) => {
   const card = page.getByTestId('client-card');
   await expect(card.locator('.state-pill')).toHaveText('online');
   await expect(card.locator('select.sel-auto')).toContainText('(no automatons)');
-  await expect(card.getByRole('button', { name: 'Run' })).toBeDisabled();
+  await expect(card.getByRole('button', { name: 'Run', exact: true })).toBeDisabled();
   await expect(card.getByRole('button', { name: 'Pick an automaton first' })).toBeDisabled();
 });
 
@@ -126,7 +126,7 @@ test('a run refusal shows the automaton reason', async ({ page }) => {
   await expect(picker.locator('option', { hasText: 'Watch (needs someone at the PC)' })).toHaveAttribute('disabled', '');
   await expect(picker.locator('option', { hasText: 'Farm' })).not.toHaveAttribute('disabled', '');
   await picker.selectOption({ label: 'Do dailies' });
-  await card.getByRole('button', { name: 'Run' }).click();
+  await card.getByRole('button', { name: 'Run', exact: true }).click();
 
   const dialog = page.getByRole('dialog', { name: 'run failed' });
   await expect(dialog).toContainText('busy: Test-Automaton runs Do dailies');

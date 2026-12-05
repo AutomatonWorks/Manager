@@ -133,7 +133,7 @@ test('steps are staged with + Queue, kept on the manager, edited in place and ru
   // the first step shows the Queue tab
   const queue = card.getByTestId('client-queue');
   await expect(queue).toBeVisible();
-  await card.getByRole('tab', { name: 'Run' }).click();
+  await card.getByRole('tab', { name: 'Run', exact: true }).click();
   await card.locator('select.sel-mode').selectOption({ label: 'Open the game' });
   await card.getByRole('button', { name: '+ Queue' }).click();
   await expect(card.getByRole('tab', { name: /Queue/ })).toContainText('2');
