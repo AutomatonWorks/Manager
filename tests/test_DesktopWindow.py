@@ -142,7 +142,7 @@ class FakeSearch:
         monkeypatch.setattr(AddAutomaton.QFileDialog, "getOpenFileName", lambda *_args: (self.browsed, ""))
 
     def _GetItem(self, _owner, _title, label, items, *_rest):
-        if label == "Which game is it for?":
+        if label == "Choose a game":
             return (self.game, bool(self.game))
         self.lists.append(list(items))
         return (self.picked, bool(self.picked))
@@ -202,7 +202,7 @@ def test_NothingFoundOffersTheFilePicker(window, tmp_path: Path, monkeypatch) ->
     search.browsed = _FakeExe(tmp_path, "ZZZ-Automaton")
     window.addButton.click()
     _WaitFor(lambda: len(window.rows) == 1)
-    assert search.asked[0] == "ZZZ-Automaton.exe was not found. Browse for it?"
+    assert search.asked[0] == "ZZZ-Automaton.exe not found. Browse for it?"
     from automaton_manager.desktop.window import AddAutomaton
 
     search.answer = AddAutomaton.QMessageBox.StandardButton.No

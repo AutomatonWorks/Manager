@@ -53,7 +53,7 @@ def _Shortened(text: str) -> str:
 class AddAutomatonMixin:
     def _AddAutomaton(self) -> None:
         games = list(ExeSearch.GAME_EXES)
-        game, ok = QInputDialog.getItem(self, "Add automaton", "Which game is it for?", games, 0, False)
+        game, ok = QInputDialog.getItem(self, "Add automaton", "Choose a game", games, 0, False)
         if (not ok) or (game not in ExeSearch.GAME_EXES):
             return
         exeName = ExeSearch.GAME_EXES[game]
@@ -68,7 +68,7 @@ class AddAutomatonMixin:
         dialog.setModal(True)
         layout = QVBoxLayout(dialog)
         layout.addWidget(QLabel(f"Looking for {exeName}"))
-        folder = QLabel("in the usual places")
+        folder = QLabel("Usual folders")
         folder.setObjectName("dim")
         layout.addWidget(folder)
         cancelButton = QPushButton("Cancel")
@@ -110,10 +110,10 @@ class AddAutomatonMixin:
             return str(found[0]) if (answer == QMessageBox.StandardButton.Yes) else ""
         if found:
             paths = [str(path) for path in found]
-            path, ok = QInputDialog.getItem(self, "Add automaton", f"{exeName} was found in more than one place:",
+            path, ok = QInputDialog.getItem(self, "Add automaton", "Choose one",
                                             paths, 0, False)
             return path if ok else ""
-        answer = QMessageBox.question(self, "Add automaton", f"{exeName} was not found. Browse for it?")
+        answer = QMessageBox.question(self, "Add automaton", f"{exeName} not found. Browse for it?")
         if answer != QMessageBox.StandardButton.Yes:
             return ""
         path, _filter = QFileDialog.getOpenFileName(self, *FILE_DIALOG_ARGS)
