@@ -132,6 +132,9 @@ class LocalAutomatons:
     def Snapshot(self) -> list[dict]:
         """Every automaton with its status, its manifest and its game: open, stuck or closed, the exe it watches,
         and whether the game is open without the automaton (missing)."""
+        # the platform loads pywin32: a PC with no automatons (the Linux e2e agent) must never ask for it
+        if not self.automatons:
+            return []
         states = GamePresence.GameStates(self.platform, self.automatons)
         missing = set(GamePresence.MissingAutomatons(self.platform, self.automatons, states))
         snapshot = []

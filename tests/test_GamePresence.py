@@ -8,6 +8,7 @@ import pytest
 from FakeAutomatons import FakePlatform, FakeWindow, InstallFake, SetGameExe
 
 from automaton_manager.agent import AgentOrders
+from automaton_manager.agent import LocalAutomatons as LocalAutomatonsModule
 from automaton_manager.agent.LocalAutomatons import LocalAutomatons
 from automaton_manager.agent.RunEngine import RunEngine
 from automaton_manager.agent.RunSteps import RunSettings
@@ -55,14 +56,14 @@ def test_AnAutomatonWithoutAGameExeWatchesNothing(pc):
     assert _Game(automatons) == ({"state": "closed", "exe": "", "image": ""}, False)
 
 
-class _UntouchablePlatform:
-    def __getattr__(self, name):
-        raise AssertionError(f"the platform was asked for {name}")
+def _NoPlatform():
+    raise AssertionError("the Windows platform was loaded")
 
 
 # the e2e agent on Linux has no automatons and no pywin32: loading the platform there killed the agent
-def test_APcWithoutAutomatonsNeverLoadsThePlatform():
-    automatons = LocalAutomatons([], _UntouchablePlatform())
+def test_APcWithoutAutomatonsNeverLoadsThePlatform(monkeypatch):
+    monkeypatch.setattr(LocalAutomatonsModule, "DefaultPlatform", _NoPlatform)
+    automatons = LocalAutomatons([])
     automatons.Refresh()
     assert automatons.Snapshot() == []
 
