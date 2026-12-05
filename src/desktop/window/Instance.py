@@ -10,3 +10,7 @@ class InstanceMixin:
     def _InstanceShow(self) -> str:
         self.mainThread.Soon(self._Restore)
         return SingleInstance.REPLY_OK
+
+    def _InstanceQuit(self) -> str:
+        self.mainThread.Soon(self._Quit)
+        return SingleInstance.REPLY_OK

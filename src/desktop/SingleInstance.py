@@ -8,6 +8,7 @@ The mechanism is a loopback TCP control socket:
   - a new launch connects and sends a verb:
       SHOW      bring the running window back to the foreground
       PING      detect-only, don't disturb it (--minimized autostart)
+      QUIT      quit, as the tray's Quit does (scripts/BuildExe.py, so the exe can be replaced)
   - the instance replies with a status word: OK, or ERROR when its handler failed.
 
 Loopback TCP is deliberately chosen over a window message or a named mutex: the app runs elevated, and a fresh
@@ -40,6 +41,7 @@ LISTEN_BACKLOG = 4
 
 VERB_SHOW = "SHOW"
 VERB_PING = "PING"
+VERB_QUIT = "QUIT"
 
 REPLY_OK = "OK"
 # the handler raised: the caller must not assume it was taken care of

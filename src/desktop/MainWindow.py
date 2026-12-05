@@ -127,7 +127,8 @@ class MainWindow(LayoutMixin, InstanceMixin, ManagerLinkMixin, UiStateMixin, Row
         self._InitTray()
         # Single-instance control channel: a second launch signals this listener, which brings the window back
         # instead of opening a new one.
-        self.instanceListener = SingleInstance.InstanceListener({SingleInstance.VERB_SHOW: self._InstanceShow})
+        self.instanceListener = SingleInstance.InstanceListener({SingleInstance.VERB_SHOW: self._InstanceShow,
+                                                                 SingleInstance.VERB_QUIT: self._InstanceQuit})
         self.instanceListener.Start()
 
     def Refresh(self) -> None:
