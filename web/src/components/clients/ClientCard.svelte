@@ -1,30 +1,31 @@
 <script lang="ts">
-  /* One client's card (Ultra's clients/card.js + header.js + tabs.js): avatar, name, remove, automaton badges, the
-     state pill, the run facts, the Run / Queue / Schedules tabs and the row under them. The tabs carry their counts,
-     so a full queue shows without opening it.
-
-     Not ported yet, so shown disabled or empty where Ultra has them: the Schedules pane and Wake PC (Wake-on-LAN). */
+  /* One client's card (Ultra's clients/card.js + header.js + tabs.js): avatar, name (which sets the MAC Wake-on-LAN
+     targets), remove, automaton badges, Wake PC and the state pill, the run facts, the Run / Queue / Schedules tabs
+     and the row under them. The tabs carry their counts, so a full queue shows without opening it. */
   import { untrack } from 'svelte';
   import AutomatonBadges from './AutomatonBadges.svelte';
   import ControlRow from './ControlRow.svelte';
   import QueuePane from './QueuePane.svelte';
   import RunFacts from './RunFacts.svelte';
   import RunRow from './RunRow.svelte';
-  import PendingFeature from '../shell/PendingFeature.svelte';
-  import { errorText, forgetClient, type ClientInfo } from '../../lib/api';
-  import { statePill, type StageOpen, type StageTarget } from '../../lib/clients';
-  import { queueOf } from '../../lib/dashboardState.svelte';
-  import { askConfirm, showMessage, toast } from '../../lib/dialogs.svelte';
-  import { clock, refreshAfterAction } from '../../lib/live.svelte';
+  import SchedulesPane from './SchedulesPane.svelte';
+  import { errorText, forgetClient, saveWolMac, type ClientInfo } from '../../lib/api';
+  import { pcOn, statePill, type StageOpen, type StageTarget } from '../../lib/clients';
+  import { queueOf, type QueueStep } from '../../lib/dashboardState.svelte';
+  import { askConfirm, askInput, showMessage, toast } from '../../lib/dialogs.svelte';
+  import { clock, live, refreshAfterAction, refreshAll } from '../../lib/live.svelte';
   import { runFacts } from '../../lib/runFacts';
+  import { schedulesFor } from '../../lib/schedules.svelte';
+  import { wakeAndWatch } from '../../lib/wake';
 
   interface Props {
     client: ClientInfo;
     onsettings: (automatonId: string) => void;
     onstage: (automatonId: string, target: StageTarget, open: StageOpen) => void;
+    onschedule: (steps: QueueStep[]) => void;
   }
 
-  let { client, onsettings, onstage }: Props = $props();
+  let { client, onsettings, onstage, onschedule }: Props = $props();
 
   type CardTab = 'run' | 'queue' | 'sched';
   const CARD_TABS: [CardTab, string][] = [
@@ -32,8 +33,6 @@
     ['queue', 'Queue'],
     ['sched', 'Schedules'],
   ];
-  const PHASE_6 = 'Not ported yet (phase 6)';
-
   let tab = $state<CardTab>('run');
 
   let cardEl: HTMLDivElement | undefined = $state();
@@ -55,6 +54,29 @@
   // the manager sends how long the run has been going; the start is placed on this browser's clock when it lands
   const facts = $derived(runFacts(shown, Date.now() / 1000));
   const queued = $derived(queueOf(shown.clientId).length);
+  const scheduled = $derived(schedulesFor(shown.clientId).length);
+  const counts = $derived<Record<CardTab, number>>({ run: 0, queue: queued, sched: scheduled });
+  // a MAC set here wins over the one the agent reports
+  const effectiveMac = $derived(live.wolMacs[shown.clientId] || shown.mac || '');
+
+  async function editMac(): Promise<void> {
+    const value = await askInput(
+      `WoL MAC for ${name}`,
+      `MAC address Wake-on-LAN should target.\nClient reports: ${shown.mac || '(none yet)'}\nLeave blank to use that.`,
+      live.wolMacs[shown.clientId] ?? '',
+      { mac: true },
+    );
+    if (value === null) {
+      return;
+    }
+    try {
+      await saveWolMac(shown.clientId, value.trim());
+      toast('MAC saved');
+      void refreshAll();
+    } catch (error) {
+      await showMessage("Couldn't save the MAC", errorText(error));
+    }
+  }
 
   async function remove(): Promise<void> {
     if (!(await askConfirm('Remove client?', `Force-remove ${name} from the registry?`, 'Remove'))) {
@@ -73,12 +95,15 @@
 <div class="card" bind:this={cardEl} data-testid="client-card">
   <h3>
     <span class="avatar">{name[0]?.toUpperCase() ?? '?'}</span>
-    <span class="hostname">{name}</span>
+    <button class="hostname-btn" title="Set the MAC WoL should target (overrides the client's own, useful when it reports a virtual adapter)" onclick={() => void editMac()}
+      >{name}</button
+    >
     <button class="card-x" title="Force-remove from registry" aria-label="Force-remove from registry" onclick={remove}>&times;</button>
     <AutomatonBadges client={shown} />
     <span class="meta">
-      {#if !shown.online}
-        <button class="primary wake-btn" disabled title="Wake-on-LAN is not ported yet (phase 6)">Wake PC</button>
+      {#if !shown.online && effectiveMac && !pcOn(shown)}
+        <!-- the only thing to do with a machine that is off, so the loudest control on the card -->
+        <button class="primary wake-btn" title="Send a WoL magic packet to {effectiveMac}" onclick={() => void wakeAndWatch(shown.clientId, name)}>Wake PC</button>
       {/if}
       <span class="state-pill {pill.cls}">{pill.text}</span>
     </span>
@@ -91,7 +116,7 @@
   <div class="tabs card-tabs" role="tablist">
     {#each CARD_TABS as [key, label] (key)}
       <button type="button" class="tab-btn card-tab" class:active={tab === key} role="tab" aria-selected={tab === key} onclick={() => (tab = key)}
-        >{label}{#if (key === 'queue') && (queued > 0)} <span class="tab-count">{queued}</span>{/if}</button
+        >{label}{#if counts[key] > 0} <span class="tab-count">{counts[key]}</span>{/if}</button
       >
     {/each}
   </div>
@@ -103,11 +128,7 @@
       <QueuePane client={shown} {onstage} />
     </div>
     <div class="client-pane" class:active={tab === 'sched'}>
-      <div class="queue-actions">
-        <button disabled title={PHASE_6}>Schedule run</button>
-        <button disabled title={PHASE_6}>Schedule queue</button>
-      </div>
-      <PendingFeature what="Schedules" phase="phase 6" />
+      <SchedulesPane client={shown} {onschedule} />
     </div>
   </div>
 

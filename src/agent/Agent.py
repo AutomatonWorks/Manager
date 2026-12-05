@@ -9,12 +9,13 @@ from __future__ import annotations
 
 import asyncio
 import logging
+from collections.abc import Callable
 
 from websockets.asyncio.client import ClientConnection, connect
 from websockets.exceptions import ConnectionClosed, InvalidStatus
 
 from automaton_manager import VERSION
-from automaton_manager.agent import AgentOrders
+from automaton_manager.agent import AgentOrders, LanAddress
 from automaton_manager.agent.HoyolabAccounts import HoyolabAccounts
 from automaton_manager.agent.LocalAutomatons import LocalAutomatons
 from automaton_manager.agent.RunEngine import RunEngine
@@ -39,7 +40,8 @@ class Rejected(Exception):
 class Agent:
     def __init__(self, url: str, token: str, clientId: str, name: str,
                  automatons: LocalAutomatons | None = None, accounts: HoyolabAccounts | None = None,
-                 engine: RunEngine | None = None) -> None:
+                 engine: RunEngine | None = None, mac: Callable[[], str] = LanAddress.LanMac,
+                 ip: Callable[[], str] = LanAddress.LanIp) -> None:
         self.url = url
         self.token = token
         self.clientId = clientId
@@ -50,6 +52,10 @@ class Agent:
         self.accounts = accounts
         # runs and queues; default limits when the owner keeps none (the tests of the link itself)
         self.engine = engine if (engine is not None) else RunEngine(lambda: self.automatons, RunSettings)
+        # the MAC (Wake-on-LAN) and IPv4 (the manager's host probe) sent in the hello; looked up again on every
+        # connection, the PC may have moved NIC or network
+        self.mac = mac
+        self.ip = ip
         self.connected = asyncio.Event()
         # the automatons as last sent to the manager (the desktop window shows them too)
         self.snapshot: list[dict] = []
@@ -151,7 +157,7 @@ class Agent:
 
     async def _Introduce(self, socket: ClientConnection) -> None:
         hello = {"protocol": WireProtocol.PROTOCOL_VERSION, "clientId": self.clientId, "name": self.name,
-                 "version": VERSION}
+                 "version": VERSION, "mac": await asyncio.to_thread(self.mac), "ip": await asyncio.to_thread(self.ip)}
         await socket.send(WireProtocol.Encode(WireProtocol.HELLO, hello))
         reply = WireProtocol.Decode(await asyncio.wait_for(socket.recv(), WELCOME_TIMEOUT_SECONDS))
         if reply.verb == WireProtocol.REJECTED:

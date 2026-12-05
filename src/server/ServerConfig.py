@@ -50,6 +50,9 @@ class ServerConfig:
     notesColumns: int = 2
     # run orders carry "dummy": the agent runs its test automaton instead of the real one (Settings > Debug)
     debugDummyMode: bool = False
+    # {clientId: MAC} set on the dashboard; wins over the MAC the agent reports, which can be a virtual adapter that
+    # never wakes the physical machine (server.WakeOnLan)
+    wolMacs: dict[str, str] = field(default_factory=dict)
 
     @classmethod
     def Load(cls, dataDir: Path) -> ServerConfig:

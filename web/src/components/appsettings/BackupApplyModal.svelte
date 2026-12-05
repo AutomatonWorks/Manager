@@ -1,10 +1,10 @@
 <script lang="ts">
   /* Restore or clear (Ultra's restore / clear flow): choose the sections, see the dry run's report, then apply.
      Clearing asks for "yes" typed out, as Ultra did. Either reloads the page once applied, which also drops any
-     unsaved Settings edits. Schedules and hidden note lines arrive with their features and show disabled. */
+     unsaved Settings edits. */
   import Modal from '../modal/Modal.svelte';
   import { errorText } from '../../lib/api';
-  import { AVAILABLE_SECTIONS, clearSections, describeCounts, restoreBackup, SECTIONS, type ApplyResult } from '../../lib/backupsApi';
+  import { clearSections, describeCounts, restoreBackup, SECTION_KEYS, SECTIONS, type ApplyResult } from '../../lib/backupsApi';
   import { toast } from '../../lib/dialogs.svelte';
 
   interface Props {
@@ -16,13 +16,13 @@
 
   let { mode, bundle, onclose }: Props = $props();
 
-  let chosen = $state<Record<string, boolean>>(Object.fromEntries(AVAILABLE_SECTIONS.map((key) => [key, true])));
+  let chosen = $state<Record<string, boolean>>(Object.fromEntries(SECTION_KEYS.map((key) => [key, true])));
   let preview = $state<ApplyResult | null>(null);
   let typed = $state('');
   let busy = $state(false);
   let error = $state('');
 
-  const sections = $derived(AVAILABLE_SECTIONS.filter((key) => chosen[key]));
+  const sections = $derived(SECTION_KEYS.filter((key) => chosen[key]));
   const isClear = $derived(mode === 'clear');
   const canApply = $derived((preview !== null) && !busy && (!isClear || (typed.trim().toLowerCase() === 'yes')));
 
@@ -65,14 +65,10 @@
   {/snippet}
   <div class="modal-body">
     {#if preview === null}
-      {#each SECTIONS as [key, label, available] (key)}
+      {#each SECTIONS as [key, label] (key)}
         <div class="settings-row" data-section={key}>
           <div>{label}</div>
-          {#if available}
-            <label class="switch"><input type="checkbox" aria-label={label} bind:checked={chosen[key]} /><span class="track"></span></label>
-          {:else}
-            <label class="switch"><input type="checkbox" aria-label={label} disabled /><span class="track"></span></label>
-          {/if}
+          <label class="switch"><input type="checkbox" aria-label={label} bind:checked={chosen[key]} /><span class="track"></span></label>
         </div>
       {/each}
     {:else}

@@ -1,0 +1,198 @@
+import { expect, test, type Locator, type Page, type Route } from '@playwright/test';
+
+// Schedules and Wake-on-LAN with real clicks: the Schedules tab, the schedule dialog, Disable / delete, the MAC set
+// from the hostname and Wake PC. The manager runs standalone with no automatons, so the automaton and the PC's
+// online state are invented by page.route; the schedules and the MAC go to the real manager. The wake itself is
+// answered by page.route too: a test never sends a magic packet.
+
+const MAC = 'AA:BB:CC:00:11:22';
+
+const MANIFEST = {
+  app: 'Test-Automaton',
+  appVersion: '1.2.3',
+  commonsVersion: '4.5.6',
+  launchModes: [{ key: 'dailies', label: 'Do dailies', needsStage: false, endsInGame: false }],
+  macros: [{ id: 'claim_mail', label: 'Claim Mail', section: 'Individual macros', needsGui: false, stagePicker: null }],
+  remoteOps: ['status', 'launch', 'macro'],
+  remoteSettings: {},
+};
+
+const AUTOMATON = {
+  id: 'Test-Automaton',
+  status: { state: 'idle', macro: '', step: '', run: null, lastEnd: null },
+  manifest: MANIFEST,
+  game: { state: 'closed', exe: 'D:/Games/Test/TestGame.exe', image: 'TestGame.exe' },
+  missing: false,
+};
+
+interface Scene {
+  online: boolean;
+  /** offline, the PC answers the manager's ping */
+  hostReachable?: boolean;
+}
+
+async function openCard(page: Page, scene: Scene): Promise<Locator> {
+  await page.route('**/api/clients', async (route: Route) => {
+    const response = await route.fetch();
+    const body = await response.json();
+    const hostReachable = scene.online ? null : (scene.hostReachable ?? false);
+    Object.assign(body.clients[0], { automatons: [AUTOMATON], online: scene.online, hostReachable, run: null, runAge: null });
+    await route.fulfill({ response, json: body });
+  });
+  await page.goto('/');
+  const card = page.getByTestId('client-card');
+  await expect(card.locator('select.sel-mode')).toBeEnabled({ timeout: 15_000 });
+  return card;
+}
+
+async function clientId(page: Page): Promise<string> {
+  return ((await (await page.request.get('/api/clients')).json()).clients as { clientId: string }[])[0].clientId;
+}
+
+// every spec shares the manager: each test leaves no schedule, pick, queue or MAC behind
+test.afterEach(async ({ page }) => {
+  await page.unrouteAll({ behavior: 'ignoreErrors' });
+  const id = await clientId(page);
+  for (const schedule of (await (await page.request.get('/api/schedules')).json()).schedules as { id: string }[]) {
+    await page.request.delete(`/api/schedules/${schedule.id}`);
+  }
+  await page.request.put(`/api/dashboard_state/${id}`, { data: { selection: {}, queue: [] } });
+  await page.request.put(`/api/clients/${id}/wol_mac`, { data: { mac: '' } });
+});
+
+test('the current pick is scheduled from the Schedules tab, then disabled and deleted', async ({ page }) => {
+  const card = await openCard(page, { online: true });
+  await card.getByRole('tab', { name: 'Schedules' }).click();
+  const pane = card.getByTestId('client-schedules');
+  await expect(pane).toHaveText('Nothing scheduled. Use Schedule on the Run tab.');
+  await expect(card.getByRole('button', { name: 'Schedule queue' })).toBeDisabled();
+
+  await card.getByRole('tab', { name: 'Run' }).click();
+  await card.locator('select.sel-mode').selectOption({ label: 'Do dailies' });
+  await card.getByRole('tab', { name: 'Schedules' }).click();
+  await card.getByRole('button', { name: 'Schedule run' }).click();
+
+  const modal = page.locator('#schedModal');
+  await expect(modal.getByRole('heading')).toHaveText(/^Schedule: /);
+  await expect(modal.getByTestId('queue-row')).toHaveCount(1);
+  await expect(modal.locator('#schedModalAt')).toHaveValue('05:00');
+  await modal.locator('#schedModalAt').fill('06:30');
+  await modal.locator('.daychip', { hasText: 'Mon' }).click();
+  await modal.locator('.daychip', { hasText: 'Fri' }).click();
+  await expect(modal.locator('.daychip.on')).toHaveCount(2);
+  await modal.getByRole('button', { name: 'Schedule', exact: true }).click();
+  await expect(modal).toBeHidden();
+  await expect(page.locator('.toast')).toHaveText('scheduled for 06:30');
+
+  const stored = (await (await page.request.get('/api/schedules')).json()).schedules;
+  expect(stored).toMatchObject([{ action: 'run', at: '06:30', days: [0, 4], wake: true, enabled: true,
+    data: { automaton: 'Test-Automaton', mode: 'dailies', onFinish: 'none' } }]);
+  const row = pane.getByTestId('schedule-row');
+  await expect(row.locator('.when')).toHaveText('06:30');
+  await expect(row.locator('.info')).toHaveText('Mon Fri - run Test-Automaton - wake first');
+  await expect(card.getByRole('tab', { name: /Schedules/ })).toContainText('1');
+  await expect(card.locator('.auto-badges .tag')).toHaveAttribute('data-tip', /next .+ \(manager clock\)/);
+
+  await row.getByRole('button', { name: 'Disable' }).click();
+  await expect(row).toHaveClass(/off/);
+  await row.getByRole('button', { name: 'Enable' }).click();
+  await expect(row).not.toHaveClass(/off/);
+  await row.getByRole('button', { name: 'Delete this schedule' }).click();
+  await expect(pane).toHaveText('Nothing scheduled. Use Schedule on the Run tab.');
+});
+
+test('a macro is Run-only: Schedule run is greyed out and says why', async ({ page }) => {
+  const card = await openCard(page, { online: true });
+  // the game is closed, so the picker offers launch modes; a saved macro pick is put in place through the manager
+  await page.request.put(`/api/dashboard_state/${await clientId(page)}`, {
+    data: { selection: { automaton: 'Test-Automaton', mode: 'macro:claim_mail', onFinish: 'none' } },
+  });
+  await page.route('**/api/clients', async (route: Route) => {
+    const response = await route.fetch();
+    const body = await response.json();
+    const open = { ...AUTOMATON, game: { ...AUTOMATON.game, state: 'open' } };
+    Object.assign(body.clients[0], { automatons: [open], online: true, run: null, runAge: null });
+    await route.fulfill({ response, json: body });
+  });
+  await page.reload();
+  await card.getByRole('tab', { name: 'Schedules' }).click();
+  const scheduleRun = card.getByRole('button', { name: 'Schedule run' });
+  await expect(scheduleRun).toBeDisabled({ timeout: 15_000 });
+  await expect(scheduleRun).toHaveAttribute('title', 'Macros need the game already open, so they can only be run now');
+});
+
+test('the staged queue is scheduled as one run_queue, with no wake', async ({ page }) => {
+  const card = await openCard(page, { online: false });
+  await card.locator('select.sel-mode').selectOption({ label: 'Do dailies' });
+  await card.getByRole('button', { name: '+ Queue' }).click();
+  await card.getByRole('tab', { name: 'Run' }).click();
+  await card.getByRole('button', { name: '+ Queue' }).click();
+  await card.getByRole('tab', { name: /Schedules/ }).click();
+  await card.getByRole('button', { name: 'Schedule queue' }).click();
+
+  const modal = page.locator('#schedModal');
+  await expect(modal.getByTestId('queue-row')).toHaveCount(2);
+  // the switch's checkbox is visually hidden, so the click goes to its track
+  await modal.locator('.sched-wake .switch').click();
+  await expect(modal.getByRole('checkbox', { name: 'Wake the PC first' })).not.toBeChecked();
+  await modal.getByRole('button', { name: 'Schedule', exact: true }).click();
+  await expect(card.getByTestId('schedule-row').locator('.info')).toHaveText('every day - run 2 steps');
+  const stored = (await (await page.request.get('/api/schedules')).json()).schedules;
+  expect(stored).toMatchObject([{ action: 'run_queue', at: '05:00', days: [], wake: false }]);
+  expect(stored[0].data.queue).toHaveLength(2);
+});
+
+test('the hostname sets the MAC, and Wake PC wakes an offline PC and watches it come back', async ({ page }) => {
+  const scene: Scene = { online: false };
+  const card = await openCard(page, scene);
+  // the standalone agent reports a MAC of its own, so Wake PC is there before one is set
+  await card.locator('.hostname-btn').click();
+  const input = page.locator('#inputModal');
+  await expect(input.getByRole('heading')).toHaveText(/^WoL MAC for /);
+  await input.locator('input').fill('aa-bb-cc-00-11-22');
+  await expect(input.locator('input')).toHaveValue(MAC);
+  await input.getByRole('button', { name: 'Save' }).click();
+  await expect(page.locator('.toast')).toHaveText('MAC saved');
+  const wakeButton = card.getByRole('button', { name: 'Wake PC' });
+  await expect(wakeButton).toHaveAttribute('title', `Send a WoL magic packet to ${MAC}`);
+
+  let woken = false;
+  await page.route('**/api/clients/*/wake', async (route: Route) => {
+    woken = true;
+    await route.fulfill({ json: { ok: true, mac: MAC } });
+  });
+  await wakeButton.click();
+  const dialog = page.locator('#confirmModal');
+  await expect(dialog.getByRole('heading')).toHaveText(/^Waking /);
+  await expect(dialog.locator('.spinner')).toBeVisible();
+  await expect(dialog.getByRole('button', { name: 'OK' })).toHaveCount(0);
+  await expect(dialog.locator('.confirm-desc')).toContainText('to wake up...');
+  // the PC answers the ping before its agent connects: on and booting
+  scene.hostReachable = true;
+  await expect(dialog.locator('.confirm-desc')).toContainText(' is on, waiting for the client...', { timeout: 10_000 });
+  scene.online = true;
+  await expect(dialog.getByRole('heading')).toHaveText(/ is up$/, { timeout: 10_000 });
+  await expect(dialog.locator('.confirm-desc')).toContainText(' woke in ');
+  expect(woken).toBe(true);
+  await dialog.getByRole('button', { name: 'OK' }).click();
+  await expect(wakeButton).toHaveCount(0);
+});
+
+test('a PC that is on without its agent says so, with no Wake PC', async ({ page }) => {
+  const card = await openCard(page, { online: false, hostReachable: true });
+  await expect(card.locator('.state-pill')).toHaveText('PC on - client not running');
+  await expect(card.locator('.state-pill')).toHaveClass(/pc-on/);
+  await expect(card.getByRole('button', { name: 'Wake PC' })).toHaveCount(0);
+});
+
+test('a wake that fails says why in the same dialog', async ({ page }) => {
+  const card = await openCard(page, { online: false });
+  await page.route('**/api/clients/*/wake', (route: Route) =>
+    route.fulfill({ status: 400, json: { detail: 'no MAC known for this client (set wolMacs, or has it connected?)' } }),
+  );
+  await card.getByRole('button', { name: 'Wake PC' }).click();
+  const dialog = page.locator('#confirmModal');
+  await expect(dialog.getByRole('heading')).toHaveText("Couldn't wake it");
+  await expect(dialog.locator('.confirm-desc')).toHaveText('no MAC known for this client (set wolMacs, or has it connected?)');
+  await expect(dialog.getByRole('button', { name: 'OK' })).toBeVisible();
+});

@@ -12,7 +12,7 @@ from typing import Any, NamedTuple
 PROTOCOL_VERSION = 1
 
 # client agent -> manager
-HELLO = "hello"  # first message: {protocol, clientId, name, version}
+HELLO = "hello"  # first message: {protocol, clientId, name, version, mac?, ip?}
 HEARTBEAT = "heartbeat"
 AUTOMATONS = "automatons"  # this PC's automatons, sent after WELCOME and whenever they change: [{id, status, manifest?}]
 COMMAND_RESULT = "command_result"  # the reply to a COMMAND, with the same id

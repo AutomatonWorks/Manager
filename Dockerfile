@@ -26,6 +26,11 @@ COPY src/ src/
 COPY --from=web /build/src/webui src/webui
 RUN uv sync --locked --no-dev --no-editable
 
+# ping, for the host probe (server/HostProbe.py): tells a PC that is off from one on without its agent running
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends iputils-ping \
+    && rm -rf /var/lib/apt/lists/*
+
 RUN useradd --system --uid 10001 --no-create-home manager \
     && mkdir /data \
     && chown manager:manager /data

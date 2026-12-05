@@ -1,12 +1,13 @@
 """The client agents the manager knows: the connected ones, and the ones seen before (known_clients.json in the
 data folder), so a PC that is asleep still shows on the dashboard, greyed, with what it had.
 
-Persisted per client: name, version, automatons and when it was last seen. Never anything the agent relays
-beyond that (no accounts, no tokens).
+Persisted per client: name, version, MAC (for Wake-on-LAN), LAN IPv4 (for the host probe), automatons and when it
+was last seen. Never anything the agent relays beyond that (no accounts, no tokens).
 """
 
 from __future__ import annotations
 
+import ipaddress
 import json
 import logging
 import threading
@@ -17,7 +18,7 @@ from pathlib import Path
 from automaton_manager.shared.AtomicFile import WriteTextAtomic
 
 FILE_NAME = "known_clients.json"
-PERSISTED = ("name", "version", "automatons", "lastSeen")
+PERSISTED = ("name", "version", "mac", "ip", "automatons", "lastSeen")
 
 log = logging.getLogger("automaton_manager.server")
 
@@ -31,6 +32,22 @@ class ClientRecord:
     lastSeen: float
     # as the agent last sent them: [{id, status, manifest?}]
     automatons: list = field(default_factory=list)
+    # the NIC the agent reaches the LAN through, "AA:BB:CC:DD:EE:FF"; "" until one reported it
+    mac: str = ""
+    # the IPv4 the agent reaches the LAN from, as it reported it; "" until one did
+    ip: str = ""
+
+
+def ProbeableIp(value: str) -> str:
+    """The address when the host probe may ping it, else "": an IPv4 that is not loopback or unspecified, which
+    would answer for the manager itself rather than the PC."""
+    try:
+        address = ipaddress.ip_address(value)
+    except ValueError:
+        return ""
+    if (address.version != 4) or address.is_loopback or address.is_unspecified:
+        return ""
+    return str(address)
 
 
 class ClientRegistry:
@@ -44,6 +61,8 @@ class ClientRegistry:
         self._accountGames: dict[str, list[str]] = {}
         # {clientId: {run, runStartedAt}}; memory only: a run reported before a restart or a dropped link is stale
         self._runs: dict[str, dict] = {}
+        # {clientId: whether its PC answered the last ping}; memory only, see server.HostProbe
+        self._reachable: dict[str, bool] = {}
 
     def _LoadKnown(self) -> dict[str, dict]:
         if (self._path is None) or (not self._path.exists()):
@@ -61,13 +80,17 @@ class ClientRegistry:
         if self._path is not None:
             WriteTextAtomic(self._path, json.dumps(self._known, ensure_ascii=False, indent=1) + "\n")
 
-    def Connect(self, clientId: str, name: str, version: str) -> ClientRecord:
+    def Connect(self, clientId: str, name: str, version: str, mac: str = "", ip: str = "") -> ClientRecord:
         now = time.time()
         known = self._known.get(clientId, {})
+        # an agent that sent no MAC or IP this time keeps the last one it did
         record = ClientRecord(clientId, name, version, connectedAt=now, lastSeen=now,
-                              automatons=list(known.get("automatons", [])))
+                              automatons=list(known.get("automatons", [])), mac=mac or known.get("mac", ""),
+                              ip=ProbeableIp(ip) or known.get("ip", ""))
         with self._lock:
             self._clients[clientId] = record
+            # what the probe saw while it was away says nothing once it is back
+            self._reachable.pop(clientId, None)
             # a stale running state from a run whose last report never arrived must not survive a reconnect; the agent
             # sends its current one right after
             self._runs.pop(clientId, None)
@@ -121,21 +144,39 @@ class ClientRegistry:
                 WriteTextAtomic(self._path, json.dumps(self._known, ensure_ascii=False, indent=1) + "\n")
             return True
 
+    def OfflineWithIp(self) -> list[tuple[str, str]]:
+        """[(clientId, ip)] for every known client that is not connected and has a last known IP."""
+        with self._lock:
+            return [(clientId, known["ip"]) for clientId, known in self._known.items()
+                    if (clientId not in self._clients) and known.get("ip")]
+
+    def SetHostReachable(self, clientId: str, reachable: bool) -> None:
+        with self._lock:
+            self._reachable[clientId] = reachable
+
+    def MacFor(self, clientId: str) -> str | None:
+        with self._lock:
+            record = self._clients.get(clientId)
+            mac = record.mac if (record is not None) else self._known.get(clientId, {}).get("mac", "")
+        return mac or None
+
     def List(self) -> list[dict]:
-        """Every known client, connected or not: {clientId, name, version, online, connectedAt, lastSeen,
-        automatons, accountGames, run, runAge}. An offline client keeps the automatons it last had; their state is
+        """Every known client, connected or not: {clientId, name, version, mac, ip, online, connectedAt, lastSeen,
+        automatons, accountGames, run, runAge, hostReachable}. An offline client keeps the automatons it last had; their state is
         only valid while online. run (the engine's state) and runAge (seconds since the run started) are None
-        offline."""
+        offline; hostReachable (its PC answers a ping: on, with the agent not running) is None online."""
         with self._lock:
             entries = [{**asdict(record), "online": True} for record in self._clients.values()]
             for clientId, known in self._known.items():
                 if clientId not in self._clients:
                     entries.append({"clientId": clientId, "name": known.get("name", ""),
-                                    "version": known.get("version", ""), "online": False, "connectedAt": None,
-                                    "lastSeen": known.get("lastSeen", 0), "automatons": known.get("automatons", [])})
+                                    "version": known.get("version", ""), "mac": known.get("mac", ""), "ip": known.get("ip", ""),
+                                    "online": False, "connectedAt": None, "lastSeen": known.get("lastSeen", 0),
+                                    "automatons": known.get("automatons", [])})
             now = time.time()
             for entry in entries:
                 entry["accountGames"] = list(self._accountGames.get(entry["clientId"], []))
+                entry["hostReachable"] = None if entry["online"] else self._reachable.get(entry["clientId"], False)
                 entry.update(self._RunFields(entry["clientId"], entry["online"], now))
         return sorted(entries, key=lambda entry: str(entry["name"]).lower())
 

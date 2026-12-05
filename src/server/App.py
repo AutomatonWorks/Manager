@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import asyncio
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Awaitable, Callable
 from contextlib import asynccontextmanager
 from pathlib import Path
 
@@ -23,6 +23,8 @@ from automaton_manager.hoyolab import NotesService
 from automaton_manager.hoyolab.HoyolabApi import HoyolabApi
 from automaton_manager.icons import IconUpdater
 from automaton_manager.icons.NpmSource import Fetch, Fetcher
+from automaton_manager.schedules import Scheduler
+from automaton_manager.server import CommandDispatch, HostProbe, WakeOnLan
 from automaton_manager.server.AgentLinks import AgentLinks
 from automaton_manager.server.AuthGate import AuthGate
 from automaton_manager.server.ClientRegistry import ClientRegistry
@@ -44,6 +46,8 @@ from automaton_manager.server.routes import (
     Notes,
     Pair,
     Push,
+    Schedules,
+    Wake,
     Zzz,
 )
 from automaton_manager.server.ServerConfig import ServerConfig
@@ -61,11 +65,18 @@ async def _Lifespan(app: FastAPI) -> AsyncIterator[None]:
     poller = asyncio.create_task(CalendarPoller.RunPoller(context.calendar, context.push.Notify))
     backups = asyncio.create_task(BackupSchedule.RunBackups(context))
     notes = asyncio.create_task(NotesService.RunPoller(context.notes)) if app.state.pollNotes else None
+    def DispatchScheduled(clientId: str, action: str, data: dict, wake: bool) -> Awaitable[dict]:
+        return CommandDispatch.Dispatch(context, clientId, action, data, wake=wake)
+
+    scheduler = asyncio.create_task(Scheduler.RunScheduler(context.dataDir, DispatchScheduled))
+    hostProbe = asyncio.create_task(HostProbe.RunHostProbe(context.registry, app.state.ping))
     try:
         yield
     finally:
         poller.cancel()
         backups.cancel()
+        scheduler.cancel()
+        hostProbe.cancel()
         if notes is not None:
             notes.cancel()
         iconSync.Stop()
@@ -74,7 +85,9 @@ async def _Lifespan(app: FastAPI) -> AsyncIterator[None]:
 def CreateApp(config: ServerConfig, dataDir: Path, webDir: Path = WEB_DIR,
               calendarSources: CalendarSources | None = None, iconFetcher: Fetcher = Fetch,
               pageFetcher: PageFetcher = FetchPage, pushPost: PushPost = PostToPushService,
-              hoyolabApi: HoyolabApi | None = None, pollNotes: bool = True) -> FastAPI:
+              hoyolabApi: HoyolabApi | None = None, pollNotes: bool = True,
+              sendPacket: Callable[[bytes], None] = WakeOnLan.Broadcast,
+              ping: HostProbe.PingHost = HostProbe.Ping) -> FastAPI:
     # no /docs or /openapi.json: they would sit outside the login
     app = FastAPI(title="Automaton Manager", version=VERSION, lifespan=_Lifespan, docs_url=None, redoc_url=None,
                   openapi_url=None)
@@ -86,10 +99,12 @@ def CreateApp(config: ServerConfig, dataDir: Path, webDir: Path = WEB_DIR,
     app.state.context = ServerContext(config=config, registry=ClientRegistry(dataDir), links=AgentLinks(),
                                       dataDir=dataDir, calendar=calendar, sessions=SessionStore(dataDir),
                                       throttle=LoginThrottle(), push=push, notes=notes,
-                                      pairing=PairRequests(), dashboard=DashboardState(dataDir))
+                                      pairing=PairRequests(), dashboard=DashboardState(dataDir),
+                                      sendPacket=sendPacket)
     # off in the tests that drive RefreshOnce themselves
     app.state.pollNotes = pollNotes
     app.state.iconFetcher = iconFetcher
+    app.state.ping = ping
     app.state.linkIcons = IconFiller(dataDir, pageFetcher)
     app.middleware("http")(AuthGate)
     app.include_router(Health.router)
@@ -98,6 +113,8 @@ def CreateApp(config: ServerConfig, dataDir: Path, webDir: Path = WEB_DIR,
     app.include_router(Pair.router)
     app.include_router(AgentSocket.router)
     app.include_router(Commands.router)
+    app.include_router(Schedules.router)
+    app.include_router(Wake.router)
     app.include_router(Zzz.router)
     app.include_router(Hsr.router)
     app.include_router(Calendar.router)

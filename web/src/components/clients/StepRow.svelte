@@ -15,7 +15,8 @@
     index: number;
     entry: AutomatonEntry | undefined;
     onchange: (next: QueueStep) => void;
-    ondelete: () => void;
+    /** absent in the schedule dialog, where the cell stays empty so both lists share columns */
+    ondelete?: () => void;
     onmove: (from: number, to: number) => void;
     onstage: (automatonId: string, target: StageTarget, open: StageOpen) => void;
   }
@@ -197,6 +198,8 @@
     {/if}
   </span>
   <span class="qs-del">
-    <button class="icon quiet queue-del" title="Remove from the queue" aria-label="Remove from the queue" onclick={ondelete}>&times;</button>
+    {#if ondelete}
+      <button class="icon quiet queue-del" title="Remove from the queue" aria-label="Remove from the queue" onclick={ondelete}>&times;</button>
+    {/if}
   </span>
 </div>

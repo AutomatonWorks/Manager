@@ -47,6 +47,9 @@ function client(overrides: Partial<ClientInfo> = {}): ClientInfo {
     connectedAt: 100,
     lastSeen: 100,
     automatons: [],
+    mac: '',
+    ip: '',
+    hostReachable: null,
     run: null,
     runAge: null,
     ...overrides,
@@ -57,6 +60,7 @@ describe('the state pill and the count', () => {
   it('says online, or how long ago an offline PC was seen', () => {
     expect(statePill(client(), 500)).toEqual({ cls: 'online', text: 'online' });
     expect(statePill(client({ online: false, lastSeen: 200 }), 500)).toEqual({ cls: 'offline', text: 'offline - 5m ago' });
+    expect(statePill(client({ online: false, hostReachable: true }), 500)).toEqual({ cls: 'pc-on', text: 'PC on - client not running' });
   });
 
   it('counts the online clients, and says nothing with none', () => {
@@ -89,6 +93,12 @@ describe('automaton badges', () => {
     expect(badgeTip({ ...entry, game: { state: 'closed', exe: '', image: 'TestGame.exe' } }, client(), 0)).toBe(
       'ZZZ-Automaton\nGame closed\nWatching TestGame.exe\nv1.2.3 - commons 4.5.6',
     );
+  });
+
+  it('say when a schedule next runs it, on the same line as what is queued', () => {
+    const entry = withGame('ZZZ-Automaton', 'closed');
+    const tip = badgeTip(entry, client(), 1, new Date(2026, 4, 1, 9, 0));
+    expect(tip.split('\n').at(-1)).toMatch(/^1 queued - next .+ \(manager clock\)$/);
   });
 
   it('offer to kill a stuck game, and never show an offline PC as running', () => {

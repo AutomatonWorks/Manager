@@ -5,6 +5,7 @@
   agent        this PC is a client of a remote manager (managerUrl and agentToken in agent.json)
   pair         ask a remote manager to let this PC in with a PIN; writes agent.json for `agent`
   desktop      the Windows tray client: standalone or agent, as chosen in its window
+  run-queue    the desktop window's whole queue, once (the daily task of its Schedule menu)
   reset-password  the forgotten-password way back in; also wipes stored credentials
 """
 
@@ -29,6 +30,7 @@ from automaton_manager.agent.RunEngine import RunEngine
 from automaton_manager.agent.Standalone import RunStandalone
 from automaton_manager.auth.Reset import ResetLogin
 from automaton_manager.desktop.Desktop import RunDesktop
+from automaton_manager.desktop.QueueRun import RunQueue
 from automaton_manager.server.App import CreateApp
 from automaton_manager.server.ServerConfig import ServerConfig
 from automaton_manager.shared import Discovery
@@ -50,6 +52,7 @@ def _Arguments(argv: list[str] | None) -> argparse.Namespace:
     pair.add_argument("server_url", help="the manager's address, such as automanager.example.com or http://host:8420")
     desktop = modes.add_parser("desktop", help="the Windows tray client (standalone or connected to a server)")
     desktop.add_argument("--minimized", action="store_true", help="start in the tray, without the window")
+    modes.add_parser("run-queue", help="run the desktop window's queue once (handed to the window when it is open)")
     modes.add_parser("reset-password",
                      help="forget the dashboard password, every login and every stored credential (HoYoLAB)")
     return parser.parse_args(argv)
@@ -122,6 +125,8 @@ def Main(argv: list[str] | None = None) -> int:
             return 0
         if arguments.mode == "desktop":
             return RunDesktop(dataDir, arguments.minimized, sys.argv[1:] if (argv is None) else argv)
+        if arguments.mode == "run-queue":
+            return RunQueue(dataDir, sys.argv[1:] if (argv is None) else argv)
         if arguments.mode == "reset-password":
             return _ResetPassword(dataDir)
         if arguments.mode == "pair":

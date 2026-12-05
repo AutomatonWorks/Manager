@@ -553,3 +553,82 @@ def test_AGameOpenWithoutItsAutomatonOffersToStartIt(window, tmp_path: Path, mon
     row.startButton.click()
     assert window.backend.startedAutomatons == ["ZZZ-Automaton", "ZZZ-Automaton"]
     assert not row.startButton.isVisibleTo(window)
+
+
+class FakeDailyTask:
+    """The Windows scheduled task behind the Schedule menu, kept in memory."""
+
+    def __init__(self, monkeypatch, at: str = "") -> None:
+        from automaton_manager.desktop import DailyRun
+
+        self.at = at
+        monkeypatch.setattr(DailyRun, "ScheduledTime", lambda: self.at)
+        monkeypatch.setattr(DailyRun, "SetSchedule", self._Set)
+        monkeypatch.setattr(DailyRun, "ClearSchedule", self._Clear)
+
+    def _Set(self, value: str) -> str:
+        self.at = value
+        return ""
+
+    def _Clear(self) -> str:
+        self.at = ""
+        return ""
+
+
+def _ScheduleMenu(window):
+    from PySide6.QtWidgets import QMenu
+
+    menu = QMenu(window)
+    window._RebuildScheduleMenu(menu)
+    return menu
+
+
+def _TypeTime(monkeypatch, value: str) -> None:
+    from automaton_manager.desktop.window import Schedule
+
+    monkeypatch.setattr(Schedule.QInputDialog, "exec", lambda _dialog: bool(value))
+    monkeypatch.setattr(Schedule.QInputDialog, "textValue", lambda _dialog: value)
+
+
+def test_TheScheduleMenuTurnsTheDailyQueueRunOnAndOff(window, monkeypatch) -> None:
+    task = FakeDailyTask(monkeypatch)
+    menu = _ScheduleMenu(window)
+    assert [(action.text(), action.isEnabled()) for action in menu.actions() if not action.isSeparator()] == [
+        ("Run the queue daily", True), ("Change time...", False), ("Not scheduled", False)]
+    _TypeTime(monkeypatch, "23:59")
+    menu.actions()[0].trigger()
+    assert (task.at, window.scheduleVar.Get()) == ("23:59", True)
+    menu = _ScheduleMenu(window)
+    assert [action.text() for action in menu.actions()][-1].startswith("Next run: ")
+    assert menu.actions()[1].isEnabled()
+    menu.actions()[0].trigger()
+    assert (task.at, window.scheduleVar.Get()) == ("", False)
+
+
+def test_CancellingTheTimeLeavesTheDailyRunOff(window, monkeypatch) -> None:
+    task = FakeDailyTask(monkeypatch)
+    menu = _ScheduleMenu(window)
+    _TypeTime(monkeypatch, "")
+    menu.actions()[0].trigger()
+    assert (task.at, window.scheduleVar.Get()) == ("", False)
+
+
+def test_TheDailyRunIsHandedToTheOpenWindowWithoutModals(window, tmp_path: Path, monkeypatch) -> None:
+    from PySide6.QtWidgets import QApplication
+
+    from automaton_manager.desktop import SingleInstance
+    from automaton_manager.desktop.window import RunControl
+
+    shown = _Messages(monkeypatch, RunControl, "critical")
+    _AddAutomatons(window, tmp_path, monkeypatch, ("ZZZ-Automaton",))
+    window.backend.engine.problems = ["No automatons are enabled."]
+    assert window._InstanceRunQueue() == SingleInstance.REPLY_OK
+    QApplication.processEvents()
+    assert window.backend.engine.started == []
+    window.backend.engine.problems = []
+    assert window._InstanceRunQueue() == SingleInstance.REPLY_OK
+    _WaitFor(lambda: window.backend.engine.started)
+    assert window._InstanceRunQueue() == SingleInstance.REPLY_BUSY
+    window.backend.engine.Finish("ZZZ-Automaton: exited")
+    window.Refresh()
+    assert shown == []

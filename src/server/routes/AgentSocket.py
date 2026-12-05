@@ -87,7 +87,9 @@ async def _Received(context: ServerContext.ServerContext, clientId: str, message
 
 
 async def _Serve(socket: WebSocket, context: ServerContext.ServerContext, hello: dict) -> None:
-    record = context.registry.Connect(hello["clientId"], hello["name"], hello["version"])
+    mac, ip = hello.get("mac"), hello.get("ip")
+    record = context.registry.Connect(hello["clientId"], hello["name"], hello["version"],
+                                      mac if isinstance(mac, str) else "", ip if isinstance(ip, str) else "")
     context.links.Attach(record.clientId, socket)
     log.info("agent %s (%s) connected", record.name, record.clientId)
     welcome = {"protocol": WireProtocol.PROTOCOL_VERSION, "serverTime": time.time(), "version": VERSION}

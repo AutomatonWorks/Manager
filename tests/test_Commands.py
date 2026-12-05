@@ -66,7 +66,7 @@ def _Run(server):
 def test_ARunFromTheDashboardStartsTheClosedAutomatonAndShowsAsRunning(wired):
     server, platform = wired
     response = _Command(server, {"action": "run", "data": {"automaton": "Fake-Automaton", "mode": "dailies"}})
-    assert response.json() == {"ok": True, "result": {"ok": True, "accepted": "run"}}
+    assert response.json() == {"ok": True, "woke": False, "result": {"ok": True, "accepted": "run"}}
     _WaitFor(lambda: _Starts(platform))
     assert _Starts(platform)[0][2:4] == ("launch", "dailies")
     _WaitFor(lambda: _Run(server).get("state") == "running")
@@ -137,7 +137,7 @@ def test_ASettingsWriteIsAuditedOnTheManager(wired, tmp_path):
     server, _platform = wired
     request = {"op": "write", "account": "0", "values": {"fast": True}}
     response = _Command(server, {"action": "settings", "data": {"automaton": "Fake-Automaton", "request": request}})
-    assert response.json() == {"ok": True, "result": {"ok": True, "applied": "now"}}
+    assert response.json() == {"ok": True, "woke": False, "result": {"ok": True, "applied": "now"}}
     [entry] = SettingsAudit.ReadAll(tmp_path / "data")
     assert (entry["client"], entry["automaton"], entry["values"], entry["applied"]) == \
         (FAKE_CLIENT_ID, "Fake-Automaton", {"fast": True}, "now")

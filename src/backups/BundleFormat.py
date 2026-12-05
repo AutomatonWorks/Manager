@@ -1,7 +1,7 @@
 """The backup bundle's outer shape: what kind of file it is, its version, the sections it may hold, and the checks a
 bundle (untrusted input) passes before any section is written. Each section checks its own rows when it applies them.
 
-Version 1 is Ultra's bundle (snake_case, notes and schedules sections); the Manager reads version 2 only.
+Version 1 is Ultra's bundle (snake_case); the Manager reads version 2 only.
 """
 
 from __future__ import annotations
@@ -11,11 +11,11 @@ VERSION = 2
 ULTRA_VERSION = 1
 
 # in the order a restore applies them
-SECTIONS = ("calendar", "links", "thresholds", "games", "notes", "prefs")
+SECTIONS = ("calendar", "links", "thresholds", "games", "notes", "prefs", "schedules")
 
 # the field each section keeps its rows in, and the JSON type it must have
 _SECTION_FIELDS = {"calendar": ("items", list), "links": ("customLinks", list), "thresholds": ("thresholds", dict),
-                   "games": ("games", dict), "notes": ("notesHidden", dict)}
+                   "games": ("games", dict), "notes": ("notesHidden", dict), "schedules": ("schedules", list)}
 
 
 class BadBundle(ValueError):

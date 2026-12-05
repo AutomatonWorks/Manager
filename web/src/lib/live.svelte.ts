@@ -1,9 +1,10 @@
 /* The dashboard's live data: the clients poll, the manager's reachability, and the clock the run timers
    tick on. One store for the whole page, like Ultra's refreshAll. */
 
-import { ApiError, fetchClients, fetchHealth, type ClientInfo } from './api';
+import { ApiError, fetchClients, fetchHealth, fetchWolMacs, type ClientInfo } from './api';
 import { applyDashboardState, fetchDashboardState } from './dashboardState.svelte';
 import { fetchPendingPairs, type PendingPair } from './pairApi';
+import { fetchSchedules, scheduleStore } from './schedules.svelte';
 
 const POLL_MS = 8000;
 // Longer than one poll without a good answer: what is on screen is not current (the PC slept, or the browser
@@ -16,6 +17,8 @@ export const live = $state({
   clients: [] as ClientInfo[],
   /** PCs asking to join with a PIN, shown above the client cards */
   pairs: [] as PendingPair[],
+  /** {clientId: MAC} set on the dashboard for Wake-on-LAN */
+  wolMacs: {} as Record<string, string>,
   /** the first answer landed, success or failure */
   booted: false,
   reachable: true,
@@ -54,10 +57,18 @@ function markReachable(ok: boolean): void {
 
 async function pass(): Promise<void> {
   try {
-    const [clients, pairs, dashboard] = await Promise.all([fetchClients(), fetchPendingPairs(), fetchDashboardState()]);
+    const [clients, pairs, dashboard, wolMacs, schedules] = await Promise.all([
+      fetchClients(),
+      fetchPendingPairs(),
+      fetchDashboardState(),
+      fetchWolMacs(),
+      fetchSchedules(),
+    ]);
     applyDashboardState(dashboard, clients.map((client) => client.clientId));
     live.clients = clients;
     live.pairs = pairs;
+    live.wolMacs = wolMacs;
+    scheduleStore.list = schedules;
     markReachable(true);
   } catch (error) {
     // logged out is not down: marking it so would reload the page on the next good answer, after the login

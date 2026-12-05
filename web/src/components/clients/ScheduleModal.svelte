@@ -1,0 +1,128 @@
+<script lang="ts">
+  /* Schedule (Ultra's #schedModal): the steps a Run would send, stored with the schedule so editing the card's queue
+     later leaves it alone; still a draft here, so each step can be changed and reordered. Then the time, the days
+     (none picked means every day) and whether to wake the PC first. */
+  import { untrack } from 'svelte';
+  import { SvelteSet } from 'svelte/reactivity';
+  import Modal from '../modal/Modal.svelte';
+  import StepRow from '../clients/StepRow.svelte';
+  import { errorText, type ClientInfo } from '../../lib/api';
+  import type { StageOpen, StageTarget } from '../../lib/clients';
+  import type { QueueStep } from '../../lib/dashboardState.svelte';
+  import { showMessage, toast } from '../../lib/dialogs.svelte';
+  import { entryOf, moveStep } from '../../lib/queueSteps';
+  import { DAYS, scheduleBody } from '../../lib/scheduleRules';
+  import { addSchedule } from '../../lib/schedules.svelte';
+
+  interface Props {
+    client: ClientInfo;
+    initialSteps: QueueStep[];
+    onstage: (automatonId: string, target: StageTarget, open: StageOpen) => void;
+    onclose: () => void;
+  }
+
+  let { client, initialSteps, onstage, onclose }: Props = $props();
+
+  const DEFAULT_TIME = '05:00';
+
+  let steps = $state(untrack(() => initialSteps.slice()));
+  let at = $state(DEFAULT_TIME);
+  const days = new SvelteSet<number>();
+  let wake = $state(true);
+  let saving = $state(false);
+
+  const host = $derived(client.name || client.clientId);
+
+  function toggleDay(day: number): void {
+    if (days.has(day)) {
+      days.delete(day);
+    } else {
+      days.add(day);
+    }
+  }
+
+  function move(from: number, to: number): void {
+    if ((to >= 0) && (to < steps.length)) {
+      steps = moveStep(steps, from, to);
+    }
+  }
+
+  async function save(): Promise<void> {
+    if (!/^\d{2}:\d{2}$/.test(at)) {
+      toast('pick a time first');
+      return;
+    }
+    saving = true;
+    try {
+      await addSchedule(scheduleBody(client.clientId, $state.snapshot(steps), at, days, wake));
+      onclose();
+      toast('scheduled for ' + at);
+    } catch (error) {
+      await showMessage("Couldn't save the schedule", errorText(error));
+    } finally {
+      saving = false;
+    }
+  }
+</script>
+
+<Modal id="schedModal" titleId="schedModalTitle" {onclose}>
+  {#snippet head()}
+    <h2 id="schedModalTitle">Schedule: {host}</h2>
+    <span class="spacer"></span>
+    <button class="icon quiet" aria-label="Close" onclick={onclose}>&times;</button>
+  {/snippet}
+  <div class="modal-body">
+    <div class="field">
+      <span>What runs</span>
+      <div class="client-queue" id="schedModalWhat">
+        {#each steps as step, index (index)}
+          <StepRow
+            {step}
+            index={index + 1}
+            entry={entryOf(step, client.automatons)}
+            onchange={(next) => (steps[index] = next)}
+            onmove={move}
+            {onstage}
+          />
+        {/each}
+      </div>
+    </div>
+    <label class="field" for="schedModalAt">
+      <span>At</span>
+      <input type="time" id="schedModalAt" bind:value={at} />
+    </label>
+    <div class="field">
+      <span>On</span>
+      <div class="sched-days" id="schedModalDays">
+        {#each DAYS as label, day (label)}
+          <span
+            class="daychip"
+            class:on={days.has(day)}
+            tabindex="0"
+            role="button"
+            aria-pressed={days.has(day)}
+            onclick={() => toggleDay(day)}
+            onkeydown={(event) => {
+              if ((event.key === 'Enter') || (event.key === ' ')) {
+                event.preventDefault();
+                toggleDay(day);
+              }
+            }}>{label}</span
+          >
+        {/each}
+      </div>
+      <p class="sub sched-days-hint">No day picked means every day.</p>
+    </div>
+    <div class="settings-row sched-wake">
+      <div>
+        <div>Wake the PC first</div>
+        <div class="desc">Sends Wake-on-LAN and waits, if the client is offline.</div>
+      </div>
+      <label class="switch"><input type="checkbox" id="schedModalWake" aria-label="Wake the PC first" bind:checked={wake} /><span class="track"></span></label>
+    </div>
+  </div>
+  {#snippet foot()}
+    <button class="quiet" onclick={onclose}>Cancel</button>
+    <button class="primary" disabled={saving} onclick={() => void save()}>Schedule</button>
+  {/snippet}
+</Modal>

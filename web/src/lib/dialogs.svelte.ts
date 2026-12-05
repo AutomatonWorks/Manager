@@ -1,5 +1,5 @@
-/* The shared confirm / error dialog (Ultra's askConfirm / showError) and the toast. A toast auto-dismisses
-   and is easy to miss, so anything that failed goes to the dialog instead. */
+/* The shared confirm / error dialog (Ultra's askConfirm / showError / openAlert), the text input (askInput) and the
+   toast. A toast auto-dismisses and is easy to miss, so anything that failed goes to the dialog instead. */
 
 export interface DialogRequest {
   title: string;
@@ -7,7 +7,18 @@ export interface DialogRequest {
   okLabel: string;
   /** null: a message to acknowledge, there is nothing to cancel */
   cancelLabel: string | null;
+  /** something in progress: a spinner and no OK yet, until alertUpdate says it is done */
+  busy: boolean;
   resolve: (ok: boolean) => void;
+}
+
+export interface InputRequest {
+  title: string;
+  desc: string;
+  value: string;
+  /** hex only, grouped XX:XX:XX:XX:XX:XX as it is typed */
+  mac: boolean;
+  resolve: (value: string | null) => void;
 }
 
 export interface PickOption {
@@ -25,16 +36,64 @@ export interface PickRequest {
 
 export const dialog = $state<{ current: DialogRequest | null }>({ current: null });
 export const pickDialog = $state<{ current: PickRequest | null }>({ current: null });
+export const inputDialog = $state<{ current: InputRequest | null }>({ current: null });
 export const toastState = $state({ text: '', show: false });
 
 let toastTimer: ReturnType<typeof setTimeout> | undefined;
 
-function open(request: Omit<DialogRequest, 'resolve'>): Promise<boolean> {
+function open(request: Omit<DialogRequest, 'resolve' | 'busy'>): Promise<boolean> {
   // a second question replaces the first, which counts as cancelled
   dialog.current?.resolve(false);
   return new Promise((resolve) => {
-    dialog.current = { ...request, resolve };
+    dialog.current = { ...request, busy: false, resolve };
   });
+}
+
+/** A status with no question and no promise, for something already under way: with busy, a spinner and no OK until
+    alertUpdate turns it into an ordinary message. One dialog, not one that closes and a second that opens. Returns
+    the dialog, which is still the one showing while `dialog.current` is it. */
+export function openAlert(title: string, desc: string, busy: boolean): DialogRequest {
+  dialog.current?.resolve(false);
+  dialog.current = { title, desc, okLabel: 'OK', cancelLabel: null, busy, resolve: () => {} };
+  return dialog.current;
+}
+
+/** null leaves the title or the text as it is; busy undefined leaves the spinner as it is. */
+export function alertUpdate(title: string | null, desc: string | null, busy?: boolean): void {
+  const current = dialog.current;
+  if (current === null) {
+    return;
+  }
+  if (title !== null) {
+    current.title = title;
+  }
+  if (desc !== null) {
+    current.desc = desc;
+  }
+  if (busy !== undefined) {
+    current.busy = busy;
+  }
+}
+
+/** The text typed, or null when cancelled. */
+export function askInput(title: string, desc: string, value: string, { mac = false } = {}): Promise<string | null> {
+  inputDialog.current?.resolve(null);
+  return new Promise((resolve) => {
+    inputDialog.current = { title, desc, value, mac, resolve };
+  });
+}
+
+export function closeInput(value: string | null): void {
+  const current = inputDialog.current;
+  inputDialog.current = null;
+  current?.resolve(value);
+}
+
+/** What the MAC field turns any typing or paste into (dashes, lowercase, no separators): a well-formed MAC, not a
+    string the packet build refuses. */
+export function macTyped(text: string): string {
+  const hex = text.toUpperCase().replace(/[^0-9A-F]/g, '').slice(0, 12);
+  return hex.match(/.{1,2}/g)?.join(':') ?? '';
 }
 
 export function askConfirm(title: string, desc: string, okLabel = 'OK', cancelLabel = 'Cancel'): Promise<boolean> {

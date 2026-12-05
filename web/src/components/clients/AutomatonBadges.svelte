@@ -7,6 +7,8 @@
   import { badgeClass, badgeTip, missingAutomatons } from '../../lib/clientBadges';
   import { automatonLabels } from '../../lib/clients';
   import { queueOf } from '../../lib/dashboardState.svelte';
+  import { nextRunFor } from '../../lib/scheduleRules';
+  import { schedulesFor } from '../../lib/schedules.svelte';
   import { sendCmd } from '../../lib/runCommand';
 
   let { client }: { client: ClientInfo } = $props();
@@ -14,6 +16,7 @@
   const labels = $derived(automatonLabels(client.automatons));
   const missing = $derived(missingAutomatons(client));
   const queue = $derived(queueOf(client.clientId));
+  const schedules = $derived(schedulesFor(client.clientId));
 
   function killStuck(name: string): void {
     void sendCmd(client.clientId, 'close_game', { automaton: name }, `Kill ${name}'s stuck process on ${client.name || client.clientId}?`, 'Kill process');
@@ -30,7 +33,7 @@
 <span class="auto-badges" class:stale={!client.online}>
   {#each client.automatons as entry (entry.id)}
     {@const cls = badgeClass(entry, client.online)}
-    {@const tip = badgeTip(entry, client, queue.filter((step) => step.automaton === entry.id).length)}
+    {@const tip = badgeTip(entry, client, queue.filter((step) => step.automaton === entry.id).length, nextRunFor(schedules, entry.id))}
     {#if cls === 'stuck'}
       <span class="tag stuck" tabindex="0" role="button" data-tip={tip} onclick={() => killStuck(entry.id)} onkeydown={(event) => onKey(event, entry.id)}
         >{labels.get(entry.id)}</span

@@ -100,6 +100,11 @@ class RunEngine:
         self.stopEvent.set()
         log.warning("Stop requested; finishing the current step...")
 
+    def Wait(self) -> None:
+        """Until the current run ends (the daily queue run with no window, desktop.QueueRun)."""
+        if self._thread is not None:
+            self._thread.join()
+
     def LogReply(self) -> dict:
         """The dashboard's Log: what the current (or last) run has logged so far, and whether it still goes."""
         return {"ok": True, "running": self.IsRunning(), "lines": self.runLog.Lines()}

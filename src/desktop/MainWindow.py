@@ -106,6 +106,8 @@ class MainWindow(LayoutMixin, ScheduleMixin, InstanceMixin, ManagerLinkMixin, Ui
         self._savedRunOptions: dict = {}
         # a RUN ALL from this window: its halt pops a modal, a run the dashboard started does not
         self._localRun = False
+        # the run came from the daily schedule: its halt is logged, never a modal
+        self._runUnattended = False
 
     def Start(self, minimized: bool) -> None:
         self._StartTimers()
@@ -134,7 +136,8 @@ class MainWindow(LayoutMixin, ScheduleMixin, InstanceMixin, ManagerLinkMixin, Ui
         self._InitTray()
         # Single-instance control channel: a second launch signals this listener, which brings the window back
         # instead of opening a new one.
-        self.instanceListener = SingleInstance.InstanceListener({SingleInstance.VERB_SHOW: self._InstanceShow})
+        self.instanceListener = SingleInstance.InstanceListener({SingleInstance.VERB_SHOW: self._InstanceShow,
+                                                                 SingleInstance.VERB_RUNQUEUE: self._InstanceRunQueue})
         self.instanceListener.Start()
 
     def Refresh(self) -> None:

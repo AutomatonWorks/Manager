@@ -51,7 +51,7 @@ class RunControlMixin:
         self.autosaveLabel.setText("Saved")
         QTimer.singleShot(SAVED_FLASH_MS, lambda: self.autosaveLabel.setText("Auto-save on"))
 
-    def _StartRun(self) -> None:
+    def _StartRun(self, unattended: bool = False) -> None:
         if self.backend.engine.IsRunning():
             return
         options = self._GatherRunOptions()
@@ -64,9 +64,14 @@ class RunControlMixin:
             log.warning("Auto-save failed: %s", error)
         problems = self.backend.engine.StartLocal(steps)
         if problems:
-            QMessageBox.critical(self, "Can't start the run", "Fix these first:\n\n- " + "\n- ".join(problems))
+            # a scheduled run must never block on a modal nobody is there to dismiss
+            if unattended:
+                log.error("Scheduled run not started. %s", " ".join(problems))
+            else:
+                QMessageBox.critical(self, "Can't start the run", "Fix these first:\n\n- " + "\n- ".join(problems))
             return
         self._localRun = True
+        self._runUnattended = unattended
         self.logBox.clear()
         self._WatchRun()
 
@@ -83,5 +88,5 @@ class RunControlMixin:
             return
         self._localRun = False
         # the engine already logged the reason; a Stop ends the run without one
-        if engine.haltReason:
+        if engine.haltReason and not self._runUnattended:
             QMessageBox.critical(self, "Run stopped", engine.haltReason)

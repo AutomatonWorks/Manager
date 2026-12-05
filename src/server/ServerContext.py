@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -38,6 +39,8 @@ class ServerContext:
     pairing: PairRequests
     # what each client card remembers: its dropdowns and its staged queue; see server.DashboardState
     dashboard: DashboardState
+    # sends a Wake-on-LAN magic packet (server.WakeOnLan.Broadcast; the tests record it instead)
+    sendPacket: Callable[[bytes], None]
 
 
 def FromRequest(request: Request) -> ServerContext:

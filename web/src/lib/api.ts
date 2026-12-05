@@ -85,6 +85,12 @@ export interface ClientInfo {
   connectedAt: number | null;
   lastSeen: number;
   automatons: AutomatonEntry[];
+  /** the MAC the agent last reported, for Wake-on-LAN; '' before any */
+  mac: string;
+  /** the LAN IPv4 the agent last reported, which the manager pings while it is offline */
+  ip: string;
+  /** offline, its PC answers that ping: on, with the agent not running. null while online */
+  hostReachable: boolean | null;
   /** null while offline */
   run: RunState | null;
   /** seconds since the run started; null when none runs */
@@ -165,6 +171,20 @@ export async function request<T>(path: string, init?: RequestInit): Promise<T> {
 export async function fetchClients(): Promise<ClientInfo[]> {
   const body = await request<{ clients: ClientInfo[] }>('/api/clients');
   return body.clients;
+}
+
+/** {clientId: MAC} set on the dashboard, which wins over the MAC the agent reports. */
+export async function fetchWolMacs(): Promise<Record<string, string>> {
+  return (await request<{ wolMacs: Record<string, string> }>('/api/wol_macs')).wolMacs ?? {};
+}
+
+/** '' clears it, back to the MAC the agent reports. */
+export async function saveWolMac(clientId: string, mac: string): Promise<void> {
+  await request(`/api/clients/${encodeURIComponent(clientId)}/wol_mac`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ mac }),
+  });
 }
 
 export function fetchHealth(): Promise<Health> {

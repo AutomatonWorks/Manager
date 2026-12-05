@@ -5,23 +5,12 @@
      is closed. Run needs the client online because it dispatches now; + Queue does not, since staging ahead for a
      machine about to be woken is the point. */
   import { type ClientInfo } from '../../lib/api';
-  import {
-    automatonLabels,
-    canPick,
-    gameOpenOf,
-    isMacroPick,
-    modeKey,
-    runData,
-    runOptions,
-    settingsBlock,
-    stageTarget,
-    type StageOpen,
-    type StageTarget,
-  } from '../../lib/clients';
+  import { automatonLabels, isMacroPick, modeKey, runData, settingsBlock, stageTarget, type StageOpen, type StageTarget } from '../../lib/clients';
   import { board, queueOf, setQueue, setSelection, type QueueStep } from '../../lib/dashboardState.svelte';
   import { FINISH_ACTIONS, finishConfirmation } from '../../lib/finish';
   import { MACRO_ONLY_NOW, QUEUE_TITLE } from '../../lib/queueSteps';
   import { dispatchRun } from '../../lib/runCommand';
+  import { currentPick } from '../../lib/runPick';
 
   interface Props {
     client: ClientInfo;
@@ -36,18 +25,16 @@
   let sending = $state(false);
 
   const saved = $derived(board.selection[client.clientId] ?? {});
-  // a pick that vanished from the client's data falls back instead of pointing at nothing
-  const automatonId = $derived(
-    client.automatons.some((entry) => entry.id === saved.automaton) ? (saved.automaton ?? '') : (client.automatons[0]?.id ?? ''),
-  );
-  const entry = $derived(client.automatons.find((candidate) => candidate.id === automatonId));
+  const picked = $derived(currentPick(client, saved));
+  const automatonId = $derived(picked.automatonId);
+  const entry = $derived(picked.entry);
   const labels = $derived(automatonLabels(client.automatons));
-  const gameOpen = $derived(gameOpenOf(entry));
-  const groups = $derived(runOptions(entry?.manifest, gameOpen));
-  const pick = $derived((saved.automaton === automatonId) && canPick(groups, saved.mode ?? '') ? (saved.mode ?? '') : '');
+  const gameOpen = $derived(picked.gameOpen);
+  const groups = $derived(picked.groups);
+  const pick = $derived(picked.pick);
   // ends_in_game modes leave the player in the game on purpose, so closing or minimizing it would defeat them
-  const forceNone = $derived(entry?.manifest?.launchModes.find((mode) => mode.key === modeKey(pick))?.endsInGame ?? false);
-  const finish = $derived(forceNone ? 'none' : (saved.onFinish ?? 'none'));
+  const forceNone = $derived(picked.forceNone);
+  const finish = $derived(picked.finish);
   const problem = $derived(entry?.status.state === 'broken' ? entry.status.problem : '');
   const cogBlock = $derived(settingsBlock(client.online, entry));
   const macro = $derived(isMacroPick(pick));

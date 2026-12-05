@@ -3,6 +3,7 @@
    No DOM here, so all of it is testable. */
 
 import type { AutomatonEntry, ClientInfo, GameState } from './api';
+import { LOCALE } from './calendarRows';
 import { versionLine } from './clients';
 
 export function gameState(entry: AutomatonEntry): GameState {
@@ -45,9 +46,9 @@ function runLine(entry: AutomatonEntry, client: ClientInfo): string {
 }
 
 /* What the badge can't fit: which automaton it is, what the green means and which game the PC watches for, both its
-   versions, what it is doing and how many of its steps are queued. No ticking value in here, so a poll that changes
-   nothing leaves the bubble alone. */
-export function badgeTip(entry: AutomatonEntry, client: ClientInfo, queued: number): string {
+   versions, what it is doing, how many of its steps are queued and when a schedule next runs it. No ticking value in
+   here, so a poll that changes nothing leaves the bubble alone. */
+export function badgeTip(entry: AutomatonEntry, client: ClientInfo, queued: number, next: Date | null = null): string {
   const lines = [entry.id, stateLine(entry, client.online)];
   // the full path answers "why has this stayed grey since the game updated"
   if (entry.game?.exe) {
@@ -62,8 +63,12 @@ export function badgeTip(entry: AutomatonEntry, client: ClientInfo, queued: numb
   if (run) {
     lines.push(run);
   }
-  if (queued > 0) {
-    lines.push(`${queued} queued`);
+  const due = [
+    queued > 0 ? `${queued} queued` : '',
+    next !== null ? `next ${next.toLocaleString(LOCALE, { weekday: 'short', hour: '2-digit', minute: '2-digit' })} (manager clock)` : '',
+  ].filter(Boolean);
+  if (due.length > 0) {
+    lines.push(due.join(' - '));
   }
   return lines.join('\n');
 }

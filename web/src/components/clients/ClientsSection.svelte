@@ -2,12 +2,15 @@
   /* The clients section: which cards exist and in what order. Keyed by clientId, so each card is built once
      and only its changed fields are touched by a poll: an open <select> or a focused control survives. */
   import ClientCard from './ClientCard.svelte';
+  import ScheduleModal from './ScheduleModal.svelte';
   import PairNotice from './PairNotice.svelte';
   import RowGrip from '../notes/RowGrip.svelte';
   import AutomatonSettingsModal from '../settings/AutomatonSettingsModal.svelte';
   import PresetStageModal from '../stage/PresetStageModal.svelte';
   import StageSelectModal from '../stage/StageSelectModal.svelte';
   import { clientsCount, type StageOpen, type StageTarget } from '../../lib/clients';
+  import type { QueueStep } from '../../lib/dashboardState.svelte';
+  import { showMessage } from '../../lib/dialogs.svelte';
   import { live } from '../../lib/live.svelte';
 
   interface SettingsTarget {
@@ -22,6 +25,7 @@
 
   let settingsTarget = $state<SettingsTarget | null>(null);
   let stageModal = $state<StageModalTarget | null>(null);
+  let scheduleTarget = $state<{ clientId: string; steps: QueueStep[] } | null>(null);
 
   // the modal follows the live client, so a PC going offline greys it out while it is open
   const settingsClient = $derived(
@@ -29,6 +33,9 @@
   );
   const stageClient = $derived(
     stageModal === null ? undefined : live.clients.find((client) => client.clientId === stageModal?.clientId),
+  );
+  const scheduleClient = $derived(
+    scheduleTarget === null ? undefined : live.clients.find((client) => client.clientId === scheduleTarget?.clientId),
   );
   const stageEntry = $derived(stageClient?.automatons.find((entry) => entry.id === stageModal?.automatonId));
 </script>
@@ -54,6 +61,14 @@
           stageModal?.open.queue?.resolve(null);
           stageModal = { clientId: client.clientId, automatonId, target, open };
         }}
+        onschedule={(steps) => {
+          // the steps are frozen as they stand: editing the card's queue afterwards does not rewrite a saved schedule
+          if (steps.length === 0) {
+            void showMessage('Nothing to schedule', 'Pick an automaton and a mode first, or stage a queue.');
+            return;
+          }
+          scheduleTarget = { clientId: client.clientId, steps };
+        }}
       />
     {/each}
   </div>
@@ -67,6 +82,20 @@
     client={settingsClient}
     onclose={() => (settingsTarget = null)}
   />
+{/if}
+
+{#if (scheduleTarget !== null) && (scheduleClient !== undefined)}
+  {#key scheduleTarget}
+    <ScheduleModal
+      client={scheduleClient}
+      initialSteps={scheduleTarget.steps}
+      onstage={(automatonId, target, open) => {
+        stageModal?.open.queue?.resolve(null);
+        stageModal = { clientId: scheduleClient.clientId, automatonId, target, open };
+      }}
+      onclose={() => (scheduleTarget = null)}
+    />
+  {/key}
 {/if}
 
 {#if (stageModal !== null) && (stageClient !== undefined) && (stageEntry !== undefined)}

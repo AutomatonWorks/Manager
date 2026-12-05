@@ -10,7 +10,7 @@ import time
 from collections.abc import Callable
 
 from automaton_manager import VERSION as MANAGER_VERSION
-from automaton_manager.backups import CalendarSection, LinksSection, NotesSection, SettingsSections
+from automaton_manager.backups import CalendarSection, LinksSection, NotesSection, ScheduleSection, SettingsSections
 from automaton_manager.backups.BundleFormat import KIND, SECTIONS, VERSION, NewerVersionWarnings, ValidateBundle
 from automaton_manager.eventcalendar import Games
 from automaton_manager.server.ServerConfig import ServerConfig
@@ -25,6 +25,7 @@ _COLLECTORS: dict[str, Callable[[ServerContext], dict]] = {
     "games": SettingsSections.CollectGames,
     "notes": NotesSection.Collect,
     "prefs": SettingsSections.CollectPrefs,
+    "schedules": ScheduleSection.Collect,
 }
 
 _APPLIERS: dict[str, Applier] = {
@@ -34,6 +35,7 @@ _APPLIERS: dict[str, Applier] = {
     "games": SettingsSections.ApplyGames,
     "notes": NotesSection.Apply,
     "prefs": SettingsSections.ApplyPrefs,
+    "schedules": ScheduleSection.Apply,
 }
 
 
@@ -55,6 +57,7 @@ def EmptyBundle() -> dict:
         "notes": {"notesHidden": {}},
         "prefs": {"calendarPollHours": defaults.calendarPollHours,
                   "managerPollInterval": defaults.managerPollInterval},
+        "schedules": {"schedules": []},
     }}
 
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { AVAILABLE_SECTIONS, backupSize, clampWhole, coverageText, describeCounts, sectionLabel } from './backupsApi';
+import { backupSize, clampWhole, coverageText, describeCounts, SECTION_KEYS, sectionLabel } from './backupsApi';
 
 describe('coverageText', () => {
   it('says hours under two days', () => {
@@ -46,8 +46,8 @@ describe('describeCounts', () => {
 });
 
 describe('sections', () => {
-  it('offers only the sections the manager backs up; the rest arrive with their features', () => {
-    expect(AVAILABLE_SECTIONS).toEqual(['calendar', 'links', 'thresholds', 'games', 'notes', 'prefs']);
+  it('offers every section the manager backs up, in restore order', () => {
+    expect(SECTION_KEYS).toEqual(['calendar', 'links', 'thresholds', 'games', 'notes', 'prefs', 'schedules']);
     expect(sectionLabel('schedules')).toBe('Schedules');
     expect(sectionLabel('unknown')).toBe('unknown');
   });

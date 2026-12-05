@@ -30,9 +30,17 @@ export function clientsCount(clients: ClientInfo[]): string {
   return `${online}/${clients.length} online`;
 }
 
+/** Offline, but its PC answers the manager's ping: on, with the agent not running. */
+export function pcOn(client: ClientInfo): boolean {
+  return !client.online && (client.hostReachable === true);
+}
+
 export function statePill(client: ClientInfo, nowSeconds: number): { cls: string; text: string } {
   if (client.online) {
     return { cls: 'online', text: 'online' };
+  }
+  if (pcOn(client)) {
+    return { cls: 'pc-on', text: 'PC on - client not running' };
   }
   return { cls: 'offline', text: `offline - ${ago(nowSeconds - client.lastSeen)}` };
 }
