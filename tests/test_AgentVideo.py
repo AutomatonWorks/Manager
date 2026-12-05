@@ -19,6 +19,9 @@ from automaton_manager.agent.video.VideoStreams import MAX_STREAMS, TOO_MANY_STR
 from automaton_manager.shared import WireProtocol
 
 WAIT_SECONDS = 5
+# the whole start through the agent: connect, both peers' ICE gathering (the agent alone may wait 5 s), the first
+# frame; the CI's Windows runner needs well over WAIT_SECONDS for all of it
+START_SECONDS = 20
 
 
 class Manager:
@@ -47,8 +50,8 @@ async def _FirstFrame(viewer: RTCPeerConnection, answer: dict):
     arrived = asyncio.get_running_loop().create_future()
     viewer.on("track", arrived.set_result)
     await viewer.setRemoteDescription(RTCSessionDescription(answer["sdp"], answer["type"]))
-    track = await asyncio.wait_for(arrived, WAIT_SECONDS)
-    return await asyncio.wait_for(track.recv(), WAIT_SECONDS)
+    track = await asyncio.wait_for(arrived, START_SECONDS)
+    return await asyncio.wait_for(track.recv(), START_SECONDS)
 
 
 def _CaptureThreads() -> int:
@@ -207,7 +210,7 @@ def test_TheLinkDroppingEndsEveryStream():
             port = server.sockets[0].getsockname()[1]
             agent = Agent(f"ws://127.0.0.1:{port}", FAKE_TOKEN, FAKE_CLIENT_ID, FAKE_CLIENT_NAME)
             task = asyncio.create_task(agent.Run())
-            deadline = time.monotonic() + WAIT_SECONDS
+            deadline = time.monotonic() + START_SECONDS
             while "captures" not in seen:
                 assert time.monotonic() < deadline, "the stream never started"
                 await asyncio.sleep(0.05)
