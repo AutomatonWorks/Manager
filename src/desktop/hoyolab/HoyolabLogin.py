@@ -10,8 +10,10 @@ UIDs), so users who split games across accounts log in once per account.
 from __future__ import annotations
 
 import contextlib
+import ctypes
 import json
 import subprocess
+import sys
 import tempfile
 import threading
 import time
@@ -47,7 +49,7 @@ def CaptureAccount(cancel: threading.Event, status: Callable[[str], None]) -> di
         raise LoginUnavailable("Logging in to HoYoLAB needs Brave, Chrome or Edge.")
 
     with tempfile.TemporaryDirectory(prefix="hoyolab-login-", ignore_cleanup_errors=True) as profile:
-        browser = subprocess.Popen([
+        browser = _StartBrowser([
             str(exe), f"--user-data-dir={profile}", "--remote-debugging-port=0",
             "--no-first-run", "--no-default-browser-check", LOGIN_URL,
         ])
@@ -66,6 +68,19 @@ def CaptureAccount(cancel: threading.Event, status: Callable[[str], None]) -> di
                 return _Account(jar["ltoken_v2"], jar["ltuid_v2"])
         finally:
             _Close(browser, url)
+
+
+def _StartBrowser(command: list[str]) -> subprocess.Popen:
+    """The frozen exe points the DLL search at its own unpack folder, and a child inherits that; PyInstaller's advice
+    for starting outside programs is to reset it around the launch."""
+    frozenDlls = getattr(sys, "_MEIPASS", None)
+    if frozenDlls is None:
+        return subprocess.Popen(command)
+    ctypes.windll.kernel32.SetDllDirectoryW(None)
+    try:
+        return subprocess.Popen(command)
+    finally:
+        ctypes.windll.kernel32.SetDllDirectoryW(frozenDlls)
 
 
 def _Account(ltoken: str, ltuid: str) -> dict:
@@ -93,6 +108,8 @@ def _DevtoolsUrl(profile: Path, browser: subprocess.Popen, cancel: threading.Eve
         if time.monotonic() > deadline:
             raise RuntimeError("the browser never opened its DevTools port")
         time.sleep(0.2)
+    if (not cancel.is_set()) and (browser.returncode is not None):
+        raise RuntimeError(f"the browser closed before the login page opened (exit code {browser.returncode})")
     return None
 
 
