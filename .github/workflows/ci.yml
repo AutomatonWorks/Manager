@@ -5,9 +5,16 @@ on:
     branches: [main]
   pull_request:
   workflow_dispatch:
+  # the Release workflow runs these gates first and has the image published with the release
+  workflow_call:
+    inputs:
+      publishImage:
+        type: boolean
+        default: false
 
 concurrency:
-  group: ci-${{ github.ref }}
+  # when called, github.workflow is the caller's name: a release and a push run never cancel each other
+  group: ci-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -99,9 +106,9 @@ jobs:
           retention-days: 7
 
   image:
-    # the server-mode image, published only from main once the gates pass
+    # the server-mode image, published only from main once the gates pass: on a push or with a release
     needs: [python, web]
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    if: (github.ref == 'refs/heads/main') && ((github.event_name == 'push') || inputs.publishImage)
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     permissions:

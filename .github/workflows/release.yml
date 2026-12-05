@@ -1,0 +1,74 @@
+# Manual only: Actions > Release > Run workflow, or Automaton: Release... in VS Code.
+# Runs the CI gates, publishes the image to ghcr.io and AutomatonManager.exe as release v<src/VERSION>;
+# a version already released is refused.
+name: Release
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  packages: write
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  version:
+    # only the org owner releases; a run started or re-run by anyone else is skipped
+    if: github.triggering_actor == 'Gekko-Go'
+    runs-on: ubuntu-24.04
+    outputs:
+      tag: ${{ steps.version.outputs.tag }}
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Version
+        id: version
+        run: |
+          tag="v$(tr -d '[:space:]' < src/VERSION)"
+          if git ls-remote --exit-code --tags origin "refs/tags/$tag" > /dev/null; then
+            echo "$tag is already released: bump src/VERSION first"
+            exit 1
+          fi
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+
+  ci:
+    needs: version
+    uses: ./.github/workflows/ci.yml
+    with:
+      publishImage: true
+
+  exe:
+    needs: [version, ci]
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: pnpm/action-setup@v4
+        with:
+          package_json_file: web/package.json
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: pnpm
+          cache-dependency-path: web/pnpm-lock.yaml
+
+      - uses: astral-sh/setup-uv@v6
+
+      - name: Install
+        run: uv sync --locked --python 3.14
+
+      # --no-prompt: the after-build dialog would wait forever on the headless runner
+      - name: Build
+        run: uv run --no-sync python build.py --no-prompt
+
+      - name: Publish
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.version.outputs.tag }}
+        run: gh release create $env:TAG .compiled/AutomatonManager.exe --title $env:TAG --notes "" --target $env:GITHUB_SHA
