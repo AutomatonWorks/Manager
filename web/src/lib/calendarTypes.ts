@@ -232,17 +232,18 @@ export type Discrepancies = Partial<Record<GameKey, GameDiscrepancies | null>>;
 /** a calendar source, as the switches and the rules name it */
 export type SourceName = 'ennead' | 'automatonworks';
 
+/** One calendar source across every game: one switch applies to all of them. */
 export interface SourceStatus {
   enabled: boolean;
-  /** unix time of the last successful fetch; 0 for never */
-  okAt: number;
-  /** why the last fetch failed; null when it worked */
-  error: string | null;
-  /** items it has on the calendar now (not a twin, not hidden by a rule) */
+  /** items it has on the calendar now in every game (not a twin, not hidden by a rule) */
   shown: number;
+  /** unix time of the latest successful fetch of any game; null for never */
+  okAt: number | null;
+  /** the games whose last fetch failed, and why */
+  errors: { game: GameKey; error: string }[];
 }
 
-export type SourceReport = Partial<Record<GameKey, Record<SourceName, SourceStatus>>>;
+export type SourceReport = Partial<Record<SourceName, SourceStatus>>;
 
 export type RuleAction = 'hide' | 'mute';
 export type RuleMatch = 'contains' | 'regex';

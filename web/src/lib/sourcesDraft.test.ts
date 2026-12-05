@@ -2,9 +2,10 @@ import { describe, expect, it } from 'vitest';
 import type { FilterRule, SourceReport } from './calendarTypes';
 import { applySourcesDraft, beginSourcesDraft, putRule, removeRule, type SourcesWriter } from './sourcesDraft';
 
-const STATUS = { okAt: 0, error: null, shown: 0 };
+const STATUS = { okAt: null, errors: [], shown: 0 };
 const REPORT: SourceReport = {
-  zzz: { ennead: { ...STATUS, enabled: true }, automatonworks: { ...STATUS, enabled: false } },
+  ennead: { ...STATUS, enabled: true },
+  automatonworks: { ...STATUS, enabled: false },
 };
 
 function rule(id: string, text: string): FilterRule {
@@ -14,8 +15,8 @@ function rule(id: string, text: string): FilterRule {
 function recorder(failOn = ''): { writer: SourcesWriter; calls: string[] } {
   const calls: string[] = [];
   const writer: SourcesWriter = {
-    setSource: async (game, source, enabled) => {
-      calls.push(`source ${game} ${source} ${enabled}`);
+    setSource: async (source, enabled) => {
+      calls.push(`source ${source} ${enabled}`);
     },
     create: async (created) => {
       if (created.text === failOn) {
@@ -39,10 +40,15 @@ describe('sourcesDraft', () => {
     putRule(draft, rule('a', 'card'));
     removeRule(draft, 'b');
     putRule(draft, rule('c', 'new'));
-    draft.switches.zzz!.automatonworks = true;
+    draft.switches.automatonworks = true;
     const { writer, calls } = recorder();
     await applySourcesDraft(draft, writer);
-    expect(calls).toEqual(['remove b', 'update a card', 'create c', 'source zzz automatonworks true']);
+    expect(calls).toEqual(['remove b', 'update a card', 'create c', 'source automatonworks true']);
+  });
+
+  it('starts every switch on that the report does not name', () => {
+    const draft = beginSourcesDraft({ automatonworks: REPORT.automatonworks }, []);
+    expect(draft.switches).toEqual({ ennead: true, automatonworks: false });
   });
 
   it('forgets a new rule deleted before it was saved', async () => {

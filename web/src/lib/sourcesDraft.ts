@@ -1,7 +1,7 @@
 /* Settings > Sources edits a draft, not the server: the source switches and the filter rules change in a working
    copy, and Settings' Save commits it. The calendar keeps following the saved ones until then. */
 
-import type { FilterRule, GameKey, SourceName, SourceReport } from './calendarTypes';
+import type { FilterRule, SourceName, SourceReport } from './calendarTypes';
 
 export interface DraftRule extends FilterRule {
   /** never saved; its id is already the one the create sends, so a retried Save cannot add it twice */
@@ -10,7 +10,8 @@ export interface DraftRule extends FilterRule {
   dirty: boolean;
 }
 
-export type Switches = Partial<Record<GameKey, Record<SourceName, boolean>>>;
+/** one switch per source, for every game */
+export type Switches = Record<SourceName, boolean>;
 
 export interface SourcesDraft {
   switches: Switches;
@@ -23,20 +24,14 @@ export interface SourcesDraft {
 
 /** The calls applySourcesDraft makes, so it can run against a fake. */
 export interface SourcesWriter {
-  setSource(game: GameKey, source: SourceName, enabled: boolean): Promise<unknown>;
+  setSource(source: SourceName, enabled: boolean): Promise<unknown>;
   create(rule: FilterRule): Promise<unknown>;
   update(rule: FilterRule): Promise<unknown>;
   remove(id: string): Promise<void>;
 }
 
 function switchesOf(report: SourceReport): Switches {
-  const switches: Switches = {};
-  for (const [game, sources] of Object.entries(report) as [GameKey, SourceReport[GameKey]][]) {
-    if (sources !== undefined) {
-      switches[game] = { ennead: sources.ennead.enabled, automatonworks: sources.automatonworks.enabled };
-    }
-  }
-  return switches;
+  return { ennead: report.ennead?.enabled ?? true, automatonworks: report.automatonworks?.enabled ?? true };
 }
 
 export function beginSourcesDraft(report: SourceReport, rules: FilterRule[]): SourcesDraft {
@@ -88,12 +83,10 @@ export async function applySourcesDraft(draft: SourcesDraft, writer: SourcesWrit
       rule.dirty = false;
     }
   }
-  for (const [game, sources] of Object.entries(draft.switches) as [GameKey, Record<SourceName, boolean>][]) {
-    for (const [source, enabled] of Object.entries(sources) as [SourceName, boolean][]) {
-      if (draft.saved[game]?.[source] !== enabled) {
-        await writer.setSource(game, source, enabled);
-        (draft.saved[game] ??= { ennead: true, automatonworks: true })[source] = enabled;
-      }
+  for (const [source, enabled] of Object.entries(draft.switches) as [SourceName, boolean][]) {
+    if (draft.saved[source] !== enabled) {
+      await writer.setSource(source, enabled);
+      draft.saved[source] = enabled;
     }
   }
 }

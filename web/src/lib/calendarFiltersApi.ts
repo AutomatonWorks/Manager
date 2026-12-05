@@ -2,7 +2,7 @@
    failure throws an ApiError with the server's reason. */
 
 import { request } from './api';
-import type { FilterRule, GameKey, SourceName, SourceReport } from './calendarTypes';
+import type { FilterRule, SourceName, SourceReport } from './calendarTypes';
 
 function send<T>(path: string, method: string, body: unknown): Promise<T> {
   return request<T>(path, { method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
@@ -12,8 +12,9 @@ export async function fetchSources(): Promise<SourceReport> {
   return (await request<{ sources: SourceReport }>('/api/calendar/sources')).sources;
 }
 
-export async function setSource(game: GameKey, source: SourceName, enabled: boolean): Promise<SourceReport> {
-  const path = `/api/calendar/sources/${encodeURIComponent(game)}/${encodeURIComponent(source)}`;
+/** One switch per source, for every game. */
+export async function setSource(source: SourceName, enabled: boolean): Promise<SourceReport> {
+  const path = `/api/calendar/sources/${encodeURIComponent(source)}`;
   return (await send<{ sources: SourceReport }>(path, 'PUT', { enabled })).sources;
 }
 

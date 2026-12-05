@@ -15,6 +15,7 @@ from automaton_manager.server.App import CreateApp
 from automaton_manager.server.ServerConfig import ServerConfig
 
 FESTIVAL = "zzz:events:101:Test Festival"
+HSR_FESTIVAL = "hsr:events:101:Test Festival"
 CARD_GAME = "zzz:events:102:Card Clash: Heated Battle"
 AW_CARD_GAME = "zzz:aw:events:tcg-heated-battle"
 AW_FESTIVAL = "zzz:aw:events:test-festival"
@@ -31,7 +32,8 @@ def _Sources(now):
                "end": {"utc": int(now + (10 * DAY))}, "post_id": "1"},
               {"id": "tcg-heated-battle", "title": "\"Genius TCG\" Heated Battle Mode", "start": {"utc": int(now - DAY)},
                "end": {"utc": int(now + (5 * DAY))}, "post_id": "3"}]
-    return FakeSources(ennead={"zzz": ennead}, automatonWorks={"zzz": AwDocument(now=now, events=events)})
+    return FakeSources(ennead={"zzz": ennead, "hsr": EnneadPayload(now)},
+                       automatonWorks={"zzz": AwDocument(now=now, events=events)})
 
 
 @pytest.fixture(name="fakes")
@@ -54,8 +56,8 @@ def ApiFixture(tmp_path, fakes, config):
         yield testClient
 
 
-def _Rows(api):
-    return {row["fileKey"]: row for row in api.get("/api/calendar").json()["items"]["zzz"] if not row["preview"]}
+def _Rows(api, game="zzz"):
+    return {row["fileKey"]: row for row in api.get("/api/calendar").json()["items"][game] if not row["preview"]}
 
 
 def _Rule(**changes):
@@ -137,45 +139,68 @@ def test_RulesAreCreatedOnceEditedAndDeleted(api):
 
 
 def test_ASourceSwitchedOffIsNotFetchedAndItsItemsHideUntilItIsBack(api, fakes, config):
-    response = api.put("/api/calendar/sources/zzz/automatonworks", json={"enabled": False})
-    assert response.json()["sources"]["zzz"]["automatonworks"]["enabled"] is False
-    assert config.games["zzz"]["sources"] == {"ennead": True, "automatonworks": False}
+    response = api.put("/api/calendar/sources/automatonworks", json={"enabled": False})
+    assert response.json()["sources"]["automatonworks"]["enabled"] is False
+    assert config.calendarSources == {"ennead": True, "automatonworks": False}
     assert (BOUNTY not in _Rows(api)) and (FESTIVAL in _Rows(api))
     fakes.calls.clear()
     api.post("/api/calendar/refresh")
-    assert ("aw", "zzz") not in fakes.calls
+    assert [game for source, game in fakes.calls if source == "aw"] == []
     assert ("ennead", "zzz") in fakes.calls
-    api.put("/api/calendar/sources/zzz/automatonworks", json={"enabled": True})
+    api.put("/api/calendar/sources/automatonworks", json={"enabled": True})
     assert BOUNTY in _Rows(api)
+
+
+def test_EnneadOffHidesItsItemsInEveryGameAndSkipsEveryFetch(api, fakes):
+    assert HSR_FESTIVAL in _Rows(api, "hsr")
+    api.put("/api/calendar/sources/ennead", json={"enabled": False})
+    assert (FESTIVAL not in _Rows(api)) and (HSR_FESTIVAL not in _Rows(api, "hsr"))
+    fakes.calls.clear()
+    api.post("/api/calendar/refresh")
+    assert [game for source, game in fakes.calls if source == "ennead"] == []
+    api.put("/api/calendar/sources/ennead", json={"enabled": True})
+    assert (FESTIVAL in _Rows(api)) and (HSR_FESTIVAL in _Rows(api, "hsr"))
 
 
 def test_WithEnneadOffItsTwinsFromTheApiShow(api):
     assert AW_FESTIVAL not in _Rows(api)
-    api.put("/api/calendar/sources/zzz/ennead", json={"enabled": False})
+    api.put("/api/calendar/sources/ennead", json={"enabled": False})
     rows = _Rows(api)
     assert (AW_FESTIVAL in rows) and (FESTIVAL not in rows)
 
 
-def test_TheSourcesReportShowsFetchesErrorsAndShownCounts(api, fakes):
+def test_TheSourcesReportSumsEveryGame(api, fakes):
     _AddUserItem(api)
     report = api.get("/api/calendar/sources").json()["sources"]
-    zzz = report["zzz"]
-    assert zzz["ennead"]["okAt"] > 0
-    assert zzz["ennead"]["error"] is None
-    shownApi = zzz["automatonworks"]["shown"]
-    assert zzz["ennead"]["shown"] == 3
+    ennead = report["ennead"]
+    assert ennead["okAt"] > 0
+    assert ennead["shown"] == 3 + 2
+    assert ennead["errors"] == [{"game": "genshin", "error": "no fake ennead data for genshin"}]
+    assert [failure["game"] for failure in report["automatonworks"]["errors"]] == ["genshin", "hsr"]
+    shownApi = report["automatonworks"]["shown"]
     api.post("/api/calendar/rules", json=_Rule())
-    assert api.get("/api/calendar/sources").json()["sources"]["zzz"]["automatonworks"]["shown"] == shownApi - 1
-    assert report["hsr"]["ennead"]["error"] == "no fake ennead data for hsr"
+    assert api.get("/api/calendar/sources").json()["sources"]["automatonworks"]["shown"] == shownApi - 1
     fakes.ennead["zzz"] = OSError("feed down")
     api.post("/api/calendar/refresh")
-    failed = api.get("/api/calendar/sources").json()["sources"]["zzz"]["ennead"]
-    assert (failed["error"], failed["okAt"]) == ("feed down", zzz["ennead"]["okAt"])
+    failed = api.get("/api/calendar/sources").json()["sources"]["ennead"]
+    assert failed["okAt"] >= ennead["okAt"]
+    assert {"game": "zzz", "error": "feed down"} in failed["errors"]
+
+
+def test_ASourceThatNeverFetchedHasNoFetchTimeAndAnErrorPerGame(tmp_path, config):
+    app = CreateApp(config, tmp_path / "data", webDir=tmp_path / "no-web", calendarSources=FakeSources().Sources(),
+                    iconFetcher=OfflineIcons)
+    with TestClient(app) as testClient:
+        LogIn(testClient)
+        testClient.post("/api/calendar/refresh")
+        ennead = testClient.get("/api/calendar/sources").json()["sources"]["ennead"]
+    assert (ennead["okAt"], ennead["shown"]) == (None, 0)
+    assert [failure["game"] for failure in ennead["errors"]] == ["genshin", "zzz", "hsr"]
 
 
 def test_ASourceSwitchIsValidated(api):
-    assert api.put("/api/calendar/sources/zzz/rss", json={"enabled": False}).status_code == 422
-    assert api.put("/api/calendar/sources/wuwa/ennead", json={"enabled": False}).status_code == 422
+    assert api.put("/api/calendar/sources/rss", json={"enabled": False}).status_code == 422
+    assert api.put("/api/calendar/sources/zzz/ennead", json={"enabled": False}).status_code in (404, 405)
 
 
 def test_ALinkHidesTheApiTwinSurvivesARefreshAndLeavesTheReport(api):
@@ -216,25 +241,28 @@ def test_AnItemIsLinkedOnce(api):
 
 
 def test_SwitchesRulesAndLinksRoundTripThroughABackup(api):
-    api.put("/api/calendar/sources/hsr/ennead", json={"enabled": False})
+    api.put("/api/calendar/sources/ennead", json={"enabled": False})
     api.post("/api/calendar/rules", json=_Rule(id="r1"))
     api.post("/api/calendar/links", json={"key": AW_CARD_GAME, "otherKey": CARD_GAME})
     bundle = api.get(f"/api/backups/{api.post('/api/backups').json()['name']}").json()
     section = bundle["sections"]["calendarFilters"]
+    assert section["sources"] == {"ennead": False, "automatonworks": True}
     assert section["links"]["zzz"] == {AW_CARD_GAME: CARD_GAME}
     cleared = api.post("/api/backups/clear", json={"sections": ["calendarFilters"]}).json()
     assert cleared["counts"]["calendarFilters"] == {"off": 0, "rules": 0, "links": 0}
+    assert api.get("/api/calendar/sources").json()["sources"]["ennead"]["enabled"] is True
     assert api.get("/api/calendar/rules").json() == {"rules": []}
     assert AW_CARD_GAME in _Rows(api)
     restored = api.post("/api/backups/restore", json={"bundle": bundle, "sections": ["calendarFilters"]}).json()
     assert restored == {"counts": {"calendarFilters": {"off": 1, "rules": 1, "links": 1}}, "warnings": []}
-    assert api.get("/api/calendar/sources").json()["sources"]["hsr"]["ennead"]["enabled"] is False
+    assert api.get("/api/calendar/sources").json()["sources"]["ennead"]["enabled"] is False
     assert [rule["id"] for rule in api.get("/api/calendar/rules").json()["rules"]] == ["r1"]
+    api.put("/api/calendar/sources/ennead", json={"enabled": True})
     assert AW_CARD_GAME not in _Rows(api)
 
 
 def test_ABadFiltersSectionIsSkippedWithWarnings(api):
-    section = {"sources": {"zzz": {"ennead": "no", "rss": True}, "wuwa": {}},
+    section = {"sources": {"ennead": "no", "rss": True, "zzz": {"ennead": False}},
                "rules": [_Rule(id="ok"), _Rule(id="bad", match="regex", text="("), {"id": "short"}],
                "links": {"zzz": {AW_CARD_GAME: CARD_GAME, BOUNTY: "zzz:events:999:Gone"}, "wuwa": {}}}
     bundle = {"kind": "automaton-manager-backup", "version": 2, "sections": {"calendarFilters": section}}
@@ -287,6 +315,6 @@ def test_HiddenAndMutedItemsNeverPushButStayDue(service):
 def test_AnItemOfASourceSwitchedOffNeverPushes(service):
     key = _DueItem(service, "Api parade")
     service.Edit(lambda data: ItemEdits.GetItem(data, key).update(origin="automatonworks"))
-    service.SetSource("zzz", "automatonworks", False)
+    service.SetSource("automatonworks", False)
     assert _Pushed(service) == []
     assert key not in [row["file_key"] for row in service.Payload()["items"]["zzz"]]

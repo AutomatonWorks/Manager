@@ -74,6 +74,7 @@
 }
 
 .source-error {
+  display: block;
   color: var(--urgent);
   font-size: 12px;
   overflow-wrap: anywhere;

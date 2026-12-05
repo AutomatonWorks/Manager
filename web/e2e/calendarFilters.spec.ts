@@ -30,6 +30,28 @@ function cardRow(page: Page, key: string) {
 
 test.afterEach(async ({ page }) => {
   await clearRules(page);
+  await page.request.put('/api/calendar/sources/ennead', { data: { enabled: true } });
+});
+
+test('one switch per source for every game, saved with Settings', async ({ page }) => {
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Settings', exact: true }).click();
+  const settings = page.locator('#settingsModal');
+  await settings.getByRole('tab', { name: 'Sources' }).click();
+  await expect(settings.locator('.source-row')).toHaveCount(2);
+  const ennead = settings.getByLabel('Ennead', { exact: true });
+  await expect(ennead).toBeChecked();
+  await settings.locator('.source-row[data-source="ennead"] .track').click();
+  await expect(ennead).not.toBeChecked();
+  await settings.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(settings).toHaveCount(0);
+  const report = (await (await page.request.get('/api/calendar/sources')).json()).sources;
+  expect([report.ennead.enabled, report.automatonworks.enabled]).toEqual([false, true]);
+
+  await page.getByRole('button', { name: 'Settings', exact: true }).click();
+  await settings.getByRole('tab', { name: 'Sources' }).click();
+  await expect(settings.locator('.source-row[data-source="ennead"] .sub').first()).toContainText(', off');
+  await expect(ennead).not.toBeChecked();
 });
 
 test('Hide events like this, the hidden toggle, and the rule list in Sources', async ({ page }) => {
@@ -59,7 +81,7 @@ test('Hide events like this, the hidden toggle, and the rule list in Sources', a
   await expect(editor).toHaveCount(0);
   const rule = settings.getByTestId('filter-rules').locator('.rule-item');
   await expect(rule).toHaveText(/Hide: ZZZ, Events, Any source, contains "e2e genius tcg"/);
-  await expect(settings.getByLabel('AutomatonWorks API for Zenless Zone Zero')).toBeChecked();
+  await expect(settings.getByLabel('AutomatonWorks API', { exact: true })).toBeChecked();
   await settings.getByRole('button', { name: 'Save', exact: true }).click();
   await expect(settings).toHaveCount(0);
   await expect(cardRow(page, KEY)).toHaveCount(0);
