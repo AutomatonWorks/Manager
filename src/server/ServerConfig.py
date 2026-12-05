@@ -8,7 +8,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from automaton_manager.alerts import Thresholds
-from automaton_manager.eventcalendar import CalendarRefresh, Games
+from automaton_manager.eventcalendar import CalendarRefresh, Games, SourceSwitches
 from automaton_manager.shared.JsonConfig import ConfigUnreadable, ReadConfig, WriteConfig
 
 FILE_NAME = "server.json"
@@ -33,6 +33,8 @@ class ServerConfig:
     linkIconRestyle: bool = True
     # hours between fetches of the calendar's sources (Ennead, the AutomatonWorks API)
     calendarPollHours: float = CalendarRefresh.DEFAULT_POLL_HOURS
+    # {source: on}, one switch per calendar source for every game; see eventcalendar.SourceSwitches
+    calendarSources: dict[str, bool] = field(default_factory=SourceSwitches.DefaultSources)
     # scheduled backups into <data>/backups; see backups.BackupSchedule
     backupAuto: bool = True
     backupIntervalHours: float = 12
@@ -63,8 +65,9 @@ class ServerConfig:
         config = ReadConfig(cls, dataDir / FILE_NAME)
         try:
             config.games = Games.NormalizeGameSettings(config.games)
+            config.calendarSources = SourceSwitches.NormalizeSources(config.calendarSources)
             config.thresholds = Thresholds.Overrides(config.thresholds)
-        except (Games.BadGameSettings, Thresholds.BadThresholds) as error:
+        except (Games.BadGameSettings, SourceSwitches.BadSource, Thresholds.BadThresholds) as error:
             raise ConfigUnreadable(f"{dataDir / FILE_NAME}: {error}") from error
         if config.agentToken == "":
             config.agentToken = secrets.token_urlsafe(32)

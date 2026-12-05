@@ -1,6 +1,6 @@
-"""The three games the calendar knows: label, order, server region, whether the user enabled it and which calendar
-sources feed it (SourceSwitches), kept in server.json under "games". Every game starts enabled with both sources on;
-only the enabled ones show.
+"""The three games the calendar knows: label, order, server region and whether the user enabled it, kept in
+server.json under "games". Every game starts enabled; only the enabled ones show. Which sources feed the calendar is
+one switch per source for every game (SourceSwitches).
 
 The region is the server the player is on. It gives the daily reset (04:00 server time) and the weekly one (Monday
 04:00), converts the AutomatonWorks API's server times to UTC, and sets how far Ennead's times are shifted.
@@ -9,8 +9,6 @@ The region is the server the player is on. It gives the daily reset (04:00 serve
 from __future__ import annotations
 
 from datetime import timedelta, timezone
-
-from automaton_manager.eventcalendar.SourceSwitches import BadSource, CheckSources, DefaultSources
 
 GAME_KEYS = ("genshin", "zzz", "hsr")
 GAME_LABELS = {"genshin": "Genshin Impact", "zzz": "Zenless Zone Zero", "hsr": "Honkai: Star Rail"}
@@ -32,8 +30,7 @@ class BadGameSettings(ValueError):
 
 
 def DefaultGameSettings() -> dict[str, dict]:
-    return {game: {"label": GAME_LABELS[game], "order": order, "region": DEFAULT_REGION, "enabled": True,
-                   "sources": DefaultSources()}
+    return {game: {"label": GAME_LABELS[game], "order": order, "region": DEFAULT_REGION, "enabled": True}
             for order, game in enumerate(GAME_KEYS)}
 
 
@@ -48,10 +45,8 @@ def NormalizeGameSettings(raw: object) -> dict[str, dict]:
             raise BadGameSettings(f"games: unknown game {game!r}")
         if not isinstance(entry, dict):
             raise BadGameSettings(f"games.{game}: not an object")
-        games[game].update(entry)
-        if isinstance(entry.get("sources"), dict):
-            # a switch missing from the file starts on
-            games[game]["sources"] = {**DefaultSources(), **entry["sources"]}
+        # 0.66.61 kept per-game source switches here; they are dropped, the global ones (SourceSwitches) start fresh
+        games[game].update({field: value for field, value in entry.items() if field != "sources"})
         _CheckEntry(game, games[game])
     return games
 
@@ -65,10 +60,6 @@ def _CheckEntry(game: str, entry: dict) -> None:
         raise BadGameSettings(f"games.{game}.region: unknown region {entry['region']!r}")
     if not isinstance(entry["enabled"], bool):
         raise BadGameSettings(f"games.{game}.enabled: not a boolean")
-    try:
-        CheckSources(game, entry["sources"])
-    except BadSource as error:
-        raise BadGameSettings(str(error)) from error
 
 
 def OrderedGames(settings: dict[str, dict]) -> list[str]:

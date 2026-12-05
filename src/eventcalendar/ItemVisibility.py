@@ -14,9 +14,9 @@ VERDICT_OFF = "off"
 type Verdict = Callable[[str, dict], str | None]
 
 
-def VerdictFor(settings: dict[str, dict], rules: list[dict]) -> Verdict:
+def VerdictFor(switches: dict[str, bool], rules: list[dict]) -> Verdict:
     def Judge(game: str, item: dict) -> str | None:
-        if not SourceSwitches.OriginIsOn(settings, game, item.get("origin")):
+        if not SourceSwitches.OriginIsOn(switches, item.get("origin")):
             return VERDICT_OFF
         return CalendarRules.ActionFor(rules, game, item)
 

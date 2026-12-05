@@ -1,8 +1,8 @@
-"""Which calendar source feeds which game: one switch per source per game, kept in server.json beside the game's
-enabled flag (games.<game>.sources). A source switched off is not fetched for that game, and its items there are
-hidden and never notify; they stay in the store, so switching it back on shows them again at once.
+"""Which calendar sources feed the calendar: one switch per source for every game, kept in server.json under
+"calendarSources". A source switched off is not fetched for any game, and its items are hidden everywhere and never
+notify; they stay in the store, so switching it back on shows them again at once.
 
-Each source's last fetch outcome lives in the calendar store (CalendarStore.GameEntry's source_status).
+Each source's last fetch outcome lives in the calendar store, per game (CalendarStore.GameEntry's source_status).
 """
 
 from __future__ import annotations
@@ -24,27 +24,30 @@ def DefaultSources() -> dict[str, bool]:
     return dict.fromkeys(SOURCE_NAMES, True)
 
 
-def CheckSources(game: str, sources: object) -> None:
-    if not isinstance(sources, dict):
-        raise BadSource(f"games.{game}.sources: not an object")
-    for source, enabled in sources.items():
+def NormalizeSources(raw: object) -> dict[str, bool]:
+    """The "calendarSources" object of server.json with a missing switch on. A wrong shape raises, so a bad file is
+    reported instead of being replaced by the defaults."""
+    if not isinstance(raw, dict):
+        raise BadSource("calendarSources: not an object")
+    for source, enabled in raw.items():
         if source not in SOURCE_NAMES:
-            raise BadSource(f"games.{game}.sources: unknown source {source!r}")
+            raise BadSource(f"calendarSources: unknown source {source!r}")
         if not isinstance(enabled, bool):
-            raise BadSource(f"games.{game}.sources.{source}: not a boolean")
+            raise BadSource(f"calendarSources.{source}: not a boolean")
+    return {**DefaultSources(), **raw}
 
 
-def IsOn(settings: dict[str, dict], game: str, source: str) -> bool:
-    return settings[game].get("sources", {}).get(source, True)
+def IsOn(switches: dict[str, bool], source: str) -> bool:
+    return switches.get(source, True)
 
 
-def OriginIsOn(settings: dict[str, dict], game: str, origin: str | None) -> bool:
+def OriginIsOn(switches: dict[str, bool], origin: str | None) -> bool:
     """A user item has no source to switch off."""
     source = SOURCE_OF_ORIGIN.get(origin or "")
-    return (source is None) or IsOn(settings, game, source)
+    return (source is None) or IsOn(switches, source)
 
 
-def SetSource(settings: dict[str, dict], game: str, source: str, enabled: bool) -> None:
+def SetSource(switches: dict[str, bool], source: str, enabled: bool) -> None:
     if source not in SOURCE_NAMES:
         raise BadSource(f"unknown source {source!r}")
-    settings[game].setdefault("sources", DefaultSources())[source] = enabled
+    switches[source] = enabled

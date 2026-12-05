@@ -97,7 +97,7 @@ def CreateApp(config: ServerConfig, dataDir: Path, webDir: Path = WEB_DIR,
                   openapi_url=None)
     calendar = CalendarService(dataDir, config.games, lambda: config.Save(dataDir),
                                calendarSources or NetworkSources(), thresholdOverrides=config.thresholds,
-                               pollHours=lambda: config.calendarPollHours)
+                               sourceSwitches=config.calendarSources, pollHours=lambda: config.calendarPollHours)
     push = PushSender(dataDir, pushPost)
     notes = NotesService.NotesService(dataDir, config, hoyolabApi or HoyolabApi(), push.Notify)
     sessions = SessionStore(dataDir)

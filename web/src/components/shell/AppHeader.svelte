@@ -33,7 +33,7 @@
 <header>
   <div class="header-inner">
     <div class="brand">
-      <img src="/icon-192.png" alt="" />
+      <img src="/icon.svg" alt="" />
       <h1>Automaton Manager</h1>
       <span class="ver" data-testid="version">v{live.version}</span>
     </div>

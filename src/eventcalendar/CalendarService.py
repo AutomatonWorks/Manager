@@ -21,7 +21,7 @@ from automaton_manager.eventcalendar.sources.SourceFetch import CalendarSources
 class CalendarService:
     def __init__(self, dataDir: Path, gameSettings: dict[str, dict], saveSettings: Callable[[], None],
                  sources: CalendarSources, clock: Callable[[], float] = time.time,
-                 thresholdOverrides: dict | None = None,
+                 thresholdOverrides: dict | None = None, sourceSwitches: dict[str, bool] | None = None,
                  pollHours: Callable[[], float] = lambda: CalendarRefresh.DEFAULT_POLL_HOURS) -> None:
         self.store = CalendarStore(dataDir)
         # read on every refresh, so a change in Settings applies without a restart
@@ -33,6 +33,8 @@ class CalendarService:
         self._clock = clock
         # the live "thresholds" of server.json (only what the user changed), edited in place by the routes
         self.thresholdOverrides = {} if (thresholdOverrides is None) else thresholdOverrides
+        # the live "calendarSources" of server.json, edited in place by SetSource
+        self.sourceSwitches = SourceSwitches.DefaultSources() if (sourceSwitches is None) else sourceSwitches
 
     def Now(self) -> float:
         return self._clock()
@@ -45,7 +47,7 @@ class CalendarService:
         return result
 
     def Refresh(self, force: bool = False, now: float | None = None) -> None:
-        CalendarRefresh.Refresh(self.store, self._sources, self.gameSettings,
+        CalendarRefresh.Refresh(self.store, self._sources, self.gameSettings, self.sourceSwitches,
                                 self._clock() if (now is None) else now, force, self._pollHours())
 
     def Tick(self, now: float | None = None) -> list[str]:
@@ -133,26 +135,35 @@ class CalendarService:
 
     def VerdictIn(self, data: dict) -> Verdict:
         """What the source switches and the filter rules make of each item of this store snapshot."""
-        return VerdictFor(self.gameSettings, CalendarRules.Rules(data))
+        return VerdictFor(self.sourceSwitches, CalendarRules.Rules(data))
 
-    def SetSource(self, game: str, source: str, enabled: bool) -> None:
-        SourceSwitches.SetSource(self.gameSettings, game, source, enabled)
+    def SetSource(self, source: str, enabled: bool) -> None:
+        SourceSwitches.SetSource(self.sourceSwitches, source, enabled)
         self._saveSettings()
 
     def SourceReport(self, now: float | None = None) -> dict:
-        """{game: {source: {enabled, ok_at, error, shown}}} for every game; shown counts the items the source has
-        on the calendar now (not a twin, not hidden by a rule, not switched off)."""
+        """{source: {enabled, shown, ok_at, errors}} across every game: shown counts the items the source has on the
+        calendar now (not a twin, not hidden by a rule, not switched off), ok_at is its latest successful fetch (null
+        if none), errors are [{game, error}] for the games whose last fetch failed."""
         now = self._clock() if (now is None) else now
         games = Games.OrderedGames(self.gameSettings)
         tzByGame = {game: Games.ServerTimezone(self.gameSettings, game) for game in games}
         with self.store.Transaction() as (data, _mark):
             rows = ItemsFor(data, games, now, {}, tzByGame, self.VerdictIn(data))
             status = {game: GameEntry(data, game)["source_status"] for game in games}
-        return {game: {source: {"enabled": SourceSwitches.IsOn(self.gameSettings, game, source),
-                                **status[game][source],
-                                "shown": _ShownCount(rows[game], SourceSwitches.ORIGIN_OF_SOURCE[source])}
-                       for source in SourceSwitches.SOURCE_NAMES}
-                for game in games}
+        return {source: _SourceSummary(source, self.sourceSwitches, games, rows, status)
+                for source in SourceSwitches.SOURCE_NAMES}
+
+
+def _SourceSummary(source: str, switches: dict[str, bool], games: list[str], rows: dict[str, list[dict]],
+                   status: dict[str, dict]) -> dict:
+    origin = SourceSwitches.ORIGIN_OF_SOURCE[source]
+    okAt = max(status[game][source]["ok_at"] for game in games)
+    return {"enabled": SourceSwitches.IsOn(switches, source),
+            "shown": sum(_ShownCount(rows[game], origin) for game in games),
+            "ok_at": okAt or None,
+            "errors": [{"game": game, "error": status[game][source]["error"]} for game in games
+                       if status[game][source]["error"] is not None]}
 
 
 def _ShownCount(rows: list[dict], origin: str) -> int:

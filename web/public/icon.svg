@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 192 192">
+  <defs>
+    <linearGradient id="tile" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#232b3f"/>
+      <stop offset="1" stop-color="#10131b"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="96" cy="96" r="82" gradientUnits="userSpaceOnUse">
+      <stop offset="0.5" stop-color="#7aa2f7" stop-opacity="0"/>
+      <stop offset="0.72" stop-color="#7aa2f7" stop-opacity="0.2"/>
+      <stop offset="1" stop-color="#7aa2f7" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <rect x="4" y="4" width="184" height="184" rx="36" fill="url(#tile)"/>
+  <circle cx="96" cy="96" r="82" fill="url(#glow)"/>
+  <!-- the arc runs clockwise from 105 to 325 degrees around (96, 96), radius 57. The head is symmetric about its own
+       axis, centred on the arc's end and aimed along the chord the arc would follow for the head's length -->
+  <path d="M 81.25 151.06 A 57 57 0 1 1 142.69 63.31" fill="none" stroke="#7aa2f7" stroke-width="12"/>
+  <path d="M 158.35 56.68 L 152.05 85.41 L 127.04 69.93 Z" fill="#7aa2f7" stroke="#7aa2f7" stroke-width="2"
+        stroke-linejoin="round"/>
+  <path d="M 79 62 L 137 96 L 79 130 Z" fill="#e8ecf7"/>
+</svg>

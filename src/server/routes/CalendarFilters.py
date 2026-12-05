@@ -1,9 +1,11 @@
 """The calendar's source switches, filter rules and "Same as..." links (eventcalendar.SourceSwitches, CalendarRules,
 ManualLinks). Responses are camelCase like the other calendar routes.
 
-  GET    /api/calendar/sources                    -> {sources: {game: {ennead | automatonworks: {enabled, okAt,
-                                                     error, shown}}}}
-  PUT    /api/calendar/sources/{game}/{source}    {enabled} -> the same
+  GET    /api/calendar/sources                    -> {sources: {ennead | automatonworks: {enabled, shown, okAt,
+                                                     errors: [{game, error}]}}}: one switch per source for every
+                                                     game; okAt is the latest successful fetch of any game (null if
+                                                     none), errors the games whose last fetch failed
+  PUT    /api/calendar/sources/{source}           {enabled} -> the same
   GET    /api/calendar/rules                      -> {rules: [rule]}
   POST   /api/calendar/rules                      RuleBody -> {rule, created}
   PUT    /api/calendar/rules/{ruleId}             RuleBody -> {rule}
@@ -28,7 +30,6 @@ from automaton_manager.eventcalendar import CalendarRules, ItemEdits, ManualLink
 from automaton_manager.eventcalendar.CalendarService import CalendarService
 from automaton_manager.server import ServerContext
 from automaton_manager.server.routes.Calendar import Camel
-from automaton_manager.server.routes.CalendarBodies import GameKey
 
 log = logging.getLogger("automaton_manager.server")
 
@@ -77,10 +78,10 @@ def GetSources(request: Request) -> dict:
     return _Sources(request)
 
 
-@router.put("/api/calendar/sources/{game}/{source}")
-def SetSource(game: GameKey, source: SourceName, body: SourceBody, request: Request) -> dict:
-    _Calendar(request).SetSource(game, source, body.enabled)
-    log.info("calendar source %s for %s turned %s", source, game, "on" if body.enabled else "off")
+@router.put("/api/calendar/sources/{source}")
+def SetSource(source: SourceName, body: SourceBody, request: Request) -> dict:
+    _Calendar(request).SetSource(source, body.enabled)
+    log.info("calendar source %s turned %s", source, "on" if body.enabled else "off")
     return _Sources(request)
 
 

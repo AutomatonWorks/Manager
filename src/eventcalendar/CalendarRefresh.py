@@ -111,7 +111,7 @@ def _MergeAutomatonWorks(data: dict, game: str, document: object, settings: dict
         return
     enneadItems = _StoredEnneadItems(entry)
     supersededBy = {apiItem["key"]: enneadItem["key"] for enneadItem, apiItem in MatchItems(enneadItems, items)}
-    # twins are stored too: with Ennead switched off for the game, they are what shows (Rendering)
+    # twins are stored too: with Ennead switched off, they are what shows (Rendering)
     Merge.UpsertFromSource(data, game, items, ORIGIN_AUTOMATONWORKS, now)
     _MarkSuperseded(entry, items, supersededBy)
     entry["aw_offset"] = offset
@@ -121,25 +121,25 @@ def _MergeAutomatonWorks(data: dict, game: str, document: object, settings: dict
     _SetStatus(data, game, SOURCE_AUTOMATONWORKS, now, None)
 
 
-def _DueGames(data: dict, settings: dict[str, dict], source: str, field: str, now: float, force: bool,
+def _DueGames(data: dict, switches: dict[str, bool], source: str, field: str, now: float, force: bool,
               pollHours: float) -> list[str]:
-    """The games whose copy of this source is due; a source switched off for a game is never fetched for it."""
-    return [game for game in Games.GAME_KEYS
-            if SourceSwitches.IsOn(settings, game, source)
-            and _IsDue(GameEntry(data, game)[field], now, force, pollHours)]
+    """The games whose copy of this source is due; a source switched off is never fetched for any game."""
+    if not SourceSwitches.IsOn(switches, source):
+        return []
+    return [game for game in Games.GAME_KEYS if _IsDue(GameEntry(data, game)[field], now, force, pollHours)]
 
 
 def _FetchAll(fetch, label: str, games: list[str]) -> dict[str, tuple[object | None, str | None]]:
     return {game: _TryFetch(fetch, label, game) for game in games}
 
 
-def Refresh(store: CalendarStore, sources: CalendarSources, settings: dict[str, dict], now: float,
-            force: bool = False, pollHours: float = DEFAULT_POLL_HOURS) -> None:
+def Refresh(store: CalendarStore, sources: CalendarSources, settings: dict[str, dict], switches: dict[str, bool],
+            now: float, force: bool = False, pollHours: float = DEFAULT_POLL_HOURS) -> None:
     with store.Transaction() as (data, mark):
         if ApplyRegions(data, settings):
             mark()
-        enneadDue = _DueGames(data, settings, SOURCE_ENNEAD, "fetched", now, force, pollHours)
-        awDue = _DueGames(data, settings, SOURCE_AUTOMATONWORKS, "aw_fetched", now, force, pollHours)
+        enneadDue = _DueGames(data, switches, SOURCE_ENNEAD, "fetched", now, force, pollHours)
+        awDue = _DueGames(data, switches, SOURCE_AUTOMATONWORKS, "aw_fetched", now, force, pollHours)
     if not (enneadDue or awDue):
         return
     enneadPayloads = _FetchAll(sources.fetchEnnead, "Ennead", enneadDue)

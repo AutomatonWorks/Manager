@@ -66,7 +66,7 @@
 <div id="loginScreen">
   <ThemeToggle extraClass="login-theme" />
   <div class="login-card">
-    <img src="/icon-192.png" alt="Automaton Manager logo" />
+    <img src="/icon.svg" alt="Automaton Manager logo" />
     <h1>Automaton Manager</h1>
     {#if setup}
       <p class="login-intro">
