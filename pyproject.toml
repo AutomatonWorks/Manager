@@ -26,7 +26,7 @@ version = { file = "src/VERSION" }
 
 [tool.setuptools.package-data]
 # webui/ is the built web app (pnpm build in web/)
-automaton_manager = ["VERSION", "webui/**/*", "desktop/automaton_manager.ico"]
+automaton_manager = ["VERSION", "webui/**/*", "desktop/automaton_manager.ico", "desktop/assets/*.ico"]
 
 [dependency-groups]
 dev = [

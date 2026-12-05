@@ -1,6 +1,7 @@
 """The desktop window (Qt offscreen) against a fake backend: + Add automaton (the game, the exe search with its
-answers, the file picker when nothing is found) and the rows saved to agent.json, the game opened without its
-automaton, the local/remote server toggles and pairing with a server by PIN (RequestPairing faked)."""
+dialogs, the file picker when nothing is found or for Add manually) and the rows saved to agent.json, the game
+opened without its automaton, the local/remote server toggles and pairing with a server by PIN (RequestPairing
+faked)."""
 
 from __future__ import annotations
 
@@ -121,7 +122,7 @@ def _FakeExe(folder: Path, name: str) -> str:
 
 
 class FakeSearch:
-    """+ Add automaton's game pick and exe search, with the answers given to its questions; never the real disk."""
+    """+ Add automaton's game pick, exe search and dialogs, with the answers given to them; never the real disk."""
 
     def __init__(self, monkeypatch, game: str = "Zenless Zone Zero") -> None:
         from automaton_manager.desktop.window import AddAutomaton
@@ -129,31 +130,39 @@ class FakeSearch:
         self.game = game
         self.running: list[str] = []
         self.drives: list[Path] = []
+        self.indexed: list[Path] = []
         self.picked = ""
         self.browsed = ""
-        self.answer = AddAutomaton.QMessageBox.StandardButton.Yes
-        self.asked: list[str] = []
-        self.lists: list[list[str]] = []
+        self.browse = True
+        self.offered: list[list[str]] = []
+        self.notFound: list[str] = []
+        self.pickers = 0
+        monkeypatch.setattr(AddAutomaton, "PickGame", self._PickGame)
         monkeypatch.setattr(AddAutomaton, "RunningExePaths", lambda _exeName: list(self.running))
-        monkeypatch.setattr(AddAutomaton, "SearchPlaces", list)
         monkeypatch.setattr(AddAutomaton, "SearchDrives", lambda: list(self.drives))
-        monkeypatch.setattr(AddAutomaton.QInputDialog, "getItem", self._GetItem)
-        monkeypatch.setattr(AddAutomaton.QMessageBox, "question", self._Question)
-        monkeypatch.setattr(AddAutomaton.QFileDialog, "getOpenFileName", lambda *_args: (self.browsed, ""))
+        monkeypatch.setattr(AddAutomaton, "IndexSearch", lambda _root, _exeName, _cancelled: list(self.indexed))
+        monkeypatch.setattr(AddAutomaton, "ChooseFound", self._ChooseFound)
+        monkeypatch.setattr(AddAutomaton, "AskBrowse", self._AskBrowse)
+        monkeypatch.setattr(AddAutomaton.QFileDialog, "getOpenFileName", self._Browsed)
 
-    def _GetItem(self, _owner, _title, label, items, *_rest):
-        if label == "Choose a game":
-            return (self.game, bool(self.game))
-        self.lists.append(list(items))
-        return (self.picked, bool(self.picked))
+    def _PickGame(self, _owner, _iconColor: str) -> str:
+        return self.game
 
-    def _Question(self, _owner, _title, text, *_rest):
-        self.asked.append(text)
-        return self.answer
+    def _ChooseFound(self, _owner, _exeName: str, paths: list[Path]) -> str:
+        self.offered.append([str(path) for path in paths])
+        return self.picked or (str(paths[0]) if (len(paths) == 1) else "")
+
+    def _AskBrowse(self, _owner, exeName: str) -> bool:
+        self.notFound.append(exeName)
+        return self.browse
+
+    def _Browsed(self, *_args):
+        self.pickers += 1
+        return (self.browsed, "")
 
 
 def _Add(window, search: FakeSearch, path: str) -> None:
-    """+ Add automaton with `path` the one exe found, and Yes to adding it."""
+    """+ Add automaton with `path` the one exe found, and Add."""
     search.running = [path]
     window.addButton.click()
     _WaitFor(lambda: window.addButton.isEnabled())
@@ -167,7 +176,7 @@ def test_RowsAreAddedAndDeletedInAgentJson(window, tmp_path: Path, monkeypatch) 
     search = FakeSearch(monkeypatch)
     for name in ("ZZZ-Automaton", "GI-Automaton"):
         _Add(window, search, _FakeExe(tmp_path, name))
-    assert search.asked == [f"Add {tmp_path / 'ZZZ-Automaton.exe'}?", f"Add {tmp_path / 'GI-Automaton.exe'}?"]
+    assert search.offered == [[str(tmp_path / "ZZZ-Automaton.exe")], [str(tmp_path / "GI-Automaton.exe")]]
     assert _SavedExes(window) == ["ZZZ-Automaton", "GI-Automaton"]
     assert [row.name for row in window.rows] == ["ZZZ-Automaton", "GI-Automaton"]
     window.rows[0].deleteButton.click()
@@ -188,11 +197,13 @@ def test_SeveralFoundAreListedAndListedOnesAreNotOfferedAgain(window, tmp_path: 
     third = tmp_path / "other" / "ZZZ-Automaton.exe"
     third.parent.mkdir()
     third.write_bytes(b"MZ")
-    search.running = [first, str(second), str(third)]
+    search.running = [first, str(second)]
+    search.drives = [tmp_path]
+    search.indexed = [Path(first), third]
     search.picked = str(third)
     window.addButton.click()
     _WaitFor(lambda: len(window.rows) == 2)
-    assert search.lists == [[str(second), str(third)]]
+    assert search.offered[1:] == [[str(second), str(third)]]
     assert Path(window.rows[1].entry["exe"]) == third
 
 
@@ -202,21 +213,31 @@ def test_NothingFoundOffersTheFilePicker(window, tmp_path: Path, monkeypatch) ->
     search.browsed = _FakeExe(tmp_path, "ZZZ-Automaton")
     window.addButton.click()
     _WaitFor(lambda: len(window.rows) == 1)
-    assert search.asked[0] == "ZZZ-Automaton.exe not found. Browse for it?"
-    from automaton_manager.desktop.window import AddAutomaton
-
-    search.answer = AddAutomaton.QMessageBox.StandardButton.No
+    assert (search.notFound, search.pickers) == (["ZZZ-Automaton.exe"], 1)
+    search.browse = False
     window.addButton.click()
-    _WaitFor(lambda: len(search.asked) == 2)
+    _WaitFor(lambda: len(search.notFound) == 2)
     _WaitFor(lambda: window.addButton.isEnabled())
-    assert len(window.rows) == 1
+    assert (len(window.rows), search.pickers) == (1, 1)
+
+
+def test_AddManuallyGoesStraightToTheFilePicker(window, tmp_path: Path, monkeypatch) -> None:
+    from automaton_manager.desktop.window.GamePicker import MANUAL
+
+    search = FakeSearch(monkeypatch, game=MANUAL)
+    search.running = [_FakeExe(tmp_path, "GI-Automaton")]
+    search.browsed = _FakeExe(tmp_path, "ZZZ-Automaton")
+    window.addButton.click()
+    assert (search.offered, search.notFound, search.pickers) == ([], [], 1)
+    assert _SavedExes(window) == ["ZZZ-Automaton"]
+    assert window.addButton.isEnabled()
 
 
 def test_CancellingTheGamePickAddsNothing(window, monkeypatch) -> None:
     search = FakeSearch(monkeypatch, game="")
     window.addButton.click()
     assert window.addButton.isEnabled()
-    assert (search.asked, _SavedExes(window)) == ([], [])
+    assert (search.offered, search.notFound, search.pickers, _SavedExes(window)) == ([], [], 0, [])
 
 
 def test_AddRefusesAFileThatIsNotAnExe(window, tmp_path: Path, monkeypatch) -> None:
@@ -445,7 +466,7 @@ def test_AddingAnAutomatonOffersASavedAccount(window, tmp_path: Path, monkeypatc
     search = FakeSearch(monkeypatch)
     monkeypatch.setattr(AccountReuse.QMessageBox, "question", Answer)
     _Add(window, search, _FakeExe(tmp_path, "ZZZ-Automaton"))
-    assert asked[1:] == ["A saved HoYoLAB account (uid 1500000003) also has Zenless Zone Zero.\nUse it for ZZZ-Automaton?"]
+    assert asked == ["A saved HoYoLAB account (uid 1500000003) also has Zenless Zone Zero.\nUse it for ZZZ-Automaton?"]
     assert Store(window.backend.dataDir).Load()[0]["enabled"] == ["genshin", "zzz"]
 
 

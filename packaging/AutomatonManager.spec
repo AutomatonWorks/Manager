@@ -40,6 +40,8 @@ datas = [
     (str(SOURCE / "VERSION"), "automaton_manager"),
     (str(SOURCE / "webui"), "automaton_manager/webui"),
     (str(SOURCE / "desktop" / "automaton_manager.ico"), "automaton_manager/desktop"),
+    # the game tiles of + Add automaton (desktop/window/GamePicker.py)
+    (str(SOURCE / "desktop" / "assets"), "automaton_manager/desktop/assets"),
 ]
 binaries = []
 hiddenimports = []

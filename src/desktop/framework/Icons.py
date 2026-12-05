@@ -113,6 +113,21 @@ def _Moon(size: int, color: str) -> QPixmap:
     return _Finish(pixmap, painter, size)
 
 
+def _FolderSearch(size: int, color: str) -> QPixmap:
+    pixmap, painter, side = _Canvas(size)
+    width = max(2, round(side / 16))
+    painter.setPen(_Pen(color, width))
+    # the folder's outline stops short where the magnifying glass covers its lower right corner
+    _Polyline(painter, side, [(0.52, 0.80), (0.08, 0.80), (0.08, 0.20), (0.36, 0.20), (0.44, 0.29), (0.90, 0.29),
+                              (0.90, 0.48)])
+    _Polyline(painter, side, [(0.08, 0.38), (0.90, 0.38)])
+    painter.setPen(_Pen(color, width * 1.4))
+    radius = side * 0.15
+    painter.drawEllipse(QPointF(side * 0.70, side * 0.67), radius, radius)
+    _Polyline(painter, side, [(0.81, 0.78), (0.93, 0.90)])
+    return _Finish(pixmap, painter, size)
+
+
 @cache
 def Trash(size: int = 16) -> QIcon:
     # always the fixed near-white stroke: only ever used on the danger (red) delete button
@@ -132,6 +147,11 @@ def Sun(size: int = 18, color: str = "#f3f5fb") -> QIcon:
 @cache
 def Moon(size: int = 18, color: str = "#f3f5fb") -> QIcon:
     return QIcon(_Moon(size, color))
+
+
+@cache
+def FolderSearch(size: int = 64, color: str = "#f3f5fb") -> QIcon:
+    return QIcon(_FolderSearch(size, color))
 
 
 @cache

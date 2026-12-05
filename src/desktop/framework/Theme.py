@@ -48,6 +48,31 @@ def RepolishApp(app) -> None:
         Repolish(widget)
 
 
+def _ButtonRules(t: dict) -> str:
+    return f"""
+    QPushButton {{ font-size: 13px; color: {t['fg']}; background: {t['panel2']};
+                  border: 1px solid {t['line2']}; border-radius: 9px; padding: 7px 14px; }}
+    QPushButton:hover {{ border-color: {t['accent']}; }}
+    QPushButton:pressed {{ padding-top: 8px; padding-bottom: 6px; }}
+    QPushButton:disabled {{ color: {t['faint']}; border-color: {t['line']}; }}
+    QPushButton#primary {{ background: {t['accent']}; border-color: {t['accent']}; color: #fff; font-weight: 600; }}
+    QPushButton#primary:disabled {{ background: {t['panel3']}; border-color: {t['line']}; color: {t['faint']}; }}
+    QPushButton#success {{ background: {t['ok']}; border-color: {t['ok']}; color: #fff; font-weight: 600; }}
+    QPushButton#success:disabled {{ background: {t['panel3']}; border-color: {t['line']}; color: {t['faint']}; }}
+    QPushButton#danger {{ background: {t['danger']}; border-color: {t['danger']}; color: #fff; }}
+    QPushButton#danger:disabled {{ background: {t['panel3']}; border-color: {t['line']}; color: {t['faint']}; }}
+    QPushButton#quiet {{ background: transparent; border-color: transparent; color: {t['dim']}; }}
+    QPushButton#quiet:hover {{ color: {t['fg']}; border-color: {t['line2']}; background: {t['panel2']}; }}
+    QPushButton#iconToggle {{ background: transparent; border: 1px solid transparent; border-radius: 8px;
+                             padding: 5px 7px; }}
+    QPushButton#iconToggle:hover {{ border-color: {t['line2']}; background: {t['panel2']}; }}
+    QToolButton#tile {{ font-size: 13px; color: {t['fg']}; background: {t['panel2']};
+                       border: 1px solid {t['line2']}; border-radius: 10px; padding: 14px 10px 10px 10px; }}
+    QToolButton#tile:hover {{ border-color: {t['accent']}; }}
+    QToolButton#tile:pressed {{ background: {t['panel3']}; }}
+    """
+
+
 def StylesheetFor(theme: str) -> str:
     t = TokensFor(theme)
     arrow = Icons.ChevronDownFile(t["faint"])
@@ -78,22 +103,12 @@ def StylesheetFor(theme: str) -> str:
     QWidget QMenu::item:disabled {{ color: {t['faint']}; }}
     QWidget QMenu::separator {{ height: 1px; background: {t['line']}; margin: 4px 6px; }}
 
-    QPushButton {{ font-size: 13px; color: {t['fg']}; background: {t['panel2']};
-                  border: 1px solid {t['line2']}; border-radius: 9px; padding: 7px 14px; }}
-    QPushButton:hover {{ border-color: {t['accent']}; }}
-    QPushButton:pressed {{ padding-top: 8px; padding-bottom: 6px; }}
-    QPushButton:disabled {{ color: {t['faint']}; border-color: {t['line']}; }}
-    QPushButton#primary {{ background: {t['accent']}; border-color: {t['accent']}; color: #fff; font-weight: 600; }}
-    QPushButton#primary:disabled {{ background: {t['panel3']}; border-color: {t['line']}; color: {t['faint']}; }}
-    QPushButton#success {{ background: {t['ok']}; border-color: {t['ok']}; color: #fff; font-weight: 600; }}
-    QPushButton#success:disabled {{ background: {t['panel3']}; border-color: {t['line']}; color: {t['faint']}; }}
-    QPushButton#danger {{ background: {t['danger']}; border-color: {t['danger']}; color: #fff; }}
-    QPushButton#danger:disabled {{ background: {t['panel3']}; border-color: {t['line']}; color: {t['faint']}; }}
-    QPushButton#quiet {{ background: transparent; border-color: transparent; color: {t['dim']}; }}
-    QPushButton#quiet:hover {{ color: {t['fg']}; border-color: {t['line2']}; background: {t['panel2']}; }}
-    QPushButton#iconToggle {{ background: transparent; border: 1px solid transparent; border-radius: 8px;
-                             padding: 5px 7px; }}
-    QPushButton#iconToggle:hover {{ border-color: {t['line2']}; background: {t['panel2']}; }}
+    {_ButtonRules(t)}
+
+    QListWidget {{ font-size: 13px; color: {t['fg']}; background: {t['panel2']};
+                  border: 1px solid {t['line2']}; border-radius: 9px; padding: 4px; }}
+    QListWidget::item {{ padding: 4px 6px; border-radius: 6px; }}
+    QListWidget::item:selected {{ background: {t['accent_bg']}; color: {t['fg']}; }}
 
     QLineEdit, QComboBox, QPlainTextEdit, QTextEdit {{
         font-size: 13px; color: {t['fg']}; background: {t['panel2']};
