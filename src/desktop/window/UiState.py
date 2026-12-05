@@ -50,7 +50,6 @@ class UiStateMixin:
             log.warning("could not read the server settings: %s", error)
         for entry in agentConfig.automatons:
             self._AddRow(entry)
-        self.pathLabel.setText(str(self.backend.dataDir / AGENT_FILE_NAME))
         self._SyncServerPanel()
 
     def _RestoreGeometry(self, spec: str) -> None:

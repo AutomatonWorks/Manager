@@ -1,4 +1,4 @@
-"""The first step of + Add automaton: one big tile per game (the automaton's own app icon, bundled in desktop/assets)
+"""The first step of Add Automaton: one big tile per game (the automaton's own app icon, bundled in desktop/assets)
 and a last one to pick the exe by hand. Esc or closing the dialog picks nothing."""
 
 from __future__ import annotations
@@ -26,7 +26,7 @@ def GameIconPath(game: str) -> Path:
 class GamePickerDialog(QDialog):
     def __init__(self, owner: QWidget, iconColor: str) -> None:
         super().__init__(owner)
-        self.setWindowTitle("Add automaton")
+        self.setWindowTitle("Add Automaton")
         self.choice = ""
         layout = QHBoxLayout(self)
         layout.setSpacing(12)

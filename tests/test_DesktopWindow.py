@@ -1,4 +1,4 @@
-"""The desktop window (Qt offscreen) against a fake backend: + Add automaton (the game, the exe search with its
+"""The desktop window (Qt offscreen) against a fake backend: Add Automaton (the game, the exe search with its
 dialogs, the file picker when nothing is found or for Add manually) and the rows saved to agent.json, the game
 opened without its automaton, the local/remote server toggles and pairing with a server by PIN (RequestPairing
 faked)."""
@@ -122,7 +122,7 @@ def _FakeExe(folder: Path, name: str) -> str:
 
 
 class FakeSearch:
-    """+ Add automaton's game pick, exe search and dialogs, with the answers given to them; never the real disk."""
+    """Add Automaton's game pick, exe search and dialogs, with the answers given to them; never the real disk."""
 
     def __init__(self, monkeypatch, game: str = "Zenless Zone Zero") -> None:
         from automaton_manager.desktop.window import AddAutomaton
@@ -162,7 +162,7 @@ class FakeSearch:
 
 
 def _Add(window, search: FakeSearch, path: str) -> None:
-    """+ Add automaton with `path` the one exe found, and Add."""
+    """Add Automaton with `path` the one exe found, and Add."""
     search.running = [path]
     window.addButton.click()
     _WaitFor(lambda: window.addButton.isEnabled())

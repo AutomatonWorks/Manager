@@ -1,4 +1,4 @@
-"""+ Add automaton's own dialogs (Qt offscreen): the game tiles with their bundled icons and Add manually, Esc
+"""Add Automaton's own dialogs (Qt offscreen): the game tiles with their bundled icons and Add manually, Esc
 picking nothing, the found exe (one path or a list) in a monospaced unwrapped font with Add/Cancel, and the not
 found box with Browse/Cancel."""
 
@@ -41,7 +41,7 @@ def test_TheTilesAreTheThreeGamesThenAddManually(window) -> None:
     from automaton_manager.desktop.window.GamePicker import MANUAL, GamePickerDialog
 
     dialog = GamePickerDialog(window, "#f3f5fb")
-    assert dialog.windowTitle() == "Add automaton"
+    assert dialog.windowTitle() == "Add Automaton"
     assert [tile.text() for tile in dialog.tiles] == [*ExeSearch.GAME_EXES, MANUAL]
     assert all((not tile.icon().isNull()) and (tile.objectName() == "tile") for tile in dialog.tiles)
     dialog.tiles[1].click()
@@ -108,7 +108,7 @@ def test_NothingFoundOffersBrowse(window) -> None:
     from automaton_manager.desktop.window.FoundExe import BrowseBox
 
     box, browseButton = BrowseBox(window, EXE)
-    assert (box.windowTitle(), box.text()) == ("Add automaton", f"{EXE} not found. Browse for it?")
+    assert (box.windowTitle(), box.text()) == ("Add Automaton", f"{EXE} not found. Browse for it?")
     assert [button.text() for button in box.buttons()] == ["Browse", "Cancel"]
     assert box.escapeButton().text() == "Cancel"
     assert browseButton.text() == "Browse"

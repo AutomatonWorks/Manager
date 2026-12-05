@@ -1,4 +1,4 @@
-"""The exe search behind + Add automaton, on temp folders and fake indexes: a running automaton first, then each
+"""The exe search behind Add Automaton, on temp folders and fake indexes: a running automaton first, then each
 drive through its index (its recycle bin and System Volume Information left out), a walk of the drives whose index
 can't be read with its skipped folders and Cancel, and the exes the window already lists never offered again."""
 

@@ -1,4 +1,4 @@
-"""What + Add automaton shows once the search ends: the exe found, the places it was found to pick one, or the offer
+"""What Add Automaton shows once the search ends: the exe found, the places it was found to pick one, or the offer
 to browse for it. Paths are in a monospaced font and never wrapped: the dialog grows to fit them, and scrolls
 sideways once they are wider than the screen."""
 
@@ -21,7 +21,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-TITLE = "Add automaton"
+TITLE = "Add Automaton"
 MONO_FAMILY = "Consolas"
 # room left around the dialog when a path is wider than the screen
 SCREEN_MARGIN = 80

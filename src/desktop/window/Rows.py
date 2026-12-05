@@ -6,7 +6,6 @@ from __future__ import annotations
 import logging
 from pathlib import Path
 
-from PySide6.QtCore import QTimer
 from PySide6.QtWidgets import QMessageBox
 
 from automaton_manager.agent import AutomatonManifest
@@ -16,8 +15,6 @@ from automaton_manager.agent.HoyolabAccounts import HoyolabAccounts
 from automaton_manager.desktop.framework.Theme import TokensFor
 from automaton_manager.desktop.window.AccountReuse import OfferExistingAccounts
 from automaton_manager.desktop.window.AutomatonRow import AutomatonRow, EntryDataDir
-
-SAVED_FLASH_MS = 1200
 
 log = logging.getLogger("automaton_manager.desktop")
 
@@ -79,8 +76,6 @@ class RowsMixin:
             QMessageBox.critical(self, "Save", f"Could not save:\n{error}")
             return
         self.backend.ReloadAutomatons()
-        self.autosaveLabel.setText("Saved")
-        QTimer.singleShot(SAVED_FLASH_MS, lambda: self.autosaveLabel.setText("Auto-save on"))
 
     def _RefreshRowStatus(self) -> None:
         """The agent's view of each automaton, in agent.json order like its rows."""

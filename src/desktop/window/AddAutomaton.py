@@ -1,4 +1,4 @@
-"""+ Add automaton: a game tile (window.GamePicker), then its exe is looked for (desktop.ExeSearch) on a worker thread
+"""Add Automaton: a game tile (window.GamePicker), then its exe is looked for (desktop.ExeSearch) on a worker thread
 behind a "Searching..." dialog with Cancel, and what turns up is offered (window.FoundExe); the file picker opens
 when nothing does, or right away for "Add manually". The path chosen goes through the same checks as before
 (Rows._AddFromPath)."""

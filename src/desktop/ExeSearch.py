@@ -1,4 +1,4 @@
-"""Finding an automaton's exe for "+ Add automaton": the exe of a running automaton first, then every fixed drive
+"""Finding an automaton's exe for "Add Automaton": the exe of a running automaton first, then every fixed drive
 through its NTFS index (desktop.windows.NtfsIndex, handed in as `indexSearch`), and a walk of the drive only when
 its index cannot be read. No Qt and no Windows calls here: the window runs Search on a worker thread.
 """
