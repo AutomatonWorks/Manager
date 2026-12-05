@@ -1,5 +1,5 @@
-"""Adding, removing and reordering automaton rows (Ultra's gui/mixins/rows.py). The rows are agent.json's
-`automatons`: every change is saved there at once and the running agent picks the new list up."""
+"""Adding and removing automaton rows (Ultra's gui/mixins/rows.py). The rows are agent.json's `automatons`: every
+change is saved there at once and the running agent picks the new list up."""
 
 from __future__ import annotations
 
@@ -7,16 +7,16 @@ import logging
 from pathlib import Path
 
 from PySide6.QtCore import QTimer
-from PySide6.QtWidgets import QFileDialog, QMessageBox
+from PySide6.QtWidgets import QMessageBox
 
 from automaton_manager.agent import AutomatonManifest
+from automaton_manager.agent.AgentConfig import AgentConfig
 from automaton_manager.agent.AutomatonManifest import Manifest, ManifestError
 from automaton_manager.agent.HoyolabAccounts import HoyolabAccounts
 from automaton_manager.desktop.framework.Theme import TokensFor
 from automaton_manager.desktop.window.AccountReuse import OfferExistingAccounts
 from automaton_manager.desktop.window.AutomatonRow import AutomatonRow, EntryDataDir
 
-FILE_DIALOG_ARGS = ("Select the automaton executable", "", "Executables (*.exe);;All files (*.*)")
 SAVED_FLASH_MS = 1200
 
 log = logging.getLogger("automaton_manager.desktop")
@@ -40,10 +40,7 @@ def ExeProblem(exePath: str) -> str:
 
 
 class RowsMixin:
-    def _AddAutomaton(self) -> None:
-        path, _filter = QFileDialog.getOpenFileName(self, *FILE_DIALOG_ARGS)
-        if not path:
-            return
+    def _AddFromPath(self, path: str) -> None:
         reason = ExeProblem(path)
         if reason:
             QMessageBox.critical(self, "Can't add this automaton", reason)
@@ -59,39 +56,25 @@ class RowsMixin:
     def _AddRow(self, entry: dict) -> AutomatonRow:
         iconColor = TokensFor(self.theme)["dim"]
         row = AutomatonRow(self.listFrame, entry, ReadManifest(entry), onDelete=self._DeleteRow,
-                           onMove=self._MoveRow, onStart=self._StartRowAutomaton, iconColor=iconColor)
+                           onStart=self._StartRowAutomaton, iconColor=iconColor)
         self.rows.append(row)
-        self._RegridRows()
+        # before the trailing stretch added once in Layout's _BuildListPanel
+        self._listLayout.insertWidget(len(self.rows) - 1, row)
         return row
 
     def _DeleteRow(self, row: AutomatonRow) -> None:
         self.rows.remove(row)
         self._listLayout.removeWidget(row)
         row.deleteLater()
-        self._RegridRows()
         self._SaveRows()
-
-    def _MoveRow(self, row: AutomatonRow, delta: int) -> None:
-        i = self.rows.index(row)
-        j = i + delta
-        if 0 <= j < len(self.rows):
-            self.rows[i], self.rows[j] = self.rows[j], self.rows[i]
-            self._RegridRows()
-            self._SaveRows()
-
-    def _RegridRows(self) -> None:
-        # the layout's item order IS the visual/run order, so every rebuild just re-inserts each row before the
-        # trailing stretch (added once in Layout's _BuildListPanel)
-        for row in self.rows:
-            self._listLayout.removeWidget(row)
-        for i, row in enumerate(self.rows):
-            self._listLayout.insertWidget(i, row)
 
     def _SaveRows(self) -> None:
         """Writes the rows to agent.json (read fresh, so the rest of it stays as the agent or the pairing left it) and
         hands the new list to the running agent."""
         try:
-            self._WriteRunOptions(self._GatherRunOptions())
+            config = AgentConfig.Load(self.backend.dataDir)
+            config.automatons = [dict(row.entry) for row in self.rows]
+            config.Save(self.backend.dataDir)
         except Exception as error:
             QMessageBox.critical(self, "Save", f"Could not save:\n{error}")
             return

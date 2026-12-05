@@ -7,7 +7,6 @@ from FakeAutomatons import PIPE, FakePlatform, InstallFake
 from automaton_manager.agent import AgentOrders
 from automaton_manager.agent.LocalAutomatons import LocalAutomatons, OrderRefused
 from automaton_manager.agent.RunEngine import RunEngine
-from automaton_manager.agent.RunSteps import RunSettings
 
 PICK = {"typeId": 3, "stageId": 12, "amount": 160, "espresso": 0}
 
@@ -78,6 +77,6 @@ def test_APickIsRefusedWhereTheAutomatonTakesNone(tmp_path, target, kind, reason
 @pytest.mark.parametrize("pick", [{}, {"typeId": True}, {"typeId": 2_000_000}, "typeId=3", [3]])
 def test_ABadPickIsRefusedBeforeAnythingIsAsked(tmp_path, pick):
     automatons, platform, _exe = _Automatons(tmp_path, running=True)
-    reply = AgentOrders.Handle(automatons, RunEngine(lambda: automatons, RunSettings), _Order("farm", pick))
+    reply = AgentOrders.Handle(automatons, RunEngine(lambda: automatons), _Order("farm", pick))
     assert reply["error"] == "refused"
     assert platform.calls == []

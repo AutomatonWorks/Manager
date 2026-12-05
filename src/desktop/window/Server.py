@@ -11,10 +11,16 @@ from PySide6.QtWidgets import QMessageBox
 
 from automaton_manager.agent.AgentConfig import STANDALONE
 from automaton_manager.desktop.framework.Theme import Repolish
-from automaton_manager.desktop.window.RunOptions import SafeInt
 from automaton_manager.server.ServerConfig import DEFAULT_PORT, ServerConfig
 
 log = logging.getLogger("automaton_manager.desktop")
+
+
+def PortOrDefault(text: str) -> int:
+    try:
+        return int(text.strip())
+    except ValueError:
+        return DEFAULT_PORT
 
 
 class ServerMixin:
@@ -38,7 +44,7 @@ class ServerMixin:
         if self.remoteConnectVar.Get():
             self.remoteConnectVar.Set(False)
             self._DisconnectManager()
-        port = SafeInt(self.webPort.text(), DEFAULT_PORT)
+        port = PortOrDefault(self.webPort.text())
         try:
             serverConfig = ServerConfig.Load(self.backend.dataDir)
             serverConfig.port = port

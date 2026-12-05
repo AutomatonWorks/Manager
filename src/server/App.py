@@ -47,6 +47,7 @@ from automaton_manager.server.routes import (
     Notes,
     Pair,
     Push,
+    RunTimeouts,
     Schedules,
     Video,
     Wake,
@@ -119,6 +120,7 @@ def CreateApp(config: ServerConfig, dataDir: Path, webDir: Path = WEB_DIR,
     app.include_router(Pair.router)
     app.include_router(AgentSocket.router)
     app.include_router(Commands.router)
+    app.include_router(RunTimeouts.router)
     app.include_router(Video.router)
     app.include_router(Schedules.router)
     app.include_router(Wake.router)

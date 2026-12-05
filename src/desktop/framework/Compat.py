@@ -3,8 +3,6 @@ gui/framework/compat.py), so the mixin logic ported from Tk keeps its call sites
 
 from __future__ import annotations
 
-from PySide6.QtWidgets import QComboBox
-
 
 class BoolVar:
     """tkinter.BooleanVar's Get()/Set() interface, optionally bound to a checkable QAction/QCheckBox so toggling the
@@ -40,13 +38,3 @@ class BoolVar:
                 self._widget.setChecked(self._value)
             finally:
                 self._widget.blockSignals(False)
-
-
-class Dropdown(QComboBox):
-    """QComboBox with CTkOptionMenu's Get()/Set(value) interface."""
-
-    def Get(self) -> str:
-        return self.currentText()
-
-    def Set(self, value: str) -> None:
-        self.setCurrentText(value)

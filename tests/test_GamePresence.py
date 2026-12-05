@@ -11,7 +11,6 @@ from automaton_manager.agent import AgentOrders
 from automaton_manager.agent import LocalAutomatons as LocalAutomatonsModule
 from automaton_manager.agent.LocalAutomatons import LocalAutomatons
 from automaton_manager.agent.RunEngine import RunEngine
-from automaton_manager.agent.RunSteps import RunSettings
 
 GAME = "FakeGame.exe"
 GAME_PATH = f"D:/Games/Fake/{GAME}"
@@ -25,7 +24,7 @@ def pc(tmp_path):
     platform = FakePlatform()
     automatons = LocalAutomatons([{"exe": str(exe)}], platform)
     automatons.Refresh()
-    engine = RunEngine(lambda: automatons, RunSettings)
+    engine = RunEngine(lambda: automatons)
     return automatons, platform, engine, exe
 
 

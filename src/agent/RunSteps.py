@@ -1,5 +1,5 @@
 """What a run is made of for the run engine (Ultra's AutomatonEntry and Settings as client/orchestrator.py read
-them): the steps, the timeouts and power action from agent.json, each step's result, and the preflight that refuses a
+them): the steps, the timeouts the manager sends with the run, each step's result, and the preflight that refuses a
 run before anything starts.
 
 A step is an automaton and a launch mode key. Macros run only from the dashboard's Run tab, one at a time: the
@@ -12,9 +12,9 @@ from dataclasses import dataclass
 
 from automaton_manager.agent import AutomatonConf
 from automaton_manager.agent.LocalAutomatons import LocalAutomaton, LocalAutomatons
+from automaton_manager.shared import RunTimeouts
 
 FINISH_ACTIONS = ("none", "minimize", "close", "sleep")
-WHEN_DONE_MODES = ("disable", "sleep", "hibernate", "shutdown")
 LAUNCH_MENU = "launch_menu"
 # outcomes of a step
 COMPLETED = "completed"
@@ -33,8 +33,6 @@ class RunStep:
     target: str = ""
     # what happens to the game when the step ends; a step that names none leaves the game alone
     onFinish: str = "none"
-    # seconds to wait for the end screen; 0 = RunSettings.launchTimeout
-    timeout: int = 0
     # a macro's stage pick (StagePick), sent with it
     pick: dict | None = None
     # a preset stage for the account, written through the settings API right before the step: {account, values}
@@ -43,16 +41,12 @@ class RunStep:
 
 @dataclass(frozen=True)
 class RunSettings:
-    launchTimeout: int = 1800
+    # seconds to wait for a step's end screen
+    launchTimeout: int = RunTimeouts.DEFAULT_LAUNCH_TIMEOUT
     # seconds of a quiet log before the window is asked whether it hangs; 0 turns the watchdog off
-    stallTimeout: int = 600
-    # after a fully successful queue: disable | sleep | hibernate | shutdown
-    whenDone: str = "disable"
+    stallTimeout: int = RunTimeouts.DEFAULT_STALL_TIMEOUT
     # how often the automaton is asked how the run goes
     pollInterval: float = 1.0
-
-    def TimeoutFor(self, step: RunStep) -> int:
-        return step.timeout or self.launchTimeout
 
 
 @dataclass(frozen=True)
@@ -91,6 +85,4 @@ def _StepProblem(step: RunStep, automatons: LocalAutomatons) -> str:
 
 def Preflight(steps: list[RunStep], automatons: LocalAutomatons) -> list[str]:
     """The problems to fix before the run can start; none means it may."""
-    if not steps:
-        return ["No automatons are enabled."]
     return [problem for step in steps if (problem := _StepProblem(step, automatons))]

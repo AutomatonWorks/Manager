@@ -20,7 +20,6 @@ from automaton_manager.agent import AgentOrders, GamePresence, LanAddress
 from automaton_manager.agent.HoyolabAccounts import HoyolabAccounts
 from automaton_manager.agent.LocalAutomatons import LocalAutomatons
 from automaton_manager.agent.RunEngine import RunEngine
-from automaton_manager.agent.RunSteps import RunSettings
 from automaton_manager.agent.video import VideoStreams
 from automaton_manager.shared import WireProtocol
 
@@ -52,8 +51,8 @@ class Agent:
         self.automatons = automatons
         # None: the tests of the link itself
         self.accounts = accounts
-        # runs and queues; default limits when the owner keeps none (the tests of the link itself)
-        self.engine = engine if (engine is not None) else RunEngine(lambda: self.automatons, RunSettings)
+        # runs and queues; its own when the owner keeps none (the tests of the link itself)
+        self.engine = engine if (engine is not None) else RunEngine(lambda: self.automatons)
         # the MAC (Wake-on-LAN) and IPv4 (the manager's host probe) sent in the hello; looked up again on every
         # connection, the PC may have moved NIC or network
         self.mac = mac

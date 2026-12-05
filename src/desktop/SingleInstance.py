@@ -8,9 +8,7 @@ The mechanism is a loopback TCP control socket:
   - a new launch connects and sends a verb:
       SHOW      bring the running window back to the foreground
       PING      detect-only, don't disturb it (--minimized autostart)
-      RUNQUEUE  run the whole queue (the daily task's run-queue launch): the window takes it over, or answers BUSY
-                while a run goes
-  - the instance replies with a status word: OK, BUSY, or ERROR when its handler failed.
+  - the instance replies with a status word: OK, or ERROR when its handler failed.
 
 Loopback TCP is deliberately chosen over a window message or a named mutex: the app runs elevated, and a fresh
 (non-elevated) launch must be able to reach it BEFORE elevating, so it skips a pointless UAC prompt on every
@@ -42,11 +40,8 @@ LISTEN_BACKLOG = 4
 
 VERB_SHOW = "SHOW"
 VERB_PING = "PING"
-VERB_RUNQUEUE = "RUNQUEUE"
 
 REPLY_OK = "OK"
-# RUNQUEUE while a run already goes: the scheduled one is skipped
-REPLY_BUSY = "BUSY"
 # the handler raised: the caller must not assume it was taken care of
 REPLY_ERROR = "ERROR"
 

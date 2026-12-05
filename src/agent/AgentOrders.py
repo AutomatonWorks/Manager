@@ -5,6 +5,8 @@
                                                pick: optional, macros only (a stage pick, see StagePick)
   {"order": "runQueue", "runId": <id>, "queue": [{"automaton": <app>, "mode": <key>, "onFinish": ...,
    "preset": {"account": <id>, "values": {...}}}]}     preset: optional, written to the account before the step
+  timeouts (run and runQueue): {"launchTimeout": <s>, "stallTimeout": <s>} (shared.RunTimeouts); the defaults when
+  absent
   {"order": "stop"}                            halts the run at the step it is on
   {"order": "closeGame", "automaton": <app>}   force-closes that automaton's game (no automaton: every game)
   {"order": "startAutomaton", "automaton": <app>}   starts the automaton beside its open game
@@ -25,8 +27,8 @@ import logging
 from automaton_manager.agent import GameActions, GamePresence
 from automaton_manager.agent.LocalAutomatons import RUN_KINDS, LocalAutomatons, OrderRefused
 from automaton_manager.agent.RunEngine import RunEngine
-from automaton_manager.agent.RunSteps import RunStep
-from automaton_manager.shared import StagePick
+from automaton_manager.agent.RunSteps import RunSettings, RunStep
+from automaton_manager.shared import RunTimeouts, StagePick
 
 log = logging.getLogger("automaton_manager.agent")
 
@@ -88,10 +90,19 @@ def _StartAutomaton(automatons: LocalAutomatons, name: str) -> dict:
     return {"ok": True}
 
 
+def _Settings(order: dict) -> RunSettings:
+    try:
+        timeouts = RunTimeouts.Check(order.get("timeouts") or {}, RunTimeouts.Defaults())
+    except RunTimeouts.BadTimeouts as error:
+        raise OrderRefused(str(error)) from error
+    return RunSettings(launchTimeout=timeouts["launchTimeout"], stallTimeout=timeouts["stallTimeout"])
+
+
 def _RunOrder(engine: RunEngine, kind: str, order: dict) -> dict:
+    settings = _Settings(order)
     if kind == "run":
-        return engine.StartRemote([_RunStep(order)], _Text(order, "runId"), queue=False)
-    return engine.StartRemote(_QueueSteps(order), _Text(order, "runId"), queue=True)
+        return engine.StartRemote([_RunStep(order)], _Text(order, "runId"), queue=False, settings=settings)
+    return engine.StartRemote(_QueueSteps(order), _Text(order, "runId"), queue=True, settings=settings)
 
 
 def _Dispatch(automatons: LocalAutomatons, engine: RunEngine, order: dict) -> dict:

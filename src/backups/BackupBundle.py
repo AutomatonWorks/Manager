@@ -67,7 +67,8 @@ def EmptyBundle() -> dict:
                             for game, entry in Games.DefaultGameSettings().items()}},
         "notes": {"notesHidden": {}},
         "prefs": {"calendarPollHours": defaults.calendarPollHours,
-                  "managerPollInterval": defaults.managerPollInterval},
+                  "managerPollInterval": defaults.managerPollInterval, "launchTimeout": defaults.launchTimeout,
+                  "stallTimeout": defaults.stallTimeout},
         "schedules": {"schedules": []},
     }}
 

@@ -1,5 +1,5 @@
 """Window chrome (Ultra's gui/mixins/layout.py): the menu bar, toolbar, the two main panels, and the modal-centering
-helper every popup (timeouts, pairing, HoYoLAB login) shares."""
+helper every popup (pairing, HoYoLAB login) shares."""
 
 from __future__ import annotations
 
@@ -9,7 +9,6 @@ from PySide6.QtCore import Qt
 from PySide6.QtGui import QFont
 from PySide6.QtWidgets import (
     QApplication,
-    QDialog,
     QFrame,
     QGridLayout,
     QHBoxLayout,
@@ -26,24 +25,18 @@ from automaton_manager import VERSION
 from automaton_manager.agent.HoyolabAccounts import HoyolabAccounts
 from automaton_manager.desktop import Autostart
 from automaton_manager.desktop.framework import Icons
-from automaton_manager.desktop.framework.Compat import BoolVar, Dropdown
+from automaton_manager.desktop.framework.Compat import BoolVar
 from automaton_manager.desktop.framework.Theme import RepolishApp, StylesheetFor, TokensFor
 from automaton_manager.desktop.hoyolab.AccountsMenu import AccountsMenu
-from automaton_manager.desktop.window.RunOptions import WhenDoneOptions
 
 REPO_URL = "https://github.com/AutomatonWorks/Manager"
 # the app lives for days in the tray
 LOG_BOX_MAX_BLOCKS = 5000
-TIMEOUTS_DIALOG_SIZE = (320, 190)
 
 
 class LayoutMixin:
     def _BuildMenubar(self) -> None:
         bar = self.menuBar()
-
-        scheduleMenu = bar.addMenu("Schedule")
-        self.scheduleVar = BoolVar()
-        scheduleMenu.aboutToShow.connect(lambda: self._RebuildScheduleMenu(scheduleMenu))
 
         self.accountsMenu = AccountsMenu(self, HoyolabAccounts(self.backend.dataDir), bar.addMenu("Accounts"))
 
@@ -75,8 +68,6 @@ class LayoutMixin:
         settingsMenu.addAction("Pair with a server...", lambda: self._PairWithServer(fromToggle=False))
         settingsMenu.addSeparator()
         settingsMenu.addAction("Open config file", self._OpenConfigFile)
-        settingsMenu.addAction("Timeouts...", self._OpenTimeoutsDialog)
-        self._BuildTimeoutsDialog()
 
     def _ApplyTheme(self, theme: str) -> None:
         """Same palette as the web dashboard's base.css, applied globally so every dialog (accounts picker, pairing,
@@ -95,50 +86,11 @@ class LayoutMixin:
         self._ApplyTheme("light" if (self.theme == "dark") else "dark")
         # immediate, like a deliberate click deserves, not the debounce timer
         self._SaveUiState()
-        # rows bake their up/down/document icons into QIcon pixmaps (QSS can't recolor an icon), so a toggle has to
-        # redraw those three explicitly
+        # rows bake their log icon into a QIcon pixmap (QSS can't recolor an icon), so a toggle has to redraw it
+        # explicitly
         color = TokensFor(self.theme)["dim"]
         for row in self.rows:
             row.RecolorIcons(color)
-
-    def _CenterOverApp(self, dialog, size=None) -> None:
-        """Places a modal over the middle of the Automaton Manager window."""
-        if size:
-            dialog.resize(*size)
-        # sizeHint()/geometry need the widget laid out at least once
-        dialog.show()
-        width = size[0] if size else dialog.width()
-        height = size[1] if size else dialog.height()
-        x = self.x() + max(0, (self.width() - width) // 2)
-        y = self.y() + max(0, (self.height() - height) // 2)
-        dialog.move(x, y)
-
-    def _BuildTimeoutsDialog(self) -> None:
-        dialog = QDialog(self)
-        dialog.setWindowTitle("Timeouts")
-        grid = QGridLayout(dialog)
-        grid.setColumnStretch(1, 1)
-
-        self.gTimeout = self._LabeledEntry(grid, 0, "Max wait per game (s)")
-        note1 = QLabel("Counted from launch. If a game doesn't reach its end\n"
-                       "screen within this many seconds, it's given up on.")
-        note1.setObjectName("dim")
-        grid.addWidget(note1, 1, 0, 1, 2)
-
-        self.gStall = self._LabeledEntry(grid, 2, "Stall timeout (s)")
-        note2 = QLabel("If a running game's log goes quiet for this long, it's\n"
-                       "declared stuck: its on_finish action runs and the queue\n"
-                       "halts. 0 disables the watchdog.")
-        note2.setObjectName("dim")
-        grid.addWidget(note2, 3, 0, 1, 2)
-
-        closeButton = QPushButton("Close")
-        closeButton.clicked.connect(dialog.close)
-        grid.addWidget(closeButton, 4, 0, 1, 2)
-        self.timeoutsDialog = dialog
-
-    def _OpenTimeoutsDialog(self) -> None:
-        self._CenterOverApp(self.timeoutsDialog, size=TIMEOUTS_DIALOG_SIZE)
 
     def _BuildToolbar(self) -> None:
         bar = QWidget()
@@ -179,7 +131,7 @@ class LayoutMixin:
         grid = QGridLayout(panels)
         # automaton list
         grid.setColumnStretch(0, 3)
-        # settings / log
+        # server / log
         grid.setColumnStretch(1, 2)
         outer.addWidget(panels, 1)
 
@@ -190,7 +142,7 @@ class LayoutMixin:
         scroll = QScrollArea()
         scroll.setWidgetResizable(True)
         scroll.setFrameShape(QFrame.Shape.NoFrame)
-        header = QLabel("Automatons (run top to bottom)")
+        header = QLabel("Automatons")
         header.setStyleSheet("font-weight: bold; padding: 4px;")
 
         wrap = QWidget()
@@ -215,42 +167,10 @@ class LayoutMixin:
 
         bold = QFont()
         bold.setBold(True)
-        self._BuildSettingsPanel(sideLayout, bold)
-        self._BuildRunBar(sideLayout)
         self._BuildServerPanel(sideLayout, bold)
         self._BuildLogBox(sideLayout)
 
         grid.addWidget(side, 0, 1)
-
-    def _BuildSettingsPanel(self, sideLayout: QVBoxLayout, bold: QFont) -> None:
-        settings = QFrame()
-        settings.setObjectName("panel")
-        settingsGrid = QGridLayout(settings)
-        settingsGrid.setColumnStretch(1, 1)
-        title = QLabel("Settings")
-        title.setFont(bold)
-        settingsGrid.addWidget(title, 0, 0, 1, 2)
-
-        self.gWhenDone = self._LabeledDropdown(settingsGrid, 1, "When all games are done",
-                                               WhenDoneOptions(self.backend.PowerCapabilities()))
-        sideLayout.addWidget(settings)
-
-    def _BuildRunBar(self, sideLayout: QVBoxLayout) -> None:
-        runBar = QWidget()
-        runLayout = QHBoxLayout(runBar)
-        runLayout.setContentsMargins(0, 6, 0, 6)
-        self.runButton = QPushButton("RUN ALL")
-        self.runButton.setObjectName("success")
-        self.runButton.setFixedHeight(40)
-        self.runButton.clicked.connect(self._StartRun)
-        runLayout.addWidget(self.runButton)
-        self.stopButton = QPushButton("STOP")
-        self.stopButton.setObjectName("danger")
-        self.stopButton.setFixedHeight(40)
-        self.stopButton.setEnabled(False)
-        self.stopButton.clicked.connect(self._StopRun)
-        runLayout.addWidget(self.stopButton)
-        sideLayout.addWidget(runBar)
 
     def _BuildServerPanel(self, sideLayout: QVBoxLayout, bold: QFont) -> None:
         web = QFrame()
@@ -298,19 +218,3 @@ class LayoutMixin:
         self.logBox.setMaximumBlockCount(LOG_BOX_MAX_BLOCKS)
         self.logBox.setFont(QFont("Consolas", 10))
         sideLayout.addWidget(self.logBox, 1)
-
-    @staticmethod
-    def _LabeledEntry(grid: QGridLayout, row: int, label: str) -> QLineEdit:
-        grid.addWidget(QLabel(label), row, 0)
-        entry = QLineEdit()
-        grid.addWidget(entry, row, 1)
-        return entry
-
-    @staticmethod
-    def _LabeledDropdown(grid: QGridLayout, row: int, label: str, values: list[str]) -> Dropdown:
-        grid.addWidget(QLabel(label), row, 0)
-        dropdown = Dropdown()
-        dropdown.addItems(values)
-        dropdown.Set(values[0])
-        grid.addWidget(dropdown, row, 1)
-        return dropdown

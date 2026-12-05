@@ -9,6 +9,7 @@ from pathlib import Path
 
 from automaton_manager.alerts import Thresholds
 from automaton_manager.eventcalendar import CalendarRefresh, Games, SourceSwitches
+from automaton_manager.shared import RunTimeouts
 from automaton_manager.shared.JsonConfig import ConfigUnreadable, ReadConfig, WriteConfig
 
 FILE_NAME = "server.json"
@@ -50,6 +51,10 @@ class ServerConfig:
     notesHidden: dict[str, list] = field(default_factory=dict)
     # game-note cards per row on a wide screen (1-3)
     notesColumns: int = 2
+    # sent with every run order (shared.RunTimeouts): seconds to wait for a step's end screen, and of a quiet log
+    # before the game is checked for a hang (0 = no watchdog)
+    launchTimeout: int = RunTimeouts.DEFAULT_LAUNCH_TIMEOUT
+    stallTimeout: int = RunTimeouts.DEFAULT_STALL_TIMEOUT
     # run orders carry "dummy": the agent runs its test automaton instead of the real one (Settings > Debug)
     debugDummyMode: bool = False
     # {clientId: MAC} set on the dashboard; wins over the MAC the agent reports, which can be a virtual adapter that
@@ -67,7 +72,10 @@ class ServerConfig:
             config.games = Games.NormalizeGameSettings(config.games)
             config.calendarSources = SourceSwitches.NormalizeSources(config.calendarSources)
             config.thresholds = Thresholds.Overrides(config.thresholds)
-        except (Games.BadGameSettings, SourceSwitches.BadSource, Thresholds.BadThresholds) as error:
+            RunTimeouts.Check({"launchTimeout": config.launchTimeout, "stallTimeout": config.stallTimeout},
+                              RunTimeouts.Defaults())
+        except (Games.BadGameSettings, SourceSwitches.BadSource, Thresholds.BadThresholds,
+                RunTimeouts.BadTimeouts) as error:
             raise ConfigUnreadable(f"{dataDir / FILE_NAME}: {error}") from error
         if config.agentToken == "":
             config.agentToken = secrets.token_urlsafe(32)

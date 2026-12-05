@@ -20,6 +20,7 @@
   import type { FilterRule, GameInfo, SourceReport } from '../../lib/calendarTypes';
   import { toast } from '../../lib/dialogs.svelte';
   import { fetchPollMinutes, savePollMinutes } from '../../lib/notesApi';
+  import { fetchRunTimeouts, saveRunTimeouts } from '../../lib/runTimeoutsApi';
   import { loadStyle, reloadLinks, revertStyle, saveStyle } from '../../lib/links.svelte';
   import { createLink, deleteLink, fetchLinks, orderLinks, updateLink, type IconSettings, type LinkFields } from '../../lib/linksApi';
   import { applyDraft, beginDraft, putLink, type DraftLink, type LinksDraft, type LinksWriter } from '../../lib/linksDraft';
@@ -76,12 +77,20 @@
 
   onMount(() => {
     Promise.all([fetchGames(), fetchThresholds(), fetchLinks(), loadStyle(), fetchPollHours(), fetchSchedule(), fetchNotesMinutes(),
-      fetchSources(), fetchRules()])
-      .then(([list, table, linkPayload, style, pollHours, schedule, notesMinutes, report, rules]) => {
+      fetchSources(), fetchRules(), fetchRunTimeouts()])
+      .then(([list, table, linkPayload, style, pollHours, schedule, notesMinutes, report, rules, timeouts]) => {
         sources = beginSourcesDraft(report, rules);
         sourceReport = report;
         gameList = list;
-        general = { notesMinutes, pollHours, backupAuto: schedule.auto, backupIntervalHours: schedule.intervalHours, backupKeep: schedule.keep };
+        general = {
+          notesMinutes,
+          pollHours,
+          backupAuto: schedule.auto,
+          backupIntervalHours: schedule.intervalHours,
+          backupKeep: schedule.keep,
+          launchTimeout: String(timeouts.launchTimeout),
+          stallTimeout: String(timeouts.stallTimeout),
+        };
         games = list.map((game) => ({ key: game.key, label: game.label, enabled: game.enabled }));
         thresholds = table;
         links = beginDraft(linkPayload.links);
@@ -107,6 +116,7 @@
         await savePollMinutes(general.notesMinutes);
       }
       await savePollHours(general.pollHours);
+      await saveRunTimeouts(general.launchTimeout, general.stallTimeout);
       await saveSchedule({ auto: general.backupAuto, intervalHours: general.backupIntervalHours, keep: general.backupKeep });
       await setGameLayout(games.map((game) => ({ key: game.key, enabled: game.enabled })));
       await saveThresholds(clampedTable($state.snapshot(thresholds.thresholds)));

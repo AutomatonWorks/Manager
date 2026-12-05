@@ -83,6 +83,23 @@ def RunningImageNames(imageNames) -> set[str]:
     return {name.casefold() for _pid, _parent, name in Snapshot() if name.casefold() in targets}
 
 
+def ExePathsByName(imageName: str) -> list[str]:
+    """The full exe path of every live process named `imageName`; one this process may not open is left out."""
+    paths = []
+    for pid in sorted(PidsByName(imageName)):
+        try:
+            handle = win32api.OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, False, pid)
+        except pywintypes.error:
+            continue
+        try:
+            paths.append(win32process.GetModuleFileNameEx(handle, None))
+        except pywintypes.error:
+            continue
+        finally:
+            win32api.CloseHandle(handle)
+    return paths
+
+
 def IsAlive(pid: int) -> bool:
     try:
         handle = win32api.OpenProcess(win32con.SYNCHRONIZE | PROCESS_QUERY_LIMITED_INFORMATION, False, pid)

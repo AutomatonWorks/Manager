@@ -1,6 +1,6 @@
-"""The desktop window (Qt offscreen) against a fake backend: the automaton rows and their run options saved to
-agent.json, RUN ALL and STOP on the run engine, the game opened without its automaton, the local/remote server toggles
-and pairing with a server by PIN (RequestPairing faked)."""
+"""The desktop window (Qt offscreen) against a fake backend: + Add automaton (the game, the exe search with its
+answers, the file picker when nothing is found) and the rows saved to agent.json, the game opened without its
+automaton, the local/remote server toggles and pairing with a server by PIN (RequestPairing faked)."""
 
 from __future__ import annotations
 
@@ -27,36 +27,6 @@ FAKE_AGENT_URL = "wss://manager.example/ws/agent"
 FAKE_TOKEN = "invented-agent-token"
 
 
-class FakeEngine:
-    """The run engine as the window sees it: what RUN ALL asked for, and a run that ends when the test says so."""
-
-    def __init__(self) -> None:
-        self.problems: list[str] = []
-        self.started: list[list] = []
-        self.running = False
-        self.stopEvent = threading.Event()
-        self.haltReason = ""
-
-    def IsRunning(self) -> bool:
-        return self.running
-
-    def StartLocal(self, steps: list) -> list[str]:
-        if self.problems:
-            return list(self.problems)
-        self.started.append(steps)
-        self.stopEvent = threading.Event()
-        self.haltReason = ""
-        self.running = True
-        return []
-
-    def Stop(self) -> None:
-        self.stopEvent.set()
-
-    def Finish(self, haltReason: str = "") -> None:
-        self.haltReason = haltReason
-        self.running = False
-
-
 class FakeBackend:
     def __init__(self, dataDir: Path) -> None:
         self.dataDir = dataDir
@@ -66,7 +36,6 @@ class FakeBackend:
         self.restarts = 0
         self.reloads = 0
         self.snapshot: list[dict] = []
-        self.engine = FakeEngine()
         self.startedAutomatons: list[str] = []
         self.startProblem = ""
 
@@ -99,10 +68,6 @@ class FakeBackend:
 
     def ReloadAutomatons(self) -> None:
         self.reloads += 1
-
-    @staticmethod
-    def PowerCapabilities() -> dict[str, bool]:
-        return {"sleep": True, "hibernate": False, "shutdown": True}
 
     def StartAutomaton(self, name: str) -> str:
         self.startedAutomatons.append(name)
@@ -155,32 +120,103 @@ def _FakeExe(folder: Path, name: str) -> str:
     return str(exe)
 
 
-def _PickFile(monkeypatch, path: str) -> None:
-    from automaton_manager.desktop.window import Rows
+class FakeSearch:
+    """+ Add automaton's game pick and exe search, with the answers given to its questions; never the real disk."""
 
-    monkeypatch.setattr(Rows.QFileDialog, "getOpenFileName", lambda *_args: (path, ""))
+    def __init__(self, monkeypatch, game: str = "Zenless Zone Zero") -> None:
+        from automaton_manager.desktop.window import AddAutomaton
+
+        self.game = game
+        self.running: list[str] = []
+        self.drives: list[Path] = []
+        self.picked = ""
+        self.browsed = ""
+        self.answer = AddAutomaton.QMessageBox.StandardButton.Yes
+        self.asked: list[str] = []
+        self.lists: list[list[str]] = []
+        monkeypatch.setattr(AddAutomaton, "RunningExePaths", lambda _exeName: list(self.running))
+        monkeypatch.setattr(AddAutomaton, "SearchPlaces", list)
+        monkeypatch.setattr(AddAutomaton, "SearchDrives", lambda: list(self.drives))
+        monkeypatch.setattr(AddAutomaton.QInputDialog, "getItem", self._GetItem)
+        monkeypatch.setattr(AddAutomaton.QMessageBox, "question", self._Question)
+        monkeypatch.setattr(AddAutomaton.QFileDialog, "getOpenFileName", lambda *_args: (self.browsed, ""))
+
+    def _GetItem(self, _owner, _title, label, items, *_rest):
+        if label == "Which game is it for?":
+            return (self.game, bool(self.game))
+        self.lists.append(list(items))
+        return (self.picked, bool(self.picked))
+
+    def _Question(self, _owner, _title, text, *_rest):
+        self.asked.append(text)
+        return self.answer
+
+
+def _Add(window, search: FakeSearch, path: str) -> None:
+    """+ Add automaton with `path` the one exe found, and Yes to adding it."""
+    search.running = [path]
+    window.addButton.click()
+    _WaitFor(lambda: window.addButton.isEnabled())
 
 
 def _SavedExes(window) -> list[str]:
     return [Path(entry["exe"]).stem for entry in AgentConfig.Load(window.backend.dataDir).automatons]
 
 
-def test_RowsAreAddedMovedAndDeletedInAgentJson(window, tmp_path: Path, monkeypatch) -> None:
+def test_RowsAreAddedAndDeletedInAgentJson(window, tmp_path: Path, monkeypatch) -> None:
+    search = FakeSearch(monkeypatch)
     for name in ("ZZZ-Automaton", "GI-Automaton"):
-        _PickFile(monkeypatch, _FakeExe(tmp_path, name))
-        window.addButton.click()
+        _Add(window, search, _FakeExe(tmp_path, name))
+    assert search.asked == [f"Add {tmp_path / 'ZZZ-Automaton.exe'}?", f"Add {tmp_path / 'GI-Automaton.exe'}?"]
     assert _SavedExes(window) == ["ZZZ-Automaton", "GI-Automaton"]
     assert [row.name for row in window.rows] == ["ZZZ-Automaton", "GI-Automaton"]
-    window.rows[1].upButton.click()
-    assert _SavedExes(window) == ["GI-Automaton", "ZZZ-Automaton"]
-    # the top row cannot move further up
-    window.rows[0].upButton.click()
-    assert _SavedExes(window) == ["GI-Automaton", "ZZZ-Automaton"]
     window.rows[0].deleteButton.click()
-    assert _SavedExes(window) == ["ZZZ-Automaton"]
-    assert AgentConfig.Load(window.backend.dataDir).automatons[0]["dataDir"] == ""
-    # every change reached the running agent (two adds, one move, one delete)
-    assert window.backend.reloads == 4
+    assert _SavedExes(window) == ["GI-Automaton"]
+    assert AgentConfig.Load(window.backend.dataDir).automatons[0] == {"exe": str(tmp_path / "GI-Automaton.exe"),
+                                                                      "dataDir": ""}
+    # every change reached the running agent (two adds, one delete)
+    assert window.backend.reloads == 3
+
+
+def test_SeveralFoundAreListedAndListedOnesAreNotOfferedAgain(window, tmp_path: Path, monkeypatch) -> None:
+    search = FakeSearch(monkeypatch)
+    first = _FakeExe(tmp_path, "ZZZ-Automaton")
+    _Add(window, search, first)
+    second = tmp_path / "copy" / "ZZZ-Automaton.exe"
+    second.parent.mkdir()
+    second.write_bytes(b"MZ")
+    third = tmp_path / "other" / "ZZZ-Automaton.exe"
+    third.parent.mkdir()
+    third.write_bytes(b"MZ")
+    search.running = [first, str(second), str(third)]
+    search.picked = str(third)
+    window.addButton.click()
+    _WaitFor(lambda: len(window.rows) == 2)
+    assert search.lists == [[str(second), str(third)]]
+    assert Path(window.rows[1].entry["exe"]) == third
+
+
+def test_NothingFoundOffersTheFilePicker(window, tmp_path: Path, monkeypatch) -> None:
+    search = FakeSearch(monkeypatch)
+    search.drives = [tmp_path / "empty"]
+    search.browsed = _FakeExe(tmp_path, "ZZZ-Automaton")
+    window.addButton.click()
+    _WaitFor(lambda: len(window.rows) == 1)
+    assert search.asked[0] == "ZZZ-Automaton.exe was not found. Browse for it?"
+    from automaton_manager.desktop.window import AddAutomaton
+
+    search.answer = AddAutomaton.QMessageBox.StandardButton.No
+    window.addButton.click()
+    _WaitFor(lambda: len(search.asked) == 2)
+    _WaitFor(lambda: window.addButton.isEnabled())
+    assert len(window.rows) == 1
+
+
+def test_CancellingTheGamePickAddsNothing(window, monkeypatch) -> None:
+    search = FakeSearch(monkeypatch, game="")
+    window.addButton.click()
+    assert window.addButton.isEnabled()
+    assert (search.asked, _SavedExes(window)) == ([], [])
 
 
 def test_AddRefusesAFileThatIsNotAnExe(window, tmp_path: Path, monkeypatch) -> None:
@@ -188,17 +224,16 @@ def test_AddRefusesAFileThatIsNotAnExe(window, tmp_path: Path, monkeypatch) -> N
 
     notes = tmp_path / "notes.txt"
     notes.write_text("x", encoding="utf-8")
-    _PickFile(monkeypatch, str(notes))
+    search = FakeSearch(monkeypatch)
     refused = []
     monkeypatch.setattr(Rows.QMessageBox, "critical", lambda *args: refused.append(args[1]))
-    window.addButton.click()
+    _Add(window, search, str(notes))
     assert refused == ["Can't add this automaton"]
     assert _SavedExes(window) == []
 
 
 def test_RowsShowTheAgentsStatus(window, tmp_path: Path, monkeypatch) -> None:
-    _PickFile(monkeypatch, _FakeExe(tmp_path, "ZZZ-Automaton"))
-    window.addButton.click()
+    _Add(window, FakeSearch(monkeypatch), _FakeExe(tmp_path, "ZZZ-Automaton"))
     window.backend.snapshot = [{"id": "ZZZ-Automaton", "status": {"state": "idle"}}]
     window.Refresh()
     assert window.rows[0].statusLabel.text().strip() == "idle"
@@ -407,10 +442,10 @@ def test_AddingAnAutomatonOffersASavedAccount(window, tmp_path: Path, monkeypatc
         asked.append(text)
         return AccountReuse.QMessageBox.StandardButton.Yes
 
+    search = FakeSearch(monkeypatch)
     monkeypatch.setattr(AccountReuse.QMessageBox, "question", Answer)
-    _PickFile(monkeypatch, _FakeExe(tmp_path, "ZZZ-Automaton"))
-    window.addButton.click()
-    assert asked == ["A saved HoYoLAB account (uid 1500000003) also has Zenless Zone Zero.\nUse it for ZZZ-Automaton?"]
+    _Add(window, search, _FakeExe(tmp_path, "ZZZ-Automaton"))
+    assert asked[1:] == ["A saved HoYoLAB account (uid 1500000003) also has Zenless Zone Zero.\nUse it for ZZZ-Automaton?"]
     assert Store(window.backend.dataDir).Load()[0]["enabled"] == ["genshin", "zzz"]
 
 
@@ -431,110 +466,13 @@ def _AddAutomatons(window, tmp_path: Path, monkeypatch, names: tuple[str, ...]) 
         folder = tmp_path / name
         folder.mkdir()
         _WriteManifest(folder, name)
-        _PickFile(monkeypatch, _FakeExe(folder, name))
-        window.addButton.click()
+        _Add(window, FakeSearch(monkeypatch), _FakeExe(folder, name))
 
 
 def _Messages(monkeypatch, module, kind: str) -> list[tuple[str, str]]:
     shown: list[tuple[str, str]] = []
     monkeypatch.setattr(module.QMessageBox, kind, lambda *args: shown.append(args[1:3]))
     return shown
-
-
-def test_RunOptionsAreAutoSavedIntoAgentJson(window, tmp_path: Path, monkeypatch) -> None:
-    _AddAutomatons(window, tmp_path, monkeypatch, ("ZZZ-Automaton",))
-    row = window.rows[0]
-    row.enabled.setChecked(False)
-    row.launchMode.Set("Do dailies")
-    row.onFinish.Set("Close the game")
-    row.timeout.setText("900")
-    window.gTimeout.setText("1200")
-    window.gStall.setText("0")
-    window.gWhenDone.Set("Shutdown PC")
-    window._AutosaveTick()
-    saved = AgentConfig.Load(window.backend.dataDir)
-    assert saved.automatons[0] | {"exe": "", "dataDir": ""} == {"exe": "", "dataDir": "", "enabled": False,
-                                                              "launchMode": "dailies", "onFinish": "close",
-                                                              "timeout": 900}
-    assert (saved.launchTimeout, saved.stallTimeout, saved.whenDone) == (1200, 0, "shutdown")
-    assert window.autosaveLabel.text() == "Saved"
-
-
-def test_TheWindowOpensWithTheSavedRunOptions(tmp_path: Path, monkeypatch) -> None:
-    widgets = pytest.importorskip("PySide6.QtWidgets")
-    from automaton_manager.desktop import Autostart
-    from automaton_manager.desktop.MainWindow import MainWindow
-
-    folder = tmp_path / "GI-Automaton"
-    folder.mkdir()
-    _WriteManifest(folder, "GI-Automaton")
-    config = AgentConfig.Load(tmp_path)
-    config.automatons = [{"exe": _FakeExe(folder, "GI-Automaton"), "dataDir": "", "enabled": False,
-                          "launchMode": "dailies", "onFinish": "sleep", "timeout": 300}]
-    config.stallTimeout = 120
-    config.whenDone = "hibernate"
-    config.Save(tmp_path)
-    monkeypatch.setattr(Autostart, "IsEnabled", lambda: False)
-    app = widgets.QApplication.instance() or widgets.QApplication([])
-    shown = MainWindow(FakeBackend(tmp_path), LogBuffer())
-    row = shown.rows[0]
-    assert (row.enabled.isChecked(), row.launchMode.Get(), row.onFinish.Get(), row.timeout.text()) == (
-        False, "Do dailies", "Suspend PC", "300")
-    assert shown.gStall.text() == "120"
-    # this PC cannot hibernate: the option is not offered and the saved one falls back to doing nothing
-    assert [shown.gWhenDone.itemText(index) for index in range(shown.gWhenDone.count())] == [
-        "Do nothing", "Suspend PC", "Shutdown PC"]
-    assert shown.gWhenDone.Get() == "Do nothing"
-    shown.deleteLater()
-    app.processEvents()
-
-
-def test_RunAllRunsTheEnabledRowsTopToBottom(window, tmp_path: Path, monkeypatch) -> None:
-    _AddAutomatons(window, tmp_path, monkeypatch, ("ZZZ-Automaton", "GI-Automaton", "HSR-Automaton"))
-    window.rows[0].launchMode.Set("Do dailies")
-    window.rows[0].onFinish.Set("Minimize the game")
-    window.rows[1].enabled.setChecked(False)
-    window.rows[2].timeout.setText("600")
-    window.runButton.click()
-    steps = window.backend.engine.started[0]
-    assert [(step.automaton, step.target, step.onFinish, step.timeout) for step in steps] == [
-        ("ZZZ-Automaton", "dailies", "minimize", 0), ("HSR-Automaton", "", "none", 600)]
-    assert AgentConfig.Load(window.backend.dataDir).automatons[1]["enabled"] is False
-    assert (window.runButton.isEnabled(), window.stopButton.isEnabled()) == (False, True)
-    window.stopButton.click()
-    assert window.backend.engine.stopEvent.is_set()
-    assert window.stopButton.isEnabled() is False
-    window.backend.engine.Finish()
-    window.Refresh()
-    assert (window.runButton.isEnabled(), window.stopButton.isEnabled()) == (True, False)
-
-
-def test_RunAllSaysWhatToFixFirst(window, monkeypatch) -> None:
-    from automaton_manager.desktop.window import RunControl
-
-    shown = _Messages(monkeypatch, RunControl, "critical")
-    window.backend.engine.problems = ["No automatons are enabled."]
-    window.runButton.click()
-    assert shown == [("Can't start the run", "Fix these first:\n\n- No automatons are enabled.")]
-    assert window.runButton.isEnabled()
-
-
-def test_AHaltedLocalRunSaysWhyButARemoteOneDoesNot(window, monkeypatch) -> None:
-    from automaton_manager.desktop.window import RunControl
-
-    shown = _Messages(monkeypatch, RunControl, "critical")
-    window.runButton.click()
-    window.backend.engine.Finish("ZZZ-Automaton: timed out after 1800s waiting for EndScreen")
-    window.Refresh()
-    window.Refresh()
-    assert shown == [("Run stopped", "ZZZ-Automaton: timed out after 1800s waiting for EndScreen")]
-    # a run the dashboard started still greys the buttons out, and ends without a modal
-    window.backend.engine.running = True
-    window.Refresh()
-    assert window.runButton.isEnabled() is False
-    window.backend.engine.Finish("GI-Automaton: exited")
-    window.Refresh()
-    assert len(shown) == 1
 
 
 def test_AGameOpenWithoutItsAutomatonOffersToStartIt(window, tmp_path: Path, monkeypatch) -> None:
@@ -553,82 +491,3 @@ def test_AGameOpenWithoutItsAutomatonOffersToStartIt(window, tmp_path: Path, mon
     row.startButton.click()
     assert window.backend.startedAutomatons == ["ZZZ-Automaton", "ZZZ-Automaton"]
     assert not row.startButton.isVisibleTo(window)
-
-
-class FakeDailyTask:
-    """The Windows scheduled task behind the Schedule menu, kept in memory."""
-
-    def __init__(self, monkeypatch, at: str = "") -> None:
-        from automaton_manager.desktop import DailyRun
-
-        self.at = at
-        monkeypatch.setattr(DailyRun, "ScheduledTime", lambda: self.at)
-        monkeypatch.setattr(DailyRun, "SetSchedule", self._Set)
-        monkeypatch.setattr(DailyRun, "ClearSchedule", self._Clear)
-
-    def _Set(self, value: str) -> str:
-        self.at = value
-        return ""
-
-    def _Clear(self) -> str:
-        self.at = ""
-        return ""
-
-
-def _ScheduleMenu(window):
-    from PySide6.QtWidgets import QMenu
-
-    menu = QMenu(window)
-    window._RebuildScheduleMenu(menu)
-    return menu
-
-
-def _TypeTime(monkeypatch, value: str) -> None:
-    from automaton_manager.desktop.window import Schedule
-
-    monkeypatch.setattr(Schedule.QInputDialog, "exec", lambda _dialog: bool(value))
-    monkeypatch.setattr(Schedule.QInputDialog, "textValue", lambda _dialog: value)
-
-
-def test_TheScheduleMenuTurnsTheDailyQueueRunOnAndOff(window, monkeypatch) -> None:
-    task = FakeDailyTask(monkeypatch)
-    menu = _ScheduleMenu(window)
-    assert [(action.text(), action.isEnabled()) for action in menu.actions() if not action.isSeparator()] == [
-        ("Run the queue daily", True), ("Change time...", False), ("Not scheduled", False)]
-    _TypeTime(monkeypatch, "23:59")
-    menu.actions()[0].trigger()
-    assert (task.at, window.scheduleVar.Get()) == ("23:59", True)
-    menu = _ScheduleMenu(window)
-    assert [action.text() for action in menu.actions()][-1].startswith("Next run: ")
-    assert menu.actions()[1].isEnabled()
-    menu.actions()[0].trigger()
-    assert (task.at, window.scheduleVar.Get()) == ("", False)
-
-
-def test_CancellingTheTimeLeavesTheDailyRunOff(window, monkeypatch) -> None:
-    task = FakeDailyTask(monkeypatch)
-    menu = _ScheduleMenu(window)
-    _TypeTime(monkeypatch, "")
-    menu.actions()[0].trigger()
-    assert (task.at, window.scheduleVar.Get()) == ("", False)
-
-
-def test_TheDailyRunIsHandedToTheOpenWindowWithoutModals(window, tmp_path: Path, monkeypatch) -> None:
-    from PySide6.QtWidgets import QApplication
-
-    from automaton_manager.desktop import SingleInstance
-    from automaton_manager.desktop.window import RunControl
-
-    shown = _Messages(monkeypatch, RunControl, "critical")
-    _AddAutomatons(window, tmp_path, monkeypatch, ("ZZZ-Automaton",))
-    window.backend.engine.problems = ["No automatons are enabled."]
-    assert window._InstanceRunQueue() == SingleInstance.REPLY_OK
-    QApplication.processEvents()
-    assert window.backend.engine.started == []
-    window.backend.engine.problems = []
-    assert window._InstanceRunQueue() == SingleInstance.REPLY_OK
-    _WaitFor(lambda: window.backend.engine.started)
-    assert window._InstanceRunQueue() == SingleInstance.REPLY_BUSY
-    window.backend.engine.Finish("ZZZ-Automaton: exited")
-    window.Refresh()
-    assert shown == []

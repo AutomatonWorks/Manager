@@ -38,9 +38,10 @@ class Backend:
         self._loop: asyncio.AbstractEventLoop | None = None
         self._main: asyncio.Task | None = None
         self._thread: threading.Thread | None = None
-        # this PC's automatons and its run engine outlive the agent: RUN ALL works with no link at all
-        self.automatons = LocalAutomatons(AgentConfig.Load(dataDir).automatons)
-        self.engine = RunEngine(lambda: self.automatons, lambda: AgentConfig.Load(self.dataDir).ToRunSettings())
+        # this PC's automatons and its run engine outlive the agent: a restart (new connection) keeps them
+        config = AgentConfig.Load(dataDir)
+        self.automatons = LocalAutomatons(config.automatons)
+        self.engine = RunEngine(lambda: self.automatons, config.pollInterval)
 
     def Start(self) -> None:
         if self.IsRunning():
@@ -130,13 +131,6 @@ class Backend:
         if config.mode == SERVER:
             return WebUrl(config.managerUrl) if config.managerUrl else ""
         return Standalone.DashboardUrl(self.dataDir)
-
-    @staticmethod
-    def PowerCapabilities() -> dict[str, bool]:
-        # imported here: the power calls load powrprof, which only Windows has
-        from automaton_manager.agent.windows import Power
-
-        return Power.PowerCapabilities()
 
     def StartAutomaton(self, name: str) -> str:
         """Starts the automaton beside its open game (the row's Start automaton); "" when it started, else why not."""

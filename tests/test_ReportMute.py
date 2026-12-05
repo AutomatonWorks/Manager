@@ -41,7 +41,7 @@ class Rig:
         self.seen: list[str] = []
         self.platform.pipeReplies["status"] = self._Status
         automatons = LocalAutomatons([{"exe": str(self.exe)}], self.platform)
-        self.engine = RunEngine(lambda: automatons, lambda: RunSettings(pollInterval=0))
+        self.engine = RunEngine(lambda: automatons, pollInterval=0)
 
     def _Status(self, _request: dict) -> dict:
         self.seen.append(self.ShowReport())
@@ -55,7 +55,7 @@ class Rig:
         return "(none)"
 
     def RunPlain(self, steps: int = 1) -> None:
-        assert self.engine.StartLocal([RunStep("Fake-Automaton", "launch", "")] * steps) == []
+        self.engine.StartRemote([RunStep("Fake-Automaton", "launch", "")] * steps, "abc", True, RunSettings())
         _WaitUntil(lambda: not self.engine.IsRunning())
         assert self.engine.State()["outcome"] == "completed"
 
@@ -126,7 +126,7 @@ def test_ARunStartedByModeLeavesTheConfAlone(tmp_path):
     rig = Rig(tmp_path / "fake", "1")
     before = rig.conf.read_bytes()
     ScriptedAutomaton(rig.platform, ["completed"])
-    rig.engine.StartLocal([RunStep("Fake-Automaton", "launch", "dailies")])
+    rig.engine.StartRemote([RunStep("Fake-Automaton", "launch", "dailies")], "abc", True, RunSettings())
     _WaitUntil(lambda: not rig.engine.IsRunning())
     assert rig.conf.read_bytes() == before
 

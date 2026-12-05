@@ -33,7 +33,7 @@ export const SECTIONS: [string, string][] = [
   ['thresholds', 'Alert thresholds'],
   ['games', 'Games (order, enabled, region)'],
   ['notes', 'Hidden note lines'],
-  ['prefs', 'Refresh intervals'],
+  ['prefs', 'Refresh intervals and run timeouts'],
   ['schedules', 'Schedules'],
 ];
 export const SECTION_KEYS = SECTIONS.map(([key]) => key);

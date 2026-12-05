@@ -33,7 +33,7 @@ def Build(dataDir: Path, port: int | None = None, automatons: LocalAutomatons | 
                                            log_config=None, proxy_headers=False))
     local = automatons if (automatons is not None) else LocalAutomatons(agentConfig.automatons)
     if engine is None:
-        engine = RunEngine(lambda: local, lambda: AgentConfig.Load(dataDir).ToRunSettings())
+        engine = RunEngine(lambda: local, agentConfig.pollInterval)
     agent = Agent(f"ws://{LOCAL_HOST}:{listenPort}/ws/agent", serverConfig.agentToken, agentConfig.clientId,
                   agentConfig.name, local, HoyolabAccounts(dataDir), engine)
     return server, agent

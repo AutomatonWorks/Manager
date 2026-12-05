@@ -94,7 +94,8 @@ def test_BackUpNowStoresEverySectionAsVersion2(api):
     assert (sections["links"]["linkIconSize"], sections["links"]["linkIconRestyle"]) == (32, False)
     assert sections["thresholds"] == {"thresholds": {"zzz": {"events": {"lead_h": 48}}}}
     assert sections["games"]["games"]["genshin"] == {"order": 1, "enabled": False, "region": "europe"}
-    assert sections["prefs"] == {"calendarPollHours": 3, "managerPollInterval": 300}
+    assert sections["prefs"] == {"calendarPollHours": 3, "managerPollInterval": 300, "launchTimeout": 1800,
+                                 "stallTimeout": 600}
 
 
 def test_RestorePutsEverythingBackAndKeepsTheSourceCache(api, config):

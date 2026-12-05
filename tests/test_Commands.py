@@ -99,6 +99,17 @@ def test_AQueueThatCannotStartSaysWhyInTheRunState(wired):
     assert not _Starts(platform)
 
 
+def test_AQueueRunsWithTheTimeoutsOfSettings(wired):
+    server, platform = wired
+    timeouts = {"launchTimeout": 1, "stallTimeout": 0}
+    assert server.http.put("/api/run_timeouts", json=timeouts).json() == timeouts
+    queue = [{"automaton": "Fake-Automaton", "mode": "dailies", "onFinish": "none"}]
+    _Command(server, {"action": "run_queue", "data": {"queue": queue}})
+    _WaitFor(lambda: _Run(server).get("outcome") == "halted")
+    assert _Run(server)["reason"] == "Fake-Automaton: timed out after 1s waiting for EndScreen"
+    assert _Starts(platform)
+
+
 @pytest.mark.parametrize("data", [{"automaton": "Fake-Automaton", "mode": "dailies", "onFinish": "explode"},
                                   {"queue": [{"automaton": "Fake-Automaton"}]}, {"queue": "all"}])
 def test_ABadRunOrQueueIsA422(wired, data):

@@ -47,3 +47,24 @@ test('General saves its fields, and a backup restores a link deleted after it', 
   await expect(page.getByTestId('header-links').getByRole('link', { name: NAME })).toBeVisible({ timeout: 15_000 });
   expect(await (await page.request.get('/api/calendar/interval')).json()).toEqual({ hours: 3 });
 });
+
+test('General saves the run timeouts, and a refused one says why', async ({ page }) => {
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Settings', exact: true }).click();
+  const settings = page.locator('#settingsModal');
+  const maxWait = settings.getByLabel('Max wait per game (s)');
+  await expect(maxWait).toHaveValue('1800');
+  await expect(settings.getByLabel('Stall timeout (s)')).toHaveValue('600');
+  await expect(settings).toContainText('0 disables the watchdog.');
+  await maxWait.fill('90000');
+  await settings.getByRole('button', { name: 'Save' }).click();
+  await expect(settings.getByRole('alert')).toHaveText('Failed: launchTimeout must be a whole number of seconds from 0 to 86400');
+
+  await maxWait.fill('900');
+  await settings.getByLabel('Stall timeout (s)').fill('0');
+  await settings.getByRole('button', { name: 'Save' }).click();
+  await expect(settings).toHaveCount(0);
+  expect(await (await page.request.get('/api/run_timeouts')).json()).toEqual({ launchTimeout: 900, stallTimeout: 0 });
+  await page.getByRole('button', { name: 'Settings', exact: true }).click();
+  await expect(maxWait).toHaveValue('900');
+});

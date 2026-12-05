@@ -2,17 +2,16 @@
 manager_runs.py): runs the steps one after another, fail-fast, on a thread of its own, and keeps the run state the
 dashboard shows (which step of how many, and how the last run ended).
 
-Three ways in, one engine: the desktop window's RUN ALL (the enabled rows), and the dashboard's Run (one step) and
-Run queue (the staged steps). Only a queue (or RUN ALL) that finishes cleanly does the "when all games are done"
-power action. Stop halts at the step in progress: the engine stops following it and starts nothing after it, and
-the automaton itself is never killed.
+Two ways in, one engine, both from the manager: the dashboard's (or a schedule's) Run (one step) and Run queue (the
+staged steps), each with the timeouts the manager keeps (shared.RunTimeouts). Stop halts at the step in progress:
+the engine stops following it and starts nothing after it, and the automaton itself is never killed.
 """
 
 from __future__ import annotations
 
+import dataclasses
 import logging
 import threading
-import uuid
 from collections.abc import Callable
 
 from automaton_manager.agent.LocalAutomatons import LocalAutomatons
@@ -22,14 +21,16 @@ from automaton_manager.agent.StepRunner import StepRunner
 
 RUNNING = "running"
 IDLE = "idle"
+DEFAULT_POLL_SECONDS = 1.0
 
 log = logging.getLogger("automaton_manager.run")
 
 
 class RunEngine:
-    def __init__(self, automatons: Callable[[], LocalAutomatons], settings: Callable[[], RunSettings]) -> None:
+    def __init__(self, automatons: Callable[[], LocalAutomatons], pollInterval: float = DEFAULT_POLL_SECONDS) -> None:
         self._automatons = automatons
-        self._settings = settings
+        # agent.json's, not the manager's: how often the automaton is asked how the run goes
+        self._pollInterval = pollInterval
         self._lock = threading.Lock()
         self._thread: threading.Thread | None = None
         self.stopEvent = threading.Event()
@@ -55,20 +56,9 @@ class RunEngine:
         automatons.EnsureLoaded()
         return automatons
 
-    def StartLocal(self, steps: list[RunStep]) -> list[str]:
-        """The desktop window's RUN ALL. The problems to fix first, or none when the run started (or one already
-        runs: the window's button is greyed out then)."""
-        if self.IsRunning():
-            return []
-        automatons = self._LoadedAutomatons()
-        problems = Preflight(steps, automatons)
-        if not problems:
-            self._Begin(automatons, steps, uuid.uuid4().hex[:16], queue=True)
-        return problems
-
-    def StartRemote(self, steps: list[RunStep], runId: str, queue: bool) -> dict:
-        """The dashboard's Run (queue False) or Run queue. Accepted at once: what happens to it shows in the run
-        state, including a run that never started and why."""
+    def StartRemote(self, steps: list[RunStep], runId: str, queue: bool, settings: RunSettings) -> dict:
+        """The dashboard's Run (queue False) or Run queue, with the PC's run options. Accepted at once: what happens
+        to it shows in the run state, including a run that never started and why."""
         what = "queue" if queue else "run"
         accepted = {"ok": True, "accepted": "run_queue" if queue else "run"}
         if self.IsRunning():
@@ -92,18 +82,13 @@ class RunEngine:
         else:
             log.info("Manager run: %s (%s %s, end %s)", known[0].automaton, known[0].kind, known[0].target,
                      known[0].onFinish)
-        self._Begin(automatons, known, runId, queue)
+        self._Begin(automatons, known, runId, queue, settings)
         return accepted
 
     def Stop(self) -> None:
-        """Same as the desktop STOP: the run halts at the step it is on instead of the automaton being killed."""
+        """The run halts at the step it is on instead of the automaton being killed."""
         self.stopEvent.set()
         log.warning("Stop requested; finishing the current step...")
-
-    def Wait(self) -> None:
-        """Until the current run ends (the daily queue run with no window, desktop.QueueRun)."""
-        if self._thread is not None:
-            self._thread.join()
 
     def LogReply(self) -> dict:
         """The dashboard's Log: what the current (or last) run has logged so far, and whether it still goes."""
@@ -112,14 +97,16 @@ class RunEngine:
     def _Halted(self, reason: str) -> None:
         self._SetState({"state": IDLE, "outcome": "halted", "reason": reason})
 
-    def _Begin(self, automatons: LocalAutomatons, steps: list[RunStep], runId: str, queue: bool) -> None:
+    def _Begin(self, automatons: LocalAutomatons, steps: list[RunStep], runId: str, queue: bool,
+               settings: RunSettings) -> None:
         self.stopEvent = threading.Event()
         self.haltReason = ""
         self.results = []
         self.runLog.Clear()
         self.runLog.Attach()
         self._SetState({"state": RUNNING, "automaton": steps[0].automaton, "step": 1, "total": len(steps)})
-        runner = StepRunner(automatons, self._settings(), self.stopEvent)
+        runner = StepRunner(automatons, dataclasses.replace(settings, pollInterval=self._pollInterval),
+                            self.stopEvent)
         self._thread = threading.Thread(target=self._Work, args=(runner, steps, runId, queue), name="run-engine",
                                         daemon=True)
         self._thread.start()
@@ -174,15 +161,4 @@ class RunEngine:
         if self.stopEvent.is_set():
             log.warning("Run aborted by user.")
             return
-        self._MaybeSuspend(runner)
         log.info("Run finished.")
-
-    def _MaybeSuspend(self, runner: StepRunner) -> None:
-        mode = runner.settings.whenDone
-        if mode == "disable":
-            return
-        log.info("All games done. Power action: %s...", mode)
-        try:
-            runner.platform.PowerAction(mode)
-        except OSError as error:
-            log.error("Failed to run power action '%s': %s", mode, error)

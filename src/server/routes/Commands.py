@@ -14,7 +14,8 @@
   wake (optional, false): a PC that is not connected is woken (Wake-on-LAN) and waited for, up to wakeTimeout seconds
 -> {"ok": true, "woke": bool, "result": <the agent's reply>}; 409 when the PC is not connected, 504 when it never
 answers (server.CommandDispatch has the rest). Modes and macros go by key, never by number or position; a queue holds
-launch modes only. Every settings write is logged on the manager too.
+launch modes only. A run or a queue carries the run timeouts of Settings > General
+(routes.RunTimeouts). Every settings write is logged on the manager too.
 """
 
 from __future__ import annotations

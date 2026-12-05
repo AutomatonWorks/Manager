@@ -7,7 +7,6 @@ from automaton_manager.agent import AgentOrders, AutomatonManifest
 from automaton_manager.agent.AutomatonManifest import ManifestError
 from automaton_manager.agent.LocalAutomatons import LocalAutomatons, OrderRefused
 from automaton_manager.agent.RunEngine import RunEngine
-from automaton_manager.agent.RunSteps import RunSettings
 
 
 def _Automatons(tmp_path, running=False, manifest=None):
@@ -92,7 +91,7 @@ def test_AClosedAppIsNeverStartedForSomethingItDoesNotOffer(tmp_path, kind, targ
 
 def test_SettingsUseTheCliWhenTheAppIsClosed(tmp_path):
     automatons, platform, exe = _Automatons(tmp_path)
-    reply = AgentOrders.Handle(automatons, RunEngine(lambda: automatons, RunSettings), {"order": "settings", "automaton": "Fake-Automaton",
+    reply = AgentOrders.Handle(automatons, RunEngine(lambda: automatons), {"order": "settings", "automaton": "Fake-Automaton",
                                             "request": {"op": "read", "account": "0"}})
     assert reply == {"ok": True, "applied": "now"}
     assert platform.calls[-1] == ("cli", str(exe), {"v": 1, "op": "read", "account": "0"})
@@ -101,7 +100,7 @@ def test_SettingsUseTheCliWhenTheAppIsClosed(tmp_path):
 @pytest.mark.parametrize("op", ["launch", "macro", "status", "delete"])
 def test_TheSettingsOrderCannotCarryOtherOps(tmp_path, op):
     automatons, platform, _exe = _Automatons(tmp_path)
-    reply = AgentOrders.Handle(automatons, RunEngine(lambda: automatons, RunSettings), {"order": "settings", "automaton": "Fake-Automaton",
+    reply = AgentOrders.Handle(automatons, RunEngine(lambda: automatons), {"order": "settings", "automaton": "Fake-Automaton",
                                             "request": {"op": op}})
     assert reply["error"] == "refused"
     assert not [call for call in platform.calls if call[0] == "cli"]

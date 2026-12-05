@@ -136,7 +136,7 @@ class StepRunner:
     def _FailureDetail(self, step: RunStep, outcome: str) -> str:
         return {
             ERROR: "the automaton reported an error (status=error)",
-            TIMEOUT: f"timed out after {self.settings.TimeoutFor(step)}s waiting for EndScreen",
+            TIMEOUT: f"timed out after {self.settings.launchTimeout}s waiting for EndScreen",
             EXITED: "the automaton exited without signalling EndScreen",
             STALLED: f"no log activity for {self.settings.stallTimeout}s (game presumed stuck)",
         }.get(outcome, outcome)
@@ -156,7 +156,7 @@ class StepRunner:
 
     def _WaitForEnd(self, step: RunStep, automaton: LocalAutomaton, watch: RunWatch) -> tuple[dict | None, str]:
         poll = max(MIN_POLL_SECONDS, self.settings.pollInterval)
-        deadline = time.monotonic() + self.settings.TimeoutFor(step)
+        deadline = time.monotonic() + self.settings.launchTimeout
         watchdog = self._Watchdog(automaton)
         while True:
             if self.stopEvent.is_set():

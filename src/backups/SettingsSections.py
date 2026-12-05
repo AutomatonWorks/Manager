@@ -1,5 +1,5 @@
 """The server.json parts of a backup: the alert threshold overrides, the games' order / enabled / region and the
-calendar and notes refresh intervals. What a bundle holds is held to the same limits the settings routes enforce; anything
+calendar and notes refresh intervals with the run timeouts. What a bundle holds is held to the same limits the settings routes enforce; anything
 outside them is skipped with a warning instead of refusing the whole restore (Ultra's sanitize_thresholds and
 sanitize_prefs).
 """
@@ -11,6 +11,7 @@ from automaton_manager.backups.BundleFormat import IsInt, IsNumber
 from automaton_manager.eventcalendar import CalendarRefresh, Games
 from automaton_manager.server.ServerConfig import MIN_POLL_SECONDS
 from automaton_manager.server.ServerContext import ServerContext
+from automaton_manager.shared import RunTimeouts
 
 GAME_FIELDS = ("order", "enabled", "region")
 
@@ -102,7 +103,8 @@ def ApplyGames(context: ServerContext, section: dict, dryRun: bool) -> tuple[dic
 
 def CollectPrefs(context: ServerContext) -> dict:
     return {"calendarPollHours": context.config.calendarPollHours,
-            "managerPollInterval": context.config.managerPollInterval}
+            "managerPollInterval": context.config.managerPollInterval,
+            "launchTimeout": context.config.launchTimeout, "stallTimeout": context.config.stallTimeout}
 
 
 def ClampPollHours(hours: float) -> float:
@@ -113,7 +115,7 @@ def _SanitizedPrefs(section: dict) -> tuple[dict, list[str]]:
     """The present prefs the settings routes would accept, with their limits applied."""
     prefs: dict = {}
     warnings: list[str] = []
-    for field in ("calendarPollHours", "managerPollInterval"):
+    for field in ("calendarPollHours", "managerPollInterval", *RunTimeouts.FIELDS):
         if field not in section:
             continue
         value = section[field]
@@ -121,6 +123,8 @@ def _SanitizedPrefs(section: dict) -> tuple[dict, list[str]]:
             prefs[field] = ClampPollHours(value)
         elif (field == "managerPollInterval") and IsInt(value):
             prefs[field] = max(MIN_POLL_SECONDS, value)
+        elif (field in RunTimeouts.FIELDS) and IsInt(value) and (0 <= value <= RunTimeouts.MAX_SECONDS):
+            prefs[field] = value
         else:
             warnings.append(f"pref {field!r} skipped: {value!r} is not a valid value")
     return prefs, warnings

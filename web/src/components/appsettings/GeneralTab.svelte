@@ -6,11 +6,15 @@
     backupAuto: boolean;
     backupIntervalHours: number;
     backupKeep: number;
+    /** the run timeouts in seconds, as typed: the server checks them on Save */
+    launchTimeout: string;
+    stallTimeout: string;
   }
 </script>
 
 <script lang="ts">
-  /* Settings > General (Ultra's General tab): the refresh intervals and the backups.
+  /* Settings > General (Ultra's General tab): the refresh intervals, the run timeouts (the old desktop window's
+     Timeouts dialog) and the backups.
      The fields edit the draft the modal's Save sends; Back up now, Restore and Clear act at once, as in Ultra. */
   import BackupActions from './BackupActions.svelte';
   import {
@@ -92,6 +96,42 @@
       onchange={(event) => setPollHours(event.currentTarget)}
     />
     <span class="sub">h</span>
+  </div>
+</div>
+<div class="settings-row">
+  <div>
+    <div>Max wait per game</div>
+    <div class="desc">Counted from launch. If a game doesn't reach its end screen within this many seconds, it's given up on.</div>
+  </div>
+  <div class="number-field">
+    <input
+      id="launchTimeoutInput"
+      type="number"
+      aria-label="Max wait per game (s)"
+      min="0"
+      step="1"
+      value={draft.launchTimeout}
+      oninput={(event) => (draft.launchTimeout = event.currentTarget.value)}
+    />
+    <span class="sub">s</span>
+  </div>
+</div>
+<div class="settings-row">
+  <div>
+    <div>Stall timeout</div>
+    <div class="desc">If a running game's log goes quiet for this long, it's declared stuck: its on_finish action runs and the queue halts. 0 disables the watchdog.</div>
+  </div>
+  <div class="number-field">
+    <input
+      id="stallTimeoutInput"
+      type="number"
+      aria-label="Stall timeout (s)"
+      min="0"
+      step="1"
+      value={draft.stallTimeout}
+      oninput={(event) => (draft.stallTimeout = event.currentTarget.value)}
+    />
+    <span class="sub">s</span>
   </div>
 </div>
 <hr class="settings-sep" />

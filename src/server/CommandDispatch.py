@@ -114,10 +114,13 @@ async def Dispatch(context: ServerContext, clientId: str, action: str, data: dic
                    wakeTimeout: float = DEFAULT_WAKE_TIMEOUT) -> dict:
     """{ok: true, woke, result: <the agent's reply>}."""
     order = _Order(action, data)
-    if (order["order"] in ("run", "runQueue")) and context.config.debugDummyMode:
+    if order["order"] in ("run", "runQueue"):
+        order["timeouts"] = {"launchTimeout": context.config.launchTimeout,
+                             "stallTimeout": context.config.stallTimeout}
         # Settings > Debug: proves the dispatch and status relay without touching a real game; the agent swaps in
         # its dummy automaton for whatever was asked
-        order["dummy"] = True
+        if context.config.debugDummyMode:
+            order["dummy"] = True
     woke = False
     if wake and not context.links.IsConnected(clientId):
         await _WakeAndWait(context, clientId, action, wakeTimeout)

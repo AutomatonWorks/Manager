@@ -41,7 +41,7 @@ describe('describeCounts', () => {
   });
 
   it('leaves out the warnings block when there are none', () => {
-    expect(describeCounts({ counts: { prefs: { set: 1 } }, warnings: [] })).toBe('Refresh intervals: set 1');
+    expect(describeCounts({ counts: { prefs: { set: 1 } }, warnings: [] })).toBe('Refresh intervals and run timeouts: set 1');
   });
 });
 

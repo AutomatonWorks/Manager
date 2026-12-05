@@ -114,16 +114,6 @@ def _Moon(size: int, color: str) -> QPixmap:
 
 
 @cache
-def Up(size: int = 16, color: str = FIXED_STROKE) -> QIcon:
-    return QIcon(_Chevron(size, True, color))
-
-
-@cache
-def Down(size: int = 16, color: str = FIXED_STROKE) -> QIcon:
-    return QIcon(_Chevron(size, False, color))
-
-
-@cache
 def Trash(size: int = 16) -> QIcon:
     # always the fixed near-white stroke: only ever used on the danger (red) delete button
     return QIcon(_Trash(size))
