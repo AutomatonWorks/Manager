@@ -55,6 +55,18 @@ def test_AnAutomatonWithoutAGameExeWatchesNothing(pc):
     assert _Game(automatons) == ({"state": "closed", "exe": "", "image": ""}, False)
 
 
+class _UntouchablePlatform:
+    def __getattr__(self, name):
+        raise AssertionError(f"the platform was asked for {name}")
+
+
+# the e2e agent on Linux has no automatons and no pywin32: loading the platform there killed the agent
+def test_APcWithoutAutomatonsNeverLoadsThePlatform():
+    automatons = LocalAutomatons([], _UntouchablePlatform())
+    automatons.Refresh()
+    assert automatons.Snapshot() == []
+
+
 def test_StartMissingAutomatonStartsItOnlyBesideAnOpenGame(pc):
     automatons, platform, engine, _exe = pc
     order = {"order": "startAutomaton", "automaton": "Fake-Automaton"}
