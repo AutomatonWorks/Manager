@@ -126,13 +126,13 @@ export async function refreshNow(): Promise<void> {
   }
 }
 
-/** A card dropped on another: shown in its new place at once, then saved; a failed save puts the server's order back. */
-export async function reorderNotes(dragged: string, target: string, after: boolean): Promise<void> {
+/** A card dropped on another takes its slot: shown in its new place at once, then saved; a failed save puts the server's order back. */
+export async function reorderNotes(dragged: string, target: string): Promise<void> {
   const payload = notes.payload;
   if (payload === null) {
     return;
   }
-  const keys = moveCard(payload.cards.map((card) => card.key), dragged, target, after);
+  const keys = moveCard(payload.cards.map((card) => card.key), dragged, target);
   const cards = keys.map((key) => payload.cards.find((card) => card.key === key));
   notes.payload = { ...payload, cards: cards.filter((card) => card !== undefined) };
   try {

@@ -291,18 +291,6 @@
   cursor: grabbing;
 }
 
-#notes .card.drop-before {
-  box-shadow: -4px 0 0 var(--accent);
-}
-
-#notes .card.drop-after {
-  box-shadow: 4px 0 0 var(--accent);
-}
-
-#notes .card.drop-stacked.drop-before {
-  box-shadow: 0 -4px 0 var(--accent);
-}
-
-#notes .card.drop-stacked.drop-after {
-  box-shadow: 0 4px 0 var(--accent);
+#notes .card.drop-target {
+  box-shadow: 0 0 0 3px var(--accent);
 }

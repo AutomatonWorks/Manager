@@ -18,7 +18,7 @@
     grip: boolean;
     ongrip: (event: PointerEvent) => void;
     /** the card was dragged by its title and dropped on the card with `targetKey` */
-    ondrop: (targetKey: string, after: boolean) => void;
+    ondrop: (targetKey: string) => void;
   }
 
   let { card, stale, share, grip, ongrip, ondrop }: Props = $props();

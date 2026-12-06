@@ -261,12 +261,12 @@ test('dragging a card by its title onto another moves it there and saves the ord
   await page.mouse.move(title.x + 20, title.y + (title.height / 2));
   await page.mouse.down();
   await page.mouse.move(target.x + 30, target.y + 40, { steps: 8 });
-  await expect(cards.nth(0)).toHaveClass(/drop-before/);
+  await expect(cards.nth(0)).toHaveClass(/drop-target/);
   await page.mouse.up();
 
   await expect(cards.nth(0)).toHaveAttribute('data-key', 'zzz:a1');
   await expect(cards.nth(1)).toHaveAttribute('data-key', 'genshin:a1');
-  await expect(page.locator('#notes .drop-before, #notes .drop-after, #notes .dragging')).toHaveCount(0);
+  await expect(page.locator('#notes .drop-target, #notes .dragging')).toHaveCount(0);
   expect(mock.writes.filter((write) => write.path === '/api/notes_order').map((write) => write.body)).toEqual([
     { keys: ['zzz:a1', 'genshin:a1'] },
   ]);
