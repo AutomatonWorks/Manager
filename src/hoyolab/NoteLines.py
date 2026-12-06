@@ -118,11 +118,12 @@ def FormatLines(game: str, data: dict, uid: str | None = None, thresholds: dict 
 
 def _GenshinWeekly(data: dict, offset: int | None, th: dict, now: float) -> Line:
     remain = data.get("remain_resin_discount_num", 0)
+    limit = data.get("resin_discount_num_limit", 3)
     weeklyBoss = th["weekly_boss"]
-    # bosses the user actually farms per week, 1-3
-    target = weeklyBoss.get("target", 3)
+    # bosses the user actually farms per week, never above the game's own limit
+    target = min(weeklyBoss.get("target", 3), limit)
     # remaining against the user's own goal, not the API's maximum
-    left = max(0, remain - (3 - target))
+    left = max(0, remain - (limit - target))
     return f"Weekly boss discounts: {left} left", WeeklyLevel(left <= 0, offset, now, weeklyBoss)
 
 

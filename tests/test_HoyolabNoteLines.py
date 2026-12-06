@@ -104,6 +104,14 @@ def test_TheWeeklyBossCountsAgainstTheUsersTarget():
     assert _Line(lines, "Weekly boss") == ("Weekly boss discounts: 0 left", LEVEL_DONE)
 
 
+def test_TheWeeklyBossTargetFollowsTheGamesOwnLimit():
+    table = Thresholds.Effective({})
+    table["genshin"]["weekly_boss"]["target"] = 2
+    note = GenshinNote(remain_resin_discount_num=4, resin_discount_num_limit=5)
+    lines = FormatLines("genshin", note, GENSHIN_UID, table, now=NOW)
+    assert _Line(lines, "Weekly boss")[0] == "Weekly boss discounts: 1 left"
+
+
 @pytest.mark.parametrize(("game", "note", "uid"), [
     ("genshin", GenshinNote(transformer={"obtained": True, "recovery_time": {"reached": True}},
                             week_active_progress={"unlock": True, "progress_current": 1, "progress_total": 5}),
