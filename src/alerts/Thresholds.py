@@ -56,9 +56,12 @@ THRESHOLD_FIELDS = {
     ],
 }
 
-# the numeric fields the tab edits, with their allowed range (stored units: hours or percent)
+# the numeric fields the tab edits, with their allowed range (stored units: hours or percent); target is the weekly
+# boss goal, set from Game notes > Lines
 FIELD_RANGES = {"red_h": (1, 168), "amber_h": (1, 168), "urgent_pct": (0, 100), "warn_pct": (0, 100),
-                "lead_h": (1, 720)}
+                "lead_h": (1, 720), "target": (1, 3)}
+# counts, never fractional
+INTEGER_FIELDS = {"target"}
 
 
 class BadThresholds(ValueError):
@@ -79,6 +82,10 @@ def _CheckedValue(where: str, value: object, field: str) -> float:
     low, high = FIELD_RANGES[field]
     if isinstance(value, bool) or (not isinstance(value, int | float)) or (not low <= value <= high):
         raise BadThresholds(f"{where}: must be a number {low}-{high}")
+    if field in INTEGER_FIELDS:
+        if value != int(value):
+            raise BadThresholds(f"{where}: must be a whole number {low}-{high}")
+        return int(value)
     return round(float(value), 1)
 
 
@@ -89,7 +96,7 @@ def _LineOverrides(where: str, values: object, defaults: dict) -> dict:
     changed = {}
     for field, value in values.items():
         if (field not in FIELD_RANGES) and (defaults.get(field) == value):
-            # the whole table comes back, green and target included; only their defaults are accepted
+            # the whole table comes back, green included; only its default is accepted
             continue
         if (field not in defaults) or (field not in FIELD_RANGES):
             raise BadThresholds(f"{where}.{field}: not editable")
@@ -101,7 +108,7 @@ def _LineOverrides(where: str, values: object, defaults: dict) -> dict:
 
 def Overrides(submitted: object) -> dict:
     """What to store from a submitted table: every numeric field of a known line that differs from its default. An
-    unknown game, line or field, a changed green / target, or a value out of range, raises."""
+    unknown game, line or field, a changed green, or a value out of range, raises."""
     if not isinstance(submitted, dict):
         raise BadThresholds("thresholds: not an object")
     overrides: dict[str, dict] = {}

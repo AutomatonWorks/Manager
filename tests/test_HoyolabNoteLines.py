@@ -13,8 +13,8 @@ from automaton_manager.alerts import Thresholds
 from automaton_manager.eventcalendar.Levels import LEVEL_DONE, LEVEL_NORMAL, LEVEL_URGENT, LEVEL_WARN
 from automaton_manager.hoyolab import GameServers, Transformer
 from automaton_manager.hoyolab.NoteClock import CHECK, CROSS, FETCHED_AT_KEY
-from automaton_manager.hoyolab.NoteLevels import EscalatedLines, LevelRose
-from automaton_manager.hoyolab.NoteLines import ConstellationEventLevel, FormatLines
+from automaton_manager.hoyolab.NoteLevels import EscalatedLines, LevelRose, LineLabel
+from automaton_manager.hoyolab.NoteLines import LINE_LABELS, ConstellationEventLevel, FormatLines
 from automaton_manager.hoyolab.NotesPayload import CardHeader
 
 HOUR = 3600
@@ -102,6 +102,19 @@ def test_TheWeeklyBossCountsAgainstTheUsersTarget():
     table["genshin"]["weekly_boss"]["target"] = 2
     lines = FormatLines("genshin", GenshinNote(remain_resin_discount_num=1), GENSHIN_UID, table, now=NOW)
     assert _Line(lines, "Weekly boss") == ("Weekly boss discounts: 0 left", LEVEL_DONE)
+
+
+@pytest.mark.parametrize(("game", "note", "uid"), [
+    ("genshin", GenshinNote(transformer={"obtained": True, "recovery_time": {"reached": True}},
+                            week_active_progress={"unlock": True, "progress_current": 1, "progress_total": 5}),
+     GENSHIN_UID),
+    ("hsr", HsrNote(), HSR_UID),
+    ("zzz", ZzzNote(bounty_commission={"unlock": True, "num": 1, "total": 4},
+                    weekly_task={"unlock": True, "cur_point": 100, "max_point": 1300}), ZZZ_UID),
+])
+def test_TheLineCatalogueListsEveryLineInOrder(game, note, uid):
+    labels = [LineLabel(text) for text, _level in FormatLines(game, note, uid, now=NOW)]
+    assert labels == LINE_LABELS[game]
 
 
 def test_ExpeditionsIdleOrUncollectedAreRed():

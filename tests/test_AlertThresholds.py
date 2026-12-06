@@ -15,10 +15,19 @@ def test_OnlyChangedFieldsAreStored():
 
 @pytest.mark.parametrize("submitted", [[], {"wuwa": {}}, {"zzz": {"moon": {}}}, {"zzz": {"events": {"red_h": 5}}},
                                        {"zzz": {"battery": {"green": False}}}, {"zzz": {"events": {"lead_h": 0}}},
-                                       {"zzz": {"events": {"warn_pct": True}}}])
+                                       {"zzz": {"events": {"warn_pct": True}}},
+                                       {"genshin": {"weekly_boss": {"target": 4}}},
+                                       {"genshin": {"weekly_boss": {"target": 1.5}}},
+                                       {"zzz": {"battery": {"target": 2}}}])
 def test_BadTablesAreRefused(submitted):
     with pytest.raises(Thresholds.BadThresholds):
         Thresholds.Overrides(submitted)
+
+
+def test_TheWeeklyBossTargetIsStoredAsAWholeNumber():
+    submitted = Thresholds.Effective({})
+    submitted["genshin"]["weekly_boss"]["target"] = 2
+    assert Thresholds.Overrides(submitted) == {"genshin": {"weekly_boss": {"target": 2}}}
 
 
 def test_TheRouteSavesOverridesAndTheCalendarUsesThem(client, serverConfig):

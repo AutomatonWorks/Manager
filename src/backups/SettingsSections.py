@@ -28,6 +28,8 @@ def _ValidThreshold(game: str, line: str, field: str, value: object) -> bool:
     defaults = Thresholds.DEFAULT_THRESHOLDS.get(game, {}).get(line, {})
     if (field not in defaults) or (field not in Thresholds.FIELD_RANGES) or not IsNumber(value):
         return False
+    if (field in Thresholds.INTEGER_FIELDS) and (value != int(value)):
+        return False
     low, high = Thresholds.FIELD_RANGES[field]
     return low <= value <= high
 

@@ -27,6 +27,15 @@ MINUTE = 60
 
 type Line = tuple[str, str]
 
+# every label FormatLines can produce per game, in display order; some only appear once unlocked or obtained, so the
+# Lines tab lists these instead of whatever one note happened to carry
+LINE_LABELS = {
+    "genshin": ["Resin", "Dailies", "Weekly boss discounts", "Expeditions", "Realm coins", "Parametric Transformer",
+                "Free Constellation Event"],
+    "hsr": ["Power", "Reserve", "Dailies", "DU/CW", "Echo of War"],
+    "zzz": ["Battery", "Dailies", "Periodic Conquest", "Ridu weekly"],
+}
+
 
 def _Coarse(recovery: dict) -> str:
     """Only the units HoYoLAB filled in: "~5d", never "~5d 0h"."""

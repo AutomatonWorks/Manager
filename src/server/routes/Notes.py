@@ -26,7 +26,7 @@ from pydantic import BaseModel, Field
 from automaton_manager.eventcalendar import Games
 from automaton_manager.hoyolab.NoteCards import OrderCards
 from automaton_manager.hoyolab.NoteLevels import LineLabel
-from automaton_manager.hoyolab.NoteLines import FormatLines
+from automaton_manager.hoyolab.NoteLines import LINE_LABELS
 from automaton_manager.hoyolab.NotesPayload import FormatPayload
 from automaton_manager.server import ServerContext
 from automaton_manager.server.ServerConfig import MIN_POLL_SECONDS
@@ -123,18 +123,16 @@ def GetNotes(request: Request) -> dict:
 
 @router.get("/api/hidden_lines")
 def GetHiddenLines(request: Request) -> dict:
-    """Every known line label per game, from the unfiltered result (each game's first good card), and which are
-    hidden. Lines are hidden per game, on every account's card."""
+    """Every line label per game that has a good note, and which are hidden. Lines are hidden per game, on every
+    account's card."""
     context = ServerContext.FromRequest(request)
     result, _updated, _error = context.notes.Snapshot()
     labels: dict[str, list[str]] = {}
     pairs = result.get("pairs", {})
     for key, note in result.get("notes", {}).items():
         game = pairs[key]["game"]
-        if ("error" in note) or (game in labels):
-            continue
-        lines = FormatLines(game, note["data"], pairs[key]["uid"])
-        labels[game] = [LineLabel(text) for text, _level in lines]
+        if "error" not in note:
+            labels[game] = LINE_LABELS.get(game, [])
     gameLabels = context.notes.Labels()
     return {"labels": labels, "hidden": context.config.notesHidden,
             "game_labels": {game: gameLabels.get(game, game) for game in labels}}
