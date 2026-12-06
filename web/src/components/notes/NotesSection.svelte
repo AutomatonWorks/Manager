@@ -37,8 +37,8 @@
     <button class="btn-refresh" class:busy={notes.refreshing} onclick={() => void refreshNow()}><Icon glyph="refresh" size="15px" /> Refresh</button>
   </div>
   <div id="notes" data-cols={cols} bind:this={notesBox}>
-    {#snippet card(game: NoteGame, grip: boolean)}
-      <NoteCard {game} {stale} share={shareOf(game.key)} {grip} ongrip={(event) => beginWidthDrag(event, notesBox, cols, game.key)} />
+    {#snippet card(game: NoteGame, grip: boolean, lineEnd: boolean)}
+      <NoteCard {game} {stale} share={shareOf(game.key)} {grip} {lineEnd} ongrip={(event) => beginWidthDrag(event, notesBox, cols, game.key)} />
     {/snippet}
     {#if notes.payload === null}
       {#if notes.loaded}
@@ -54,15 +54,15 @@
       </div>
     {:else if layout === null}
       {#each rows as row, rowIndex (rowIndex)}
-        {#each row as game (game.key)}
-          {@render card(game, row.length > 1)}
+        {#each row as game, index (game.key)}
+          {@render card(game, row.length > 1, index === (row.length - 1))}
         {/each}
       {/each}
     {:else}
       {#each rows as row, rowIndex (rowIndex)}
         <div class="note-row">
-          {#each row as game (game.key)}
-            {@render card(game, row.length > 1)}
+          {#each row as game, index (game.key)}
+            {@render card(game, row.length > 1, index === (row.length - 1))}
           {/each}
         </div>
       {/each}

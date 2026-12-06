@@ -1,6 +1,7 @@
 <script lang="ts">
   /* The handle on a row's bottom edge (Ultra's ui/rowsize.js grip): drag, or Up / Down on the keyboard, to give
      the row more height. It can only add height; dragging back up stops at the natural size. */
+  import GripDots from './GripDots.svelte';
   import { beginRowDrag, nudgeRow, type RowKey } from '../../lib/rowSize';
 
   let { row }: { row: RowKey } = $props();
@@ -21,5 +22,5 @@
   onpointerdown={(event) => beginRowDrag(row, event, grip)}
   onkeydown={(event) => nudgeRow(row, event)}
 >
-  <span></span>
+  <GripDots />
 </div>

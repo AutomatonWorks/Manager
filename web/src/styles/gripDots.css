@@ -1,0 +1,63 @@
+/* The dots inside the width and row grips (components/notes/GripDots.svelte): a row of five for a row grip, a
+   column of five for a card's width grip, graded small, medium, large, medium, small. */
+
+.grip-dots {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  color: var(--faint);
+  opacity: 0.55;
+}
+
+.note-grip .grip-dots {
+  flex-direction: column;
+}
+
+.grip-dots i {
+  flex: none;
+  width: 3px;
+  height: 3px;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+.grip-dots i:nth-child(2),
+.grip-dots i:nth-child(4) {
+  width: 4px;
+  height: 4px;
+}
+
+.grip-dots i:nth-child(3) {
+  width: 6px;
+  height: 6px;
+}
+
+.note-grip:hover .grip-dots,
+.row-grip:hover .grip-dots,
+.row-grip:focus-visible .grip-dots {
+  color: var(--accent);
+  opacity: 1;
+}
+
+@media (pointer: coarse) {
+  .grip-dots {
+    gap: 4px;
+  }
+
+  .grip-dots i {
+    width: 4px;
+    height: 4px;
+  }
+
+  .grip-dots i:nth-child(2),
+  .grip-dots i:nth-child(4) {
+    width: 6px;
+    height: 6px;
+  }
+
+  .grip-dots i:nth-child(3) {
+    width: 8px;
+    height: 8px;
+  }
+}

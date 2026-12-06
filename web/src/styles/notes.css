@@ -90,9 +90,10 @@
 }
 
 /* ---------- width grip ----------
-   A strip lying in the gap beside the card's right edge, with a bar showing that the edge can be dragged. Always
+   A strip centred in the gap beside the card's right edge, with dots showing that the edge can be dragged. Always
    drawn (a touch screen has no hover to reveal it), with a bigger strip for a finger. Below the two-column
-   breakpoint there is nothing to resize. */
+   breakpoint there is nothing to resize. The gap is half the cards' 18px, or half the page's 28px column gap
+   for the last card of a line, which borders the clients column. */
 .note-grip {
   display: none;
 }
@@ -105,35 +106,21 @@
     position: absolute;
     top: 0;
     bottom: 0;
-    right: -13px;
+    left: calc(100% + 9px);
     width: 16px;
+    transform: translateX(-50%);
     cursor: col-resize;
     touch-action: none;
   }
 
-  .note-grip span {
-    width: 4px;
-    height: 32px;
-    max-height: 60%;
-    background: var(--faint);
-    opacity: 0.55;
-  }
-
-  .note-grip:hover span {
-    background: var(--accent);
-    opacity: 1;
+  .note-grip.line-end {
+    left: calc(100% + 14px);
   }
 }
 
 @media (min-width: 980px) and (pointer: coarse) {
   .note-grip {
-    right: -20px;
     width: 28px;
-  }
-
-  .note-grip span {
-    width: 6px;
-    height: 44px;
   }
 }
 

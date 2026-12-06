@@ -18,6 +18,7 @@ import './styles/links.css';
 import './styles/banners.css';
 import './styles/notes.css';
 import './styles/rowSize.css';
+import './styles/gripDots.css';
 import './styles/login.css';
 
 const target = document.getElementById('app');

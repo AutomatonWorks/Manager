@@ -1,6 +1,7 @@
 /* The row grips (Ultra's ui/rowsize.js): the bottom edge of a row of sections is a handle for its height. The strip
-   lies in the gap that already sat between rows, so it costs no height; its bar says the edge can be dragged,
-   and the resize cursor and a bigger strip for a finger do the rest. Below the two-column breakpoint the rows are
+   lies in the gap that already sat between rows, so it costs no height; its dots say the edge can be dragged,
+   and the resize cursor and a bigger strip for a finger do the rest. It is centred 22px below the row: halfway
+   to the next row's heading text (30px row gap, then the 12px caps centred in a 36px .section-head). Below the two-column breakpoint the rows are
    just stacked cards and there is nothing to resize. */
 
 #notesSection,
@@ -22,23 +23,11 @@
     position: absolute;
     left: 0;
     right: 0;
-    bottom: -13px;
+    top: calc(100% + 22px);
     height: 16px;
+    transform: translateY(-50%);
     cursor: row-resize;
     touch-action: none;
-  }
-
-  .row-grip span {
-    width: 40px;
-    height: 4px;
-    background: var(--faint);
-    opacity: 0.55;
-  }
-
-  .row-grip:hover span,
-  .row-grip:focus-visible span {
-    background: var(--accent);
-    opacity: 1;
   }
 
   .row-grip:focus-visible {
@@ -62,12 +51,6 @@
 
 @media (min-width: 980px) and (pointer: coarse) {
   .row-grip {
-    bottom: -20px;
     height: 28px;
-  }
-
-  .row-grip span {
-    width: 56px;
-    height: 6px;
   }
 }
