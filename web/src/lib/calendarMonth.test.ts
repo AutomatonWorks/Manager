@@ -74,7 +74,7 @@ describe('dayChips', () => {
   const dayEnd = local(2026, 11, 6) * 1000;
   const at = (hour: number): number => local(2026, 11, 5, hour) * 1000;
   const occurrence = (start: number, end: number, identity = 'zzz:x'): Occurrence => ({
-    game: 'zzz', name: 'Chore', kind: 'rm', start, end, projected: false, identity,
+    game: 'zzz', name: 'Chore', kind: 'rm', start, end, projected: false, identity, row: null,
   });
 
   it('merges one cycle ending and the next starting on the same day into a refresh', () => {

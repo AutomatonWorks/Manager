@@ -29,6 +29,7 @@
   let monthOpen = $state(false);
   let sourcesOpen = $state(false);
   let itemTarget = $state<ItemTarget | null>(null);
+  let monthItemTarget = $state<ItemTarget | null>(null);
 
   function rowsOf(game: GameKey): CalendarRow[] {
     return shownRows(calendar.payload?.items[game] ?? [], calendar.showHidden);
@@ -99,7 +100,16 @@
 {/if}
 <!-- after the item modal: the month view opens over it, so a half-filled item survives a look at the month -->
 {#if monthOpen && (shownPayload !== null)}
-  <MonthModal payload={shownPayload} onclose={() => (monthOpen = false)} />
+  <MonthModal payload={shownPayload} onedit={(row) => (monthItemTarget = { game: row.game, item: row })} onclose={() => (monthOpen = false)} />
+{/if}
+<!-- an item opened from the month view goes over the month; its own Month view button just goes back to it -->
+{#if monthItemTarget !== null}
+  <CalendarItemModal
+    game={monthItemTarget.game}
+    item={monthItemTarget.item}
+    onmonth={() => (monthItemTarget = null)}
+    onclose={() => (monthItemTarget = null)}
+  />
 {/if}
 {#if (snoozePicker.row !== null) && (snoozePicker.anchor !== null)}
   {#key snoozePicker.anchor}

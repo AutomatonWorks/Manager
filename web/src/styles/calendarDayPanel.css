@@ -1,0 +1,173 @@
+/* The month view's expanded day: a panel over the dimmed month, the day's items grouped by game. It floats, so
+   unlike the rest of the flat app it carries a shadow. */
+
+.cal-day-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(8, 9, 13, 0.55);
+}
+
+.cal-day-panel {
+  width: 65%;
+  height: 85%;
+  display: flex;
+  flex-direction: column;
+  background: var(--panel);
+  border: 1px solid var(--accent-line);
+  border-radius: var(--radius);
+  box-shadow: 0 18px 48px rgba(0, 0, 0, 0.45);
+  overflow: hidden;
+}
+
+.cal-day-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 14px 18px 10px;
+  border-bottom: 1px solid var(--line);
+  flex: none;
+}
+
+.cal-day-head h3 {
+  margin: 0;
+  font-size: 15px;
+}
+
+.cal-day-body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 6px 18px 18px;
+}
+
+.cal-day-group-head {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin: 14px 0 6px;
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.5px;
+  text-transform: uppercase;
+  color: var(--faint);
+}
+
+.cal-day-group-head::before {
+  content: '';
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  flex: none;
+}
+
+.cal-day-group-head.g-genshin::before {
+  background: var(--game-genshin);
+}
+
+.cal-day-group-head.g-zzz::before {
+  background: var(--game-zzz);
+}
+
+.cal-day-group-head.g-hsr::before {
+  background: var(--game-hsr);
+}
+
+.cal-day-item {
+  display: flex;
+  align-items: stretch;
+  gap: 10px;
+  padding: 8px 10px 8px 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.cal-day-item:last-child {
+  border-bottom: none;
+}
+
+.cal-day-item.proj {
+  opacity: 0.6;
+}
+
+.cal-day-bar {
+  width: 4px;
+  flex: none;
+  border-radius: 2px;
+}
+
+.cal-day-bar.k-ev {
+  background: var(--kind-ev);
+}
+
+.cal-day-bar.k-ch {
+  background: var(--kind-ch);
+}
+
+.cal-day-bar.k-bn {
+  background: var(--kind-bn);
+}
+
+.cal-day-bar.k-rm {
+  background: var(--kind-rm);
+}
+
+.cal-day-bar.k-no {
+  background: var(--line2);
+}
+
+/* an end day, outlined like its chip */
+.cal-day-bar.endchip {
+  background: transparent;
+  border: 1px dashed var(--line2);
+}
+
+.cal-day-main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  text-align: left;
+  font: inherit;
+  color: inherit;
+  background: transparent;
+  border: none;
+  padding: 0;
+}
+
+button.cal-day-main:hover .cal-day-name {
+  color: var(--accent);
+}
+
+.cal-day-name {
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--fg);
+  overflow-wrap: anywhere;
+}
+
+.cal-day-item.done .cal-day-name {
+  text-decoration: line-through;
+  color: var(--dim);
+}
+
+.cal-day-meta {
+  font-size: 11.5px;
+  color: var(--faint);
+}
+
+.cal-day-item .cal-done {
+  align-self: center;
+}
+
+@media (max-width: 640px) {
+  .cal-day-panel {
+    width: 100%;
+    height: 100%;
+    border-radius: 0;
+  }
+}

@@ -46,6 +46,8 @@ export interface Occurrence {
   end: number;
   projected: boolean;
   identity: string;
+  /** the calendar row it comes from; null for a banner window */
+  row: CalendarRow | null;
 }
 
 export function kindOf(category: string): ChipKind {
@@ -147,17 +149,18 @@ export function monthOccurrences(payload: CalendarPayload, monthStart: Date, mon
   const month = { start: monthStart.getTime(), end: monthEnd.getTime() };
   const offsets = gameOffsetsMs(payload);
   const result: Occurrence[] = [];
-  const add = (game: GameKey, name: string, kind: ChipKind, identity: string): Push => (start, end, projected) => {
-    if ((end > month.start) && (start < month.end)) {
-      result.push({ game, name, kind, start, end, projected, identity });
-    }
-  };
+  const add = (game: GameKey, name: string, kind: ChipKind, identity: string, row: CalendarRow | null): Push =>
+    (start, end, projected) => {
+      if ((end > month.start) && (start < month.end)) {
+        result.push({ game, name, kind, start, end, projected, identity, row });
+      }
+    };
   for (const game of payload.games) {
     const rows = payload.items[game.key] ?? [];
-    const push = (row: CalendarRow, identity: string): Push => add(game.key, row.name, kindOf(row.category), identity);
+    const push = (row: CalendarRow, identity: string): Push => add(game.key, row.name, kindOf(row.category), identity, row);
     rowOccurrences(push, game.key, rows, month, offsets[game.key] ?? 0);
     for (const span of payload.banners[game.key]?.calendar ?? []) {
-      add(game.key, span.name, 'bn', `${game.key}:${span.name}`)(span.startTime * 1000, span.endTime * 1000, false);
+      add(game.key, span.name, 'bn', `${game.key}:${span.name}`, null)(span.startTime * 1000, span.endTime * 1000, false);
     }
   }
   return result;
@@ -169,6 +172,9 @@ export interface DayChip {
   title: string;
   /** only the end falls on this day: drawn as an outline */
   endOnly: boolean;
+  /** when it starts and ends on this day, null when it does not */
+  startsAt: number | null;
+  endsAt: number | null;
 }
 
 interface DayRecord {
@@ -176,24 +182,28 @@ interface DayRecord {
   starts: boolean;
   ends: boolean;
   sameOccurrence: boolean;
+  startsAt: number | null;
+  endsAt: number | null;
 }
 
 function chipFor(record: DayRecord): DayChip {
-  const { occurrence, starts, ends, sameOccurrence } = record;
+  const { occurrence, starts, ends, sameOccurrence, startsAt, endsAt } = record;
   const name = occurrence.name;
   const note = occurrence.projected ? ' (projected from cadence)' : '';
+  const times = { startsAt, endsAt };
   if (starts && ends) {
     return {
       occurrence,
       label: sameOccurrence ? name : `${name} refresh`,
       title: `${name}${note}: ${sameOccurrence ? 'starts and ends today' : 'refreshes today'}`,
       endOnly: false,
+      ...times,
     };
   }
   if (starts) {
-    return { occurrence, label: name, title: `${name}${note}: starts`, endOnly: false };
+    return { occurrence, label: name, title: `${name}${note}: starts`, endOnly: false, ...times };
   }
-  return { occurrence, label: `${name} ends`, title: `${name}${note}: ends`, endOnly: true };
+  return { occurrence, label: `${name} ends`, title: `${name}${note}: ends`, endOnly: true, ...times };
 }
 
 /** One chip per item that starts or ends in [dayStart, dayEnd). Grouped by identity first: a recurring item's
@@ -208,8 +218,14 @@ export function dayChips(occurrences: Occurrence[], dayStart: number, dayEnd: nu
     }
     let record = records.get(occurrence.identity);
     if (record === undefined) {
-      record = { occurrence, starts: false, ends: false, sameOccurrence: false };
+      record = { occurrence, starts: false, ends: false, sameOccurrence: false, startsAt: null, endsAt: null };
       records.set(occurrence.identity, record);
+    }
+    if (starts) {
+      record.startsAt = occurrence.start;
+    }
+    if (ends) {
+      record.endsAt = occurrence.end;
     }
     record.sameOccurrence = record.sameOccurrence || (starts && ends);
     record.starts = record.starts || starts;

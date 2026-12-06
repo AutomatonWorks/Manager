@@ -11,6 +11,7 @@ import './styles/video.css';
 import './styles/stage.css';
 import './styles/calendar.css';
 import './styles/calendarMonth.css';
+import './styles/calendarDayPanel.css';
 import './styles/calendarItem.css';
 import './styles/calendarFilters.css';
 import './styles/appSettings.css';

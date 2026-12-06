@@ -14,6 +14,7 @@
 
 #calModal .modal {
   max-width: 1100px;
+  position: relative;
 }
 
 .cal-month-label {
@@ -25,6 +26,16 @@
   display: grid;
   grid-template-columns: repeat(7, 1fr);
   gap: 4px;
+  position: relative;
+}
+
+/* one chip, never seen, that measures every cell's chip pitch; flow-root keeps its margin inside the height */
+.cal-chip-probe {
+  position: absolute;
+  visibility: hidden;
+  pointer-events: none;
+  width: 100px;
+  display: flow-root;
 }
 
 .cal-dow {
@@ -45,6 +56,27 @@
   background: var(--panel2);
   min-width: 0;
   overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  cursor: pointer;
+}
+
+.cal-day:not(.other):hover {
+  border-color: var(--accent-line);
+}
+
+.cal-day:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+.cal-day.selected {
+  border-color: var(--accent);
+  background: var(--accent-bg);
+}
+
+.cal-day-chips {
+  min-height: 0;
 }
 
 .cal-day.other {
@@ -64,17 +96,24 @@
   font-weight: 700;
 }
 
-.cal-chip {
+/* every chip has the same 1px border (transparent unless its kind draws one), so all share one pitch */
+.cal-chip,
+.cal-more {
   font-size: 11px;
   line-height: 1.25;
   border-radius: 2px;
-  padding: 2px 5px 2px 6px;
+  padding: 1px 5px 1px 6px;
   margin-top: 3px;
-  white-space: normal;
-  overflow-wrap: anywhere;
-  cursor: default;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
   font-weight: 600;
-  border-left: 3px solid transparent;
+  border: 1px solid transparent;
+  border-left-width: 3px;
+}
+
+.cal-more {
+  color: var(--accent);
 }
 
 .cal-chip b {
@@ -250,6 +289,40 @@
 
 .cal-toggle.t-proj[aria-pressed='true'] {
   color: var(--faint);
+}
+
+/* A desktop month fills the window and never scrolls: the weeks share the grid's height and each day shows the
+   chips that fit, then "+N more". */
+@media (min-width: 980px) {
+  #calModal .modal {
+    max-width: none;
+    height: calc(100vh - 36px);
+    height: calc(100dvh - 36px);
+    max-height: none;
+  }
+
+  #calModal .modal-body {
+    flex: 1;
+    min-height: 0;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+  }
+
+  #calModal .cal-grid {
+    flex: 1;
+    min-height: 0;
+    grid-template-rows: auto repeat(var(--weeks), minmax(0, 1fr));
+  }
+
+  #calModal .cal-day {
+    min-height: 0;
+  }
+
+  #calModal .cal-day-chips {
+    flex: 1;
+    overflow: hidden;
+  }
 }
 
 /* Seven columns cannot narrow past ~90px each, so on a phone the month keeps its width and pans sideways inside
