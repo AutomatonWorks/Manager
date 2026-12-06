@@ -14,7 +14,7 @@ from fastapi import APIRouter, WebSocket, WebSocketDisconnect
 
 from automaton_manager import VERSION
 from automaton_manager.hoyolab import NotesService
-from automaton_manager.server import ServerContext
+from automaton_manager.server import AccountArrival, ServerContext
 from automaton_manager.shared import WireProtocol
 
 HELLO_TIMEOUT_SECONDS = 10
@@ -91,7 +91,7 @@ async def _Received(context: ServerContext.ServerContext, clientId: str, message
         saved = pushed.get("saved") is True
         context.registry.SetAccountGames(clientId, accounts)
         # encrypted file I/O: off the event loop
-        changed = await asyncio.to_thread(context.notes.accounts.MergeFromClient, clientId, accounts, saved)
+        changed = await asyncio.to_thread(AccountArrival.MergeFromClient, context, clientId, accounts, saved)
         if changed:
             # a newly paired PC or a new login shows its cards now, not at the next poll
             task = asyncio.create_task(NotesService.RunCycle(context.notes))
