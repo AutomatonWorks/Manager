@@ -129,18 +129,19 @@ export function compactSections(rows: CalendarRow[], now: number): CategorySecti
   return sections(shown, () => 0);
 }
 
-/** Upcoming: not done and not soon enough for the card, soonest start first. */
-export function upcomingSections(rows: CalendarRow[]): CategorySection[] {
+/** Upcoming: not done, not ended (those are Completed's) and not soon enough for the card, soonest start first. */
+export function upcomingSections(rows: CalendarRow[], now: number): CategorySection[] {
   return sections(
-    rows.filter((row) => !row.done && !row.soon),
+    rows.filter((row) => !row.done && !row.soon && (row.endTime >= now)),
     (row) => row.startTime ?? row.endTime ?? 0,
   );
 }
 
-/** Completed: the done rows (never a preview), soonest end first. */
-export function completedSections(rows: CalendarRow[]): CategorySection[] {
+/** Completed: the done rows and the one-shot rows that ended without being done, which no other list shows (never
+    a preview), soonest end first. */
+export function completedSections(rows: CalendarRow[], now: number): CategorySection[] {
   return sections(
-    rows.filter((row) => row.done && !row.preview),
+    rows.filter((row) => !row.preview && (row.done || (row.endTime < now))),
     (row) => row.endTime ?? row.startTime ?? LAST,
   );
 }

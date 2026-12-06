@@ -235,6 +235,12 @@
   padding: 12px 6px;
 }
 
+/* Completed and Upcoming: one tab per account, under the modal's head */
+.account-tabs {
+  padding: 0 20px;
+  overflow-x: auto;
+}
+
 .link-btn {
   background: none;
   border: none;

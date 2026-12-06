@@ -62,6 +62,7 @@ describe('the lists', () => {
     makeRow({ key: 'g', name: 'Done early', done: true, endTime: now + DAY }),
     makeRow({ key: 'g:next', name: 'Done early', preview: true, done: false, soon: false, fileKey: 'g' }),
     makeRow({ key: 'h', name: 'Restored after its end', startTime: now - (3 * DAY), endTime: now - DAY }),
+    makeRow({ key: 'i', name: 'Ended while snoozed', soon: false, snoozed: true, startTime: now - (5 * DAY), endTime: now - (2 * DAY) }),
   ];
 
   it('the card lists what is active or soon, notices first, in the server order', () => {
@@ -71,14 +72,14 @@ describe('the lists', () => {
     expect(sections.flatMap((section) => section.rows).map((row) => row.key)).not.toContain('h');
   });
 
-  it('Upcoming lists what is not soon, soonest start first, previews included', () => {
-    const keys = upcomingSections(rows).flatMap((section) => section.rows.map((row) => row.key));
+  it('Upcoming lists what is not soon and not ended, soonest start first, previews included', () => {
+    const keys = upcomingSections(rows, now).flatMap((section) => section.rows.map((row) => row.key));
     expect(keys).toEqual(['e', 'd', 'g:next']);
   });
 
-  it('Completed lists the done rows, soonest end first, never a preview', () => {
-    const keys = completedSections(rows).flatMap((section) => section.rows.map((row) => row.key));
-    expect(keys).toEqual(['g', 'f']);
+  it('Completed lists the done rows and the ones that ended undone, soonest end first, never a preview', () => {
+    const keys = completedSections(rows, now).flatMap((section) => section.rows.map((row) => row.key));
+    expect(keys).toEqual(['i', 'h', 'g', 'f']);
   });
 });
 

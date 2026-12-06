@@ -200,3 +200,25 @@ test('the item modal offers an account only where the game tracks several', asyn
   await zzzCard(page).getByRole('button', { name: 'Add a new item' }).click();
   await expect(page.locator('#reminderModal').getByRole('button', { name: /^Accounts:/ })).toHaveCount(0);
 });
+
+test('Completed has a tab per account only when the game tracks several', async ({ page }) => {
+  const mock = newMock([MAIN.id, ALT.id]);
+  mock.done[ALT.id] = true;
+  await mockServer(page, mock);
+  await page.goto('/');
+  await zzzCard(page).getByRole('button', { name: 'Completed', exact: true }).click();
+  const dialog = page.getByRole('dialog', { name: 'Completed: Zenless Zone Zero' });
+  const tabs = dialog.getByRole('tab');
+  await expect(tabs).toHaveText(['Main', 'Alt']);
+  await expect(dialog.getByTestId('cal-modal-row')).toHaveCount(0);
+  await tabs.nth(1).click();
+  await expect(tabs.nth(1)).toHaveAttribute('aria-selected', 'true');
+  await expect(dialog.getByTestId('cal-modal-row')).toContainText(NAME);
+  await page.keyboard.press('Escape');
+
+  mock.tracked = [ALT.id];
+  await page.reload();
+  await zzzCard(page).getByRole('button', { name: 'Completed', exact: true }).click();
+  await expect(dialog.getByRole('tab')).toHaveCount(0);
+  await expect(dialog.getByTestId('cal-modal-row')).toContainText(NAME);
+});

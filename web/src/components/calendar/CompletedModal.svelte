@@ -1,20 +1,22 @@
 <script lang="ts">
-  /* Completed: one game's done items, by account when more than one is in scope, then by category and soonest end
-     first, each with a restore button. Built from the calendar payload already polled; it follows every poll while
+  /* Completed: one game's done items and the one-shot items that ended without being done, by category and soonest
+     end first; a tab per account when the game has more than one in scope. A done item has a restore button; an
+     ended one has nothing to restore to. Built from the calendar payload already polled; it follows every poll while
      open. */
+  import { untrack } from 'svelte';
   import Icon from '../icons/Icon.svelte';
   import Modal from '../modal/Modal.svelte';
-  import AccountHead from './AccountHead.svelte';
+  import AccountTabs from './AccountTabs.svelte';
   import ModalRow from './ModalRow.svelte';
   import { markDone } from '../../lib/calendar.svelte';
   import { completedSections, windowDates } from '../../lib/calendarRows';
-  import { accountSections } from '../../lib/calendarAccounts';
   import type { CalendarRow, TrackedAccount } from '../../lib/calendarTypes';
+  import { clock } from '../../lib/live.svelte';
 
   interface Props {
     label: string;
     rows: CalendarRow[];
-    /** the tracked accounts in scope: the list is grouped by account when there is more than one */
+    /** the tracked accounts in scope: one tab each when there is more than one */
     accounts: TrackedAccount[];
     onedit: (row: CalendarRow) => void;
     onclose: () => void;
@@ -22,8 +24,9 @@
 
   let { label, rows, accounts, onedit, onclose }: Props = $props();
 
-  const groups = $derived(accountSections(accounts, rows).map((group) => ({ account: group.account, sections: completedSections(group.rows) })));
-  const empty = $derived(groups.every((group) => group.sections.length === 0));
+  let selected = $state(untrack(() => accounts[0]?.id ?? ''));
+  const account = $derived(accounts.find((entry) => entry.id === selected) ?? accounts[0]);
+  const sections = $derived(completedSections(rows.filter((row) => row.account === account?.id), clock.now));
 </script>
 
 <Modal id="completedModal" titleId="completedTitle" {onclose}>
@@ -32,26 +35,24 @@
     <span class="spacer"></span>
     <button class="icon quiet" aria-label="Close" onclick={onclose}>&times;</button>
   {/snippet}
+  <AccountTabs {accounts} bind:selected />
   <div class="modal-body">
     <div class="cal-list">
-      {#if empty}
+      {#if sections.length === 0}
         <div class="cal-empty">Nothing has been completed.</div>
       {/if}
-      {#each groups as group (group.account.id)}
-        {#if (groups.length > 1) && (group.sections.length > 0)}
-          <AccountHead account={group.account} />
-        {/if}
-        {#each group.sections as section (section.category)}
-          <div class="cal-section">{section.title}</div>
-          {#each section.rows as row (row.key)}
-            <ModalRow {row} text={windowDates(row)} level={row.level} {onedit}>
-              {#snippet lead()}
+      {#each sections as section (section.category)}
+        <div class="cal-section">{section.title}</div>
+        {#each section.rows as row (row.key)}
+          <ModalRow {row} text={windowDates(row)} level={row.level} {onedit}>
+            {#snippet lead()}
+              {#if row.done}
                 <button class="icon cal-undo" title="Restore" aria-label="Restore" onclick={() => void markDone(row, false)}
                   ><Icon glyph="undo" size="15px" /></button
                 >
-              {/snippet}
-            </ModalRow>
-          {/each}
+              {/if}
+            {/snippet}
+          </ModalRow>
         {/each}
       {/each}
     </div>
