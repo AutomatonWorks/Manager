@@ -65,7 +65,7 @@ def EmptyBundle() -> dict:
         "thresholds": {"thresholds": {}},
         "games": {"games": {game: {field: entry[field] for field in SettingsSections.GAME_FIELDS}
                             for game, entry in Games.DefaultGameSettings().items()}},
-        "notes": {"notesHidden": {}, "notesCards": {}},
+        "notes": {"notesHidden": {}, "notesCards": {}, "notesOrder": []},
         "prefs": {"calendarPollHours": defaults.calendarPollHours,
                   "managerPollInterval": defaults.managerPollInterval, "launchTimeout": defaults.launchTimeout,
                   "stallTimeout": defaults.stallTimeout},

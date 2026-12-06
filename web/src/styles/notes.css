@@ -279,3 +279,34 @@
 #notes .line .val {
   flex: 0 1 auto;
 }
+
+/* the title drags the card (lib/noteCardDrag.ts); the card it would land next to shows an accent line on that side */
+#notes .note-drag {
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+}
+
+#notes .card.dragging {
+  opacity: 0.45;
+}
+
+#notes .card.dragging .note-drag {
+  cursor: grabbing;
+}
+
+#notes .card.drop-before {
+  box-shadow: -4px 0 0 var(--accent);
+}
+
+#notes .card.drop-after {
+  box-shadow: 4px 0 0 var(--accent);
+}
+
+#notes .card.drop-stacked.drop-before {
+  box-shadow: 0 -4px 0 var(--accent);
+}
+
+#notes .card.drop-stacked.drop-after {
+  box-shadow: 0 4px 0 var(--accent);
+}

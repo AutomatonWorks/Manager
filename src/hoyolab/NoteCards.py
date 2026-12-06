@@ -75,6 +75,12 @@ def ShownPairs(pairs: list[NotePair], choices: dict[str, bool]) -> list[NotePair
     return [pair for pair in pairs if shown[pair.key]]
 
 
+def OrderCards(cards: list[dict], order: list[str]) -> list[dict]:
+    """The cards in the order the user dragged them into; the ones not in it keep their own order after them."""
+    position = {key: index for index, key in enumerate(order)}
+    return sorted(cards, key=lambda card: position.get(card["key"], len(position)))
+
+
 def NotesOfGame(result: dict, game: str) -> list[dict]:
     """The notes of this game's cards in a raw result, in account order."""
     pairs = result.get("pairs") or {}

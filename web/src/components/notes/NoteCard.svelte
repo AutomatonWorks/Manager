@@ -2,9 +2,10 @@
   /* One account's card for one game in Game notes (Ultra's noteCard): the title with the account's tag and a
      per-card "as of" marker, the in-game header, then the lines. An error replaces the lines; a snapshot too old to
      trust shows a spinner instead of numbers nobody should act on. The right edge is the width grip
-     (lib/noteWidthDrag.ts), keyed by the card's key. */
+     (lib/noteWidthDrag.ts), keyed by the card's key; the title drags the card to another place (lib/noteCardDrag.ts). */
   import GripDots from './GripDots.svelte';
   import NoteLine from './NoteLine.svelte';
+  import { startCardDrag } from '../../lib/noteCardDrag';
   import type { NoteCard } from '../../lib/notesTypes';
 
   interface Props {
@@ -18,13 +19,16 @@
     /** the last card of its line, whose grip sits in the wider gap before the clients column */
     lineEnd: boolean;
     ongrip: (event: PointerEvent) => void;
+    /** the card was dragged by its title and dropped on the card with `targetKey` */
+    ondrop: (targetKey: string, after: boolean) => void;
   }
 
-  let { card, stale, share, grip, lineEnd, ongrip }: Props = $props();
+  let { card, stale, share, grip, lineEnd, ongrip, ondrop }: Props = $props();
+  let cardEl: HTMLDivElement;
 </script>
 
-<div class="card" data-testid="note-card" data-key={card.key} data-game={card.game} style:--note-share={share}>
-  <h3>
+<div class="card" data-testid="note-card" data-key={card.key} data-game={card.game} style:--note-share={share} bind:this={cardEl}>
+  <h3 class="note-drag" title="Drag to reorder" onpointerdown={(event) => startCardDrag(event, event.currentTarget, cardEl, ondrop)}>
     <span class="note-title">{card.label || card.game}</span>
     <span class="note-account" data-testid="note-account">{card.accountName}</span>
     {#if card.stale}<span class="meta">as of {card.stale}</span>{/if}

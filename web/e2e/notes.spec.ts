@@ -128,6 +128,12 @@ async function mockNotes(page: Page, mock: Mock): Promise<void> {
     }
     return route.fulfill({ json: { ok: true, seconds: mock.pollSeconds } });
   });
+  await page.route('**/api/notes_order', (route) => {
+    record(mock, route.request());
+    const keys = (route.request().postDataJSON() as { keys: string[] }).keys;
+    mock.cards = keys.map((key) => mock.cards.find((entry) => entry.key === key)).filter((entry) => entry !== undefined);
+    return route.fulfill({ json: { ok: true, order: keys } });
+  });
 }
 
 async function open(page: Page, mock: Mock): Promise<void> {
@@ -231,6 +237,31 @@ test('Cards per row previews at once, snaps back unsaved, and Save sends it with
     { method: 'PUT', path: '/api/notes_columns', body: { columns: 1 } },
   ]);
   await expect(notes).toHaveAttribute('data-cols', '1');
+});
+
+test('dragging a card by its title onto another moves it there and saves the order', async ({ page }) => {
+  await open(page, mock);
+  const cards = page.getByTestId('note-card');
+  await expect(cards).toHaveCount(2);
+  const title = await cards.nth(1).locator('h3').boundingBox();
+  const target = await cards.nth(0).boundingBox();
+  expect(title).not.toBeNull();
+  expect(target).not.toBeNull();
+  if ((title === null) || (target === null)) {
+    return;
+  }
+  await page.mouse.move(title.x + 20, title.y + (title.height / 2));
+  await page.mouse.down();
+  await page.mouse.move(target.x + 30, target.y + 40, { steps: 8 });
+  await expect(cards.nth(0)).toHaveClass(/drop-before/);
+  await page.mouse.up();
+
+  await expect(cards.nth(0)).toHaveAttribute('data-key', 'zzz:a1');
+  await expect(cards.nth(1)).toHaveAttribute('data-key', 'genshin:a1');
+  await expect(page.locator('#notes .drop-before, #notes .drop-after, #notes .dragging')).toHaveCount(0);
+  expect(mock.writes.filter((write) => write.path === '/api/notes_order').map((write) => write.body)).toEqual([
+    { keys: ['zzz:a1', 'genshin:a1'] },
+  ]);
 });
 
 test('dragging a card edge freezes the widths, and Reset layout puts the grid back', async ({ page }) => {

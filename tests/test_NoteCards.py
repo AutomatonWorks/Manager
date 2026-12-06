@@ -125,3 +125,15 @@ def test_AnAccountWithoutNameOrNicknameIsNumbered(api):
     api.app.state.context.notes.accounts.MergeFromClient("client-a", [MAIN, ALT | {"nicknames": {}}])
     [zzz] = [game for game in api.get("/api/note_cards").json()["games"] if game["key"] == "zzz"]
     assert [card["accountName"] for card in zzz["cards"]] == ["Main", "Account 2"]
+
+
+def test_TheDraggedOrderSortsTheCardsAndUnlistedOnesGoLast(api, dataDir):
+    api.put("/api/note_cards", json={"key": ALT_ZZZ, "shown": True})
+    api.post("/api/refresh")
+    keys = [card["key"] for card in api.get("/api/notes").json()["cards"]]
+    assert keys.index(CardOf("zzz")) < keys.index(ALT_ZZZ)
+    dragged = [ALT_ZZZ, CardOf("zzz")]
+    assert api.put("/api/notes_order", json={"keys": [*dragged, ALT_ZZZ]}).json() == {"ok": True, "order": dragged}
+    reordered = [card["key"] for card in api.get("/api/notes").json()["cards"]]
+    assert reordered == dragged + [key for key in keys if key not in dragged]
+    assert ServerConfig.Load(dataDir).notesOrder == dragged

@@ -60,6 +60,11 @@ export async function setNoteCard(change: CardChange): Promise<void> {
   await sendJson<{ ok: boolean }>('/api/note_cards', change);
 }
 
+/** Saves the order the cards were dragged into, as card keys. */
+export async function saveNotesOrder(keys: string[]): Promise<void> {
+  await sendJson<{ ok: boolean }>('/api/notes_order', { keys });
+}
+
 export async function fetchNotesColumns(): Promise<number> {
   return (await request<{ columns: number }>('/api/notes_columns')).columns;
 }

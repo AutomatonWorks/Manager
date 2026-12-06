@@ -3,6 +3,7 @@
   GET /api/note_cards  -> {games: [{key, label, cards: [{key, account, accountName, nickname, level, uid, shown}]}]}
                           for the games shown on the dashboard, in its order; nickname and level are null until known
   PUT /api/note_cards  {key, shown} -> {ok, cards: {cardKey: shown}}; 404 for a card no client allows
+  PUT /api/notes_order {keys: [cardKey]} -> {ok, order}: the order the cards were dragged into (GET /api/notes)
 A hidden card is left out of the next poll cycle; the browser asks for one after a change.
 """
 
@@ -25,6 +26,10 @@ router = APIRouter()
 class CardBody(BaseModel):
     key: str
     shown: bool
+
+
+class OrderBody(BaseModel):
+    keys: list[str]
 
 
 def _Row(pair: NotePair, shown: bool, recordCard: dict) -> dict:
@@ -57,3 +62,11 @@ def SetNoteCard(body: CardBody, request: Request) -> dict:
     context.config.Save(context.dataDir)
     log.info("note card %s %s", body.key, "shown" if body.shown else "hidden")
     return {"ok": True, "cards": context.config.notesCards}
+
+
+@router.put("/api/notes_order")
+def SetNotesOrder(body: OrderBody, request: Request) -> dict:
+    context = ServerContext.FromRequest(request)
+    context.config.notesOrder = list(dict.fromkeys(body.keys))
+    context.config.Save(context.dataDir)
+    return {"ok": True, "order": context.config.notesOrder}

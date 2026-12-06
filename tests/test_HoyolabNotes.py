@@ -300,8 +300,10 @@ def test_TheBackupCarriesHiddenLinesCardsAndThePollInterval(api):
     api.put("/api/hidden_lines", json={"game": "zzz", "label": "Battery", "hidden": True})
     api.put("/api/note_cards", json={"key": CardOf("hsr"), "shown": False})
     api.put("/api/poll_interval", json={"seconds": 600})
+    api.put("/api/notes_order", json={"keys": [CardOf("zzz"), CardOf("genshin")]})
     bundle = api.get(f"/api/backups/{api.post('/api/backups').json()['name']}").json()
-    assert bundle["sections"]["notes"] == {"notesHidden": {"zzz": ["Battery"]}, "notesCards": {CardOf("hsr"): False}}
+    assert bundle["sections"]["notes"] == {"notesHidden": {"zzz": ["Battery"]}, "notesCards": {CardOf("hsr"): False},
+                                           "notesOrder": [CardOf("zzz"), CardOf("genshin")]}
     assert bundle["sections"]["prefs"]["managerPollInterval"] == 600
     api.post("/api/backups/clear", json={"sections": ["notes", "prefs"]})
     assert api.get("/api/hidden_lines").json()["hidden"] == {}

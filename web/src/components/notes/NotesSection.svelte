@@ -14,7 +14,7 @@
   import { accountOptions, effectiveAccount, filterCards, hasSeveralAccounts } from '../../lib/noteAccounts';
   import { noteLayouts } from '../../lib/noteLayouts.svelte';
   import { beginWidthDrag } from '../../lib/noteWidthDrag';
-  import { notes, refreshNow, setNotesAccount } from '../../lib/notes.svelte';
+  import { notes, refreshNow, reorderNotes, setNotesAccount } from '../../lib/notes.svelte';
   import { agoLabel, chunkRows, isStale, notesCols } from '../../lib/notesLines';
   import type { NoteCard as NoteCardData } from '../../lib/notesTypes';
 
@@ -57,7 +57,7 @@
   {/if}
   <div id="notes" data-cols={cols} bind:this={notesBox}>
     {#snippet card(note: NoteCardData, grip: boolean, lineEnd: boolean)}
-      <NoteCard card={note} {stale} share={shareOf(note.key)} {grip} {lineEnd} ongrip={(event) => beginWidthDrag(event, notesBox, cols, note.key)} />
+      <NoteCard card={note} {stale} share={shareOf(note.key)} {grip} {lineEnd} ongrip={(event) => beginWidthDrag(event, notesBox, cols, note.key)} ondrop={(target, after) => void reorderNotes(note.key, target, after)} />
     {/snippet}
     {#if notes.payload === null}
       {#if notes.loaded}

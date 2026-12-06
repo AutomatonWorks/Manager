@@ -24,6 +24,7 @@ from fastapi import APIRouter, HTTPException, Request
 from pydantic import BaseModel, Field
 
 from automaton_manager.eventcalendar import Games
+from automaton_manager.hoyolab.NoteCards import OrderCards
 from automaton_manager.hoyolab.NoteLevels import LineLabel
 from automaton_manager.hoyolab.NoteLines import FormatLines
 from automaton_manager.hoyolab.NotesPayload import FormatPayload
@@ -108,6 +109,7 @@ def GetNotes(request: Request) -> dict:
     notes = context.notes
     result, updated, error = notes.Snapshot()
     out = FormatPayload(result, Games.OrderedGames(context.config.games), notes.EffectiveThresholds(), notes.Labels())
+    out["cards"] = OrderCards(out["cards"], context.config.notesOrder)
     hidden = context.config.notesHidden
     for entry in out["cards"]:
         hiddenLabels = set(hidden.get(entry["game"], []))

@@ -5,8 +5,9 @@
 import { errorText } from './api';
 import { toast, showMessage } from './dialogs.svelte';
 import { live } from './live.svelte';
-import { fetchNotes, fetchNotesColumns, refreshNotes } from './notesApi';
+import { fetchNotes, fetchNotesColumns, refreshNotes, saveNotesOrder } from './notesApi';
 import { ALL_ACCOUNTS } from './noteAccounts';
+import { moveCard } from './noteOrder';
 import { clampColumns, isStale } from './notesLines';
 import type { NotesPayload } from './notesTypes';
 import { storageGet, storageSet } from './storage';
@@ -123,6 +124,23 @@ export async function refreshNow(): Promise<void> {
       notes.refreshing = false;
     }, SPIN_HOLD_MS);
   }
+}
+
+/** A card dropped on another: shown in its new place at once, then saved; a failed save puts the server's order back. */
+export async function reorderNotes(dragged: string, target: string, after: boolean): Promise<void> {
+  const payload = notes.payload;
+  if (payload === null) {
+    return;
+  }
+  const keys = moveCard(payload.cards.map((card) => card.key), dragged, target, after);
+  const cards = keys.map((key) => payload.cards.find((card) => card.key === key));
+  notes.payload = { ...payload, cards: cards.filter((card) => card !== undefined) };
+  try {
+    await saveNotesOrder(keys);
+  } catch (error) {
+    await showMessage("Couldn't save the card order", errorText(error));
+  }
+  await reloadNotes();
 }
 
 /** Starts the poll; returns the teardown. */
