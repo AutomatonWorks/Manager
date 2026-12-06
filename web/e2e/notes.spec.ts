@@ -317,6 +317,50 @@ test('the bottom edge of the row is a handle that adds height and is saved', asy
   expect(await page.evaluate(() => localStorage.getItem('ua_rowh_top'))).not.toBeNull();
 });
 
+test('the events grip makes the cards taller or shorter, and Reset layout puts every row back', async ({ page }) => {
+  await open(page, mock);
+  const grip = page.locator('#eventsSection').getByTestId('row-grip');
+  const card = page.getByTestId('event-card').first();
+  await expect(card).toBeVisible();
+  const before = await card.boundingBox();
+  expect(before).not.toBeNull();
+  if (before === null) {
+    return;
+  }
+  const drag = async (dy: number): Promise<void> => {
+    await grip.scrollIntoViewIfNeeded();
+    const handle = await grip.boundingBox();
+    expect(handle).not.toBeNull();
+    const x = (handle?.x ?? 0) + ((handle?.width ?? 0) / 2);
+    const y = (handle?.y ?? 0) + ((handle?.height ?? 0) / 2);
+    await page.mouse.move(x, y);
+    await page.mouse.down();
+    await page.mouse.move(x, y + dy, { steps: 6 });
+    await page.mouse.up();
+  };
+  const cardHeight = async (): Promise<number> => (await card.boundingBox())?.height ?? 0;
+
+  await drag(90);
+  await expect.poll(cardHeight).toBeGreaterThan(before.height + 60);
+  expect(await page.evaluate(() => localStorage.getItem('ua_rowh_events'))).not.toBeNull();
+  await drag(-400);
+  await expect.poll(cardHeight).toBeLessThan(before.height - 200);
+  const body = card.locator('.note-body');
+  await expect(body).toHaveCSS('overflow-y', 'auto');
+  // the row's tallest card no longer fits: its items scroll under its title
+  const scrolling = await page.locator('#events .note-body').evaluateAll(
+    (bodies) => bodies.filter((element) => element.scrollHeight > (element.clientHeight + 1)).length,
+  );
+  expect(scrolling).toBeGreaterThan(0);
+
+  await page.getByTitle('Choose which cards and note lines show').click();
+  await page.getByRole('tab', { name: 'Layout' }).click();
+  await page.getByRole('button', { name: 'Reset layout' }).click();
+  await expect(body).toHaveCSS('overflow-y', 'visible');
+  expect(await page.evaluate(() => localStorage.getItem('ua_rowh_events'))).toBeNull();
+  expect(Math.abs((await cardHeight()) - before.height)).toBeLessThan(2);
+});
+
 test('Settings > General edits the notes refresh interval in minutes', async ({ page }) => {
   await open(page, mock);
   await page.getByRole('button', { name: 'Settings', exact: true }).click();

@@ -1,6 +1,8 @@
-/* Dragging a row's bottom edge to give that row more height (Ultra's ui/rowsize.js). One handle grows every
-   card of the row at once. It can only ADD height: dragging back up stops at the row's natural size and drops
-   the override, so the row follows its contents again. Heights live in localStorage, per device. */
+/* Dragging a row's bottom edge to resize that row (Ultra's ui/rowsize.js). One handle sizes every card of the row at
+   once. The top row can only ADD height: dragging back up stops at its natural size and drops the override. The
+   events row can also shrink, down to MIN_SHRINK_PX: its cards then scroll inside (styles/rowSize.css). Back near the
+   natural height the override goes, and with it the scroll bars. Heights live in localStorage, per device; Reset
+   layout in Game notes > Manage drops them all. */
 
 import { isDesktop } from './desktopQuery';
 import { storageGet, storageRemove, storageSet } from './storage';
@@ -10,19 +12,34 @@ export type RowKey = 'top' | 'events';
 interface RowDef {
   property: string;
   sections: string[];
+  /** the row can be made shorter than its contents */
+  shrinks: boolean;
+  /** on <html> while the row has an override: its cards fill its height (styles/rowSize.css). On the root, not on
+      the sections, so it holds for sections that mount after the heights are restored. */
+  sizedClass: string;
 }
 
 const KEY_PREFIX = 'ua_rowh_';
 const NUDGE_PX = 12;
+export const MIN_SHRINK_PX = 160;
+// a drag that ends this close to the natural height means "as it was"
+const SNAP_PX = 6;
 
 const ROWS: Record<RowKey, RowDef> = {
-  top: { property: '--row-top-h', sections: ['notesSection', 'clientsSection'] },
-  events: { property: '--row-events-h', sections: ['eventsSection'] },
+  top: { property: '--row-top-h', sections: ['notesSection', 'clientsSection'], shrinks: false, sizedClass: 'row-sized-top' },
+  events: { property: '--row-events-h', sections: ['eventsSection'], shrinks: true, sizedClass: 'row-sized-events' },
 };
 
-/** The height to apply for a wanted one: nothing at or under the natural height. */
-export function resizedHeight(natural: number, wanted: number): number {
-  return (wanted > natural) ? Math.round(wanted) : 0;
+/** The height to apply for a wanted one, 0 for none. A row that cannot shrink drops it at or under the natural
+    height; one that can keeps any height down to MIN_SHRINK_PX and drops it only near the natural height. */
+export function resizedHeight(natural: number, wanted: number, shrinks = false): number {
+  if (!shrinks) {
+    return (wanted > natural) ? Math.round(wanted) : 0;
+  }
+  if (Math.abs(wanted - natural) <= SNAP_PX) {
+    return 0;
+  }
+  return Math.round(Math.max(MIN_SHRINK_PX, wanted));
 }
 
 function height(row: RowDef): number {
@@ -37,16 +54,16 @@ function apply(row: RowDef, px: number): void {
   } else {
     root.style.removeProperty(row.property);
   }
+  root.classList.toggle(row.sizedClass, px > 0);
 }
 
 /** What the row would be with no override, measured by taking it off for one synchronous read. */
 function natural(row: RowDef): number {
-  const root = document.documentElement;
-  const current = root.style.getPropertyValue(row.property);
-  root.style.removeProperty(row.property);
+  const current = parseInt(document.documentElement.style.getPropertyValue(row.property), 10);
+  apply(row, 0);
   const measured = height(row);
-  if (current !== '') {
-    root.style.setProperty(row.property, current);
+  if (current > 0) {
+    apply(row, current);
   }
   return measured;
 }
@@ -61,7 +78,7 @@ function save(key: RowKey): void {
 }
 
 function resize(row: RowDef, wanted: number): void {
-  apply(row, resizedHeight(natural(row), wanted));
+  apply(row, resizedHeight(natural(row), wanted, row.shrinks));
 }
 
 /** Puts the saved heights back. */

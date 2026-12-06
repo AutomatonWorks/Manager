@@ -193,7 +193,7 @@
       <div class="settings-row">
         <div>
           <div>Layout</div>
-          <div class="desc">Card widths and row heights dragged on this device.</div>
+          <div class="desc">Every card width and row height dragged on this device.</div>
         </div>
         <button type="button" onclick={resetLayout}>Reset layout</button>
       </div>

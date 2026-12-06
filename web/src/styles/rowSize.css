@@ -39,8 +39,32 @@
     min-height: var(--row-top-h, 0);
   }
 
-  #eventsSection {
-    min-height: var(--row-events-h, 0);
+  /* the events row has a height of its own once resized, taller or shorter than its contents: the cards fill it and
+     a card whose items do not fit scrolls them under its title. With no override there is no scroll bar. */
+  :root.row-sized-events #eventsSection {
+    height: var(--row-events-h);
+    display: flex;
+    flex-direction: column;
+  }
+
+  :root.row-sized-events #events {
+    flex: 1 1 auto;
+    min-height: 0;
+    grid-auto-rows: minmax(0, 1fr);
+  }
+
+  :root.row-sized-events #events > .card {
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+  }
+
+  /* the page's thin themed scroll bar (styles/tokens.css), kept off the text */
+  :root.row-sized-events #events > .card > .note-body {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+    padding-right: 6px;
   }
 
   /* the top row's one grip lives in the notes section and spans the clients column too: that column is 2/3 of the
