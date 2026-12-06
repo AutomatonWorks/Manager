@@ -118,12 +118,18 @@ class CalendarService:
         }
 
     def RawEnnead(self) -> dict:
-        """Debug export: {game: Ennead's raw payload, or {"error": text}} for each visible game, fetched now and
+        return self._rawExport(self._sources.fetchEnnead)
+
+    def RawAutomatonWorks(self) -> dict:
+        return self._rawExport(self._sources.fetchAutomatonWorks)
+
+    def _rawExport(self, fetch) -> dict:
+        """Debug export: {game: the source's raw payload, or {"error": text}} for each visible game, fetched now and
         never parsed or stored."""
         export: dict = {}
         for game in Games.VisibleGames(self.gameSettings):
             try:
-                export[game] = self._sources.fetchEnnead(game)
+                export[game] = fetch(game)
             except Exception as error:
                 export[game] = {"error": str(error)}
         return export

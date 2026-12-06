@@ -40,3 +40,10 @@
   </div>
   <button data-testid="export-ennead" disabled={busy} onclick={() => void exportJson('/api/debug/ennead_export', 'ennead_export.json')}>Download</button>
 </div>
+<div class="settings-row">
+  <div>
+    <div>Export AutomatonWorks API JSON</div>
+    <div class="desc">The raw AutomatonWorks API calendar files for the visible games, fetched now. The events cards are built from them alongside Ennead's.</div>
+  </div>
+  <button data-testid="export-automatonworks" disabled={busy} onclick={() => void exportJson('/api/debug/automatonworks_export', 'automatonworks_export.json')}>Download</button>
+</div>

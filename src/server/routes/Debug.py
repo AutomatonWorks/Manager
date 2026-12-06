@@ -1,10 +1,12 @@
 """Settings > Debug: raw upstream JSON for troubleshooting, without the manager's own parsing or storing, and the
 dummy-automaton toggle (Ultra's manager/routes/debug.py).
 
-  GET /api/debug/ennead_export -> {game: Ennead's raw calendar payload | {error}} for the visible games
-  GET /api/debug/hoyo_export   -> {game: HoYoLAB's raw {retcode, message, data} | {error}} for the visible games
-  GET /api/debug/dummy_mode    -> {enabled}
-  PUT /api/debug/dummy_mode    {enabled} -> {enabled}; while on, run orders carry "dummy": true (routes.Commands)
+  GET /api/debug/ennead_export         -> {game: Ennead's raw calendar payload | {error}} for the visible games
+  GET /api/debug/automatonworks_export -> {game: the AutomatonWorks API's raw calendar JSON | {error}}, same games
+  GET /api/debug/hoyo_export           -> {game: HoYoLAB's raw {retcode, message, data} | {error}}, same games
+  GET /api/debug/dummy_mode            -> {enabled}
+  PUT /api/debug/dummy_mode            {enabled} -> {enabled}; while on, run orders carry "dummy": true
+                                       (routes.Commands)
 """
 
 from __future__ import annotations
@@ -27,6 +29,11 @@ class DummyModeBody(BaseModel):
 @router.get("/api/debug/ennead_export")
 def EnneadExport(request: Request) -> dict:
     return ServerContext.FromRequest(request).calendar.RawEnnead()
+
+
+@router.get("/api/debug/automatonworks_export")
+def AutomatonWorksExport(request: Request) -> dict:
+    return ServerContext.FromRequest(request).calendar.RawAutomatonWorks()
 
 
 @router.get("/api/debug/hoyo_export")
