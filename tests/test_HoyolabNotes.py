@@ -233,7 +233,7 @@ def test_TheNotesPayloadHasOneCardPerShownAccountAndGame(api):
 def test_HiddenLinesAreListedHiddenAndShownAgain(api, dataDir):
     api.post("/api/refresh")
     listed = api.get("/api/hidden_lines").json()
-    assert listed["labels"]["zzz"] == ["Battery", "Dailies", "Periodic Conquest", "Ridu weekly"]
+    assert listed["labels"]["zzz"] == ["Battery", "Dailies", "Periodic Conquest", "Ridu weekly", "Suibian Temple"]
     assert (listed["hidden"], listed["game_labels"]["zzz"]) == ({}, "Zenless Zone Zero")
     body = {"game": "zzz", "label": "Battery", "hidden": True}
     assert api.put("/api/hidden_lines", json=body).json() == {"ok": True, "hidden": {"zzz": ["Battery"]}}

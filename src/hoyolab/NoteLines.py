@@ -33,7 +33,7 @@ LINE_LABELS = {
     "genshin": ["Resin", "Dailies", "Weekly boss discounts", "Expeditions", "Realm coins", "Parametric Transformer",
                 "Free Constellation Event"],
     "hsr": ["Power", "Reserve", "Dailies", "DU/CW", "Echo of War"],
-    "zzz": ["Battery", "Dailies", "Periodic Conquest", "Ridu weekly"],
+    "zzz": ["Battery", "Dailies", "Periodic Conquest", "Ridu weekly", "Suibian Temple"],
 }
 
 
@@ -220,4 +220,10 @@ def _Zzz(data: dict, offset: int | None, th: dict, now: float) -> list[Line]:
         current, maximum = weekly.get("cur_point", 0), weekly.get("max_point", 0)
         lines.append((f"Ridu weekly: {current}/{maximum}",
                       WeeklyLevel((current >= maximum > 0), offset, now, th["ridu_weekly"])))
+
+    # no auto work yet: the temple is still being set up by hand, nothing to track
+    autoWork = (data.get("temple_running") or {}).get("auto_work")
+    if autoWork is not None:
+        templeDone = bool(autoWork.get("is_auto_work_running")) and (not autoWork.get("auto_work_ended"))
+        lines.append((f"Suibian Temple: {Check(templeDone)}", LEVEL_DONE if templeDone else LEVEL_URGENT))
     return lines

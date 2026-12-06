@@ -118,11 +118,27 @@ def test_TheWeeklyBossTargetFollowsTheGamesOwnLimit():
      GENSHIN_UID),
     ("hsr", HsrNote(), HSR_UID),
     ("zzz", ZzzNote(bounty_commission={"unlock": True, "num": 1, "total": 4},
-                    weekly_task={"unlock": True, "cur_point": 100, "max_point": 1300}), ZZZ_UID),
+                    weekly_task={"unlock": True, "cur_point": 100, "max_point": 1300},
+                    temple_running={"auto_work": {"is_auto_work_running": True, "auto_work_ended": False}}), ZZZ_UID),
 ])
 def test_TheLineCatalogueListsEveryLineInOrder(game, note, uid):
     labels = [LineLabel(text) for text, _level in FormatLines(game, note, uid, now=NOW)]
     assert labels == LINE_LABELS[game]
+
+
+@pytest.mark.parametrize(("autoWork", "expected"), [
+    ({"is_auto_work_running": True, "auto_work_ended": False, "left_ts": 3600}, (f"Suibian Temple: {CHECK}", LEVEL_DONE)),
+    ({"is_auto_work_running": True, "auto_work_ended": True, "left_ts": 0}, (f"Suibian Temple: {CROSS}", LEVEL_URGENT)),
+    ({"is_auto_work_running": False, "auto_work_ended": False, "left_ts": 0}, (f"Suibian Temple: {CROSS}", LEVEL_URGENT)),
+])
+def test_TheTempleIsDoneWhileAutoWorkRuns(autoWork, expected):
+    lines = FormatLines("zzz", ZzzNote(temple_running={"auto_work": autoWork}), ZZZ_UID, now=NOW)
+    assert _Line(lines, "Suibian Temple") == expected
+
+
+def test_ATempleWithoutAutoWorkHasNoLine():
+    lines = FormatLines("zzz", ZzzNote(temple_running={"auto_work": None, "level": 1}), ZZZ_UID, now=NOW)
+    assert "Suibian Temple" not in [LineLabel(text) for text, _level in lines]
 
 
 def test_ExpeditionsIdleOrUncollectedAreRed():
