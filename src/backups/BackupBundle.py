@@ -58,7 +58,7 @@ def EmptyBundle() -> dict:
     """What every section holds on a fresh install."""
     defaults = ServerConfig()
     return {"kind": KIND, "version": VERSION, "sections": {
-        "calendar": {"items": [], "calendarAccounts": {}, "calendarTracking": ""},
+        "calendar": {"items": [], "calendarAccounts": {}, "calendarTracking": "", "calendarAccountOrder": {}},
         "calendarFilters": {"sources": {}, "rules": [], "links": {}},
         "links": {"customLinks": [], "linkIconSize": defaults.linkIconSize,
                   "linkIconRestyle": defaults.linkIconRestyle},

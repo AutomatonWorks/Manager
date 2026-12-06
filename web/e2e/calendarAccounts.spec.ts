@@ -13,6 +13,8 @@ const ALT = { id: 'acc-alt', name: 'Alt', nickname: '' };
 
 interface Mock {
   tracked: string[];
+  /** the ZZZ accounts' order, as Manage's arrows set it */
+  order: string[];
   /** some game has two accounts; false is the one-account-per-game manager */
   multiAccount: boolean;
   tracking: string;
@@ -43,7 +45,7 @@ function accountsReport(mock: Mock) {
       accounts: [
         { ...MAIN, level: 58, open: open(MAIN.id), tracked: mock.tracked.includes(MAIN.id) },
         { ...ALT, nickname: null, level: null, open: open(ALT.id), tracked: mock.tracked.includes(ALT.id) },
-      ],
+      ].sort((a, b) => mock.order.indexOf(a.id) - mock.order.indexOf(b.id)),
     }],
     tracking: mock.tracking,
   };
@@ -54,7 +56,8 @@ async function mockServer(page: Page, mock: Mock): Promise<void> {
     const answer = await route.fetch();
     const payload = await answer.json();
     const now = Math.floor(Date.now() / 1000);
-    const tracked = [MAIN, ALT].filter((account) => mock.tracked.includes(account.id));
+    const tracked = [MAIN, ALT].filter((account) => mock.tracked.includes(account.id))
+      .sort((a, b) => mock.order.indexOf(a.id) - mock.order.indexOf(b.id));
     payload.accounts = { ...payload.accounts, zzz: tracked };
     payload.tracking = mock.tracking;
     payload.multiAccount = mock.multiAccount;
@@ -67,6 +70,12 @@ async function mockServer(page: Page, mock: Mock): Promise<void> {
       mock.sent.push({ path: 'accounts', method: 'PUT', body });
       mock.tracked = body.tracked ? [...mock.tracked, body.account] : mock.tracked.filter((id) => id !== body.account);
     }
+    await route.fulfill({ json: accountsReport(mock) });
+  });
+  await page.route('**/api/calendar/accounts/order', async (route: Route) => {
+    const body = route.request().postDataJSON() as { game: string; accounts: string[] };
+    mock.sent.push({ path: 'order', method: 'PUT', body });
+    mock.order = body.accounts;
     await route.fulfill({ json: accountsReport(mock) });
   });
   await page.route('**/api/calendar/tracking', async (route: Route) => {
@@ -88,7 +97,7 @@ function zzzCard(page: Page) {
 }
 
 function newMock(tracked: string[]): Mock {
-  return { tracked, multiAccount: true, tracking: '', done: {}, sent: [] };
+  return { tracked, order: [MAIN.id, ALT.id], multiAccount: true, tracking: '', done: {}, sent: [] };
 }
 
 test('a card with one tracked account shows its heading, and Manage turns a second one on', async ({ page }) => {
@@ -140,6 +149,21 @@ test('each account ticks the item off on its own, and the Tracking filter narrow
   expect(mock.sent[1]).toEqual({ path: 'tracking', method: 'PUT', body: { account: ALT.id } });
   await expect(sections).toHaveCount(1);
   await expect(sections.first().getByTestId('cal-account-head')).toContainText('Alt');
+});
+
+test('Manage arrows reorder the accounts at once, and the card follows', async ({ page }) => {
+  const mock = newMock([MAIN.id, ALT.id]);
+  await mockServer(page, mock);
+  await page.goto('/');
+  await zzzCard(page).getByRole('button', { name: 'Manage' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Zenless Zone Zero - tracked accounts' });
+  const choices = dialog.getByTestId('cal-account-choice');
+  await expect(dialog.getByRole('button', { name: 'Move Main up' })).toBeDisabled();
+  await dialog.getByRole('button', { name: 'Move Alt up' }).click();
+  await expect(choices.first()).toHaveAttribute('data-account', ALT.id);
+  expect(mock.sent.at(-1)).toEqual({ path: 'order', method: 'PUT', body: { game: 'zzz', accounts: [ALT.id, MAIN.id] } });
+  await dialog.getByRole('button', { name: 'Done' }).click();
+  await expect(zzzCard(page).getByTestId('cal-account-head').first()).toContainText('Alt');
 });
 
 test('with no game on two accounts, the cards say nothing about accounts', async ({ page }) => {

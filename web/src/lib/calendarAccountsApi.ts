@@ -20,6 +20,11 @@ export function setAccountTracked(game: GameKey, account: string, tracked: boole
   return put<AccountsReport>('/api/calendar/accounts', { game, account, tracked });
 }
 
+/** The game's accounts in their new order (Manage's arrows): how they list and how the card orders its sections. */
+export function setAccountOrder(game: GameKey, accounts: string[]): Promise<AccountsReport> {
+  return put<AccountsReport>('/api/calendar/accounts/order', { game, accounts });
+}
+
 /** account: one tracked account's id, "" for every account. */
 export async function setTracking(account: string): Promise<void> {
   await put<{ tracking: string }>('/api/calendar/tracking', { account });

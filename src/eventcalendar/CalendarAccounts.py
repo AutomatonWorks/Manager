@@ -10,11 +10,15 @@ AccountMigration).
 
 The Tracking filter (ServerConfig.calendarTracking) narrows the dashboard to one tracked account; a stored account no
 game tracks any more reads as every account.
+
+Each game's accounts show in the order the user gave them in Manage (ServerConfig.calendarAccountOrder: {game:
+[account ids]}); accounts not in it follow in login order. That order is only how they show: the account a game
+tracks by default stays the first one in login order.
 """
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 from automaton_manager.eventcalendar.Games import GAME_KEYS
 from automaton_manager.hoyolab.NoteCards import AllowedPairs
@@ -45,16 +49,18 @@ ANONYMOUS_ACCOUNT = CalendarAccount(ANONYMOUS, "", "", "")
 
 @dataclass(frozen=True)
 class AccountTracking:
-    """One snapshot of the accounts: {game: allowed} and {game: tracked}, both in account order, and the filter."""
+    """One snapshot of the accounts: {game: allowed} and {game: tracked}, both in the user's order, the filter, and
+    {game: its first allowed account in login order}."""
 
     allowed: dict[str, list[CalendarAccount]]
     tracked: dict[str, list[CalendarAccount]]
     filter: str = ALL_ACCOUNTS
+    first: dict[str, str] = field(default_factory=dict)
 
     def Default(self, game: str) -> str:
-        """The first allowed account: the one a game with no stored choice tracks, and the heir of older state."""
-        allowed = self.allowed.get(game) or []
-        return allowed[0].id if allowed else ANONYMOUS
+        """The first allowed account in login order: the one a game with no stored choice tracks, and the heir of
+        older state. Reordering the accounts never changes it."""
+        return self.first.get(game, ANONYMOUS)
 
     def Defaults(self) -> dict[str, str]:
         return {game: self.Default(game) for game in GAME_KEYS}
@@ -99,19 +105,37 @@ def _EffectiveFilter(tracked: dict[str, list[CalendarAccount]], wanted: str) -> 
     return wanted if (wanted in known) else ALL_ACCOUNTS
 
 
-def Track(accounts: list[dict], choices: dict[str, list], wanted: str = ALL_ACCOUNTS) -> AccountTracking:
-    allowed = _Allowed(accounts)
+def _InOrder(entries: list[CalendarAccount], order: list) -> list[CalendarAccount]:
+    """The accounts in the user's order; the ones not in it after them, in login order."""
+    position = {account: index for index, account in enumerate(order)}
+    return sorted(entries, key=lambda account: position.get(account.id, len(position)))
+
+
+def Track(accounts: list[dict], choices: dict[str, list], wanted: str = ALL_ACCOUNTS,
+          order: dict[str, list] | None = None) -> AccountTracking:
+    loginOrder = _Allowed(accounts)
+    first = {game: entries[0].id for game, entries in loginOrder.items()}
+    allowed = {game: _InOrder(entries, (order or {}).get(game) or []) for game, entries in loginOrder.items()}
     tracked = {}
     for game, entries in allowed.items():
         if game in choices:
             tracked[game] = [account for account in entries if account.id in choices[game]]
         else:
-            tracked[game] = entries[:1]
-    return AccountTracking(allowed, tracked, _EffectiveFilter(tracked, wanted))
+            tracked[game] = [account for account in entries if account.id == first[game]]
+    return AccountTracking(allowed, tracked, _EffectiveFilter(tracked, wanted), first)
 
 
 def NoAccounts() -> AccountTracking:
     return AccountTracking({}, {})
+
+
+def Reordered(tracking: AccountTracking, game: str, accounts: list[str]) -> list[str]:
+    """The new order of a game's accounts, checked: exactly the accounts a client allows for it, each once. Raises
+    AccountNotTracked otherwise."""
+    allowedIds = [entry.id for entry in tracking.allowed.get(game) or []]
+    if sorted(accounts) != sorted(allowedIds):
+        raise AccountNotTracked(f"the order of {game} must list each of its accounts once")
+    return list(accounts)
 
 
 def SetTracked(tracking: AccountTracking, choices: dict[str, list], game: str, account: str,

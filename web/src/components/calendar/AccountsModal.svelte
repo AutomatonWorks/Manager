@@ -1,13 +1,16 @@
 <script lang="ts">
   /* A game card's Manage: one switch per HoYoLAB account a client allows for the game, ON = the card has a section
      for it. Each switch is saved at once; the card follows when the modal closes. Any number may be on, none
-     included. An account switched off keeps its done, snooze and reminder state for when it is back on. */
+     included. An account switched off keeps its done, snooze and reminder state for when it is back on. The arrows
+     order the accounts, which is also the order of the card's sections; saved at once too. */
   import { onMount } from 'svelte';
+  import MoveButtons from '../controls/MoveButtons.svelte';
   import Modal from '../modal/Modal.svelte';
+  import { movedId } from '../../lib/accountOrder';
   import { errorText } from '../../lib/api';
   import { reloadCalendar } from '../../lib/calendar.svelte';
   import { accountDetail } from '../../lib/calendarAccounts';
-  import { fetchAccounts, setAccountTracked } from '../../lib/calendarAccountsApi';
+  import { fetchAccounts, setAccountOrder, setAccountTracked } from '../../lib/calendarAccountsApi';
   import type { AccountsGame, AccountsReport, GameKey } from '../../lib/calendarTypes';
 
   interface Props {
@@ -42,6 +45,18 @@
     }
   }
 
+  async function move(index: number, delta: number): Promise<void> {
+    if (entry === null) {
+      return;
+    }
+    error = '';
+    try {
+      report = await setAccountOrder(game, movedId(entry.accounts.map((account) => account.id), index, delta));
+    } catch (failure) {
+      error = `Couldn't save: ${errorText(failure)}`;
+    }
+  }
+
   function close(): void {
     onclose();
     void reloadCalendar();
@@ -60,21 +75,24 @@
     {:else if (entry === null) || (entry.accounts.length === 0)}
       <div class="empty">No HoYoLAB account allows this game. Log in from the client.</div>
     {:else}
-      {#each entry.accounts as account (account.id)}
+      {#each entry.accounts as account, index (account.id)}
         <div class="settings-row" data-testid="cal-account-choice" data-account={account.id}>
           <div class="cal-account-choice">
             <div class="cal-account-choice-name">{account.name}</div>
             <div class="desc">{accountDetail(account)}</div>
           </div>
-          <label class="switch">
-            <input
-              type="checkbox"
-              aria-label={`${label}: ${account.name}`}
-              checked={account.tracked}
-              onchange={(event) => void toggle(account.id, event.currentTarget.checked)}
-            />
-            <span class="track"></span>
-          </label>
+          <div class="cal-account-actions">
+            <MoveButtons label={account.name} first={index === 0} last={index === entry.accounts.length - 1} onmove={(delta) => void move(index, delta)} />
+            <label class="switch">
+              <input
+                type="checkbox"
+                aria-label={`${label}: ${account.name}`}
+                checked={account.tracked}
+                onchange={(event) => void toggle(account.id, event.currentTarget.checked)}
+              />
+              <span class="track"></span>
+            </label>
+          </div>
         </div>
       {/each}
       <p class="rem-error" role="alert">{error}</p>
@@ -94,6 +112,13 @@
 
   .cal-account-choice-name {
     font-weight: 700;
+  }
+
+  .cal-account-actions {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex: none;
   }
 
   .cal-accounts-note {

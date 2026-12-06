@@ -6,6 +6,8 @@
                                   account a client allows for it; nickname and level are null until known, open counts
                                   what the account's section of the card shows
   PUT /api/calendar/accounts  {game, account, tracked} -> the same; 404 for an account no client allows for the game
+  PUT /api/calendar/accounts/order  {game, accounts: [id]} -> the same; the game's accounts in their new order (Manage's
+                                  arrows), 422 unless it lists each of them once
   PUT /api/calendar/tracking  {account} -> {tracking}; "" is every account, 404 for an account no game tracks
 """
 
@@ -29,6 +31,11 @@ class TrackedBody(BaseModel):
     game: GameKey
     account: str
     tracked: bool
+
+
+class OrderBody(BaseModel):
+    game: GameKey
+    accounts: list[str]
 
 
 class TrackingBody(BaseModel):
@@ -68,6 +75,18 @@ def SetTracked(body: TrackedBody, request: Request) -> dict:
     context.config.calendarAccounts = choices
     context.config.Save(context.dataDir)
     log.info("%s calendar account %s %s", body.game, body.account, "tracked" if body.tracked else "not tracked")
+    return _Accounts(context)
+
+
+@router.put("/api/calendar/accounts/order")
+def SetAccountOrder(body: OrderBody, request: Request) -> dict:
+    context = ServerContext.FromRequest(request)
+    try:
+        order = CalendarAccounts.Reordered(context.calendar.Tracking(), body.game, body.accounts)
+    except CalendarAccounts.AccountNotTracked as error:
+        raise HTTPException(422, str(error)) from error
+    context.config.calendarAccountOrder = {**context.config.calendarAccountOrder, body.game: order}
+    context.config.Save(context.dataDir)
     return _Accounts(context)
 
 

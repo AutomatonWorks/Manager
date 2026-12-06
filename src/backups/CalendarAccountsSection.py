@@ -1,7 +1,8 @@
 """The per-account part of the calendar backup: each item's {accountId: state} (eventcalendar.ItemShape), which
-accounts each game's card tracks (ServerConfig.calendarAccounts) and the Tracking filter (calendarTracking). A bundle
-is untrusted input: a state, a game's account list or a filter of the wrong shape is skipped with a warning. A bundle
-with no calendarAccounts or calendarTracking at all (Ultra's export) leaves the manager's own as they are."""
+accounts each game's card tracks (ServerConfig.calendarAccounts), the order Manage gives them (calendarAccountOrder)
+and the Tracking filter (calendarTracking). A bundle is untrusted input: a state, a game's account list or a filter of
+the wrong shape is skipped with a warning. A bundle with no calendarAccounts, calendarAccountOrder or calendarTracking
+at all (Ultra's export) leaves the manager's own as they are."""
 
 from __future__ import annotations
 
@@ -33,22 +34,27 @@ def AccountsAreValid(accounts: object) -> bool:
 
 def CollectChoices(context: ServerContext) -> dict:
     return {"calendarAccounts": {game: list(accounts) for game, accounts in context.config.calendarAccounts.items()},
+            "calendarAccountOrder": {game: list(accounts)
+                                     for game, accounts in context.config.calendarAccountOrder.items()},
             "calendarTracking": context.config.calendarTracking}
 
 
-def _Choices(section: dict) -> tuple[dict[str, list], list[str]]:
-    submitted = section.get("calendarAccounts") or {}
+def _AccountLists(section: dict, key: str, what: str) -> tuple[dict[str, list], list[str]]:
+    """{game: [account ids]} under `key`, the malformed games left out with a warning each."""
+    submitted = section.get(key) or {}
     if not isinstance(submitted, dict):
-        return {}, ["tracked calendar accounts skipped: not an object"]
-    choices = {game: list(accounts) for game, accounts in submitted.items()
-               if (game in Games.GAME_KEYS) and isinstance(accounts, list)
-               and all(isinstance(account, str) for account in accounts)}
-    return choices, [f"tracked calendar accounts of {game!r} skipped: not a game with a list of account ids"
-                     for game in submitted if game not in choices]
+        return {}, [f"{what} skipped: not an object"]
+    lists = {game: list(accounts) for game, accounts in submitted.items()
+             if (game in Games.GAME_KEYS) and isinstance(accounts, list)
+             and all(isinstance(account, str) for account in accounts)}
+    return lists, [f"{what} of {game!r} skipped: not a game with a list of account ids"
+                   for game in submitted if game not in lists]
 
 
 def ApplyChoices(context: ServerContext, section: dict, dryRun: bool) -> list[str]:
-    choices, warnings = _Choices(section)
+    choices, warnings = _AccountLists(section, "calendarAccounts", "tracked calendar accounts")
+    order, orderWarnings = _AccountLists(section, "calendarAccountOrder", "calendar account order")
+    warnings += orderWarnings
     tracking = section.get("calendarTracking") or ""
     if not isinstance(tracking, str):
         warnings.append("calendar Tracking filter skipped: not an account id")
@@ -56,6 +62,8 @@ def ApplyChoices(context: ServerContext, section: dict, dryRun: bool) -> list[st
     if not dryRun:
         if "calendarAccounts" in section:
             context.config.calendarAccounts = choices
+        if "calendarAccountOrder" in section:
+            context.config.calendarAccountOrder = order
         if "calendarTracking" in section:
             context.config.calendarTracking = tracking
         context.config.Save(context.dataDir)

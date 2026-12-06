@@ -125,7 +125,9 @@ async function mockNotes(page: Page, mock: Mock): Promise<void> {
       record(mock, route.request());
       return route.fulfill({ json: { ok: true, cards: {} } });
     }
-    return route.fulfill({ json: { games: mock.choices } });
+    // the manager's answer lists the cards in the notes' order; the mock's choices already are
+    const order = mock.choices.flatMap((game) => game.cards.map((card) => card.key));
+    return route.fulfill({ json: { games: mock.choices, order } });
   });
   await page.route('**/api/poll_interval', (route) => {
     if (route.request().method() === 'PUT') {
@@ -447,6 +449,30 @@ test('Manage > Cards switches a card per account and asks for a poll on Save', a
     { method: 'PUT', path: '/api/note_cards', body: { key: 'zzz:1500000077', shown: true } },
   ]);
   expect(mock.writes.some((write) => write.path === '/api/refresh')).toBe(true);
+});
+
+test('Manage > Cards arrows move a card within its game and Save sends the new card order', async ({ page }) => {
+  mock.choices = [{
+    key: 'zzz',
+    label: 'Zenless Zone Zero',
+    cards: [
+      { key: 'zzz:1500000003', account: 'a1', accountName: 'Pilot', nickname: 'Zelda', level: 42, uid: '1500000003', shown: true },
+      { key: 'zzz:1500000077', account: 'a2', accountName: 'Reroll 2', nickname: null, level: null, uid: '1500000077', shown: true },
+    ],
+  }];
+  await open(page, mock);
+  await page.getByTitle('Choose which cards and note lines show').click();
+  const dialog = page.getByRole('dialog', { name: 'Game notes' });
+  const rows = dialog.locator('[data-testid="card-group"] .settings-row');
+  await expect(dialog.getByRole('button', { name: 'Move Pilot up' })).toBeDisabled();
+  await dialog.getByRole('button', { name: 'Move Reroll 2 up' }).click();
+  await expect(rows.first()).toHaveAttribute('data-key', 'zzz:1500000077');
+  await expect(dialog.getByRole('button', { name: 'Move Reroll 2 up' })).toBeDisabled();
+  await dialog.getByRole('button', { name: 'Save' }).click();
+  await expect(dialog).toHaveCount(0);
+  expect(mock.writes.filter((write) => write.path === '/api/notes_order').map((write) => write.body)).toEqual([
+    { keys: ['zzz:1500000077', 'zzz:1500000003'] },
+  ]);
 });
 
 test('Settings > Debug downloads the HoYoLAB export as a JSON file', async ({ page }) => {

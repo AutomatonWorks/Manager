@@ -3,7 +3,7 @@
    ApiError with the server's reason. */
 
 import { request } from './api';
-import type { CardChange, CardChoiceGame, HiddenLineChange, HiddenLines, NoteCard, NotesPayload } from './notesTypes';
+import type { CardChange, CardChoices, HiddenLineChange, HiddenLines, NoteCard, NotesPayload } from './notesTypes';
 
 interface RawNotes {
   cards: NoteCard[];
@@ -52,8 +52,8 @@ export async function setHiddenLine(change: HiddenLineChange): Promise<void> {
   await sendJson<{ ok: boolean }>('/api/hidden_lines', change);
 }
 
-export async function fetchNoteCards(): Promise<CardChoiceGame[]> {
-  return (await request<{ games: CardChoiceGame[] }>('/api/note_cards')).games;
+export function fetchNoteCards(): Promise<CardChoices> {
+  return request<CardChoices>('/api/note_cards');
 }
 
 export async function setNoteCard(change: CardChange): Promise<void> {

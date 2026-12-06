@@ -41,6 +41,8 @@ class ServerConfig:
     calendarAccounts: dict[str, list] = field(default_factory=dict)
     # the Tracking filter of Events & Reminders: one account's id, "" for every account
     calendarTracking: str = ""
+    # {game: [account ids]}: the order Manage gives each game's accounts; see eventcalendar.CalendarAccounts
+    calendarAccountOrder: dict[str, list] = field(default_factory=dict)
     # scheduled backups into <data>/backups; see backups.BackupSchedule
     backupAuto: bool = True
     backupIntervalHours: float = 12

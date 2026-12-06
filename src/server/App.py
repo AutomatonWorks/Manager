@@ -105,7 +105,8 @@ def CreateApp(config: ServerConfig, dataDir: Path, webDir: Path = WEB_DIR,
                                calendarSources or NetworkSources(), thresholdOverrides=config.thresholds,
                                sourceSwitches=config.calendarSources, pollHours=lambda: config.calendarPollHours,
                                tracking=lambda: CalendarAccounts.Track(notes.accounts.Load(), config.calendarAccounts,
-                                                                       config.calendarTracking))
+                                                                       config.calendarTracking,
+                                                                       config.calendarAccountOrder))
     sessions = SessionStore(dataDir)
     links = AgentLinks()
     app.state.context = ServerContext(config=config, registry=ClientRegistry(dataDir), links=links,

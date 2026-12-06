@@ -60,6 +60,12 @@ export interface CardChoiceGame {
   cards: CardChoice[];
 }
 
+/** Manage > Cards: each game's cards, and every card key in the order the notes show them. */
+export interface CardChoices {
+  games: CardChoiceGame[];
+  order: string[];
+}
+
 export interface CardChange {
   key: string;
   shown: boolean;

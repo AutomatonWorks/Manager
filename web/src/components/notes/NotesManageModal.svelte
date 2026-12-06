@@ -2,7 +2,8 @@
   /* Game notes > Manage (Ultra's #linesModal, with a Cards tab): Cards (which account and game pairs get a card),
      Lines (a switch per note line, per game) and Layout (Cards per row, applied as you pick and put back when the
      modal closes without Save; Reset layout). Nothing but the column preview reaches the server until Save is
-     pressed; a change of cards then asks for a poll, so the new set shows at once. */
+     pressed; a change of cards then asks for a poll, so the new set shows at once. The Cards arrows reorder the
+     cards too, saved the same way as dragging them. */
   import { onMount } from 'svelte';
   import CardsTab from './CardsTab.svelte';
   import LineGroup from './LineGroup.svelte';
@@ -10,9 +11,12 @@
   import { errorText } from '../../lib/api';
   import { calendar } from '../../lib/calendar.svelte';
   import { toast } from '../../lib/dialogs.svelte';
+  import { movedCard } from '../../lib/accountOrder';
   import { withCardChange } from '../../lib/noteCardChoices';
   import { resetNoteWidths } from '../../lib/noteLayouts.svelte';
-  import { fetchHiddenLines, fetchNoteCards, refreshNotes, saveNotesColumns, setHiddenLine, setNoteCard } from '../../lib/notesApi';
+  import {
+    fetchHiddenLines, fetchNoteCards, refreshNotes, saveNotesColumns, saveNotesOrder, setHiddenLine, setNoteCard,
+  } from '../../lib/notesApi';
   import { MAX_COLUMNS, MIN_COLUMNS, sortByOrder, withToggle } from '../../lib/notesLines';
   import { loadNotesColumns, notes, reloadNotesAfterAction } from '../../lib/notes.svelte';
   import type { CardChange, CardChoiceGame, HiddenLineChange, HiddenLines } from '../../lib/notesTypes';
@@ -36,6 +40,8 @@
   let thresholds = $state<ThresholdData | null>(null);
   let loadError = $state('');
   let pendingCards = $state<CardChange[]>([]);
+  let cardOrder = $state<string[]>([]);
+  let orderChanged = $state(false);
   let pendingToggles = $state<HiddenLineChange[]>([]);
   let pendingBossTarget = $state<number | null>(null);
   let pendingColumns = $state<number | null>(null);
@@ -49,7 +55,8 @@
     void loadNotesColumns();
     fetchNoteCards()
       .then((data) => {
-        cardGames = data;
+        cardGames = data.games;
+        cardOrder = data.order;
       })
       .catch((failure: unknown) => {
         cardsError = errorText(failure);
@@ -111,7 +118,16 @@
     await saveThresholds(table);
   }
 
+  function moveCard(key: string, gameKeys: string[], delta: number): void {
+    cardOrder = movedCard(cardOrder, gameKeys, key, delta);
+    orderChanged = true;
+  }
+
   async function writeCards(): Promise<void> {
+    if (orderChanged) {
+      await saveNotesOrder(cardOrder);
+      orderChanged = false;
+    }
     for (const change of pendingCards) {
       await setNoteCard(change);
     }
@@ -158,7 +174,14 @@
   </div>
   <div class="modal-body">
     {#if tab === 'cards'}
-      <CardsTab games={cardGames} loadError={cardsError} pending={pendingCards} ontoggle={(change) => (pendingCards = withCardChange(pendingCards, change))} />
+      <CardsTab
+        games={cardGames}
+        loadError={cardsError}
+        pending={pendingCards}
+        order={cardOrder}
+        ontoggle={(change) => (pendingCards = withCardChange(pendingCards, change))}
+        onmove={moveCard}
+      />
     {:else if tab === 'lines'}
       <p class="sub hidden-note">Hidden lines disappear from the dashboard and never trigger push notifications.</p>
       {#if lines === null}

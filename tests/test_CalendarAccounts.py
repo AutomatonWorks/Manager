@@ -153,3 +153,31 @@ def test_TheTrackingFilterIsSavedAndFallsBackWhenItsAccountStopsBeingTracked(api
 def test_TheTrackingFilterRefusesAnAccountNoGameTracks(api):
     assert api.put("/api/calendar/tracking", json={"account": ALT_ID}).status_code == 404
     assert api.put("/api/calendar/tracking", json={"account": ""}).json() == {"tracking": ""}
+
+
+def test_ManagesOrderSortsTheListAndTheSectionsButNotWhichIsTrackedByDefault(api, serverConfig):
+    assert _Track(api, "zzz", ALT_ID).status_code == 200
+    reordered = api.put("/api/calendar/accounts/order", json={"game": "zzz", "accounts": [ALT_ID, MAIN_ID]})
+    assert [row["id"] for row in next(game for game in reordered.json()["games"] if game["key"] == "zzz")["accounts"]] \
+        == [ALT_ID, MAIN_ID]
+    assert [account["id"] for account in api.get("/api/calendar").json()["accounts"]["zzz"]] == [ALT_ID, MAIN_ID]
+    assert serverConfig.calendarAccountOrder == {"zzz": [ALT_ID, MAIN_ID]}
+    # with no stored choice a game tracks its first account in login order, whatever the display order
+    serverConfig.calendarAccounts = {}
+    assert [account["id"] for account in api.get("/api/calendar").json()["accounts"]["zzz"]] == [MAIN_ID]
+
+
+@pytest.mark.parametrize("accounts", [[MAIN_ID], [MAIN_ID, MAIN_ID], [MAIN_ID, "someone-else"]])
+def test_AnOrderThatIsNotEachAccountOnceIsRefused(api, accounts):
+    response = api.put("/api/calendar/accounts/order", json={"game": "zzz", "accounts": accounts})
+    assert response.status_code == 422
+
+
+def test_TheOrderTravelsInTheBackup(api, serverConfig):
+    api.put("/api/calendar/accounts/order", json={"game": "zzz", "accounts": [ALT_ID, MAIN_ID]})
+    name = api.post("/api/backups").json()["name"]
+    bundle = api.get(f"/api/backups/{name}").json()
+    assert bundle["sections"]["calendar"]["calendarAccountOrder"] == {"zzz": [ALT_ID, MAIN_ID]}
+    serverConfig.calendarAccountOrder = {}
+    api.post("/api/backups/restore", json={"bundle": bundle, "sections": ["calendar"]})
+    assert serverConfig.calendarAccountOrder == {"zzz": [ALT_ID, MAIN_ID]}

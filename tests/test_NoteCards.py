@@ -137,3 +137,18 @@ def test_TheDraggedOrderSortsTheCardsAndUnlistedOnesGoLast(api, dataDir):
     reordered = [card["key"] for card in api.get("/api/notes").json()["cards"]]
     assert reordered == dragged + [key for key in keys if key not in dragged]
     assert ServerConfig.Load(dataDir).notesOrder == dragged
+
+
+def test_TheCardsListFollowsTheNotesOrderHiddenCardsIncluded(api):
+    def ZzzKeys(body):
+        return [card["key"] for game in body["games"] if game["key"] == "zzz" for card in game["cards"]]
+
+    before = api.get("/api/note_cards").json()
+    assert ZzzKeys(before) == [CardOf("zzz"), ALT_ZZZ]
+    assert set(before["order"]) >= {CardOf("zzz"), ALT_ZZZ}
+    # the second account's card is hidden, and the arrows still move it
+    order = [ALT_ZZZ, *[key for key in before["order"] if key != ALT_ZZZ]]
+    api.put("/api/notes_order", json={"keys": order})
+    after = api.get("/api/note_cards").json()
+    assert ZzzKeys(after) == [ALT_ZZZ, CardOf("zzz")]
+    assert after["order"] == order
