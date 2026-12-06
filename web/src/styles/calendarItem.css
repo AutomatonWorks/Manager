@@ -141,16 +141,41 @@ button.danger:hover {
   color: var(--urgent);
 }
 
+/* Ultra's #jsonModalText: its page never set a dark color-scheme, so the box is the browser's own white one with
+   black text in either theme */
 #jsonModal textarea,
 #gachaModal textarea {
+  color-scheme: light;
   width: 100%;
-  min-height: 260px;
-  font-family: ui-monospace, monospace;
-  font-size: 12px;
+  min-height: 280px;
+  font-family: ui-monospace, Consolas, monospace;
+  font-size: 12.5px;
   resize: vertical;
 }
 
+/* one tracker button per pull tracker, on the same row as Copy link; a phone scrolls the row rather than squeezing
+   the labels */
+.json-foot {
+  display: flex;
+  flex-wrap: nowrap;
+  gap: 8px;
+  justify-content: flex-end;
+  margin-top: 16px;
+  overflow-x: auto;
+}
+
+.json-foot button {
+  white-space: nowrap;
+  flex: none;
+}
+
 @media (max-width: 640px) {
+  /* Ultra's phone rule for text boxes: under 16px mobile Safari zooms the page in on focus */
+  #jsonModal textarea,
+  #gachaModal textarea {
+    font-size: 16px;
+  }
+
   #reminderModal .modal {
     height: min(650px, 90dvh);
   }

@@ -77,7 +77,7 @@ def test_NoCachedRequestIsExplainedOnceWhateverTheScriptsWording(powershell):
     assert state["ok"] is False
     assert state["recognized"] is True
     assert state["error"] == "No cached signal history request was found."
-    assert state["hint"] == "Open the in-game signal history screen, then try again."
+    assert state["hint"] == "\nOpen the in-game signal history screen, then try again."
 
 
 def test_AnUnknownFailureKeepsTheScriptsOwnLastLines(powershell):

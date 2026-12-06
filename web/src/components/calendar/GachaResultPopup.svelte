@@ -1,7 +1,9 @@
 <script lang="ts">
-  /* The pull history export's result (Ultra's wide #jsonModal): the import URL, Copy link, and Copy and open for each
-     pull tracker in the header links. The clipboard only exists on a secure page (HTTPS or localhost): on plain HTTP
-     those buttons are left out, and selecting the text still works. */
+  /* The pull history export's result (Ultra's wide #jsonModal): the import URL, then Copy and open for each pull
+     tracker in the header links and Copy link, on one row inside the body as Ultra's .json-foot has them. The
+     clipboard only exists on a secure page (HTTPS or localhost): on plain HTTP those buttons are left out, and
+     selecting the text still works. */
+  import { onMount } from 'svelte';
   import Modal from '../modal/Modal.svelte';
   import { errorText } from '../../lib/api';
   import { showMessage, toast } from '../../lib/dialogs.svelte';
@@ -11,8 +13,17 @@
 
   let { result }: { result: GachaResult } = $props();
 
+  // after the modal's own first-control focus, as Ultra focuses the text box once the popup shows
+  const FOCUS_DELAY_MS = 50;
+
   const trackers = $derived(pullTrackers(headerLinks.links, result.game));
   const canCopy = window.isSecureContext;
+  let box: HTMLTextAreaElement;
+
+  onMount(() => {
+    const timer = setTimeout(() => box.focus(), FOCUS_DELAY_MS);
+    return () => clearTimeout(timer);
+  });
 
   function close(): void {
     gachaResult.current = null;
@@ -33,21 +44,21 @@
   }
 </script>
 
-{#snippet actions()}
-  {#each trackers as tracker (tracker.name)}
-    <button class="primary" onclick={() => copyAndOpen(tracker.url)}>Copy and open {tracker.name}</button>
-  {/each}
-  <button class="primary" onclick={() => void copy()}>Copy link</button>
-{/snippet}
-
-<!-- no clipboard, no buttons: an empty footer bar would be all there is -->
-<Modal id="gachaModal" titleId="gachaModalTitle" onclose={close} foot={canCopy ? actions : undefined}>
+<Modal id="gachaModal" titleId="gachaModalTitle" onclose={close}>
   {#snippet head()}
     <h2 id="gachaModalTitle">{result.title}</h2>
     <span class="spacer"></span>
     <button class="icon quiet" aria-label="Close" onclick={close}>&times;</button>
   {/snippet}
   <div class="modal-body">
-    <textarea aria-label={result.title} spellcheck="false" readonly value={result.url}></textarea>
+    <textarea aria-label={result.title} spellcheck="false" readonly value={result.url} bind:this={box}></textarea>
+    {#if canCopy}
+      <div class="json-foot">
+        {#each trackers as tracker (tracker.name)}
+          <button class="primary" onclick={() => copyAndOpen(tracker.url)}>Copy and open {tracker.name}</button>
+        {/each}
+        <button class="primary" onclick={() => void copy()}>Copy link</button>
+      </div>
+    {/if}
   </div>
 </Modal>

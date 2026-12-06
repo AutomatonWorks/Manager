@@ -70,7 +70,7 @@ def _Classify(output: str, term: str) -> tuple[str, str]:
     low = output.casefold()
     if any(marker in low for marker in NO_HISTORY_MARKERS):
         return (f"No cached {term} history request was found.",
-                f"Open the in-game {term} history screen, then try again.")
+                f"\nOpen the in-game {term} history screen, then try again.")
     return "", ""
 
 
