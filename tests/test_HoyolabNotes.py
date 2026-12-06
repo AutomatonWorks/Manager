@@ -187,6 +187,21 @@ def test_AnAgentsAccountsArriveOverTheSocketAndTheirTokensNeverShow(api, dataDir
     assert not any(b"invented-pushed-token" in data for data in files)
 
 
+def test_NewAccountsFromAnAgentAreFetchedWithoutARefresh(api):
+    assert api.get("/api/notes").json()["cards"] == []
+    with api.websocket_connect("/ws/agent", headers=AUTH) as socket:
+        socket.send_text(WireProtocol.Encode(WireProtocol.HELLO, {
+            "protocol": WireProtocol.PROTOCOL_VERSION, "clientId": FAKE_CLIENT_ID, "name": "TEST-PC-01",
+            "version": "0.0.1"}))
+        socket.receive_text()
+        pushed = {"ltoken_v2": "invented-pushed-token", "ltuid_v2": "100000055", "uids": {"zzz": ZZZ_UID}}
+        socket.send_text(WireProtocol.Encode(WireProtocol.ACCOUNTS, {"accounts": [pushed]}))
+        deadline = time.monotonic() + 5
+        while api.get("/api/notes").json()["cards"] == []:
+            assert time.monotonic() < deadline, "the new account's cards never showed"
+            time.sleep(0.02)
+
+
 # ---- routes ----
 
 def test_TheStageModalPrefillReadsThePolledZzzNote(api):

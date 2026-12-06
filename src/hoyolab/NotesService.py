@@ -122,14 +122,19 @@ class NotesService:
         return NotesFetch.FetchRaw(self.PolledPairs(self.accounts.Load()), self.api)
 
 
+async def RunCycle(service: NotesService) -> None:
+    """One poll cycle off the event loop; a failure is kept for the dashboard, never raised."""
+    try:
+        result = await asyncio.to_thread(service.RefreshOnce)
+        log.debug("notes refreshed: %d card(s), %d account(s)", len(result.get("notes", {})),
+                  result.get("accounts", 0))
+    except Exception as error:
+        service.SetError(f"{type(error).__name__}: {error}")
+        log.warning("notes refresh failed: %s", error)
+
+
 async def RunPoller(service: NotesService) -> None:
     while True:
-        try:
-            result = await asyncio.to_thread(service.RefreshOnce)
-            log.debug("notes refreshed: %d card(s), %d account(s)", len(result.get("notes", {})),
-                      result.get("accounts", 0))
-        except Exception as error:
-            service.SetError(f"{type(error).__name__}: {error}")
-            log.warning("notes refresh failed: %s", error)
+        await RunCycle(service)
         # read each cycle, so a change in Settings applies without a restart
         await asyncio.sleep(max(MIN_POLL_SECONDS, int(service.config.managerPollInterval)))

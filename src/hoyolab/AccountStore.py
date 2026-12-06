@@ -58,7 +58,8 @@ class AccountStore:
         stored = self._secrets.Get(SECRET_NAME)
         return DedupAccounts(stored) if isinstance(stored, list) else []
 
-    def MergeFromClient(self, clientId: str, accounts: list) -> None:
+    def MergeFromClient(self, clientId: str, accounts: list) -> bool:
+        """Replaces this client's accounts. True when the stored set changed."""
         with _lock:
             existing = self.Load()
             owned = [account for account in existing if account.get(OWNER_KEY) == clientId]
@@ -66,7 +67,11 @@ class AccountStore:
                 # an empty push wiping a client's good accounts almost always means its local credentials went
                 # missing (fresh install, moved folder), not a deliberate delete-all
                 log.warning("ignored empty accounts push from %s (had %d account(s) tracked)", clientId, len(owned))
-                return
+                return False
             kept = [account for account in existing if account.get(OWNER_KEY) != clientId]
             kept += [{**account, OWNER_KEY: clientId} for account in accounts if isinstance(account, dict)]
-            self._secrets.Set(SECRET_NAME, DedupAccounts(kept))
+            merged = DedupAccounts(kept)
+            if merged == existing:
+                return False
+            self._secrets.Set(SECRET_NAME, merged)
+            return True

@@ -13,6 +13,7 @@ import time
 from fastapi import APIRouter, WebSocket, WebSocketDisconnect
 
 from automaton_manager import VERSION
+from automaton_manager.hoyolab import NotesService
 from automaton_manager.server import ServerContext
 from automaton_manager.shared import WireProtocol
 
@@ -23,6 +24,8 @@ CLOSE_PROTOCOL = 4426
 
 log = logging.getLogger("automaton_manager.server")
 router = APIRouter()
+# the notes cycles started by an accounts push, held so they are not collected mid-run
+_refreshes: set[asyncio.Task] = set()
 
 
 def _HasToken(socket: WebSocket, expected: str) -> bool:
@@ -86,7 +89,12 @@ async def _Received(context: ServerContext.ServerContext, clientId: str, message
         accounts = accounts if isinstance(accounts, list) else []
         context.registry.SetAccountGames(clientId, accounts)
         # encrypted file I/O: off the event loop
-        await asyncio.to_thread(context.notes.accounts.MergeFromClient, clientId, accounts)
+        changed = await asyncio.to_thread(context.notes.accounts.MergeFromClient, clientId, accounts)
+        if changed:
+            # a newly paired PC or a new login shows its cards now, not at the next poll
+            task = asyncio.create_task(NotesService.RunCycle(context.notes))
+            _refreshes.add(task)
+            task.add_done_callback(_refreshes.discard)
 
 
 async def _Serve(socket: WebSocket, context: ServerContext.ServerContext, hello: dict) -> None:
