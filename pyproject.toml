@@ -43,6 +43,8 @@ dev = [
 testpaths = ["tests"]
 pythonpath = ["tests"]
 addopts = "--import-mode=importlib"
+# a test still running after this long gets the stack of every thread printed, so a stall names where it waits
+faulthandler_timeout = 120
 
 [tool.ruff]
 line-length = 120

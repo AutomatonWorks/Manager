@@ -14,6 +14,7 @@ log = logging.getLogger("automaton_manager.icons")
 
 TICK_SECONDS = 3600
 RETRY_SECONDS = 10 * 60
+STOP_WAIT_SECONDS = 10
 
 _updaters: dict[Path, IconUpdater] = {}
 
@@ -45,7 +46,10 @@ class IconUpdater(threading.Thread):
                 return
 
     def Stop(self) -> None:
+        """Also waits for a run in progress (bounded): one still opening the library after shutdown would be writing
+        into a data folder that a backup, a reset or a test may already be reading or removing."""
         self._stopEvent.set()
+        self.join(STOP_WAIT_SECONDS)
 
 
 def StartWeeklySync(dataDir: Path, fetcher: Fetcher = Fetch) -> IconUpdater:

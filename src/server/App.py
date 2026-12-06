@@ -84,7 +84,7 @@ async def _Lifespan(app: FastAPI) -> AsyncIterator[None]:
         videoSessions.cancel()
         if notes is not None:
             notes.cancel()
-        iconSync.Stop()
+        await asyncio.to_thread(iconSync.Stop)
 
 
 def CreateApp(config: ServerConfig, dataDir: Path, webDir: Path = WEB_DIR,

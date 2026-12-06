@@ -22,6 +22,9 @@ ARCHIVE = 0x20
 # where the name starts in each record version (USN_RECORD_V2 / V3)
 NAME_OFFSETS = {2: 60, 3: 76}
 ID_BYTES = {2: 8, 3: 16}
+# the pass reads the whole volume of tmp_path: a full system drive takes minutes, so CI puts the temp folder on its
+# small work volume and a slow disk fails here instead of holding the job
+MFT_PASS_LIMIT_SECONDS = 60
 
 
 def _Record(name: str, fileId: int, attributes: int = ARCHIVE, major: int = 2) -> bytes:
@@ -77,6 +80,8 @@ def test_TheRealIndexFindsATempExe(tmp_path: Path) -> None:
     exe.parent.mkdir()
     exe.write_bytes(b"MZ")
     started = time.monotonic()
-    found = NtfsIndex.Find(Path(tmp_path.anchor), exe.name.upper(), lambda: False)
-    print(f"MFT pass on {tmp_path.anchor}: {time.monotonic() - started:.2f} s")
+    found = NtfsIndex.Find(Path(tmp_path.anchor), exe.name.upper(),
+                           lambda: (time.monotonic() - started) > MFT_PASS_LIMIT_SECONDS)
+    elapsed = time.monotonic() - started
+    assert elapsed <= MFT_PASS_LIMIT_SECONDS, f"MFT pass on {tmp_path.anchor} cut off after {elapsed:.0f} s"
     assert [os.path.normcase(path) for path in found] == [os.path.normcase(os.path.realpath(exe))]

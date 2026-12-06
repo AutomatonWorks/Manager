@@ -144,7 +144,6 @@ def test_TheUpdaterDownloadsAsSoonAsItStartsAndReportsStatus(registry, tmp_path)
         time.sleep(0.05)
     status = IconUpdater.Status(root)
     updater.Stop()
-    updater.join(5)
     assert (status["ready"], status["packs"], status["scheduled"], status["lastError"]) == (True, 3, True, "")
 
 
@@ -157,8 +156,13 @@ def test_AFailedUpdaterRunIsReportedInTheStatus(registry, tmp_path):
         time.sleep(0.05)
     status = IconUpdater.Status(root)
     updater.Stop()
-    updater.join(5)
     assert (status["ready"], "unreachable" in status["lastError"]) == (False, True)
+
+
+def test_StoppingTheUpdaterWaitsForItsRunInProgress(registry, tmp_path):
+    updater = IconUpdater.StartWeeklySync(tmp_path, registry)
+    updater.Stop()
+    assert not updater.is_alive()
 
 
 class TestQueries:

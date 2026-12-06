@@ -25,7 +25,7 @@ jobs:
       matrix:
         os: [ubuntu-latest, windows-latest]
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 20
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v5
 
@@ -34,25 +34,32 @@ jobs:
       - name: Install
         run: uv sync --locked --python 3.14
 
+      # lint, names, sizes and complexity read the same files on any OS: once is enough
       - name: Lint
+        if: runner.os == 'Linux'
         run: uv run ruff check
 
       - name: Names
+        if: runner.os == 'Linux'
         run: uv run pylint src tests scripts --disable=all --enable=invalid-name
 
       - name: Sizes
+        if: runner.os == 'Linux'
         run: uv run python scripts/CheckSizes.py
 
       - name: Complexity
+        if: runner.os == 'Linux'
         run: uv run python scripts/CheckComplexity.py
 
+      # the temp folder on the runner's work volume: on Windows that is D:, far smaller and faster than C:, and the
+      # elevated MFT test reads the whole volume it sits on
       - name: Test
-        run: uv run pytest -q
+        run: uv run pytest -q --durations=15 --basetemp "${{ runner.temp }}/pytest"
 
   web:
     # Playwright ships no Chromium for ubuntu-latest (26.04) yet
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    timeout-minutes: 10
     defaults:
       run:
         working-directory: web
@@ -85,23 +92,59 @@ jobs:
       - name: Build
         run: pnpm build
 
+  e2e:
+    # the specs share one server, so they run one at a time; two shards, each with its own server, halve the wait
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2]
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: pnpm/action-setup@v4
+        with:
+          package_json_file: web/package.json
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: pnpm
+          cache-dependency-path: web/pnpm-lock.yaml
+
+      - name: Install
+        run: pnpm install --frozen-lockfile
+
+      - name: Build
+        run: pnpm build
+
       - uses: astral-sh/setup-uv@v6
 
       - name: Install the manager
         working-directory: .
         run: uv sync --locked --python 3.14
 
+      # the browser follows the Playwright version in the lockfile; the system packages still come from apt
+      - uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ hashFiles('web/pnpm-lock.yaml') }}
+
       - name: Install Chromium
         run: pnpm exec playwright install --with-deps chromium
 
       - name: End to end
-        run: pnpm e2e
+        run: pnpm e2e --shard=${{ matrix.shard }}/2
 
       - name: Keep the Playwright traces
         if: failure()
         uses: actions/upload-artifact@v4
         with:
-          name: playwright-traces
+          name: playwright-traces-${{ matrix.shard }}
           path: web/test-results/
           retention-days: 7
 
@@ -139,12 +182,12 @@ jobs:
   image:
     # the server-mode image, published only from main once the gates pass: on a push that changed server files, or
     # with a release
-    needs: [python, web, changes]
+    needs: [python, web, e2e, changes]
     if: >-
       (github.ref == 'refs/heads/main')
       && (((github.event_name == 'push') && (needs.changes.outputs.server == 'true')) || inputs.publishImage)
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    timeout-minutes: 15
     permissions:
       contents: read
       packages: write
