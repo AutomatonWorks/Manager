@@ -19,6 +19,7 @@
   import Toast from './components/modal/Toast.svelte';
   import NotesSection from './components/notes/NotesSection.svelte';
   import LoginScreen from './components/shell/LoginScreen.svelte';
+  import TourGuide from './components/tour/TourGuide.svelte';
   import { dialog, inputDialog, pickDialog } from './lib/dialogs.svelte';
   import { live } from './lib/live.svelte';
   import { closeTopmost } from './lib/modalStack';
@@ -74,6 +75,8 @@
     <CalendarSection />
     <BannersSection />
   </main>
+
+  <TourGuide />
 
   {#if player.current !== null}
     {#key player.current}

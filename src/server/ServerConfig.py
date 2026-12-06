@@ -60,6 +60,8 @@ class ServerConfig:
     notesOrder: list[str] = field(default_factory=list)
     # game-note cards per row on a wide screen (1-3)
     notesColumns: int = 2
+    # {userId: [tour ids]}: the web's guided tours each login user has finished or skipped (routes.Tours)
+    toursSeen: dict[str, list] = field(default_factory=dict)
     # sent with every run order (shared.RunTimeouts): seconds to wait for a step's end screen, and of a quiet log
     # before the game is checked for a hang (0 = no watchdog)
     launchTimeout: int = RunTimeouts.DEFAULT_LAUNCH_TIMEOUT

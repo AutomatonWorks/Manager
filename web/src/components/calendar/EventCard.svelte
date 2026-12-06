@@ -41,7 +41,7 @@
 <div class="card" data-testid="event-card" data-game={game.key}>
   <h3>
     {game.label}
-    <button class="cal-manage" title="Choose which HoYoLAB accounts this card tracks" onclick={onmanage}>Manage</button>
+    <button class="cal-manage" title="Choose which HoYoLAB accounts this card tracks" data-tour="events-manage" onclick={onmanage}>Manage</button>
     <span class="meta">
       {#if hidden > 0}
         <button class="hidden-toggle" aria-pressed={showHidden} title={showHidden ? 'Stop showing the items your filter rules hide' : 'Show the items your filter rules hide'} onclick={ontogglehidden}

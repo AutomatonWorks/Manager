@@ -21,6 +21,7 @@ import './styles/notes.css';
 import './styles/rowSize.css';
 import './styles/gripDots.css';
 import './styles/login.css';
+import './styles/tour.css';
 
 const target = document.getElementById('app');
 if (target === null) {

@@ -1,0 +1,78 @@
+/* Guided tours (components/tour/TourGuide.svelte): the ring around the element a step points at, with the page dimmed
+   around it, and the popover beside it. Flat like the rest: the panel colours, a thin accent border, no shadow. The
+   ring and the dimming let clicks through, so the page stays usable during a tour. */
+
+.tour-ring {
+  position: fixed;
+  z-index: 28;
+  border: 2px solid var(--accent);
+  border-radius: var(--radius);
+  box-shadow: 0 0 0 100vmax rgba(8, 9, 13, 0.45);
+  pointer-events: none;
+  transition: top 0.2s, left 0.2s, width 0.2s, height 0.2s;
+}
+
+.tour-pop {
+  position: fixed;
+  z-index: 29;
+  width: 300px;
+  max-width: calc(100vw - 32px);
+  background: var(--panel);
+  border: 1px solid var(--accent-line);
+  border-radius: var(--radius);
+  padding: 10px 14px 12px;
+  font-size: 13px;
+  color: var(--fg);
+}
+
+/* no element to point at (it scrolled away or went): the popover waits at the top of the window */
+.tour-pop.centred {
+  top: 16px;
+  left: 50%;
+  transform: translateX(-50%);
+}
+
+.tour-arrow {
+  position: absolute;
+  top: -7px;
+  width: 12px;
+  height: 12px;
+  background: var(--panel);
+  border-left: 1px solid var(--accent-line);
+  border-top: 1px solid var(--accent-line);
+  transform: translateX(-50%) rotate(45deg);
+}
+
+.tour-pop[data-side='above'] .tour-arrow {
+  top: auto;
+  bottom: -7px;
+  transform: translateX(-50%) rotate(225deg);
+}
+
+.tour-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.tour-count {
+  color: var(--faint);
+  font-size: 12px;
+}
+
+.tour-pop h3 {
+  margin: 2px 0 6px;
+  font-size: 14px;
+}
+
+.tour-pop p {
+  margin: 0 0 12px;
+  color: var(--dim);
+  line-height: 1.45;
+}
+
+.tour-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}

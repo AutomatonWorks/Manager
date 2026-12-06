@@ -51,6 +51,7 @@ from automaton_manager.server.routes import (
     Push,
     RunTimeouts,
     Schedules,
+    Tours,
     Video,
     Wake,
     Zzz,
@@ -141,6 +142,7 @@ def CreateApp(config: ServerConfig, dataDir: Path, webDir: Path = WEB_DIR,
     app.include_router(Debug.router)
     app.include_router(Backups.router)
     app.include_router(Push.router)
+    app.include_router(Tours.router)
     if webDir.is_dir():
         app.mount("/", StaticFiles(directory=webDir, html=True), name="web")
     return app
