@@ -186,9 +186,9 @@ def _Hsr(data: dict, offset: int | None, th: dict, now: float) -> list[Line]:
     # Assignments disabled: the endpoint reports accepted_epedition_num=0 with an empty expeditions[] even for
     # accounts with assignments running, so the line could only ever say "none queued". (The API's own spelling
     # really is "epedition".) Re-enable if HoYo ever fills it in.
-    # Unidentified HSR note fields, left out until we know what they map to: rogue_tourn_weekly_unlocked /
-    # rogue_tourn_weekly_cur / rogue_tourn_weekly_max, grid_fight_weekly_cur / grid_fight_weekly_max,
-    # period_score / period_max_score, rogue_tourn_exp_is_full, current_ts
+    # DU and CW share one weekly score: rogue_tourn_weekly_cur, grid_fight_weekly_cur and period_score all mirror
+    # current_rogue_score (rogue_tourn_weekly_max stays at 1000 regardless). Still unidentified:
+    # rogue_tourn_exp_is_full, current_ts
     return lines
 
 
