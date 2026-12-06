@@ -14,16 +14,14 @@
     stale: boolean;
     /** the card's width as a share of the notes' width, once the grips have set one */
     share: number | null;
-    /** a card with a neighbour on its line has a width grip */
+    /** a card with a neighbour to its right on its line has a width grip between them */
     grip: boolean;
-    /** the last card of its line, whose grip sits in the wider gap before the clients column */
-    lineEnd: boolean;
     ongrip: (event: PointerEvent) => void;
     /** the card was dragged by its title and dropped on the card with `targetKey` */
     ondrop: (targetKey: string, after: boolean) => void;
   }
 
-  let { card, stale, share, grip, lineEnd, ongrip, ondrop }: Props = $props();
+  let { card, stale, share, grip, ongrip, ondrop }: Props = $props();
   let cardEl: HTMLDivElement;
 </script>
 
@@ -46,6 +44,6 @@
     {/if}
   </div>
   {#if grip}
-    <div class="note-grip" class:line-end={lineEnd} data-testid="note-grip" role="presentation" onpointerdown={ongrip}><GripDots /></div>
+    <div class="note-grip" data-testid="note-grip" role="presentation" onpointerdown={ongrip}><GripDots /></div>
   {/if}
 </div>

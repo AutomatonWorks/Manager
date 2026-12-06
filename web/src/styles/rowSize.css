@@ -6,8 +6,7 @@
 
 #notesSection,
 #clientsSection,
-#eventsSection,
-#bannersSection {
+#eventsSection {
   position: relative;
 }
 
@@ -44,8 +43,10 @@
     min-height: var(--row-events-h, 0);
   }
 
-  #bannersSection {
-    min-height: var(--row-banners-h, 0);
+  /* the top row's one grip lives in the notes section and spans the clients column too: that column is 2/3 of the
+     notes' width (3fr : 2fr) plus main's 28px column gap */
+  #notesSection > .row-grip {
+    right: calc((-200% / 3) - 28px);
   }
 }
 

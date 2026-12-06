@@ -269,7 +269,7 @@ test('dragging a card edge freezes the widths, and Reset layout puts the grid ba
   const first = page.getByTestId('note-card').first();
   const grip = page.getByTestId('note-grip').first();
   await expect(grip).toBeVisible();
-  await expect(page.getByTestId('note-grip')).toHaveCount(2);
+  await expect(page.getByTestId('note-grip')).toHaveCount(1);
   const before = await first.boundingBox();
   const handle = await grip.boundingBox();
   expect(before).not.toBeNull();

@@ -5,7 +5,7 @@
 import { isDesktop } from './desktopQuery';
 import { storageGet, storageRemove, storageSet } from './storage';
 
-export type RowKey = 'top' | 'events' | 'banners';
+export type RowKey = 'top' | 'events';
 
 interface RowDef {
   property: string;
@@ -18,7 +18,6 @@ const NUDGE_PX = 12;
 const ROWS: Record<RowKey, RowDef> = {
   top: { property: '--row-top-h', sections: ['notesSection', 'clientsSection'] },
   events: { property: '--row-events-h', sections: ['eventsSection'] },
-  banners: { property: '--row-banners-h', sections: ['bannersSection'] },
 };
 
 /** The height to apply for a wanted one: nothing at or under the natural height. */

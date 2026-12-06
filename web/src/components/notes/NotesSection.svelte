@@ -2,7 +2,7 @@
   /* Game notes (Ultra's #notesSection): one HoYoLAB card per shown account and game, the snapshot's age, the
      Account filter (only with cards from more than one account; on its own line below the two-column breakpoint),
      Manage (which cards and lines show, cards per row) and Refresh. "Cards per row" is a maximum, never more
-     columns than cards. Each card with a neighbour has a width grip on its right edge; the first drag freezes every
+     columns than cards. Each card with a neighbour to its right has a width grip between them; the first drag freezes every
      card's width as a share of the notes' width, one set per column count, kept on this device. */
   import { MediaQuery } from 'svelte/reactivity';
   import Dropdown from '../controls/Dropdown.svelte';
@@ -56,8 +56,8 @@
     <div class="notes-account-line">{@render accountFilter(true)}</div>
   {/if}
   <div id="notes" data-cols={cols} bind:this={notesBox}>
-    {#snippet card(note: NoteCardData, grip: boolean, lineEnd: boolean)}
-      <NoteCard card={note} {stale} share={shareOf(note.key)} {grip} {lineEnd} ongrip={(event) => beginWidthDrag(event, notesBox, cols, note.key)} ondrop={(target, after) => void reorderNotes(note.key, target, after)} />
+    {#snippet card(note: NoteCardData, grip: boolean)}
+      <NoteCard card={note} {stale} share={shareOf(note.key)} {grip} ongrip={(event) => beginWidthDrag(event, notesBox, cols, note.key)} ondrop={(target, after) => void reorderNotes(note.key, target, after)} />
     {/snippet}
     {#if notes.payload === null}
       {#if notes.loaded}
@@ -74,14 +74,14 @@
     {:else if layout === null}
       {#each rows as row, rowIndex (rowIndex)}
         {#each row as note, index (note.key)}
-          {@render card(note, row.length > 1, index === (row.length - 1))}
+          {@render card(note, index < (row.length - 1))}
         {/each}
       {/each}
     {:else}
       {#each rows as row, rowIndex (rowIndex)}
         <div class="note-row">
           {#each row as note, index (note.key)}
-            {@render card(note, row.length > 1, index === (row.length - 1))}
+            {@render card(note, index < (row.length - 1))}
           {/each}
         </div>
       {/each}

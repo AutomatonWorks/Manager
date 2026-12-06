@@ -5,9 +5,10 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 3px;
+  gap: 2px;
   color: var(--faint);
-  opacity: 0.55;
+  opacity: 0.3;
+  transition: opacity 0.15s, color 0.15s;
 }
 
 .note-grip .grip-dots {
@@ -16,21 +17,21 @@
 
 .grip-dots i {
   flex: none;
-  width: 3px;
-  height: 3px;
+  width: 2px;
+  height: 2px;
   border-radius: 50%;
   background: currentColor;
 }
 
 .grip-dots i:nth-child(2),
 .grip-dots i:nth-child(4) {
-  width: 4px;
-  height: 4px;
+  width: 3px;
+  height: 3px;
 }
 
 .grip-dots i:nth-child(3) {
-  width: 6px;
-  height: 6px;
+  width: 4px;
+  height: 4px;
 }
 
 .note-grip:hover .grip-dots,
@@ -42,22 +43,22 @@
 
 @media (pointer: coarse) {
   .grip-dots {
-    gap: 4px;
+    gap: 3px;
   }
 
   .grip-dots i {
-    width: 4px;
-    height: 4px;
+    width: 3px;
+    height: 3px;
   }
 
   .grip-dots i:nth-child(2),
   .grip-dots i:nth-child(4) {
-    width: 6px;
-    height: 6px;
+    width: 4px;
+    height: 4px;
   }
 
   .grip-dots i:nth-child(3) {
-    width: 8px;
-    height: 8px;
+    width: 6px;
+    height: 6px;
   }
 }

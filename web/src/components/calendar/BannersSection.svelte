@@ -1,7 +1,6 @@
 <script lang="ts">
   /* Current Banners (Ultra's #bannersSection): one card per game from Ennead's banners, up to three across. */
   import BannerCard from './BannerCard.svelte';
-  import RowGrip from '../notes/RowGrip.svelte';
   import { calendar } from '../../lib/calendar.svelte';
 </script>
 
@@ -14,5 +13,4 @@
       {/each}
     {/if}
   </div>
-  <RowGrip row="banners" />
 </section>

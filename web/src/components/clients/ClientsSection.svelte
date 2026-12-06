@@ -4,7 +4,6 @@
   import ClientCard from './ClientCard.svelte';
   import ScheduleModal from './ScheduleModal.svelte';
   import PairNotice from './PairNotice.svelte';
-  import RowGrip from '../notes/RowGrip.svelte';
   import AutomatonSettingsModal from '../settings/AutomatonSettingsModal.svelte';
   import PresetStageModal from '../stage/PresetStageModal.svelte';
   import StageSelectModal from '../stage/StageSelectModal.svelte';
@@ -72,7 +71,6 @@
       />
     {/each}
   </div>
-  <RowGrip row="top" />
 </section>
 
 {#if settingsTarget !== null}
