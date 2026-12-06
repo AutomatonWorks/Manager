@@ -224,6 +224,15 @@ def _Zzz(data: dict, offset: int | None, th: dict, now: float) -> list[Line]:
     # no auto work yet: the temple is still being set up by hand, nothing to track
     autoWork = (data.get("temple_running") or {}).get("auto_work")
     if autoWork is not None:
-        templeDone = bool(autoWork.get("is_auto_work_running")) and (not autoWork.get("auto_work_ended"))
-        lines.append((f"Suibian Temple: {Check(templeDone)}", LEVEL_DONE if templeDone else LEVEL_URGENT))
+        lines.append(_ZzzTemple(data, autoWork, now))
     return lines
+
+
+def _ZzzTemple(data: dict, autoWork: dict, now: float) -> Line:
+    """Auto work running is done (green, with its end time); ended means the rewards wait to be claimed."""
+    if autoWork.get("auto_work_ended"):
+        return "Suibian Temple: ready to claim", LEVEL_URGENT
+    if not autoWork.get("is_auto_work_running"):
+        return "Suibian Temple: not running", LEVEL_URGENT
+    left = SecondsLeft(data, autoWork.get("left_ts", 0), now)
+    return f"Suibian Temple: {DhEta(left, now)}", LEVEL_DONE

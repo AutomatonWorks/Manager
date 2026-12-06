@@ -127,11 +127,12 @@ def test_TheLineCatalogueListsEveryLineInOrder(game, note, uid):
 
 
 @pytest.mark.parametrize(("autoWork", "expected"), [
-    ({"is_auto_work_running": True, "auto_work_ended": False, "left_ts": 3600}, (f"Suibian Temple: {CHECK}", LEVEL_DONE)),
-    ({"is_auto_work_running": True, "auto_work_ended": True, "left_ts": 0}, (f"Suibian Temple: {CROSS}", LEVEL_URGENT)),
-    ({"is_auto_work_running": False, "auto_work_ended": False, "left_ts": 0}, (f"Suibian Temple: {CROSS}", LEVEL_URGENT)),
+    ({"is_auto_work_running": True, "auto_work_ended": False, "left_ts": 71857},
+     (f"Suibian Temple: 19h 57m - {_Clock(71857)}", LEVEL_DONE)),
+    ({"is_auto_work_running": True, "auto_work_ended": True, "left_ts": 0}, ("Suibian Temple: ready to claim", LEVEL_URGENT)),
+    ({"is_auto_work_running": False, "auto_work_ended": False, "left_ts": 0}, ("Suibian Temple: not running", LEVEL_URGENT)),
 ])
-def test_TheTempleIsDoneWhileAutoWorkRuns(autoWork, expected):
+def test_TheTempleShowsWhenItsAutoWorkEnds(autoWork, expected):
     lines = FormatLines("zzz", ZzzNote(temple_running={"auto_work": autoWork}), ZZZ_UID, now=NOW)
     assert _Line(lines, "Suibian Temple") == expected
 
