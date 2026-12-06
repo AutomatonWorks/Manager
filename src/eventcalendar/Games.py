@@ -2,9 +2,9 @@
 server.json under "games". Every game starts enabled; only the enabled ones show. Which sources feed the calendar is
 one switch per source for every game (SourceSwitches).
 
-The region is the server the player is on. It gives the daily reset (04:00 server time) and the weekly one (Monday
-04:00), converts the AutomatonWorks API's server times to UTC, and is where Ennead's server times are moved to
-(EnneadTimes).
+The region is the server the player is on, set from the tracked HoYoLAB account (AccountRegions). It gives the daily
+reset (04:00 server time) and the weekly one (Monday 04:00), converts the AutomatonWorks API's server times to
+UTC, and is where Ennead's server times are moved to (EnneadTimes).
 """
 
 from __future__ import annotations

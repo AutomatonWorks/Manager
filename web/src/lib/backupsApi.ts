@@ -31,7 +31,7 @@ export const SECTIONS: [string, string][] = [
   ['calendarFilters', 'Calendar sources, filter rules and links'],
   ['links', 'Header links'],
   ['thresholds', 'Alert thresholds'],
-  ['games', 'Games (order, enabled, region)'],
+  ['games', 'Games (order, enabled)'],
   ['notes', 'Hidden note lines'],
   ['prefs', 'Refresh intervals and run timeouts'],
   ['schedules', 'Schedules'],

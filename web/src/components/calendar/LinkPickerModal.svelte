@@ -1,5 +1,5 @@
 <script lang="ts">
-  /* "Same as...": pick the other source's item that is the same event as this one. Items whose windows overlap
+  /* "Mark as duplicate": pick the other source's item that is the same event as this one. Items whose windows overlap
      come first; the search box narrows by title. Linking keeps the Ennead item on the calendar and the API one as
      its twin, the way a title match does. */
   import Modal from '../modal/Modal.svelte';
@@ -36,7 +36,7 @@
 
 <Modal id="linkPickerModal" titleId="linkPickerTitle" {onclose}>
   {#snippet head()}
-    <h2 id="linkPickerTitle">Same as...</h2>
+    <h2 id="linkPickerTitle">Mark as duplicate</h2>
     <span class="spacer"></span>
     <button class="icon quiet" aria-label="Close" onclick={onclose}>&times;</button>
   {/snippet}

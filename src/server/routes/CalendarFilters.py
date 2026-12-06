@@ -1,4 +1,4 @@
-"""The calendar's source switches, filter rules and "Same as..." links (eventcalendar.SourceSwitches, CalendarRules,
+"""The calendar's source switches, filter rules and "Mark as duplicate" links (eventcalendar.SourceSwitches, CalendarRules,
 ManualLinks). Responses are camelCase like the other calendar routes.
 
   GET    /api/calendar/sources                    -> {sources: {ennead | automatonworks: {enabled, shown, okAt,

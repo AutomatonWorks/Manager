@@ -5,8 +5,10 @@ import threading
 
 import pytest
 from FakeCalendarSources import DAY, HOUR, NOW, AwDocument, EnneadPayload, FakeSources
+from FakeHoyolab import ACCOUNT
 
 from automaton_manager.eventcalendar import Games, ItemEdits
+from automaton_manager.eventcalendar.CalendarAccounts import Track
 from automaton_manager.eventcalendar.CalendarRefresh import DEFAULT_POLL_HOURS, RETRY_SECONDS
 from automaton_manager.eventcalendar.CalendarService import CalendarService
 from automaton_manager.eventcalendar.CalendarStore import StoreUnreadable
@@ -96,14 +98,6 @@ def test_EnneadWinsAMatchedPairAndTheTwinIsHidden(service, fakes):
     assert (ENNEAD_KEY in rows) and (AW_KEY not in rows) and (BOUNTY_KEY in rows)
 
 
-def test_TheDiscrepancyReportComparesBothSources(service):
-    service.Refresh()
-    report = service.Discrepancies()["zzz"]
-    assert report["matched"] == 1
-    assert report["only_api"] == []
-    assert service.Discrepancies()["hsr"] is None
-
-
 def test_AFailedFetchRetriesInTenMinutes(service, fakes):
     fakes.ennead = {}
     service.Refresh()
@@ -158,9 +152,16 @@ def test_ChangingTheRegionMovesStoredItemsOnce(service):
     assert _Items(service)[ENNEAD_KEY]["start_time"] == after[ENNEAD_KEY]["start_time"]
 
 
-def test_AnUnknownRegionIsRefused(service):
-    with pytest.raises(Games.BadGameSettings):
-        service.SetRegion("zzz", "moon")
+def test_TheRegionFollowsTheTrackedAccountsServer(service):
+    # Asia UIDs: digit 8 for Genshin, "17" (Singapore, TW/HK/MO) for ZZZ
+    account = ACCOUNT | {"uids": {"genshin": "800000001", "zzz": "1700000003"}}
+    service.Tracking = lambda: Track([account], {})
+    service.Refresh()
+    regions = {game: service.gameSettings[game]["region"] for game in Games.GAME_KEYS}
+    assert regions == {"genshin": "asia", "zzz": "tw_hk_mo", "hsr": "europe"}
+    saves = len(service.saved)
+    service.Refresh(force=True)
+    assert len(service.saved) == saves
 
 
 def _Reminded(service, remindAt, **state):

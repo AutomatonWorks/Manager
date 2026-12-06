@@ -26,7 +26,7 @@ class StoreUnreadable(Exception):
 def GameEntry(store: dict, game: str) -> dict:
     """One game's part of the store, created on first use. fetched/api_shift/banners are Ennead's (api_shift is the
     shift its banners carry, ennead_offset the region its items' server times are in), aw_* the AutomatonWorks
-    API's. source_status is each source's last fetch outcome ({ok_at, error}), links the user's "Same as..." pairs
+    API's. source_status is each source's last fetch outcome ({ok_at, error}), links the user's "Mark as duplicate" pairs
     (ManualLinks)."""
     entry = store["games"].setdefault(game, {})
     entry.setdefault("fetched", 0)
@@ -37,7 +37,6 @@ def GameEntry(store: dict, game: str) -> dict:
     entry.setdefault("aw_offset", None)
     entry.setdefault("aw_document", None)
     entry.setdefault("challenges", [])
-    entry.setdefault("discrepancies", None)
     entry.setdefault("items", {})
     entry.setdefault("links", {})
     status = entry.setdefault("source_status", {})

@@ -40,12 +40,6 @@ const GLYPHS = {
     body: '<path d="M3 3l18 18"/><path d="M10.6 6.1A9.8 9.8 0 0 1 12 6c5 0 9 6 9 6a17 17 0 0 1-2.8 3.4"/>'
       + '<path d="M6.6 6.6A16.6 16.6 0 0 0 3 12s4 6 9 6a9 9 0 0 0 4.4-1.1"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/>',
   },
-  // "Same as..." and Unlink
-  link: {
-    strokeWidth: 1.8,
-    body: '<path d="M10 14a4.5 4.5 0 0 0 6.4 0l3-3a4.5 4.5 0 0 0-6.4-6.4l-1 1"/>'
-      + '<path d="M14 10a4.5 4.5 0 0 0-6.4 0l-3 3a4.5 4.5 0 0 0 6.4 6.4l1-1"/>',
-  },
   // the paired two-arrow refresh loop
   refresh: {
     strokeWidth: 1.9,

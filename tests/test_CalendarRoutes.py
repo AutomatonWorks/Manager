@@ -115,20 +115,8 @@ def test_RefreshEditAndRevertASourceItem(sourced):
     assert sourced.put("/api/calendar/items", json={**edit, "name": "Test Festival"}).json()["changed"] is False
 
 
-def test_DiscrepanciesAreServed(sourced):
-    sourced.post("/api/calendar/refresh")
-    report = sourced.get("/api/calendar/discrepancies").json()
-    assert report["zzz"]["matched"] == 1
-    assert set(report["zzz"]) == {"checkedAt", "matched", "differentDates", "onlyEnnead", "onlyApi"}
-
-
-def test_TheRegionIsSavedAndValidated(client, serverConfig):
-    response = client.put("/api/calendar/games/hsr/region", json={"region": "america"})
-    assert [game["region"] for game in response.json()["games"] if game["key"] == "hsr"] == ["america"]
-    assert serverConfig.games["hsr"]["region"] == "america"
-    assert client.put("/api/calendar/games/hsr/region", json={"region": "moon"}).status_code == 422
-    assert client.put("/api/calendar/games/wuwa/region", json={"region": "asia"}).status_code == 422
-    assert client.get("/api/calendar/games").json()["games"][2]["resetUtcOffsetHours"] == -5
+def test_TheRegionCannotBeSetByHand(client):
+    assert client.put("/api/calendar/games/hsr/region", json={"region": "america"}).status_code in (404, 405)
 
 
 def test_OnlyEnabledGamesShow(client, serverConfig):

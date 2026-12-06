@@ -12,7 +12,6 @@ from automaton_manager.icons.IconValue import CleanIcon
 
 GameKey = Literal["genshin", "zzz", "hsr"]
 Category = Literal["notice", "challenge", "event", "reminder"]
-Region = Literal["america", "europe", "asia", "tw_hk_mo"]
 
 
 class ItemFields(BaseModel):
@@ -93,10 +92,6 @@ class SnoozeBody(AccountBody):
 class ReminderBody(AccountBody):
     # days from now; null clears the reminder and its due state
     days: float | None = Field(default=None, gt=0)
-
-
-class RegionBody(BaseModel):
-    region: Region
 
 
 class GameLayoutEntry(BaseModel):

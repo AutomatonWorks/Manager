@@ -480,22 +480,7 @@ button.snooze-nav {
   white-space: nowrap;
 }
 
-/* ---------- the sources report ---------- */
-.disc-summary {
-  margin: 8px 0;
-}
-
-.disc-item {
-  display: flex;
-  flex-direction: column;
-  padding: 5px 0;
-  border-bottom: 1px solid var(--line);
-}
-
-.disc-item:last-child {
-  border-bottom: none;
-}
-
+/* ---------- the link picker ---------- */
 .disc-name {
   font-weight: 600;
 }

@@ -39,12 +39,14 @@ class CalendarAccount:
     nickname: str
     # the account's note card for this game (NoteCards.CardKey), which keeps its cached nickname and level
     cardKey: str
+    # the account's UID in this game, "" for the anonymous account; it tells its server (AccountRegions)
+    uid: str
 
     def Describe(self) -> dict:
         return {"id": self.id, "name": self.name, "nickname": self.nickname}
 
 
-ANONYMOUS_ACCOUNT = CalendarAccount(ANONYMOUS, "", "", "")
+ANONYMOUS_ACCOUNT = CalendarAccount(ANONYMOUS, "", "", "", "")
 
 
 @dataclass(frozen=True)
@@ -96,7 +98,7 @@ def _Allowed(accounts: list[dict]) -> dict[str, list[CalendarAccount]]:
     allowed: dict[str, list[CalendarAccount]] = {}
     for pair in AllowedPairs(accounts):
         allowed.setdefault(pair.game, []).append(CalendarAccount(pair.accountId, pair.accountName, pair.nickname,
-                                                                 pair.key))
+                                                                 pair.key, pair.uid))
     return allowed
 
 

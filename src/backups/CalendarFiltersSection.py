@@ -1,5 +1,5 @@
 """The calendar filters' part of a backup: the source switches (server.json, one per source for every game), the
-filter rules and the "Same as..." links (calendar store). A restore replaces all three: a switch missing from the
+filter rules and the "Mark as duplicate" links (calendar store). A restore replaces all three: a switch missing from the
 bundle is on, a rule or link missing from it is gone. What does not pass the checks the routes apply is skipped with a
 warning.
 """
@@ -87,7 +87,7 @@ def _Warnings(skippedSources: int, skippedRules: int, skippedLinks: int) -> list
     if skippedRules:
         warnings.append(f"{skippedRules} filter rule(s) skipped: missing fields, a bad value or an invalid regex")
     if skippedLinks:
-        warnings.append(f"{skippedLinks} 'Same as' link(s) skipped: malformed, or their items are not in the calendar")
+        warnings.append(f"{skippedLinks} duplicate link(s) skipped: malformed, or their items are not in the calendar")
     return warnings
 
 

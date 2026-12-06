@@ -1,4 +1,4 @@
-/* The calendar's source switches, filter rules and "Same as..." links as the web shows them: which rows a list
+/* The calendar's source switches, filter rules and "Mark as duplicate" links as the web shows them: which rows a list
    shows, the rule a "Hide events like this..." starts from, the items a link can pair with, the origin badge's text
    and a rule's one-line summary. No I/O here; calendarFiltersApi.ts has the routes. */
 
@@ -58,7 +58,7 @@ function overlaps(first: CalendarRow, second: CalendarRow): boolean {
   return (first.baseStart < second.baseEnd) && (second.baseStart < first.baseEnd);
 }
 
-/** The other source's items of the same game that a "Same as..." can pair this one with: those whose windows
+/** The other source's items of the same game that a "Mark as duplicate" can pair this one with: those whose windows
     overlap first, then by how close they start; narrowed by the search text. */
 export function linkCandidates(row: CalendarRow, rows: CalendarRow[], query: string): CalendarRow[] {
   const wanted = normalizedTitle(query);
@@ -93,6 +93,20 @@ const ORIGIN_LABELS: Record<Origin, string> = {
   automatonworks: 'the AutomatonWorks API',
   user: 'you',
 };
+
+const ORIGIN_SOURCE_LABELS: Record<Origin, string> = {
+  api: 'Ennead API',
+  automatonworks: 'AutomatonWorks API',
+  user: 'Custom',
+};
+
+/** "AutomatonWorks API", "Ennead API (edited)", "Custom": where the item comes from, for the item modal's foot */
+export function sourceLabel(row: CalendarRow | null): string {
+  if ((row === null) || (row.origin === 'user')) {
+    return ORIGIN_SOURCE_LABELS.user;
+  }
+  return row.userEdited ? `${ORIGIN_SOURCE_LABELS[row.origin]} (edited)` : ORIGIN_SOURCE_LABELS[row.origin];
+}
 
 /** Ultra's origin badge (calendar/origin.js), naming the twin from the other source too. null is a new item. */
 export function originBadge(row: CalendarRow | null): OriginBadge {

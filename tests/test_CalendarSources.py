@@ -4,7 +4,7 @@ import pytest
 from FakeCalendarSources import DAY, HOUR, NOW, AwDocument
 
 from automaton_manager.eventcalendar.ChallengeCadence import ChallengeCadenceDays
-from automaton_manager.eventcalendar.SourceMatcher import DiscrepancyReport, MatchItems, NormalizedTitle
+from automaton_manager.eventcalendar.SourceMatcher import MatchItems, NormalizedTitle
 from automaton_manager.eventcalendar.sources import AutomatonWorksApi, Ennead, EnneadBanners
 
 
@@ -121,18 +121,6 @@ def test_MatchingNeedsCategoryTitleAndOverlap():
     api = [_Item("a1", "test festival!", 50, 150), _Item("a2", "Later Festival", 0, 100),
            _Item("a3", "Trial", 0, 100)]
     assert [(enneadItem["key"], apiItem["key"]) for enneadItem, apiItem in MatchItems(ennead, api)] == [("e1", "a1")]
-
-
-def test_TheReportListsDateDifferencesAndLoneItems():
-    ennead = [_Item("e1", "Same", 0, 10 * DAY), _Item("e2", "Moved", 0, 10 * DAY),
-              _Item("e3", "Ennead only", 0, 10 * DAY), _Item("e4", "Ended", 0, 10)]
-    api = [_Item("zzz:aw:events:same", "Same", 60, 10 * DAY), _Item("zzz:aw:events:moved", "Moved", 0, 12 * DAY),
-           _Item("zzz:aw:events:lone", "Api only", 0, DAY), _Item("zzz:aw:bounties:B", "Bounty", 0, DAY)]
-    report = DiscrepancyReport(ennead, api, 100)
-    assert report["matched"] == 2
-    assert [pair["ennead"]["key"] for pair in report["different_dates"]] == ["e2"]
-    assert [item["key"] for item in report["only_ennead"]] == ["e3"]
-    assert [item["key"] for item in report["only_api"]] == ["zzz:aw:events:lone"]
 
 
 def test_ChallengeCadenceComesFromEnneadsWindows():

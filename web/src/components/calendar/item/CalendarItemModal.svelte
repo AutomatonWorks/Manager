@@ -2,9 +2,9 @@
   /* Create or edit a calendar item (Ultra's calendar/item-modal.js), tabbed like Settings: General, Recurrence,
      Alert thresholds and, for a saved item, Notify. Every item is edited the same way whoever created it; editing a
      source item pins the fields that changed, which show an "edited" mark and can be reverted. A new item can be
-     prefilled from pasted JSON, a saved one shared as JSON. The origin badge names where the item came from; a saved
-     one can start a filter rule ("Hide events like this...") and a source item can be linked by hand to its twin in
-     the other source ("Same as..."). */
+     prefilled from pasted JSON, a saved one shared as JSON. The origin badge and the foot name where the item came from;
+     a saved one can start a filter rule ("Hide events like this...") and a source item can be linked by hand to its
+     twin in the other source ("Mark as duplicate"). */
   import { untrack } from 'svelte';
   import IconPicker from '../../icons/IconPicker.svelte';
   import Icon from '../../icons/Icon.svelte';
@@ -19,7 +19,7 @@
   import { calendar, gameInfo, offsetHours, reloadCalendar, removeItem, revert, unlinkSame } from '../../../lib/calendar.svelte';
   import { itemAccountOptions, offersAccountChoice } from '../../../lib/calendarAccounts';
   import { createItem, editItem, setReminder } from '../../../lib/calendarApi';
-  import { canLink, ruleLike } from '../../../lib/calendarFilters';
+  import { canLink, ruleLike, sourceLabel } from '../../../lib/calendarFilters';
   import { accountField, buildFields, itemForm, notifyDays } from '../../../lib/calendarItemForm';
   import { applyImported, itemJson, parseItemJson } from '../../../lib/calendarItemJson';
   import type { CalendarRow, GameKey } from '../../../lib/calendarTypes';
@@ -154,13 +154,6 @@
       <span class="rem-filter-mark" title="A filter rule mutes it: it never notifies">muted</span>
     {/if}
     <span class="spacer"></span>
-    {#if (item !== null) && canLink(item)}
-      {#if item.twin?.linked}
-        <button class="icon quiet" title='Unlink from "{item.twin.name}"' aria-label="Unlink" onclick={() => void unlink()}><Icon glyph="link" size="16px" /></button>
-      {:else}
-        <button class="icon quiet" title="Same as... (link to the other source's item)" aria-label="Same as..." onclick={() => (popup = 'link')}><Icon glyph="link" size="16px" /></button>
-      {/if}
-    {/if}
     {#if item !== null}
       <button class="icon quiet" title="Hide events like this..." aria-label="Hide events like this..." onclick={hideLikeThis}><Icon glyph="hide" size="16px" /></button>
     {/if}
@@ -206,6 +199,15 @@
     <p class="rem-error" role="alert">{error}</p>
   </div>
   {#snippet foot()}
+    <span class="rem-source" data-testid="item-source">{sourceLabel(item)}</span>
+    {#if (item !== null) && canLink(item)}
+      {#if item.twin?.linked}
+        <button class="quiet" title='Linked to "{item.twin.name}"' onclick={() => void unlink()}>Unmark duplicate</button>
+      {:else}
+        <button class="quiet" title="Link it to the same item in the other source" onclick={() => (popup = 'link')}>Mark as duplicate</button>
+      {/if}
+    {/if}
+    <span class="spacer"></span>
     <button class="quiet" onclick={onclose}>Cancel</button>
     <button class="primary" disabled={saving} onclick={() => void save()}>Save</button>
   {/snippet}

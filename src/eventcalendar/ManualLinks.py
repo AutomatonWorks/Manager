@@ -1,4 +1,4 @@
-"""The user's "Same as..." links: an AutomatonWorks API item paired by hand with the Ennead item it duplicates, for the
+"""The user's "Mark as duplicate" links: an AutomatonWorks API item paired by hand with the Ennead item it duplicates, for the
 twins whose titles differ too much for SourceMatcher to pair them. There is no fuzzy matching: only the user links.
 
 A linked pair is treated exactly like a matched one: Ennead wins and the API twin is kept but never shown. Links live
@@ -80,14 +80,3 @@ def _Twin(item: dict, linked: bool) -> dict:
     return {"key": item["key"], "name": item.get("name", ""), "origin": item.get("origin"), "linked": linked}
 
 
-def WithoutLinked(report: dict | None, entry: dict) -> dict | None:
-    """The discrepancy report minus the items the user linked: they are no longer "only" in one source."""
-    links = Links(entry)
-    if (report is None) or (not links):
-        return report
-    linkedKeys = set(links) | set(links.values())
-    onlyApi = [brief for brief in report["only_api"] if brief["key"] not in linkedKeys]
-    return {**report,
-            "matched": report["matched"] + (len(report["only_api"]) - len(onlyApi)),
-            "only_ennead": [brief for brief in report["only_ennead"] if brief["key"] not in linkedKeys],
-            "only_api": onlyApi}

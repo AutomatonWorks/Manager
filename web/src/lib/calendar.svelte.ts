@@ -6,18 +6,16 @@ import { errorText } from './api';
 import {
   deleteItem,
   fetchCalendar,
-  fetchDiscrepancies,
   refreshCalendar,
   revertItem,
   setDone,
-  setRegion,
   setSnooze,
 } from './calendarApi';
 import { setTracking } from './calendarAccountsApi';
 import { doneBody } from './calendarDone';
 import { linkItems, unlinkItem } from './calendarFiltersApi';
 import { currentWeekStart } from './calendarReset';
-import type { CalendarPayload, CalendarRow, Discrepancies, GameInfo, GameKey, Region } from './calendarTypes';
+import type { CalendarPayload, CalendarRow, GameInfo, GameKey } from './calendarTypes';
 import { askConfirm, showMessage, toast } from './dialogs.svelte';
 import { live } from './live.svelte';
 
@@ -185,21 +183,8 @@ export async function changeTracking(account: string): Promise<void> {
   }
 }
 
-export function changeRegion(game: GameKey, region: Region): Promise<boolean> {
-  return attempt("Couldn't change the server region", () => setRegion(game, region), 'region saved');
-}
 
-/** null when it could not be read; the reason is shown. */
-export async function loadDiscrepancies(): Promise<Discrepancies | null> {
-  try {
-    return await fetchDiscrepancies();
-  } catch (error) {
-    await showMessage("Couldn't read the discrepancies", errorText(error));
-    return null;
-  }
-}
-
-/** "Same as...": the two items are one event; the Ennead one is shown, the API one kept as its twin. */
+/** "Mark as duplicate": the two items are one event; the Ennead one is shown, the API one kept as its twin. */
 export function linkSame(row: CalendarRow, other: CalendarRow): Promise<boolean> {
   return attempt("Couldn't link the items", () => linkItems(row.fileKey, other.fileKey), 'linked');
 }

@@ -2,7 +2,7 @@ import { expect, test, type Page, type Route } from '@playwright/test';
 
 // Calendar filters against the real manager: "Hide events like this..." on a seeded user item opens Settings >
 // Sources with the rule prefilled, the "N hidden" toggle, and the rule list there (a bad regex refused with the
-// server's reason, delete). "Same as..." needs one item from each source, which a test cannot make the real feeds
+// server's reason, delete). "Mark as duplicate" needs one item from each source, which a test cannot make the real feeds
 // publish: there /api/calendar gets two invented source rows added by page.route, and the link routes are answered
 // by page.route too.
 
@@ -67,6 +67,7 @@ test('Hide events like this, the hidden toggle, and the rule list in Sources', a
   await cardRow(page, KEY).getByRole('button', { name: 'Edit item' }).click();
   const item = page.locator('#reminderModal');
   await expect(item.getByTestId('origin-badge')).toHaveAttribute('data-tip', 'Custom, local only');
+  await expect(item.getByTestId('item-source')).toHaveText('Custom');
   await item.getByRole('button', { name: 'Hide events like this...' }).click();
   await expect(item).toHaveCount(0);
   const settings = page.locator('#settingsModal');
@@ -130,7 +131,7 @@ function sourceRow(key: string, origin: string, name: string, now: number) {
   };
 }
 
-test('Same as links an Ennead item with its AutomatonWorks API twin, and Unlink undoes it', async ({ page }) => {
+test('Mark as duplicate links an Ennead item with its AutomatonWorks API twin, and Unmark undoes it', async ({ page }) => {
   let linked = false;
   const sent: unknown[] = [];
   await page.route('**/api/calendar', async (route: Route) => {
@@ -157,7 +158,8 @@ test('Same as links an Ennead item with its AutomatonWorks API twin, and Unlink 
   await cardRow(page, ENNEAD_KEY).getByRole('button', { name: 'Edit item' }).click();
   const item = page.locator('#reminderModal');
   await expect(item.getByTestId('origin-badge')).toHaveAttribute('data-tip', 'From Ennead (api.ennead.cc)');
-  await item.getByRole('button', { name: 'Same as...' }).click();
+  await expect(item.getByTestId('item-source')).toHaveText('Ennead API');
+  await item.getByRole('button', { name: 'Mark as duplicate' }).click();
   const picker = page.locator('#linkPickerModal');
   await picker.getByLabel('Search').fill('nothing like it');
   await expect(picker.locator('.link-pick')).toHaveCount(0);
@@ -170,7 +172,7 @@ test('Same as links an Ennead item with its AutomatonWorks API twin, and Unlink 
   await cardRow(page, ENNEAD_KEY).getByRole('button', { name: 'Edit item' }).click();
   await expect(item.getByTestId('origin-badge')).toHaveAttribute(
     'data-tip', 'From Ennead (api.ennead.cc) and the AutomatonWorks API ("E2E "TCG" Heated Battle", linked by you)');
-  await item.getByRole('button', { name: 'Unlink' }).click();
+  await item.getByRole('button', { name: 'Unmark duplicate' }).click();
   await expect(item).toHaveCount(0);
   expect(sent[1]).toEqual({ method: 'DELETE', body: { key: ENNEAD_KEY } });
   await expect(cardRow(page, API_KEY)).toBeVisible();

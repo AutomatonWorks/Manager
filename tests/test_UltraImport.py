@@ -141,7 +141,7 @@ def test_TheSettingsLandWhereTheManagerKeepsThem(api, config):
     assert api.get("/api/links/settings").json() == {"size": 28, "restyle": False}
     games = api.get("/api/calendar/games").json()["games"]
     assert [(game["key"], game["enabled"], game["region"]) for game in games] == [
-        ("zzz", True, "europe"), ("genshin", True, "asia"), ("hsr", False, "europe")]
+        ("zzz", True, "europe"), ("genshin", True, "europe"), ("hsr", False, "europe")]
     assert config.notesHidden == {"zzz": ["Ridu weekly"]}
     assert api.get("/api/calendar/interval").json() == {"hours": 4}
     assert api.get("/api/poll_interval").json() == {"seconds": 600}

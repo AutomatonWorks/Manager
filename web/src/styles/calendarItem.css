@@ -114,6 +114,13 @@
   color: var(--warn);
 }
 
+/* the foot's "AutomatonWorks API" / "Ennead API" / "Custom" */
+.rem-source {
+  align-self: center;
+  color: var(--dim);
+  font-size: 13px;
+}
+
 .rem-edited {
   margin-left: 6px;
   font-size: 11px;

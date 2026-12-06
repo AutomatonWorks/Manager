@@ -76,7 +76,6 @@ export function makePayload(rows: CalendarRow[], banners: CalendarPayload['banne
         defaultChallengeCadenceDays: 42,
       },
     ],
-    regions: [],
     categories: ['notice', 'challenge', 'event', 'reminder'],
     categoryLabels: { notice: 'Notices', challenge: 'Challenges', event: 'Events', reminder: 'Reminders' },
     items: { zzz: rows },

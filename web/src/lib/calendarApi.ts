@@ -6,13 +6,11 @@ import type {
   CreatedItem,
   CreateItemBody,
   DeletedItem,
-  Discrepancies,
   DoneBody,
   EditedItem,
   EditItemBody,
   GameInfo,
   GameKey,
-  Region,
 } from './calendarTypes';
 
 function send<T>(path: string, method: string, body: unknown): Promise<T> {
@@ -64,19 +62,8 @@ export async function revertItem(key: string): Promise<void> {
   await send<{ ok: boolean }>('/api/calendar/revert', 'POST', { key });
 }
 
-export function fetchDiscrepancies(): Promise<Discrepancies> {
-  return request<Discrepancies>('/api/calendar/discrepancies');
-}
-
 export async function fetchGames(): Promise<GameInfo[]> {
   const body = await request<{ games: GameInfo[] }>('/api/calendar/games');
-  return body.games;
-}
-
-export async function setRegion(game: GameKey, region: Region): Promise<GameInfo[]> {
-  const body = await send<{ games: GameInfo[] }>(`/api/calendar/games/${encodeURIComponent(game)}/region`, 'PUT', {
-    region,
-  });
   return body.games;
 }
 

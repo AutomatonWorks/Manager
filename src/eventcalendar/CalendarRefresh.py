@@ -13,7 +13,7 @@ from automaton_manager.eventcalendar import EnneadTimes, Games, Merge, SourceSwi
 from automaton_manager.eventcalendar.CalendarStore import CalendarStore, GameEntry
 from automaton_manager.eventcalendar.ChallengeCadence import ChallengeCadenceDays
 from automaton_manager.eventcalendar.ItemShape import ORIGIN_AUTOMATONWORKS, ORIGIN_ENNEAD
-from automaton_manager.eventcalendar.SourceMatcher import DiscrepancyReport, MatchItems
+from automaton_manager.eventcalendar.SourceMatcher import MatchItems
 from automaton_manager.eventcalendar.sources import AutomatonWorksApi, Ennead, EnneadBanners
 from automaton_manager.eventcalendar.sources.SourceFetch import CalendarSources
 from automaton_manager.eventcalendar.SourceSwitches import SOURCE_AUTOMATONWORKS, SOURCE_ENNEAD
@@ -117,7 +117,6 @@ def _MergeAutomatonWorks(data: dict, game: str, document: object, settings: dict
     Merge.UpsertFromSource(data, game, items, ORIGIN_AUTOMATONWORKS, now)
     _MarkSuperseded(entry, items, supersededBy)
     entry["aw_offset"] = offset
-    entry["discrepancies"] = DiscrepancyReport(enneadItems, items, now)
     entry["aw_document"] = {field: document.get(field) for field in ("version", "revision", "updated_at")}
     entry["aw_fetched"] = now
     _SetStatus(data, game, SOURCE_AUTOMATONWORKS, now, None)

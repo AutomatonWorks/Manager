@@ -86,7 +86,7 @@ export interface TwinInfo {
   key: string;
   name: string;
   origin: Origin;
-  /** linked by hand with Same as...; false when matched by title */
+  /** linked by hand with Mark as duplicate; false when matched by title */
   linked: boolean;
 }
 
@@ -114,12 +114,6 @@ export interface GameInfo {
   challengeCadenceDays: Record<string, number>;
   defaultChallengeCadenceDays: number;
   eventThresholds: EventThresholds;
-}
-
-export interface RegionInfo {
-  key: Region;
-  label: string;
-  utcOffsetHours: number;
 }
 
 export interface BannerCharacter {
@@ -163,7 +157,6 @@ export interface TrackedAccount {
 export interface CalendarPayload {
   now: number;
   games: GameInfo[];
-  regions: RegionInfo[];
   categories: Category[];
   categoryLabels: Record<Category, string>;
   items: Partial<Record<GameKey, CalendarRow[]>>;
@@ -235,24 +228,6 @@ export interface DeletedItem {
   /** a user item is removed; any other is only marked done, since its source would bring it back */
   action: 'deleted' | 'done';
 }
-
-export interface ItemBrief {
-  key: string;
-  name: string;
-  startTime: number;
-  endTime: number;
-}
-
-export interface GameDiscrepancies {
-  checkedAt: number;
-  matched: number;
-  differentDates: { ennead: ItemBrief; api: ItemBrief }[];
-  onlyEnnead: ItemBrief[];
-  onlyApi: ItemBrief[];
-}
-
-/** null for a game whose two sources have not both been fetched yet */
-export type Discrepancies = Partial<Record<GameKey, GameDiscrepancies | null>>;
 
 /** a calendar source, as the switches and the rules name it */
 export type SourceName = 'ennead' | 'automatonworks';

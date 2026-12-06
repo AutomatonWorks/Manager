@@ -3,8 +3,7 @@ eventcalendar.Rendering for what a row adds).
 
   GET    /api/calendar                 -> {now, games: [{key, label, shortLabel, order, region,
                                             resetUtcOffsetHours, enneadFetched, awFetched, awDocument,
-                                            challengeCadenceDays}], regions: [{key, label, utcOffsetHours}],
-                                            categories, categoryLabels, items: {game: [row]},
+                                            challengeCadenceDays}], categories, categoryLabels, items: {game: [row]},
                                             banners: {game: {...} | null},
                                             accounts: {game: [{id, name, nickname}]}, tracking,
                                             multiAccount}
@@ -16,10 +15,7 @@ eventcalendar.Rendering for what a row adds).
   POST   /api/calendar/snooze          SnoozeBody     -> {ok}
   PUT    /api/calendar/reminder        ReminderBody   -> {ok}
   POST   /api/calendar/revert          {key}          -> {ok}
-  GET    /api/calendar/discrepancies   -> {game: {checkedAt, matched, differentDates: [{ennead, api}], onlyEnnead,
-                                            onlyApi} | null}
   GET    /api/calendar/games           -> {games: [...]}
-  PUT    /api/calendar/games/{game}/region  RegionBody -> {games: [...]}
   GET    /api/calendar/interval        -> {hours}: how often the sources are fetched
   PUT    /api/calendar/interval        IntervalBody -> {hours}
 
@@ -45,11 +41,9 @@ from automaton_manager.server.routes.CalendarBodies import (
     CreateItemBody,
     DoneBody,
     EditItemBody,
-    GameKey,
     GameLayoutBody,
     IntervalBody,
     KeyBody,
-    RegionBody,
     ReminderBody,
     SnoozeBody,
 )
@@ -173,20 +167,8 @@ def Revert(body: KeyBody, request: Request) -> dict:
     return {"ok": True}
 
 
-@router.get("/api/calendar/discrepancies")
-def Discrepancies(request: Request) -> dict:
-    return Camel(_Calendar(request).Discrepancies())
-
-
 @router.get("/api/calendar/games")
 def ListGames(request: Request) -> dict:
-    return Camel({"games": _Calendar(request).GameList()})
-
-
-@router.put("/api/calendar/games/{game}/region")
-def SetRegion(game: GameKey, body: RegionBody, request: Request) -> dict:
-    _Calendar(request).SetRegion(game, body.region)
-    log.info("%s server region set to %s", game, body.region)
     return Camel({"games": _Calendar(request).GameList()})
 
 

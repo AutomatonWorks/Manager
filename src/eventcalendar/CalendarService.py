@@ -8,7 +8,14 @@ from collections.abc import Callable
 from pathlib import Path
 
 from automaton_manager.alerts import Thresholds
-from automaton_manager.eventcalendar import CalendarRefresh, CalendarRules, Games, ManualLinks, SourceSwitches
+from automaton_manager.eventcalendar import (
+    AccountRegions,
+    CalendarRefresh,
+    CalendarRules,
+    Games,
+    ManualLinks,
+    SourceSwitches,
+)
 from automaton_manager.eventcalendar.CalendarAccounts import AccountTracking, NoAccounts
 from automaton_manager.eventcalendar.CalendarStore import CalendarStore, GameEntry
 from automaton_manager.eventcalendar.ChallengeCadence import DEFAULT_CHALLENGE_CADENCE_DAYS
@@ -30,7 +37,7 @@ class CalendarService:
         self.store = CalendarStore(dataDir, lambda: self.Tracking().Defaults())
         # read on every refresh, so a change in Settings applies without a restart
         self._pollHours = pollHours
-        # the live "games" of server.json: a region change made through SetRegion is seen at once
+        # the live "games" of server.json: a region SyncRegions sets is seen at once
         self.gameSettings = gameSettings
         self._saveSettings = saveSettings
         self._sources = sources
@@ -51,6 +58,8 @@ class CalendarService:
         return result
 
     def Refresh(self, force: bool = False, now: float | None = None) -> None:
+        # before the fetch: a new account's server places what this fetch brings
+        self.SyncRegions()
         CalendarRefresh.Refresh(self.store, self._sources, self.gameSettings, self.sourceSwitches,
                                 self._clock() if (now is None) else now, force, self._pollHours())
 
@@ -69,13 +78,19 @@ class CalendarService:
         return popped
 
     def SetRegion(self, game: str, region: str) -> None:
-        if region not in Games.REGION_UTC_OFFSETS:
-            raise Games.BadGameSettings(f"unknown region {region!r}")
         self.gameSettings[game]["region"] = region
         self._saveSettings()
         with self.store.Transaction() as (data, mark):
             if CalendarRefresh.ApplyRegions(data, self.gameSettings):
                 mark()
+
+    def SyncRegions(self) -> None:
+        """Each game's region follows its tracked account's server (AccountRegions)."""
+        tracking = self.Tracking()
+        for game in Games.GAME_KEYS:
+            region = AccountRegions.RegionFor(game, tracking)
+            if (region is not None) and (region != self.gameSettings[game]["region"]):
+                self.SetRegion(game, region)
 
     def SetGameLayout(self, layout: list[tuple[str, bool]]) -> None:
         Games.SetOrderAndEnabled(self.gameSettings, layout)
@@ -112,8 +127,6 @@ class CalendarService:
         return {
             "now": int(now),
             "games": gameInfo,
-            "regions": [{"key": region, "label": Games.REGION_LABELS[region], "utc_offset_hours": offset}
-                        for region, offset in Games.REGION_UTC_OFFSETS.items()],
             "categories": list(CATEGORIES),
             "category_labels": CATEGORY_LABELS,
             "items": items,
@@ -163,11 +176,6 @@ class CalendarService:
             except Exception as error:
                 export[game] = {"error": str(error)}
         return export
-
-    def Discrepancies(self) -> dict:
-        with self.store.Transaction() as (data, _mark):
-            return {game: ManualLinks.WithoutLinked(GameEntry(data, game)["discrepancies"], GameEntry(data, game))
-                    for game in Games.OrderedGames(self.gameSettings)}
 
     def VerdictIn(self, data: dict) -> Verdict:
         """What the source switches and the filter rules make of each item of this store snapshot."""

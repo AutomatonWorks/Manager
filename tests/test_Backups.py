@@ -71,7 +71,6 @@ def _BuildState(api):
     _Thresholds(api, 48)
     api.put("/api/calendar/games", json={"games": [{"key": "hsr", "enabled": True}, {"key": "genshin", "enabled": False},
                                                    {"key": "zzz", "enabled": True}]})
-    api.put("/api/calendar/games/hsr/region", json={"region": "asia"})
     api.put("/api/calendar/interval", json={"hours": 3})
 
 
@@ -93,7 +92,7 @@ def test_BackUpNowStoresEverySectionAsVersion2(api):
     assert [link["name"] for link in sections["links"]["customLinks"]] == ["Wiki"]
     assert (sections["links"]["linkIconSize"], sections["links"]["linkIconRestyle"]) == (32, False)
     assert sections["thresholds"] == {"thresholds": {"zzz": {"events": {"lead_h": 48}}}}
-    assert sections["games"]["games"]["genshin"] == {"order": 1, "enabled": False, "region": "europe"}
+    assert sections["games"]["games"]["genshin"] == {"order": 1, "enabled": False}
     assert sections["prefs"] == {"calendarPollHours": 3, "managerPollInterval": 300, "launchTimeout": 1800,
                                  "stallTimeout": 600}
 
@@ -117,8 +116,7 @@ def test_RestorePutsEverythingBackAndKeepsTheSourceCache(api, config):
     assert api.get("/api/links/settings").json() == {"size": 32, "restyle": False}
     assert api.get("/api/thresholds").json()["thresholds"]["zzz"]["events"]["lead_h"] == 48
     games = api.get("/api/calendar/games").json()["games"]
-    assert [(game["key"], game["enabled"], game["region"]) for game in games] == [
-        ("hsr", True, "asia"), ("genshin", False, "europe"), ("zzz", True, "europe")]
+    assert [(game["key"], game["enabled"]) for game in games] == [("hsr", True), ("genshin", False), ("zzz", True)]
     assert api.get("/api/calendar/interval").json() == {"hours": 3}
     assert config.calendarPollHours == 3
 
@@ -205,7 +203,7 @@ def test_UnsafeAndMalformedRowsAreDroppedWithWarnings(api):
     assert api.get("/api/calendar/interval").json() == {"hours": 6}
     warnings = " | ".join(result["warnings"])
     for text in ("4 calendar item(s) skipped", "2 link(s) skipped", "4 alert threshold(s) skipped",
-                 "game 'zzz': region skipped", "game 'wuwa' skipped", "pref 'calendarPollHours' skipped"):
+                 "game 'wuwa' skipped", "pref 'calendarPollHours' skipped"):
         assert text in warnings
 
 

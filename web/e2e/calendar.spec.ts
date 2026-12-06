@@ -94,10 +94,3 @@ test('the month view opens on this month and filters by game', async ({ page }) 
   await expect(zzz).toHaveAttribute('aria-pressed', 'true');
   await expect(dialog.locator('.cal-chip.g-genshin')).toHaveCount(0);
 });
-
-test('the sources report shows each game with its server region', async ({ page }) => {
-  await page.getByRole('button', { name: 'Sources' }).click();
-  const dialog = page.getByRole('dialog', { name: 'Calendar sources' });
-  await expect(dialog.locator('.line-group')).toHaveCount(3);
-  await expect(dialog.getByLabel('Server region').first()).toHaveValue('europe');
-});

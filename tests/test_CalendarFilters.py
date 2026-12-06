@@ -1,4 +1,4 @@
-"""Calendar source switches, filter rules (HIDE / MUTE) and "Same as..." links through the routes, the refresh, the
+"""Calendar source switches, filter rules (HIDE / MUTE) and "Mark as duplicate" links through the routes, the refresh, the
 reminder pushes and the backups. The sources are fakes; nothing reaches the network."""
 
 import time
@@ -203,9 +203,7 @@ def test_ASourceSwitchIsValidated(api):
     assert api.put("/api/calendar/sources/zzz/ennead", json={"enabled": False}).status_code in (404, 405)
 
 
-def test_ALinkHidesTheApiTwinSurvivesARefreshAndLeavesTheReport(api):
-    before = api.get("/api/calendar/discrepancies").json()["zzz"]
-    assert AW_CARD_GAME in [brief["key"] for brief in before["onlyApi"]]
+def test_ALinkHidesTheApiTwinAndSurvivesARefresh(api):
     assert api.post("/api/calendar/links", json={"key": AW_CARD_GAME, "otherKey": CARD_GAME}).json() == {
         "linked": True}
     api.post("/api/calendar/refresh")
@@ -214,10 +212,6 @@ def test_ALinkHidesTheApiTwinSurvivesARefreshAndLeavesTheReport(api):
     assert rows[CARD_GAME]["twin"] == {"key": AW_CARD_GAME, "name": "\"Genius TCG\" Heated Battle Mode",
                                        "origin": "automatonworks", "linked": True}
     assert rows[FESTIVAL]["twin"]["linked"] is False
-    after = api.get("/api/calendar/discrepancies").json()["zzz"]
-    assert AW_CARD_GAME not in [brief["key"] for brief in after["onlyApi"]]
-    assert CARD_GAME not in [brief["key"] for brief in after["onlyEnnead"]]
-    assert after["matched"] == before["matched"] + 1
     assert api.request("DELETE", "/api/calendar/links", json={"key": CARD_GAME}).json() == {"ok": True}
     assert AW_CARD_GAME in _Rows(api)
 
@@ -269,7 +263,7 @@ def test_ABadFiltersSectionIsSkippedWithWarnings(api):
     result = api.post("/api/backups/restore", json={"bundle": bundle, "sections": ["calendarFilters"]}).json()
     assert result["counts"]["calendarFilters"] == {"off": 0, "rules": 1, "links": 1}
     warnings = " | ".join(result["warnings"])
-    for text in ("3 calendar source switch(es) skipped", "2 filter rule(s) skipped", "2 'Same as' link(s) skipped"):
+    for text in ("3 calendar source switch(es) skipped", "2 filter rule(s) skipped", "2 duplicate link(s) skipped"):
         assert text in warnings
     bad = {**bundle, "sections": {"calendarFilters": {"rules": {}}}}
     assert api.post("/api/backups/restore", json={"bundle": bad}).status_code == 422

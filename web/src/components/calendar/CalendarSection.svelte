@@ -1,7 +1,6 @@
 <script lang="ts">
   /* Events & Reminders (Ultra's #eventsSection): one card per game, the Tracking filter (only with more than one
-     account tracked anywhere; on its own line below the two-column breakpoint), the month view, the sources report
-     with each game's server region, and Refresh, which fetches every source now. Owns the calendar's modals and the
+     account tracked anywhere; on its own line below the two-column breakpoint), the month view and Refresh, which fetches every source now. Owns the calendar's modals and the
      one snooze picker. The Tracking filter narrows every card, Completed, Upcoming and the month view to one
      account. Items a HIDE filter rule catches are left out of every list and the month view unless the "N hidden"
      toggle shows them. */
@@ -14,7 +13,6 @@
   import CalendarItemModal from './item/CalendarItemModal.svelte';
   import MonthModal from './MonthModal.svelte';
   import SnoozePicker from './SnoozePicker.svelte';
-  import SourcesModal from './SourcesModal.svelte';
   import UpcomingModal from './UpcomingModal.svelte';
   import RowGrip from '../notes/RowGrip.svelte';
   import { calendar, changeTracking, gameInfo, refreshNow } from '../../lib/calendar.svelte';
@@ -36,7 +34,6 @@
   let upcomingGame = $state<GameKey | null>(null);
   let manageGame = $state<GameKey | null>(null);
   let monthOpen = $state(false);
-  let sourcesOpen = $state(false);
   let itemTarget = $state<ItemTarget | null>(null);
   let monthItemTarget = $state<ItemTarget | null>(null);
   const desktop = new MediaQuery(DESKTOP);
@@ -84,7 +81,6 @@
     {#if filtering && desktop.current}
       {@render trackingFilter(false)}
     {/if}
-    <button title="Each game's server region, and where the two sources disagree" onclick={() => (sourcesOpen = true)}>Sources</button>
     <button title="Month view of every event and challenge" disabled={calendar.payload === null} onclick={() => (monthOpen = true)}>Calendar</button>
     <button class="btn-refresh" class:busy={calendar.refreshing} disabled={calendar.refreshing} onclick={() => void refreshNow()}
       ><Icon glyph="refresh" size="15px" /> Refresh</button
@@ -126,9 +122,6 @@
 {/if}
 {#if manageGame !== null}
   <AccountsModal game={manageGame} label={gameInfo(manageGame)?.label ?? manageGame} onclose={() => (manageGame = null)} />
-{/if}
-{#if sourcesOpen}
-  <SourcesModal onclose={() => (sourcesOpen = false)} />
 {/if}
 {#if itemTarget !== null}
   <CalendarItemModal game={itemTarget.game} item={itemTarget.item} onmonth={() => (monthOpen = true)} onclose={() => (itemTarget = null)} />

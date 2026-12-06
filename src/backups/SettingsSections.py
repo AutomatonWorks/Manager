@@ -1,5 +1,6 @@
-"""The server.json parts of a backup: the alert threshold overrides, the games' order / enabled / region and the
-calendar and notes refresh intervals with the run timeouts. What a bundle holds is held to the same limits the settings routes enforce; anything
+"""The server.json parts of a backup: the alert threshold overrides, the games' order / enabled and the
+calendar and notes refresh intervals with the run timeouts. A game's region is not backed up: it follows its HoYoLAB
+account (AccountRegions). What a bundle holds is held to the same limits the settings routes enforce; anything
 outside them is skipped with a warning instead of refusing the whole restore (Ultra's sanitize_thresholds and
 sanitize_prefs).
 """
@@ -13,7 +14,9 @@ from automaton_manager.server.ServerConfig import MIN_POLL_SECONDS
 from automaton_manager.server.ServerContext import ServerContext
 from automaton_manager.shared import RunTimeouts
 
-GAME_FIELDS = ("order", "enabled", "region")
+GAME_FIELDS = ("order", "enabled")
+# Ultra's export and older bundles carry the region; the account sets it now, so it is dropped without a warning
+DROPPED_GAME_FIELDS = ("region",)
 
 
 def CollectThresholds(context: ServerContext) -> dict:
@@ -68,9 +71,7 @@ def CollectGames(context: ServerContext) -> dict:
 def _ValidGameField(field: str, value: object) -> bool:
     if field == "order":
         return IsInt(value)
-    if field == "enabled":
-        return isinstance(value, bool)
-    return (field == "region") and (value in Games.REGION_UTC_OFFSETS)
+    return (field == "enabled") and isinstance(value, bool)
 
 
 def _SanitizedGames(submitted: dict) -> tuple[dict[str, dict], list[str]]:
@@ -81,7 +82,7 @@ def _SanitizedGames(submitted: dict) -> tuple[dict[str, dict], list[str]]:
             warnings.append(f"game {game!r} skipped: not a game this manager knows")
             continue
         games[game] = {field: value for field, value in entry.items() if _ValidGameField(field, value)}
-        bad = sorted(field for field in entry if field not in games[game])
+        bad = sorted(field for field in entry if (field not in games[game]) and (field not in DROPPED_GAME_FIELDS))
         if bad:
             warnings.append(f"game {game!r}: {', '.join(bad)} skipped, not a valid value")
     return games, warnings
@@ -95,9 +96,6 @@ def ApplyGames(context: ServerContext, section: dict, dryRun: bool) -> tuple[dic
         layout = [(game, merged[game]["enabled"]) for game in Games.OrderedGames(merged)]
         calendar = context.calendar
         calendar.SetGameLayout(layout)
-        for game in Games.GAME_KEYS:
-            if merged[game]["region"] != current[game]["region"]:
-                calendar.SetRegion(game, merged[game]["region"])
     return {"set": len(games)}, warnings
 
 
