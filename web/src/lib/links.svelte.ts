@@ -3,8 +3,12 @@
    restyle live on the real header; closing it without Save puts the saved ones back. A failed poll keeps what is on
    screen. */
 
+import { errorText } from './api';
+import { showMessage, toast } from './dialogs.svelte';
 import { DEFAULT_ICON_SIZE } from './linkDisplay';
-import { fetchIconSettings, fetchLinks, saveIconSettings, type HeaderLink, type IconSettings } from './linksApi';
+import {
+  createLink, fetchIconSettings, fetchLinks, saveIconSettings, type HeaderLink, type IconSettings, type LinkFields,
+} from './linksApi';
 
 const POLL_MS = 8000;
 
@@ -34,6 +38,20 @@ export async function loadStyle(): Promise<IconSettings> {
   savedStyle = await fetchIconSettings();
   headerLinks.style = { ...savedStyle };
   return { ...savedStyle };
+}
+
+/** A link added from outside Settings (the header's "+" tile, the pull history's Add tracker): nothing to Save
+    later, so it writes through. False keeps the editor open on a failure. */
+export async function addLinkNow(fields: LinkFields): Promise<boolean> {
+  try {
+    await createLink(fields);
+  } catch (failure) {
+    await showMessage('Add failed', errorText(failure));
+    return false;
+  }
+  toast('link added');
+  await reloadLinks();
+  return true;
 }
 
 /** Starts the poll; returns the teardown. */

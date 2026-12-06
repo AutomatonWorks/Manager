@@ -78,6 +78,11 @@
     <div class="field link-games-field">
       <span>Per-game links</span>
       <p class="sub link-games-note">Give a game its own URL and the header icon opens a menu instead of going straight to the URL above.</p>
+      {#if form.type === 'pull_tracker'}
+        <p class="sub link-games-note" data-testid="tracker-games-note">
+          A pull tracker gets a Copy and open button in that game's pull history: on the games with their own URL here, or on every game when none has one.
+        </p>
+      {/if}
       {#each Object.keys(form.gameUrls) as game (game)}
         <label class="field link-game-field"
           ><span>{gameLabel(game)}</span>

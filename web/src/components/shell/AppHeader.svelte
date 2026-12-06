@@ -7,27 +7,11 @@
   import LinkEditorModal from '../links/LinkEditorModal.svelte';
   import PushBell from './PushBell.svelte';
   import ThemeToggle from './ThemeToggle.svelte';
-  import { errorText } from '../../lib/api';
-  import { showMessage, toast } from '../../lib/dialogs.svelte';
-  import { headerLinks, reloadLinks } from '../../lib/links.svelte';
-  import { createLink, type LinkFields } from '../../lib/linksApi';
+  import { addLinkNow, headerLinks } from '../../lib/links.svelte';
   import { live } from '../../lib/live.svelte';
   import { closeSettings, openSettings, settingsLaunch } from '../../lib/settingsLaunch.svelte';
 
   let addingLink = $state(false);
-
-  // the "+" tile has no Save of its own to wait for, so it writes through
-  async function addLink(fields: LinkFields): Promise<boolean> {
-    try {
-      await createLink(fields);
-    } catch (failure) {
-      await showMessage('Add failed', errorText(failure));
-      return false;
-    }
-    toast('link added');
-    await reloadLinks();
-    return true;
-  }
 </script>
 
 <header>
@@ -63,7 +47,7 @@
   <SettingsModal tab={settingsLaunch.tab} rule={settingsLaunch.rule} onclose={closeSettings} />
 {/if}
 {#if addingLink}
-  <LinkEditorModal link={null} types={headerLinks.types} defaultType={headerLinks.defaultType} onsave={addLink} onclose={() => (addingLink = false)} />
+  <LinkEditorModal link={null} types={headerLinks.types} defaultType={headerLinks.defaultType} onsave={addLinkNow} onclose={() => (addingLink = false)} />
 {/if}
 
 <style>

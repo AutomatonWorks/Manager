@@ -22,7 +22,9 @@ function automaton(state: 'open' | 'closed'): object {
   };
 }
 
-async function open(page: Page, agent: Agent, gameState: 'open' | 'closed' = 'open'): Promise<void> {
+/** The header links, as the mocked /api/links holds them: a POST (Add tracker) appends one. */
+async function open(page: Page, agent: Agent, gameState: 'open' | 'closed' = 'open'): Promise<object[]> {
+  const links: object[] = [TRACKER];
   await page.route('**/api/clients', async (route: Route) => {
     const response = await route.fetch();
     const body = await response.json();
@@ -36,12 +38,19 @@ async function open(page: Page, agent: Agent, gameState: 'open' | 'closed' = 'op
     await route.fulfill({ json: { ok: true, result } });
   });
   await page.route('**/api/links', async (route: Route) => {
+    if (route.request().method() === 'POST') {
+      const added = { ...route.request().postDataJSON(), id: `added${links.length}`, icon: '/icon-192.png' };
+      links.push(added);
+      await route.fulfill({ json: added });
+      return;
+    }
     const response = await route.fetch();
     const body = await response.json();
-    await route.fulfill({ response, json: { ...body, links: [TRACKER] } });
+    await route.fulfill({ response, json: { ...body, links } });
   });
   await page.goto('/');
   await expect(page.getByTestId('client-card')).toHaveCount(1, { timeout: 15_000 });
+  return links;
 }
 
 function exportButton(page: Page) {
@@ -67,6 +76,24 @@ test('the export runs on the PC with the game open and shows the URL to copy', a
   await popup.getByRole('button', { name: 'Copy link' }).click();
   await expect(page.getByText('link copied')).toBeVisible();
   expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(URL_FOUND);
+});
+
+test('Add tracker adds a pull tracker for this game and its button shows at once', async ({ page }) => {
+  const agent: Agent = { sent: [], result: { running: false, ok: true, url: URL_FOUND, output: '', error: '', hint: '', recognized: false } };
+  const links = await open(page, agent);
+  await exportButton(page).click();
+  const popup = page.getByRole('dialog', { name: 'Warp history', exact: true });
+  await expect(popup.getByRole('textbox')).toHaveValue(URL_FOUND, { timeout: 10_000 });
+  await popup.getByRole('button', { name: 'Add tracker' }).click();
+  const editor = page.getByRole('dialog', { name: 'Add link' });
+  await expect(editor.getByLabel('Type')).toHaveValue('pull_tracker');
+  await expect(editor.getByTestId('tracker-games-note')).toBeVisible();
+  await editor.getByLabel('Name').fill('Star Rail Station');
+  await editor.getByLabel('Honkai: Star Rail').fill('https://starrailstation.example.invalid/warps');
+  await editor.getByRole('button', { name: 'Add', exact: true }).click();
+  await expect(editor).toHaveCount(0);
+  await expect(popup.getByRole('button', { name: 'Copy and open Star Rail Station' })).toBeVisible();
+  expect(links.at(-1)).toMatchObject({ type: 'pull_tracker', gameLinks: { hsr: 'https://starrailstation.example.invalid/warps' } });
 });
 
 test('a known failure turns the waiting dialog into its explanation', async ({ page }) => {
