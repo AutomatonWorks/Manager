@@ -1,7 +1,8 @@
 """The backup bundle's outer shape: what kind of file it is, its version, the sections it may hold, and the checks a
 bundle (untrusted input) passes before any section is written. Each section checks its own rows when it applies them.
 
-Version 1 is Ultra's bundle (snake_case); the Manager reads version 2 only.
+Version 1 is Ultra's own bundle (snake_case); the Manager reads version 2 only. Ultra's "Export for Automaton Manager"
+writes version 2, so its file restores like any other backup.
 """
 
 from __future__ import annotations
@@ -42,8 +43,8 @@ def _CheckVersion(bundle: dict) -> None:
     if not IsInt(version):
         raise BadBundle("backup version must be an integer")
     if version == ULTRA_VERSION:
-        raise BadBundle("this is a backup from the old Ultra manager (version 1); the Automaton Manager restores "
-                        "only its own backups (version 2)")
+        raise BadBundle("this is a backup from the old Ultra manager (version 1); in Ultra, use Settings > General > "
+                        "Export for Automaton Manager and restore that file here")
     if version < ULTRA_VERSION:
         raise BadBundle(f"backup version {version} is not one this manager knows")
 
