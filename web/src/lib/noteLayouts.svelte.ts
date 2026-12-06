@@ -4,7 +4,8 @@
 import { addMissing, freezeShares, parseLayout, type Layout } from './noteWidths';
 import { storageGet, storageRemove, storageSet } from './storage';
 
-const KEY_PREFIX = 'ua_note_widths_';
+// per card (account and game); the per-game layouts of 'ua_note_widths_' are left behind
+const KEY_PREFIX = 'ua_note_card_widths_';
 const COLUMN_SETS = [1, 2, 3];
 const RESET_SETS = [2, 3];
 

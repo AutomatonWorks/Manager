@@ -1,13 +1,13 @@
-/* The notes routes, verbatim from Ultra: /api/notes, /api/refresh, /api/hidden_lines, /api/notes_columns and
-   /api/poll_interval. Every failure throws an ApiError with the server's reason. */
+/* The notes routes, from Ultra: /api/notes (one card per account and game), /api/refresh, /api/hidden_lines,
+   /api/notes_columns and /api/poll_interval, plus /api/note_cards (which cards show). Every failure throws an
+   ApiError with the server's reason. */
 
 import { request } from './api';
-import type { HiddenLineChange, HiddenLines, NoteGame, NotesPayload } from './notesTypes';
+import type { CardChange, CardChoiceGame, HiddenLineChange, HiddenLines, NoteCard, NotesPayload } from './notesTypes';
 
 interface RawNotes {
-  games: NoteGame[];
+  cards: NoteCard[];
   accounts: number;
-  missing: string[];
   updated: number | null;
   age_seconds: number | null;
   last_error: string | null;
@@ -30,9 +30,8 @@ function sendJson<T>(path: string, body: unknown): Promise<T> {
 export async function fetchNotes(): Promise<NotesPayload> {
   const raw = await request<RawNotes>('/api/notes');
   return {
-    games: raw.games,
+    cards: raw.cards,
     accounts: raw.accounts,
-    missing: raw.missing,
     updated: raw.updated,
     ageSeconds: raw.age_seconds,
     lastError: raw.last_error,
@@ -51,6 +50,14 @@ export async function fetchHiddenLines(): Promise<HiddenLines> {
 
 export async function setHiddenLine(change: HiddenLineChange): Promise<void> {
   await sendJson<{ ok: boolean }>('/api/hidden_lines', change);
+}
+
+export async function fetchNoteCards(): Promise<CardChoiceGame[]> {
+  return (await request<{ games: CardChoiceGame[] }>('/api/note_cards')).games;
+}
+
+export async function setNoteCard(change: CardChange): Promise<void> {
+  await sendJson<{ ok: boolean }>('/api/note_cards', change);
 }
 
 export async function fetchNotesColumns(): Promise<number> {

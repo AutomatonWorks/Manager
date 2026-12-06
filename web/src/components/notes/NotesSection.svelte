@@ -1,50 +1,69 @@
 <script lang="ts">
-  /* Game notes (Ultra's #notesSection): one HoYoLAB card per game, the snapshot's age, Manage (which lines show,
-     cards per row) and Refresh. "Cards per row" is a maximum, never more columns than cards. Each card with a
-     neighbour has a width grip on its right edge; the first drag freezes every card's width as a share of the
-     notes' width, one set per column count, kept on this device. */
+  /* Game notes (Ultra's #notesSection): one HoYoLAB card per shown account and game, the snapshot's age, the
+     Account filter (only with cards from more than one account; on its own line below the two-column breakpoint),
+     Manage (which cards and lines show, cards per row) and Refresh. "Cards per row" is a maximum, never more
+     columns than cards. Each card with a neighbour has a width grip on its right edge; the first drag freezes every
+     card's width as a share of the notes' width, one set per column count, kept on this device. */
+  import { MediaQuery } from 'svelte/reactivity';
+  import Dropdown from '../controls/Dropdown.svelte';
   import Icon from '../icons/Icon.svelte';
-  import LinesModal from './LinesModal.svelte';
+  import NotesManageModal from './NotesManageModal.svelte';
   import NoteCard from './NoteCard.svelte';
   import RowGrip from './RowGrip.svelte';
+  import { DESKTOP } from '../../lib/desktopQuery';
+  import { accountOptions, effectiveAccount, filterCards, hasSeveralAccounts } from '../../lib/noteAccounts';
   import { noteLayouts } from '../../lib/noteLayouts.svelte';
   import { beginWidthDrag } from '../../lib/noteWidthDrag';
-  import { notes, refreshNow } from '../../lib/notes.svelte';
+  import { notes, refreshNow, setNotesAccount } from '../../lib/notes.svelte';
   import { agoLabel, chunkRows, isStale, notesCols } from '../../lib/notesLines';
-  import type { NoteGame } from '../../lib/notesTypes';
+  import type { NoteCard as NoteCardData } from '../../lib/notesTypes';
 
-  let linesOpen = $state(false);
+  let manageOpen = $state(false);
   let notesBox: HTMLDivElement;
+  const desktop = new MediaQuery(DESKTOP);
 
-  const games = $derived(notes.payload?.games ?? []);
-  const cols = $derived(notesCols(notes.columns, games.length));
+  const allCards = $derived(notes.payload?.cards ?? []);
+  const filtering = $derived(hasSeveralAccounts(allCards));
+  const account = $derived(filtering ? effectiveAccount(allCards, notes.account) : '');
+  const cards = $derived(filterCards(allCards, account));
+  const cols = $derived(notesCols(notes.columns, cards.length));
   const layout = $derived(noteLayouts[cols] ?? null);
   const stale = $derived(isStale(notes.payload?.ageSeconds ?? null));
   // flat cards for the grid until a layout exists, rows of `cols` cards once it does
-  const rows = $derived(chunkRows(games, cols));
+  const rows = $derived(chunkRows(cards, cols));
 
   function shareOf(key: string): number | null {
     return (layout === null) ? null : (layout[key]?.share ?? (1 / cols));
   }
 </script>
 
+{#snippet accountFilter(wide: boolean)}
+  <Dropdown label="Account" options={accountOptions(allCards)} value={account} onchange={setNotesAccount} {wide} />
+{/snippet}
+
 <section id="notesSection">
   <div class="section-head">
     <h2>Game notes</h2>
-    <span class="section-age" data-testid="notes-age">{games.length ? agoLabel(notes.payload?.ageSeconds ?? null) : ''}</span>
+    <span class="section-age" data-testid="notes-age">{allCards.length ? agoLabel(notes.payload?.ageSeconds ?? null) : ''}</span>
     <span class="spacer"></span>
-    <button title="Show / hide individual note lines" onclick={() => (linesOpen = true)}>Manage</button>
+    {#if filtering && desktop.current}
+      {@render accountFilter(false)}
+    {/if}
+    <button title="Choose which cards and note lines show" onclick={() => (manageOpen = true)}>Manage</button>
     <button class="btn-refresh" class:busy={notes.refreshing} onclick={() => void refreshNow()}><Icon glyph="refresh" size="15px" /> Refresh</button>
   </div>
+  {#if filtering && !desktop.current}
+    <div class="notes-account-line">{@render accountFilter(true)}</div>
+  {/if}
   <div id="notes" data-cols={cols} bind:this={notesBox}>
-    {#snippet card(game: NoteGame, grip: boolean, lineEnd: boolean)}
-      <NoteCard {game} {stale} share={shareOf(game.key)} {grip} {lineEnd} ongrip={(event) => beginWidthDrag(event, notesBox, cols, game.key)} />
+    {#snippet card(note: NoteCardData, grip: boolean, lineEnd: boolean)}
+      <NoteCard card={note} {stale} share={shareOf(note.key)} {grip} {lineEnd} ongrip={(event) => beginWidthDrag(event, notesBox, cols, note.key)} />
     {/snippet}
     {#if notes.payload === null}
       {#if notes.loaded}
         <div class="empty notes-empty">Couldn't load the notes: {notes.error}</div>
       {/if}
-    {:else if games.length === 0}
+    {:else if cards.length === 0}
       <div class="empty notes-empty">
         {#if notes.payload.accounts}
           <div class="spinner"></div><span class="notes-empty-text">No game notes yet.</span>
@@ -54,15 +73,15 @@
       </div>
     {:else if layout === null}
       {#each rows as row, rowIndex (rowIndex)}
-        {#each row as game, index (game.key)}
-          {@render card(game, row.length > 1, index === (row.length - 1))}
+        {#each row as note, index (note.key)}
+          {@render card(note, row.length > 1, index === (row.length - 1))}
         {/each}
       {/each}
     {:else}
       {#each rows as row, rowIndex (rowIndex)}
         <div class="note-row">
-          {#each row as game, index (game.key)}
-            {@render card(game, row.length > 1, index === (row.length - 1))}
+          {#each row as note, index (note.key)}
+            {@render card(note, row.length > 1, index === (row.length - 1))}
           {/each}
         </div>
       {/each}
@@ -71,6 +90,6 @@
   <RowGrip row="top" />
 </section>
 
-{#if linesOpen}
-  <LinesModal onclose={() => (linesOpen = false)} />
+{#if manageOpen}
+  <NotesManageModal onclose={() => (manageOpen = false)} />
 {/if}

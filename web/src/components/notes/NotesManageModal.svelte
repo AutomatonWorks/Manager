@@ -1,28 +1,41 @@
 <script lang="ts">
-  /* Game notes > Manage (Ultra's #linesModal): Cards per row (applied as you pick, saved with Save, put back when
-     the modal closes without it), Reset layout, and a switch per note line. Nothing but the column preview
-     reaches the server until Save is pressed. */
+  /* Game notes > Manage (Ultra's #linesModal, with a Cards tab): Cards (which account and game pairs get a card),
+     Lines (a switch per note line, per game) and Layout (Cards per row, applied as you pick and put back when the
+     modal closes without Save; Reset layout). Nothing but the column preview reaches the server until Save is
+     pressed; a change of cards then asks for a poll, so the new set shows at once. */
   import { onMount } from 'svelte';
+  import CardsTab from './CardsTab.svelte';
   import LineGroup from './LineGroup.svelte';
   import Modal from '../modal/Modal.svelte';
   import { errorText } from '../../lib/api';
   import { calendar } from '../../lib/calendar.svelte';
   import { toast } from '../../lib/dialogs.svelte';
+  import { withCardChange } from '../../lib/noteCardChoices';
   import { resetNoteWidths } from '../../lib/noteLayouts.svelte';
-  import { fetchHiddenLines, saveNotesColumns, setHiddenLine } from '../../lib/notesApi';
+  import { fetchHiddenLines, fetchNoteCards, refreshNotes, saveNotesColumns, setHiddenLine, setNoteCard } from '../../lib/notesApi';
   import { MAX_COLUMNS, MIN_COLUMNS, sortByOrder, withToggle } from '../../lib/notesLines';
   import { loadNotesColumns, notes, reloadNotesAfterAction } from '../../lib/notes.svelte';
-  import type { HiddenLineChange, HiddenLines } from '../../lib/notesTypes';
+  import type { CardChange, CardChoiceGame, HiddenLineChange, HiddenLines } from '../../lib/notesTypes';
   import { resetRowHeights } from '../../lib/rowSize';
   import { fetchThresholds, saveThresholds, type ThresholdData } from '../../lib/thresholdsApi';
 
   let { onclose }: { onclose: () => void } = $props();
 
+  type Tab = 'cards' | 'lines' | 'layout';
+  const TABS: [Tab, string][] = [
+    ['cards', 'Cards'],
+    ['lines', 'Lines'],
+    ['layout', 'Layout'],
+  ];
   const COLUMN_CHOICES = Array.from({ length: (MAX_COLUMNS - MIN_COLUMNS) + 1 }, (_, index) => MIN_COLUMNS + index);
 
+  let tab = $state<Tab>('cards');
+  let cardGames = $state<CardChoiceGame[] | null>(null);
+  let cardsError = $state('');
   let lines = $state<HiddenLines | null>(null);
   let thresholds = $state<ThresholdData | null>(null);
   let loadError = $state('');
+  let pendingCards = $state<CardChange[]>([]);
   let pendingToggles = $state<HiddenLineChange[]>([]);
   let pendingBossTarget = $state<number | null>(null);
   let pendingColumns = $state<number | null>(null);
@@ -34,6 +47,13 @@
 
   onMount(() => {
     void loadNotesColumns();
+    fetchNoteCards()
+      .then((data) => {
+        cardGames = data;
+      })
+      .catch((failure: unknown) => {
+        cardsError = errorText(failure);
+      });
     fetchHiddenLines()
       .then((data) => {
         lines = data;
@@ -91,6 +111,15 @@
     await saveThresholds(table);
   }
 
+  async function writeCards(): Promise<void> {
+    for (const change of pendingCards) {
+      await setNoteCard(change);
+    }
+    if (pendingCards.length > 0) {
+      await refreshNotes();
+    }
+  }
+
   async function save(): Promise<void> {
     saving = true;
     try {
@@ -104,6 +133,7 @@
       if (pendingBossTarget !== null) {
         await writeThresholds(pendingBossTarget);
       }
+      await writeCards();
     } catch (failure) {
       toast(`failed: ${errorText(failure)}`);
       saving = false;
@@ -117,31 +147,20 @@
 
 <Modal id="linesModal" titleId="linesTitle" onclose={close}>
   {#snippet head()}
-    <h2 id="linesTitle">Note lines</h2>
+    <h2 id="linesTitle">Game notes</h2>
     <span class="spacer"></span>
     <button class="icon quiet" aria-label="Close" onclick={close}>&times;</button>
   {/snippet}
+  <div class="tabs settings-tabs" role="tablist">
+    {#each TABS as [key, label] (key)}
+      <button type="button" class="tab-btn" class:active={tab === key} role="tab" aria-selected={tab === key} onclick={() => (tab = key)}>{label}</button>
+    {/each}
+  </div>
   <div class="modal-body">
-    <div class="settings-row">
-      <div>
-        <div>Cards per row</div>
-        <div class="desc">How many game cards sit side by side. Narrow screens use fewer.</div>
-      </div>
-      <div class="seg">
-        {#each COLUMN_CHOICES as columns (columns)}
-          <button type="button" class="seg-btn" class:active={notes.columns === columns} onclick={() => pickColumns(columns)}>{columns}</button>
-        {/each}
-      </div>
-    </div>
-    <div class="settings-row">
-      <div>
-        <div>Layout</div>
-        <div class="desc">Card widths and row heights dragged on this device.</div>
-      </div>
-      <button type="button" onclick={resetLayout}>Reset layout</button>
-    </div>
-    <p class="sub hidden-note">Hidden lines disappear from the dashboard and never trigger push notifications.</p>
-    <div>
+    {#if tab === 'cards'}
+      <CardsTab games={cardGames} loadError={cardsError} pending={pendingCards} ontoggle={(change) => (pendingCards = withCardChange(pendingCards, change))} />
+    {:else if tab === 'lines'}
+      <p class="sub hidden-note">Hidden lines disappear from the dashboard and never trigger push notifications.</p>
       {#if lines === null}
         <div class="empty">{loadError || 'Loading...'}</div>
       {:else if games.length === 0}
@@ -159,19 +178,48 @@
           />
         {/each}
       {/if}
-    </div>
+    {:else}
+      <div class="settings-row">
+        <div>
+          <div>Cards per row</div>
+          <div class="desc">How many cards sit side by side. Narrow screens use fewer.</div>
+        </div>
+        <div class="seg">
+          {#each COLUMN_CHOICES as columns (columns)}
+            <button type="button" class="seg-btn" class:active={notes.columns === columns} onclick={() => pickColumns(columns)}>{columns}</button>
+          {/each}
+        </div>
+      </div>
+      <div class="settings-row">
+        <div>
+          <div>Layout</div>
+          <div class="desc">Card widths and row heights dragged on this device.</div>
+        </div>
+        <button type="button" onclick={resetLayout}>Reset layout</button>
+      </div>
+    {/if}
   </div>
   {#snippet foot()}
+    {#if tab === 'cards'}
+      <span class="foot-note">Hidden cards are not fetched and send no alerts.</span>
+    {/if}
     <button class="primary" disabled={saving} onclick={() => void save()}>Save</button>
   {/snippet}
 </Modal>
 
 <style>
   .hidden-note {
-    margin: 12px 0 6px;
+    margin: 0 0 10px;
   }
 
   .seg {
     margin: 0;
+  }
+
+  .foot-note {
+    margin-right: auto;
+    align-self: center;
+    color: var(--faint);
+    font-size: 12px;
   }
 </style>

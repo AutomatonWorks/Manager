@@ -3,7 +3,8 @@ dummy-automaton toggle (Ultra's manager/routes/debug.py).
 
   GET /api/debug/ennead_export         -> {game: Ennead's raw calendar payload | {error}} for the visible games
   GET /api/debug/automatonworks_export -> {game: the AutomatonWorks API's raw calendar JSON | {error}}, same games
-  GET /api/debug/hoyo_export           -> {game: HoYoLAB's raw {retcode, message, data} | {error}}, same games
+  GET /api/debug/hoyo_export           -> {cardKey: HoYoLAB's raw {retcode, message, data} | {error}} for the polled
+                                       note cards ("game:uid")
   GET /api/debug/dummy_mode            -> {enabled}
   PUT /api/debug/dummy_mode            {enabled} -> {enabled}; while on, run orders carry "dummy": true
                                        (routes.Commands)

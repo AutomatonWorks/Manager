@@ -8,11 +8,17 @@ export interface NoteLineData {
   level: string;
 }
 
-export interface NoteGame {
+/** One HoYoLAB account's notes for one game. */
+export interface NoteCard {
+  /** "game:uid" */
   key: string;
+  game: string;
   label: string;
+  /** an opaque, stable id of the HoYoLAB account */
+  account: string;
+  accountName: string;
   header: string;
-  /** set when the game's fetch failed and there is no cached copy */
+  /** set when the card's fetch failed and there is no cached copy */
   error: string | null;
   lines: NoteLineData[];
   /** "Tue 14:30": the cached copy's own fetch time, when the live fetch failed */
@@ -20,10 +26,9 @@ export interface NoteGame {
 }
 
 export interface NotesPayload {
-  games: NoteGame[];
+  cards: NoteCard[];
   /** HoYoLAB accounts logged in */
   accounts: number;
-  missing: string[];
   updated: number | null;
   /** how old the manager's snapshot is */
   ageSeconds: number | null;
@@ -35,6 +40,29 @@ export interface HiddenLines {
   labels: Record<string, string[]>;
   hidden: Record<string, string[]>;
   gameLabels: Record<string, string>;
+}
+
+/** A row of Manage > Cards: one (account, game) pair the client allows. */
+export interface CardChoice {
+  key: string;
+  account: string;
+  accountName: string;
+  /** the in-game nickname, null until known */
+  nickname: string | null;
+  level: number | null;
+  uid: string;
+  shown: boolean;
+}
+
+export interface CardChoiceGame {
+  key: string;
+  label: string;
+  cards: CardChoice[];
+}
+
+export interface CardChange {
+  key: string;
+  shown: boolean;
 }
 
 export interface HiddenLineChange {

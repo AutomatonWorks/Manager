@@ -37,6 +37,26 @@
   animation: spin 0.8s linear infinite;
 }
 
+/* the Account filter on its own line, below the two-column breakpoint */
+.notes-account-line {
+  margin: -4px 2px 14px;
+}
+
+/* the HoYoLAB account a card belongs to, beside the game's name */
+#notes .note-account {
+  flex: none;
+  max-width: 45%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--accent);
+  background: var(--accent-bg);
+  border-radius: 3px;
+  padding: 2px 6px;
+}
+
 /* --note-cols is the Cards per row setting, stepped down by the viewport rather than obeyed literally: three
    cards in a 500px column would be three slivers. */
 #notes {

@@ -20,7 +20,7 @@ function sameLine(card: HTMLElement): HTMLElement[] {
 }
 
 function stepCard(layout: Layout, notes: HTMLElement, key: string, px: number): number {
-  const card = cardsOf(notes).find((candidate) => candidate.dataset.game === key);
+  const card = cardsOf(notes).find((candidate) => candidate.dataset.key === key);
   if (card === undefined) {
     return 0;
   }
@@ -30,7 +30,7 @@ function stepCard(layout: Layout, notes: HTMLElement, key: string, px: number): 
   return stepShares({
     layout,
     key,
-    nextKey: next?.dataset.game ?? null,
+    nextKey: next?.dataset.key ?? null,
     lineCount: line.length,
     px,
     unit: box.width + GAP_PX,
@@ -47,7 +47,7 @@ export function beginWidthDrag(event: PointerEvent, notes: HTMLElement, cols: nu
   notes.setPointerCapture(event.pointerId);
   const widths: Record<string, number> = {};
   for (const card of cardsOf(notes)) {
-    widths[card.dataset.game ?? ''] = card.getBoundingClientRect().width;
+    widths[card.dataset.key ?? ''] = card.getBoundingClientRect().width;
   }
   const wasFrozen = noteLayouts[cols] !== null;
   const layout = ensureLayout(cols, widths, notes.getBoundingClientRect().width);

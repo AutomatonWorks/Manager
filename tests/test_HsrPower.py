@@ -1,7 +1,7 @@
 """HSR's preset picker on the server: Trailblaze Power from the notes, and what a preset run of each type spends."""
 
 import pytest
-from FakeHoyolab import HsrNote
+from FakeHoyolab import HsrNote, OneCardResult
 
 from automaton_manager.games.hsr import TrailblazePower
 from automaton_manager.games.hsr.NotesPrefill import Prefill
@@ -12,9 +12,9 @@ ECHO = TrailblazePower.ECHO_OF_WAR
 
 
 def test_ANoteGivesThePowerAndTheEchoAttemptsLeft():
-    body = Prefill({"notes": {"hsr": {"data": HsrNote(current_stamina=180, weekly_cocoon_cnt=2)}}})
+    body = Prefill(OneCardResult("hsr", {"data": HsrNote(current_stamina=180, weekly_cocoon_cnt=2)}))
     assert body == {"available": True, "powerCurrent": 180, "powerMax": 300, "echoLeft": 2, "stale": None}
-    assert Prefill({"notes": {"hsr": {"error": "invented outage"}}}) == {"available": False}
+    assert Prefill(OneCardResult("hsr", {"error": "invented outage"})) == {"available": False}
 
 
 @pytest.mark.parametrize(("typeID", "amount", "cap", "spent", "runs"), [

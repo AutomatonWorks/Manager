@@ -44,6 +44,7 @@ from automaton_manager.server.routes import (
     Health,
     Hsr,
     Icons,
+    NoteCards,
     Notes,
     Pair,
     Push,
@@ -130,6 +131,7 @@ def CreateApp(config: ServerConfig, dataDir: Path, webDir: Path = WEB_DIR,
     app.include_router(CalendarFilters.router)
     app.include_router(AlertThresholds.router)
     app.include_router(Notes.router)
+    app.include_router(NoteCards.router)
     app.include_router(Icons.router)
     app.include_router(HeaderLinks.router)
     app.include_router(Debug.router)

@@ -1,9 +1,9 @@
-"""One notes fetch across every account (the fetch half of Ultra's api/hoyo/notes.py), and the raw debug export.
+"""One notes fetch over the shown note cards (the fetch half of Ultra's api/hoyo/notes.py), and the raw debug export.
 
-The result is Ultra's raw shape: {"accounts": n, "cards": {game: card}, "notes": {game: {"data"} | {"error"} |
-{"data", "stale": epoch}}, "missing": [games with no account], "uids": {game: uid}}. Each good fetch is cached in
-hoyo_notes_cache.json in the data folder (no tokens: notes, cards and the Transformer anchors), so a failed fetch
-shows the last good note greyed with its time instead of an error.
+The result: {"accounts": n, "pairs": {cardKey: NotePair.Describe()}, "cards": {cardKey: record card}, "notes":
+{cardKey: {"data"} | {"error"} | {"data", "stale": epoch}}}. Each good fetch is cached in hoyo_notes_cache.json in the
+data folder (no tokens: notes, record cards and the Transformer anchors, all per card), so a failed fetch shows the
+last good note greyed with its time instead of an error.
 """
 
 from __future__ import annotations
@@ -13,17 +13,16 @@ import time
 from pathlib import Path
 
 from automaton_manager.hoyolab import Transformer
-from automaton_manager.hoyolab.AccountStore import AccountForGame
 from automaton_manager.hoyolab.HoyolabApi import HoyolabApi
+from automaton_manager.hoyolab.NoteCards import CardKey, NotePair
 from automaton_manager.hoyolab.NoteClock import FETCHED_AT_KEY
 from automaton_manager.shared.AtomicFile import WriteTextAtomic
 
 CACHE_FILE = "hoyo_notes_cache.json"
-NO_ACCOUNT = "no HoYoLAB account for this game"
 
 
 def EmptyResult(accountCount: int = 0) -> dict:
-    return {"accounts": accountCount, "cards": {}, "notes": {}, "missing": [], "uids": {}}
+    return {"accounts": accountCount, "pairs": {}, "cards": {}, "notes": {}}
 
 
 def _LoadCache(path: Path) -> dict:
@@ -43,60 +42,60 @@ class _Fetcher:
         self.cacheCards = cache.setdefault("cards", {})
         self.anchors = cache.setdefault(Transformer.ANCHORS_KEY, {})
         # one getGameRecordCard call per account
-        self.cardsByUid: dict[str, dict] = {}
+        self.fetchedAccounts: set[str] = set()
         self.dirty = False
 
-    def _Cards(self, game: str, account: dict) -> None:
-        ltuid = account.get("ltuid_v2")
-        if ltuid not in self.cardsByUid:
-            try:
-                self.cardsByUid[ltuid] = self.api.RecordCards(account)
-            except Exception:
-                self.cardsByUid[ltuid] = {}
-        if game in self.cardsByUid[ltuid]:
-            self.result["cards"][game] = self.cardsByUid[ltuid][game]
-            self.cacheCards[game] = self.cardsByUid[ltuid][game]
-            self.dirty = True
-        elif game in self.cacheCards:
-            self.result["cards"][game] = self.cacheCards[game]
-
-    def _Note(self, game: str, uid: str, account: dict) -> None:
+    def _CacheRecordCards(self, pair: NotePair) -> None:
+        """One record-card call answers for every game of the account, hidden cards included (the Cards tab shows
+        their level)."""
+        self.fetchedAccounts.add(pair.accountId)
         try:
-            data = self.api.Note(game, uid, account)
+            byGame = self.api.RecordCards(pair.account)
+        except Exception:
+            return
+        uids = pair.account.get("uids") or {}
+        for game, card in byGame.items():
+            if uids.get(game):
+                self.cacheCards[CardKey(game, uids[game])] = card
+                self.dirty = True
+
+    def _Cards(self, pair: NotePair) -> None:
+        if pair.accountId not in self.fetchedAccounts:
+            self._CacheRecordCards(pair)
+        if pair.key in self.cacheCards:
+            self.result["cards"][pair.key] = self.cacheCards[pair.key]
+
+    def _Note(self, pair: NotePair) -> None:
+        try:
+            data = self.api.Note(pair.game, pair.uid, pair.account)
         except Exception as error:
-            cached = self.cacheNotes.get(game)
+            cached = self.cacheNotes.get(pair.key)
             if cached:
-                self.result["notes"][game] = {"data": cached["data"], "stale": cached["time"]}
+                self.result["notes"][pair.key] = {"data": cached["data"], "stale": cached["time"]}
             else:
-                self.result["notes"][game] = {"error": str(error)}
+                self.result["notes"][pair.key] = {"error": str(error)}
             return
         fetchedAt = time.time()
         data[FETCHED_AT_KEY] = fetchedAt
-        if game == "genshin":
-            Transformer.Annotate(self.anchors, uid, data)
-        self.result["notes"][game] = {"data": data}
-        self.cacheNotes[game] = {"data": data, "time": fetchedAt}
+        if pair.game == "genshin":
+            Transformer.Annotate(self.anchors, pair.uid, data)
+        self.result["notes"][pair.key] = {"data": data}
+        self.cacheNotes[pair.key] = {"data": data, "time": fetchedAt}
         self.dirty = True
 
-    def Game(self, game: str, accounts: list[dict]) -> None:
-        picked = AccountForGame(accounts, game)
-        if picked is None:
-            self.result["missing"].append(game)
-            self.result["notes"][game] = {"error": NO_ACCOUNT}
-            return
-        account, uid = picked
-        self.result["uids"][game] = uid
-        self._Cards(game, account)
-        self._Note(game, uid, account)
+    def Pair(self, pair: NotePair) -> None:
+        self.result["pairs"][pair.key] = pair.Describe()
+        self._Cards(pair)
+        self._Note(pair)
 
 
-def Fetch(dataDir: Path, accounts: list[dict], api: HoyolabApi, games: list[str]) -> dict:
-    """Notes and record cards for these games across all accounts, in Ultra's raw result shape."""
+def Fetch(dataDir: Path, pairs: list[NotePair], api: HoyolabApi, accountCount: int) -> dict:
+    """Notes and record cards for these cards, in the raw result shape."""
     cachePath = dataDir / CACHE_FILE
     cache = _LoadCache(cachePath)
-    fetcher = _Fetcher(api, cache, len(accounts))
-    for game in games:
-        fetcher.Game(game, accounts)
+    fetcher = _Fetcher(api, cache, accountCount)
+    for pair in pairs:
+        fetcher.Pair(pair)
     if fetcher.dirty:
         try:
             WriteTextAtomic(cachePath, json.dumps(cache))
@@ -105,18 +104,18 @@ def Fetch(dataDir: Path, accounts: list[dict], api: HoyolabApi, games: list[str]
     return fetcher.result
 
 
-def FetchRaw(accounts: list[dict], api: HoyolabApi, games: list[str]) -> dict:
-    """Debug export: the UNTOUCHED HoYoLAB response per game, the full {retcode, message, data} envelope. No cache,
-    no error swallowing beyond {"error": text} for the game that failed."""
+def CachedRecordCards(dataDir: Path) -> dict[str, dict]:
+    """{cardKey: record card} as last fetched, for cards that are hidden now as well."""
+    return _LoadCache(dataDir / CACHE_FILE).get("cards", {})
+
+
+def FetchRaw(pairs: list[NotePair], api: HoyolabApi) -> dict:
+    """Debug export: the UNTOUCHED HoYoLAB response per card, the full {retcode, message, data} envelope. No cache,
+    no error swallowing beyond {"error": text} for the card that failed."""
     export: dict = {}
-    for game in games:
-        picked = AccountForGame(accounts, game)
-        if picked is None:
-            export[game] = {"error": NO_ACCOUNT}
-            continue
-        account, uid = picked
+    for pair in pairs:
         try:
-            export[game] = api.RawNote(game, uid, account)
+            export[pair.key] = api.RawNote(pair.game, pair.uid, pair.account)
         except Exception as error:
-            export[game] = {"error": str(error)}
+            export[pair.key] = {"error": str(error)}
     return export

@@ -15,6 +15,18 @@ LTOKEN = "invented-ltoken-v2"
 ACCOUNT = {"ltoken_v2": LTOKEN, "ltuid_v2": LTUID, "nickname": "Tester",
            "uids": {"genshin": GENSHIN_UID, "hsr": HSR_UID, "zzz": ZZZ_UID}}
 GAME_IDS = {"genshin": 2, "hsr": 6, "zzz": 8}
+UIDS = {"genshin": GENSHIN_UID, "hsr": HSR_UID, "zzz": ZZZ_UID}
+
+
+def CardOf(game: str) -> str:
+    """The note-card key of ACCOUNT's card for this game."""
+    return f"{game}:{UIDS[game]}"
+
+
+def OneCardResult(game: str, note: dict) -> dict:
+    """A poll result holding one card of this game, with this {"data"} / {"error"} / {"data", "stale"} note."""
+    pair = {"game": game, "uid": UIDS[game], "account": "a1", "accountName": "Tester", "nickname": ""}
+    return {"pairs": {CardOf(game): pair}, "notes": {CardOf(game): note}}
 
 
 def GenshinNote(**changes) -> dict:

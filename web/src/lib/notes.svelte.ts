@@ -6,12 +6,15 @@ import { errorText } from './api';
 import { toast, showMessage } from './dialogs.svelte';
 import { live } from './live.svelte';
 import { fetchNotes, fetchNotesColumns, refreshNotes } from './notesApi';
+import { ALL_ACCOUNTS } from './noteAccounts';
 import { clampColumns, isStale } from './notesLines';
 import type { NotesPayload } from './notesTypes';
+import { storageGet, storageSet } from './storage';
 
 const POLL_MS = 8000;
 const DEFAULT_COLUMNS = 2;
 const SPIN_HOLD_MS = 500;
+const ACCOUNT_KEY = 'ua_notes_account';
 
 export const notes = $state({
   payload: null as NotesPayload | null,
@@ -23,7 +26,14 @@ export const notes = $state({
   refreshing: false,
   /** the Cards per row setting: a maximum, see notesCols */
   columns: DEFAULT_COLUMNS,
+  /** the Account filter, kept on this device: an account id, or ALL_ACCOUNTS */
+  account: storageGet(ACCOUNT_KEY) ?? ALL_ACCOUNTS,
 });
+
+export function setNotesAccount(account: string): void {
+  notes.account = account;
+  storageSet(ACCOUNT_KEY, account);
+}
 
 let running: Promise<void> | null = null;
 let again = false;

@@ -3,17 +3,31 @@ import { expect, test, type Page, type Request } from '@playwright/test';
 // The Game notes panel with the notes routes mocked: the data is invented, the manager's own calendar and clients
 // stay real. Every PUT / POST the panel makes is recorded.
 
-interface RawGame {
+interface RawCard {
   key: string;
+  game: string;
   label: string;
+  account: string;
+  accountName: string;
   header: string;
   error: string | null;
   lines: { text: string; level: string }[];
   stale?: string;
 }
 
+interface CardChoice {
+  key: string;
+  account: string;
+  accountName: string;
+  nickname: string | null;
+  level: number | null;
+  uid: string;
+  shown: boolean;
+}
+
 interface Mock {
-  games: RawGame[];
+  cards: RawCard[];
+  choices: { key: string; label: string; cards: CardChoice[] }[];
   accounts: number;
   ageSeconds: number | null;
   /** a POST /api/refresh makes the snapshot fresh */
@@ -24,23 +38,33 @@ interface Mock {
   writes: { method: string; path: string; body: unknown }[];
 }
 
-function game(key: string, label: string, lines: [string, string][]): RawGame {
-  return { key, label, header: `${label} - Test Pilot - UID 100000001`, error: null, lines: lines.map(([text, level]) => ({ text, level })) };
+function card(game: string, label: string, lines: [string, string][], account = 'a1', accountName = 'Pilot'): RawCard {
+  return {
+    key: `${game}:${account}`,
+    game,
+    label,
+    account,
+    accountName,
+    header: `${label} - Test Pilot - UID 100000001`,
+    error: null,
+    lines: lines.map(([text, level]) => ({ text, level })),
+  };
 }
 
 function freshMock(): Mock {
   return {
-    games: [
-      game('genshin', 'Genshin Impact', [
+    cards: [
+      card('genshin', 'Genshin Impact', [
         ['Resin: 60/200 (9h 20m - Tue 14:30)', 'normal'],
         ['Weekly boss discounts: 1/3', 'warn'],
         ['Daily commissions: done', 'done'],
       ]),
-      game('zzz', 'Zenless Zone Zero', [
+      card('zzz', 'Zenless Zone Zero', [
         ['Battery: 180/240 (1h 00m - Tue 05:10)', 'urgent'],
         ['Vitality: 400/400', 'done'],
       ]),
     ],
+    choices: [],
     accounts: 1,
     ageSeconds: 5,
     refreshRenews: true,
@@ -60,7 +84,7 @@ function record(mock: Mock, request: Request): void {
 async function mockNotes(page: Page, mock: Mock): Promise<void> {
   await page.route('**/api/notes', (route) =>
     route.fulfill({
-      json: { games: mock.games, accounts: mock.accounts, missing: [], updated: 1, age_seconds: mock.ageSeconds, last_error: null },
+      json: { cards: mock.cards, accounts: mock.accounts, updated: 1, age_seconds: mock.ageSeconds, last_error: null },
     }),
   );
   await page.route('**/api/notes_columns', (route) => {
@@ -77,9 +101,9 @@ async function mockNotes(page: Page, mock: Mock): Promise<void> {
     }
     const labels: Record<string, string[]> = {};
     const gameLabels: Record<string, string> = {};
-    for (const entry of mock.games) {
-      labels[entry.key] = entry.lines.map((line) => line.text.split(': ')[0]);
-      gameLabels[entry.key] = entry.label;
+    for (const entry of mock.cards) {
+      labels[entry.game] = entry.lines.map((line) => line.text.split(': ')[0]);
+      gameLabels[entry.game] = entry.label;
     }
     return route.fulfill({ json: { labels, hidden: mock.hidden, game_labels: gameLabels } });
   });
@@ -88,7 +112,14 @@ async function mockNotes(page: Page, mock: Mock): Promise<void> {
     if (mock.refreshRenews) {
       mock.ageSeconds = 1;
     }
-    return route.fulfill({ json: { ok: true, games: mock.games.length } });
+    return route.fulfill({ json: { ok: true, cards: mock.cards.length } });
+  });
+  await page.route('**/api/note_cards', (route) => {
+    if (route.request().method() === 'PUT') {
+      record(mock, route.request());
+      return route.fulfill({ json: { ok: true, cards: {} } });
+    }
+    return route.fulfill({ json: { games: mock.choices } });
   });
   await page.route('**/api/poll_interval', (route) => {
     if (route.request().method() === 'PUT') {
@@ -115,13 +146,14 @@ test.afterEach(async ({ page }) => {
   await page.unrouteAll({ behavior: 'ignoreErrors' });
 });
 
-test('one card per game with its header, lines, meters and the snapshot age', async ({ page }) => {
-  mock.games[1].stale = 'Tue 03:10';
+test('one card per game with its account, header, lines, meters and the snapshot age', async ({ page }) => {
+  mock.cards[1].stale = 'Tue 03:10';
   await open(page, mock);
   const cards = page.getByTestId('note-card');
   await expect(cards).toHaveCount(2);
   await expect(cards.nth(0)).toHaveAttribute('data-game', 'genshin');
   await expect(cards.nth(0).locator('.note-title')).toHaveText('Genshin Impact');
+  await expect(cards.nth(0).getByTestId('note-account')).toHaveText('Pilot');
   await expect(cards.nth(0).locator('.sub')).toHaveText('Genshin Impact - Test Pilot - UID 100000001');
   const resin = cards.nth(0).getByTestId('note-line').first();
   await expect(resin.locator('.lbl')).toHaveText('Resin');
@@ -135,15 +167,15 @@ test('one card per game with its header, lines, meters and the snapshot age', as
 });
 
 test('a failed game shows its reason, and no account says so', async ({ page }) => {
-  mock.games[0].error = 'timeout';
-  mock.games[0].lines = [];
+  mock.cards[0].error = 'timeout';
+  mock.cards[0].lines = [];
   await open(page, mock);
   const line = page.locator('[data-testid="note-card"][data-game="genshin"] [data-testid="note-line"]');
   await expect(line).toHaveClass(/error/);
   await expect(line.locator('.lbl')).toHaveText('unavailable');
   await expect(line.locator('.val')).toHaveText('timeout');
 
-  mock.games = [];
+  mock.cards = [];
   mock.accounts = 0;
   await page.reload();
   await expect(page.locator('#notes')).toContainText('No HoYoLAB account. Log in from the client.');
@@ -176,7 +208,8 @@ test('Cards per row previews at once, snaps back unsaved, and Save sends it with
   await expect(notes).toHaveAttribute('data-cols', '2');
 
   await page.getByRole('button', { name: 'Manage' }).click();
-  const dialog = page.getByRole('dialog', { name: 'Note lines' });
+  const dialog = page.getByRole('dialog', { name: 'Game notes' });
+  await dialog.getByRole('tab', { name: 'Layout' }).click();
   await dialog.getByRole('button', { name: '1', exact: true }).click();
   await expect(notes).toHaveAttribute('data-cols', '1');
   await page.keyboard.press('Escape');
@@ -185,8 +218,10 @@ test('Cards per row previews at once, snaps back unsaved, and Save sends it with
   expect(mock.writes).toHaveLength(0);
 
   await page.getByRole('button', { name: 'Manage' }).click();
-  await expect(dialog.getByTestId('line-group')).toHaveCount(2);
+  await dialog.getByRole('tab', { name: 'Layout' }).click();
   await dialog.getByRole('button', { name: '1', exact: true }).click();
+  await dialog.getByRole('tab', { name: 'Lines' }).click();
+  await expect(dialog.getByTestId('line-group')).toHaveCount(2);
   // the switch's checkbox is visually hidden, so the click goes to its track
   await dialog.locator('[data-game="genshin"]').getByText('Resin').locator('xpath=following-sibling::label').click();
   await dialog.getByRole('button', { name: 'Save' }).click();
@@ -221,12 +256,14 @@ test('dragging a card edge freezes the widths, and Reset layout puts the grid ba
   await expect(page.locator('#notes .note-row')).toHaveCount(1);
   const after = await first.boundingBox();
   expect(after?.width ?? 0).toBeGreaterThan(before.width + 40);
-  expect(await page.evaluate(() => localStorage.getItem('ua_note_widths_2'))).not.toBeNull();
+  const saved = await page.evaluate(() => localStorage.getItem('ua_note_card_widths_2'));
+  expect(Object.keys(JSON.parse(saved ?? '{}') as object)).toEqual(['genshin:a1', 'zzz:a1']);
 
   await page.getByRole('button', { name: 'Manage' }).click();
+  await page.getByRole('tab', { name: 'Layout' }).click();
   await page.getByRole('button', { name: 'Reset layout' }).click();
   await expect(page.locator('#notes .note-row')).toHaveCount(0);
-  expect(await page.evaluate(() => localStorage.getItem('ua_note_widths_2'))).toBeNull();
+  expect(await page.evaluate(() => localStorage.getItem('ua_note_card_widths_2'))).toBeNull();
 });
 
 test('the bottom edge of the row is a handle that adds height and is saved', async ({ page }) => {
@@ -259,6 +296,76 @@ test('Settings > General edits the notes refresh interval in minutes', async ({ 
   await dialog.getByRole('button', { name: 'Save' }).click();
   await expect(dialog).toHaveCount(0);
   expect(mock.pollSeconds).toBe(420);
+});
+
+function twoAccounts(target: Mock): void {
+  target.cards.push(card('genshin', 'Genshin Impact', [['Resin: 112/200 (5h 00m - Tue 15:40)', 'normal']], 'a2', 'Reroll 2'));
+}
+
+test('the Account filter narrows the cards to one account and is remembered', async ({ page }) => {
+  await open(page, mock);
+  await expect(page.getByRole('button', { name: /^Account:/ })).toHaveCount(0);
+
+  twoAccounts(mock);
+  await page.reload();
+  const filter = page.getByRole('button', { name: 'Account: All accounts' });
+  await expect(filter).toContainText('3 cards');
+  await filter.click();
+  const list = page.getByRole('listbox', { name: 'Account' });
+  await expect(list.getByRole('option')).toHaveText([/All accounts\s*3 cards/, /Pilot\s*2 cards\s*Genshin Impact, Zenless Zone Zero/, /Reroll 2\s*1 card\s*Genshin Impact/]);
+  await page.keyboard.press('End');
+  await page.keyboard.press('Enter');
+  await expect(list).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Account: Reroll 2' })).toBeFocused();
+  await expect(page.getByTestId('note-card')).toHaveCount(1);
+  await expect(page.getByTestId('note-account')).toHaveText('Reroll 2');
+
+  await page.reload();
+  await expect(page.getByTestId('note-card')).toHaveCount(1);
+  await page.getByRole('button', { name: 'Account: Reroll 2' }).click();
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('listbox')).toHaveCount(0);
+  await page.getByRole('button', { name: 'Account: Reroll 2' }).click();
+  await page.locator('#notesSection h2').click();
+  await expect(page.getByRole('listbox')).toHaveCount(0);
+});
+
+test('at phone width the Account filter has its own line', async ({ page }) => {
+  twoAccounts(mock);
+  await page.setViewportSize({ width: 390, height: 800 });
+  await open(page, mock);
+  const filter = page.getByRole('button', { name: 'Account: All accounts' });
+  await expect(page.locator('.notes-account-line')).toContainText('All accounts');
+  const head = await page.locator('#notesSection .section-head').boundingBox();
+  const box = await filter.boundingBox();
+  expect((box?.y ?? 0)).toBeGreaterThan((head?.y ?? 0) + ((head?.height ?? 0) / 2));
+  expect(box?.width ?? 0).toBeGreaterThan((head?.width ?? 0) - 8);
+});
+
+test('Manage > Cards switches a card per account and asks for a poll on Save', async ({ page }) => {
+  mock.choices = [{
+    key: 'zzz',
+    label: 'Zenless Zone Zero',
+    cards: [
+      { key: 'zzz:1500000003', account: 'a1', accountName: 'Pilot', nickname: 'Zelda', level: 42, uid: '1500000003', shown: true },
+      { key: 'zzz:1500000077', account: 'a2', accountName: 'Reroll 2', nickname: null, level: null, uid: '1500000077', shown: false },
+    ],
+  }];
+  await open(page, mock);
+  await page.getByRole('button', { name: 'Manage' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Game notes' });
+  const group = dialog.getByTestId('card-group');
+  await expect(group).toContainText('Zelda Lv42 - UID 1500000003');
+  await expect(group).toContainText('UID 1500000077');
+  await expect(dialog).toContainText('Hidden cards are not fetched and send no alerts.');
+  await expect(dialog.getByLabel('Zenless Zone Zero: Reroll 2')).not.toBeChecked();
+  await dialog.locator('[data-key="zzz:1500000077"] .track').click();
+  await dialog.getByRole('button', { name: 'Save' }).click();
+  await expect(dialog).toHaveCount(0);
+  expect(mock.writes.filter((write) => write.path !== '/api/refresh')).toEqual([
+    { method: 'PUT', path: '/api/note_cards', body: { key: 'zzz:1500000077', shown: true } },
+  ]);
+  expect(mock.writes.some((write) => write.path === '/api/refresh')).toBe(true);
 });
 
 test('Settings > Debug downloads the HoYoLAB export as a JSON file', async ({ page }) => {

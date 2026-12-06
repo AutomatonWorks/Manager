@@ -10,7 +10,7 @@ import time
 
 import pytest
 from conftest import FAKE_CLIENT_ID, FAKE_TOKEN, OFFLINE_SOURCES, LogIn, OfflineIcons, OfflinePages, OfflinePush
-from FakeHoyolab import ACCOUNT, LTOKEN, LTUID, ZZZ_UID, FakeHoyolab, GenshinNote, ZzzNote
+from FakeHoyolab import ACCOUNT, LTOKEN, LTUID, ZZZ_UID, CardOf, FakeHoyolab, GenshinNote, ZzzNote
 from fastapi.testclient import TestClient
 
 from automaton_manager.auth.Reset import ResetLogin
@@ -96,7 +96,7 @@ def test_OnlyEnabledUnmutedGamesWithAnEnabledAccountArePolled(service, hoyolab):
     service.config.mutedGames = ["hsr"]
     service.config.games["genshin"]["enabled"] = False
     result = service.RefreshOnce()
-    assert set(result["notes"]) == {"zzz"}
+    assert set(result["notes"]) == {CardOf("zzz")}
     service.accounts.MergeFromClient("client-a", [ACCOUNT | {"enabled": ["genshin"]}])
     hoyolab.calls.clear()
     assert service.RefreshOnce()["notes"] == {}
@@ -106,16 +106,16 @@ def test_OnlyEnabledUnmutedGamesWithAnEnabledAccountArePolled(service, hoyolab):
 def test_AFailedFetchFallsBackToTheLastGoodNoteWithoutPushing(service, hoyolab, pushes):
     service.RefreshOnce()
     hoyolab.notes["zzz"] = OSError("invented outage")
-    note = service.RefreshOnce()["notes"]["zzz"]
+    note = service.RefreshOnce()["notes"][CardOf("zzz")]
     assert note["data"]["energy"]["restore"] == 40000
     assert note["stale"] > 0
-    assert service.RefreshOnce()["notes"]["hsr"] == {"error": "invented outage"}
+    assert service.RefreshOnce()["notes"][CardOf("hsr")] == {"error": "invented outage"}
     assert pushes == []
 
 
 def test_AChinaUidIsNeverRequested(service, hoyolab):
     service.accounts.MergeFromClient("client-a", [ACCOUNT | {"uids": {"zzz": "10000000"}}])
-    assert service.RefreshOnce()["notes"]["zzz"] == {"error": REGION_NOT_SUPPORTED}
+    assert service.RefreshOnce()["notes"]["zzz:10000000"] == {"error": REGION_NOT_SUPPORTED}
     assert not any(url == ZZZ_URL for url, *_rest in hoyolab.calls)
 
 
@@ -140,7 +140,7 @@ def test_ARefreshAskedDuringACycleGetsTheNextOne(service, hoyolab):
     release.set()
     first.join(5)
     waiter.join(5)
-    assert results[0]["notes"]["zzz"]["data"]["energy"]["restore"] == 7
+    assert results[0]["notes"][CardOf("zzz")]["data"]["energy"]["restore"] == 7
 
 
 # ---- accounts ----
@@ -195,18 +195,22 @@ def test_TheStageModalPrefillReadsThePolledZzzNote(api):
                                                   "dailiesDone": True, "stale": None}
 
 
-def test_TheNotesPayloadHasUltrasShape(api):
-    assert api.post("/api/refresh").json() == {"ok": True, "games": 3}
+def test_TheNotesPayloadHasOneCardPerShownAccountAndGame(api):
+    assert api.post("/api/refresh").json() == {"ok": True, "cards": 3}
     notes = api.get("/api/notes").json()
-    assert set(notes) == {"games", "accounts", "missing", "updated", "age_seconds", "last_error"}
-    assert [game["key"] for game in notes["games"]] == ["genshin", "zzz", "hsr"]
-    zzz = notes["games"][1]
-    assert (zzz["label"], zzz["header"], zzz["error"]) == ("Zenless Zone Zero", "Tester Lv50 - Europe Server", None)
+    assert set(notes) == {"cards", "accounts", "updated", "age_seconds", "last_error"}
+    assert [card["key"] for card in notes["cards"]] == [CardOf("genshin"), CardOf("zzz"), CardOf("hsr")]
+    zzz = notes["cards"][1]
+    assert (zzz["game"], zzz["label"], zzz["header"], zzz["error"]) == (
+        "zzz", "Zenless Zone Zero", "Tester Lv50 - Europe Server", None)
+    assert zzz["accountName"] == "Account 1"
+    assert LTUID not in zzz["account"]
     assert zzz["lines"][0]["text"].startswith("Battery: 100/240 (11h 06m - ")
     assert zzz["lines"][0]["level"] == "done"
-    assert notes["games"][2] == {"key": "hsr", "label": "Honkai: Star Rail", "header": "",
+    assert notes["cards"][2] == {"key": CardOf("hsr"), "game": "hsr", "label": "Honkai: Star Rail",
+                                 "account": zzz["account"], "accountName": "Account 1", "header": "",
                                  "error": "invented outage", "lines": []}
-    assert (notes["accounts"], notes["missing"], notes["last_error"]) == (1, [], None)
+    assert (notes["accounts"], notes["last_error"]) == (1, None)
 
 
 def test_HiddenLinesAreListedHiddenAndShownAgain(api, dataDir):
@@ -216,7 +220,7 @@ def test_HiddenLinesAreListedHiddenAndShownAgain(api, dataDir):
     assert (listed["hidden"], listed["game_labels"]["zzz"]) == ({}, "Zenless Zone Zero")
     body = {"game": "zzz", "label": "Battery", "hidden": True}
     assert api.put("/api/hidden_lines", json=body).json() == {"ok": True, "hidden": {"zzz": ["Battery"]}}
-    zzz = next(game for game in api.get("/api/notes").json()["games"] if game["key"] == "zzz")
+    zzz = next(card for card in api.get("/api/notes").json()["cards"] if card["game"] == "zzz")
     assert [line["text"].split(":")[0] for line in zzz["lines"]] == ["Dailies"]
     assert ServerConfig.Load(dataDir).notesHidden == {"zzz": ["Battery"]}
     assert api.put("/api/hidden_lines", json=body | {"hidden": False}).json() == {"ok": True, "hidden": {}}
@@ -226,7 +230,7 @@ def test_AMutedGameDropsOutOfTheNotes(api, dataDir):
     assert api.get("/api/muted_games").json() == {"muted_games": []}
     assert api.put("/api/muted_games/hsr", json={"muted": True}).json() == {"ok": True, "muted_games": ["hsr"]}
     api.post("/api/refresh")
-    assert [game["key"] for game in api.get("/api/notes").json()["games"]] == ["genshin", "zzz"]
+    assert [card["game"] for card in api.get("/api/notes").json()["cards"]] == ["genshin", "zzz"]
     assert ServerConfig.Load(dataDir).mutedGames == ["hsr"]
     assert api.put("/api/muted_games/hsr", json={"muted": False}).json()["muted_games"] == []
 
@@ -246,15 +250,15 @@ def test_TheNotesUseTheThresholdsRoutesOverrides(api):
     table["zzz"]["battery"]["red_h"] = 12
     api.put("/api/thresholds", json={"thresholds": table})
     api.post("/api/refresh")
-    zzz = next(game for game in api.get("/api/notes").json()["games"] if game["key"] == "zzz")
+    zzz = next(card for card in api.get("/api/notes").json()["cards"] if card["game"] == "zzz")
     assert zzz["lines"][0]["level"] == "urgent"
 
 
 def test_TheHoyolabExportIsTheRawEnvelope(api):
     export = api.get("/api/debug/hoyo_export").json()
-    assert export["zzz"]["retcode"] == 0
-    assert export["zzz"]["data"]["energy"]["restore"] == 40000
-    assert export["hsr"] == {"error": "invented outage"}
+    assert export[CardOf("zzz")]["retcode"] == 0
+    assert export[CardOf("zzz")]["data"]["energy"]["restore"] == 40000
+    assert export[CardOf("hsr")] == {"error": "invented outage"}
 
 
 def test_DummyModeMarksRunOrders(api):
@@ -277,20 +281,24 @@ def test_DummyModeMarksRunOrders(api):
     assert replies[0].status_code == 200
 
 
-def test_TheBackupCarriesHiddenLinesAndThePollInterval(api):
+def test_TheBackupCarriesHiddenLinesCardsAndThePollInterval(api):
     api.put("/api/hidden_lines", json={"game": "zzz", "label": "Battery", "hidden": True})
+    api.put("/api/note_cards", json={"key": CardOf("hsr"), "shown": False})
     api.put("/api/poll_interval", json={"seconds": 600})
     bundle = api.get(f"/api/backups/{api.post('/api/backups').json()['name']}").json()
-    assert bundle["sections"]["notes"] == {"notesHidden": {"zzz": ["Battery"]}}
+    assert bundle["sections"]["notes"] == {"notesHidden": {"zzz": ["Battery"]}, "notesCards": {CardOf("hsr"): False}}
     assert bundle["sections"]["prefs"]["managerPollInterval"] == 600
     api.post("/api/backups/clear", json={"sections": ["notes", "prefs"]})
     assert api.get("/api/hidden_lines").json()["hidden"] == {}
+    assert all(card["shown"] for game in api.get("/api/note_cards").json()["games"] for card in game["cards"])
     assert api.get("/api/poll_interval").json() == {"seconds": 300}
     bad = {"kind": "automaton-manager-backup", "version": 2,
-           "sections": {"notes": {"notesHidden": {"zzz": ["Battery"], "hsr": "Power"}},
+           "sections": {"notes": {"notesHidden": {"zzz": ["Battery"], "hsr": "Power"},
+                                  "notesCards": {CardOf("hsr"): False, CardOf("zzz"): "no"}},
                         "prefs": {"managerPollInterval": 5}}}
     result = api.post("/api/backups/restore", json={"bundle": bad, "sections": ["notes", "prefs"]}).json()
-    assert result["counts"]["notes"] == {"set": 1}
+    assert result["counts"]["notes"] == {"set": 1, "cards": 1}
     assert "hidden note lines of 'hsr' skipped" in result["warnings"][0]
+    assert f"note card '{CardOf('zzz')}' skipped" in result["warnings"][1]
     assert api.get("/api/poll_interval").json() == {"seconds": 30}
     assert "accounts" not in json.dumps(bundle)

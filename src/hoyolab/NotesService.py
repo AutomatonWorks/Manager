@@ -1,8 +1,8 @@
 """The HoYoLAB notes as the server uses them (the notes half of Ultra's manager/poller.py and its NotesCache): the
 accounts, the last result, one refresh cycle at a time, and the escalation pushes.
 
-A cycle fetches the games that have an account with the game enabled AND are enabled on the dashboard, less the muted
-ones (a muted game is not fetched, shown nor pushed). It keeps polling with no browser or client connected: this is
+A cycle fetches the shown note cards (hoyolab.NoteCards: one per account and game the client allows) of the games
+enabled on the dashboard, less the muted ones (a muted game is not fetched, shown nor pushed). It keeps polling with no browser or client connected: this is
 what sends notifications while the gaming PCs are off. Run by RunPoller from the app's lifespan.
 """
 
@@ -18,8 +18,9 @@ from pathlib import Path
 from automaton_manager.alerts import Thresholds
 from automaton_manager.eventcalendar import Games
 from automaton_manager.hoyolab import NotesFetch
-from automaton_manager.hoyolab.AccountStore import AccountStore, EnabledGames
+from automaton_manager.hoyolab.AccountStore import AccountStore
 from automaton_manager.hoyolab.HoyolabApi import HoyolabApi
+from automaton_manager.hoyolab.NoteCards import AllowedPairs, NotePair, ShownPairs
 from automaton_manager.hoyolab.NoteEscalations import EscalationWatch
 from automaton_manager.server.ServerConfig import MIN_POLL_SECONDS, ServerConfig
 
@@ -67,9 +68,9 @@ class NotesService:
     def EffectiveThresholds(self) -> dict:
         return Thresholds.Effective(self.config.thresholds)
 
-    def PolledGames(self, accounts: list[dict]) -> list[str]:
-        accountGames = {game for account in accounts for game in EnabledGames(account)}
-        return sorted((accountGames & set(Games.VisibleGames(self.config.games))) - set(self.config.mutedGames))
+    def PolledPairs(self, accounts: list[dict]) -> list[NotePair]:
+        games = set(Games.VisibleGames(self.config.games)) - set(self.config.mutedGames)
+        return [pair for pair in ShownPairs(AllowedPairs(accounts), self.config.notesCards) if pair.game in games]
 
     def RefreshOnce(self) -> dict:
         """One poll cycle, returning the raw result. Callers queued behind a cycle share the next one, never one that
@@ -87,21 +88,29 @@ class NotesService:
 
     def _RefreshLocked(self) -> dict:
         accounts = self.accounts.Load()
-        games = self.PolledGames(accounts)
-        if games:
-            result = NotesFetch.Fetch(self._dataDir, accounts, self.api, games)
+        pairs = self.PolledPairs(accounts)
+        if pairs:
+            result = NotesFetch.Fetch(self._dataDir, pairs, self.api, len(accounts))
         else:
             result = NotesFetch.EmptyResult(len(accounts))
         self._Store(result)
         escalations = self._watch.Check(result, self.config.notesHidden, self.EffectiveThresholds())
-        for game, lines in escalations.items():
-            self._Push(game, lines)
+        for key, lines in escalations.items():
+            self._Push(self._PushTitle(result["pairs"], key), lines)
         return result
 
-    def _Push(self, game: str, lines: list[tuple[str, str]]) -> None:
+    def _PushTitle(self, pairs: dict, key: str) -> str:
+        """"<Game> notice", with the account's name when that game has more than one card."""
+        pair = pairs[key]
+        label = self.Labels().get(pair["game"], pair["game"])
+        if sum(1 for other in pairs.values() if other["game"] == pair["game"]) > 1:
+            return f"{label} ({pair['accountName']}) notice"
+        return f"{label} notice"
+
+    def _Push(self, title: str, lines: list[tuple[str, str]]) -> None:
         body = "; ".join(text for text, _level in lines)
         try:
-            sent = self._notify(f"{self.Labels().get(game, game)} notice", body)
+            sent = self._notify(title, body)
         except Exception as error:
             log.warning("webpush send failed: %s", error)
             return
@@ -109,15 +118,15 @@ class NotesService:
             log.info("webpush sent to %d subscriber(s): %s", sent, body)
 
     def RawExport(self) -> dict:
-        """Debug export: the untouched HoYoLAB response per visible game."""
-        return NotesFetch.FetchRaw(self.accounts.Load(), self.api, Games.VisibleGames(self.config.games))
+        """Debug export: the untouched HoYoLAB response per polled card."""
+        return NotesFetch.FetchRaw(self.PolledPairs(self.accounts.Load()), self.api)
 
 
 async def RunPoller(service: NotesService) -> None:
     while True:
         try:
             result = await asyncio.to_thread(service.RefreshOnce)
-            log.debug("notes refreshed: %d game(s), %d account(s)", len(result.get("notes", {})),
+            log.debug("notes refreshed: %d card(s), %d account(s)", len(result.get("notes", {})),
                       result.get("accounts", 0))
         except Exception as error:
             service.SetError(f"{type(error).__name__}: {error}")

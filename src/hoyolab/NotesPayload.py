@@ -35,22 +35,31 @@ def StaleLabel(epoch: float, now: float | None = None) -> str:
 
 def FormatPayload(result: dict, games: list[str], thresholds: dict, labels: dict[str, str],
                   now: float | None = None) -> dict:
-    """{"games": [{key, label, header, error, lines: [{text, level}], stale?}], "accounts", "missing"}."""
+    """{"cards": [{key, game, label, account, accountName, header, error, lines: [{text, level}], stale?}],
+    "accounts"}: the result's cards of these games, in this game order and each game's in account order."""
+    pairs = result.get("pairs", {})
     cards = result.get("cards", {})
     notes = result.get("notes", {})
-    uids = result.get("uids", {})
     entries = []
     for game in games:
-        note = notes.get(game, {})
-        entry = {"key": game, "label": labels.get(game, game), "header": CardHeader(cards.get(game, {}))}
-        if "error" in note:
-            entry["error"] = note["error"]
-            entry["lines"] = []
-        else:
-            entry["error"] = None
-            entry["lines"] = [{"text": text, "level": level}
-                              for text, level in FormatLines(game, note["data"], uids.get(game), thresholds, now)]
-            if "stale" in note:
-                entry["stale"] = StaleLabel(note["stale"], now)
-        entries.append(entry)
-    return {"games": entries, "accounts": result.get("accounts", 0), "missing": result.get("missing", [])}
+        for key, pair in pairs.items():
+            if (pair["game"] == game) and (key in notes):
+                entries.append(_Entry(key, pair, notes[key], cards.get(key, {}), thresholds, labels, now))
+    return {"cards": entries, "accounts": result.get("accounts", 0)}
+
+
+def _Entry(key: str, pair: dict, note: dict, card: dict, thresholds: dict, labels: dict[str, str],
+           now: float | None) -> dict:
+    game = pair["game"]
+    entry = {"key": key, "game": game, "label": labels.get(game, game), "account": pair["account"],
+             "accountName": pair["accountName"], "header": CardHeader(card)}
+    if "error" in note:
+        entry["error"] = note["error"]
+        entry["lines"] = []
+        return entry
+    entry["error"] = None
+    entry["lines"] = [{"text": text, "level": level}
+                      for text, level in FormatLines(game, note["data"], pair["uid"], thresholds, now)]
+    if "stale" in note:
+        entry["stale"] = StaleLabel(note["stale"], now)
+    return entry

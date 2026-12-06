@@ -1,13 +1,14 @@
 <script lang="ts">
-  /* One game's card in Game notes (Ultra's noteCard): the title with a per-game "as of" marker, the account
-     header, then the lines. An error replaces the lines; a snapshot too old to trust shows a spinner instead of
-     numbers nobody should act on. The right edge is the width grip (lib/noteWidthDrag.ts). */
+  /* One account's card for one game in Game notes (Ultra's noteCard): the title with the account's tag and a
+     per-card "as of" marker, the in-game header, then the lines. An error replaces the lines; a snapshot too old to
+     trust shows a spinner instead of numbers nobody should act on. The right edge is the width grip
+     (lib/noteWidthDrag.ts), keyed by the card's key. */
   import GripDots from './GripDots.svelte';
   import NoteLine from './NoteLine.svelte';
-  import type { NoteGame } from '../../lib/notesTypes';
+  import type { NoteCard } from '../../lib/notesTypes';
 
   interface Props {
-    game: NoteGame;
+    card: NoteCard;
     /** the snapshot is too old to show its numbers */
     stale: boolean;
     /** the card's width as a share of the notes' width, once the grips have set one */
@@ -19,22 +20,23 @@
     ongrip: (event: PointerEvent) => void;
   }
 
-  let { game, stale, share, grip, lineEnd, ongrip }: Props = $props();
+  let { card, stale, share, grip, lineEnd, ongrip }: Props = $props();
 </script>
 
-<div class="card" data-testid="note-card" data-game={game.key} style:--note-share={share}>
+<div class="card" data-testid="note-card" data-key={card.key} data-game={card.game} style:--note-share={share}>
   <h3>
-    <span class="note-title">{game.label || game.key}</span>
-    {#if game.stale}<span class="meta">as of {game.stale}</span>{/if}
+    <span class="note-title">{card.label || card.game}</span>
+    <span class="note-account" data-testid="note-account">{card.accountName}</span>
+    {#if card.stale}<span class="meta">as of {card.stale}</span>{/if}
   </h3>
-  {#if game.header}<div class="sub">{game.header}</div>{/if}
+  {#if card.header}<div class="sub">{card.header}</div>{/if}
   <div class="note-body">
-    {#if game.error}
-      <NoteLine text={`unavailable: ${game.error}`} level="error" />
+    {#if card.error}
+      <NoteLine text={`unavailable: ${card.error}`} level="error" />
     {:else if stale}
       <div class="note-stale"><div class="spinner"></div><span class="notes-empty-text">Refreshing...</span></div>
     {:else}
-      {#each game.lines as line, index (index)}
+      {#each card.lines as line, index (index)}
         <NoteLine text={line.text} level={line.level} />
       {/each}
     {/if}

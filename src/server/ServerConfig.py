@@ -49,6 +49,8 @@ class ServerConfig:
     mutedGames: list[str] = field(default_factory=list)
     # {game: [line labels]} hidden from the notes pane (and silenced in its pushes)
     notesHidden: dict[str, list] = field(default_factory=dict)
+    # {cardKey: shown} the user chose in Manage > Cards; a card with no entry follows hoyolab.NoteCards.IsShown
+    notesCards: dict[str, bool] = field(default_factory=dict)
     # game-note cards per row on a wide screen (1-3)
     notesColumns: int = 2
     # sent with every run order (shared.RunTimeouts): seconds to wait for a step's end screen, and of a quiet log

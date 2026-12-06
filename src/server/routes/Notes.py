@@ -1,7 +1,8 @@
 """The HoYoLAB notes pane and its settings, with Ultra's routes and payloads (manager/routes/notes.py):
 
-  GET  /api/notes              -> {games: [{key, label, header, error, lines: [{text, level}], stale?}], accounts,
-                                   missing, updated, age_seconds, last_error}; hidden lines left out
+  GET  /api/notes              -> {cards: [{key, game, label, account, accountName, header, error,
+                                   lines: [{text, level}], stale?}], accounts, updated, age_seconds, last_error};
+                                   one card per shown (account, game) pair (routes.NoteCards), hidden lines left out
   GET  /api/hidden_lines       -> {labels: {game: [label]}, hidden: {game: [label]}, game_labels: {game: label}}
   PUT  /api/hidden_lines       {game, label, hidden} -> {ok, hidden}
   GET  /api/muted_games        -> {muted_games: [game]}
@@ -10,7 +11,7 @@
   PUT  /api/poll_interval      {seconds} -> {ok, seconds}; at least 30
   GET  /api/notes_columns      -> {columns}
   PUT  /api/notes_columns      {columns: 1-3} -> {columns}
-  POST /api/refresh            -> {ok, games}: a full poll cycle now; 502 when it fails
+  POST /api/refresh            -> {ok, cards}: a full poll cycle now; 502 when it fails
 The colours use the effective alert thresholds of /api/thresholds.
 """
 
@@ -106,11 +107,10 @@ def GetNotes(request: Request) -> dict:
     context = ServerContext.FromRequest(request)
     notes = context.notes
     result, updated, error = notes.Snapshot()
-    games = [game for game in Games.OrderedGames(context.config.games) if game in result.get("notes", {})]
-    out = FormatPayload(result, games, notes.EffectiveThresholds(), notes.Labels())
+    out = FormatPayload(result, Games.OrderedGames(context.config.games), notes.EffectiveThresholds(), notes.Labels())
     hidden = context.config.notesHidden
-    for entry in out["games"]:
-        hiddenLabels = set(hidden.get(entry["key"], []))
+    for entry in out["cards"]:
+        hiddenLabels = set(hidden.get(entry["game"], []))
         if hiddenLabels:
             entry["lines"] = [line for line in entry["lines"] if LineLabel(line["text"]) not in hiddenLabels]
     out["updated"] = updated or None
@@ -121,14 +121,17 @@ def GetNotes(request: Request) -> dict:
 
 @router.get("/api/hidden_lines")
 def GetHiddenLines(request: Request) -> dict:
-    """Every known line label per game, from the unfiltered result, and which are hidden."""
+    """Every known line label per game, from the unfiltered result (each game's first good card), and which are
+    hidden. Lines are hidden per game, on every account's card."""
     context = ServerContext.FromRequest(request)
     result, _updated, _error = context.notes.Snapshot()
     labels: dict[str, list[str]] = {}
-    for game, note in result.get("notes", {}).items():
-        if "error" in note:
+    pairs = result.get("pairs", {})
+    for key, note in result.get("notes", {}).items():
+        game = pairs[key]["game"]
+        if ("error" in note) or (game in labels):
             continue
-        lines = FormatLines(game, note["data"], result.get("uids", {}).get(game))
+        lines = FormatLines(game, note["data"], pairs[key]["uid"])
         labels[game] = [LineLabel(text) for text, _level in lines]
     gameLabels = context.notes.Labels()
     return {"labels": labels, "hidden": context.config.notesHidden,
@@ -162,5 +165,5 @@ def Refresh(request: Request) -> dict:
     except Exception as error:
         notes.SetError(f"{type(error).__name__}: {error}")
         raise HTTPException(502, f"refresh failed: {error}") from error
-    # the raw result: its games are keyed under "notes"
-    return {"ok": True, "games": len(result.get("notes", {}))}
+    # the raw result: its cards are keyed under "notes"
+    return {"ok": True, "cards": len(result.get("notes", {}))}
