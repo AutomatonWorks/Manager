@@ -171,7 +171,7 @@ jobs:
             exit 0
           fi
           serverFiles=$(git diff --name-only "$BEFORE" "$GITHUB_SHA" \
-            | grep -vE '^(src/desktop/|src/agent/windows/|packaging/|tests/|scripts/BuildExe\.py$|build\.py$|run\.py$|src/VERSION$)' \
+            | grep -vE '^(src/desktop/|src/agent/windows/|packaging/|tests/|scripts/(BuildExe|BuildConsole|PyInstallerProgress)\.py$|build\.py$|run\.py$|src/VERSION$)' \
             || true)
           if [ -n "$serverFiles" ]; then
             echo "server=true" >> "$GITHUB_OUTPUT"

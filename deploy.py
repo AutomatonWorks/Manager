@@ -15,10 +15,14 @@ import argparse
 import shlex
 import shutil
 import subprocess
+import sys
 import time
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
+sys.path.insert(0, str(ROOT / "scripts"))
+from BuildConsole import CYAN, GREEN, RED, YELLOW, BuildTimer, Colored, RunQuiet, StepProgress
+
 # a Host from ~/.ssh/config, or user@host
 DEFAULT_SSH = "podvm"
 IMAGE = "ghcr.io/automatonworks/automaton-manager:latest"
@@ -27,6 +31,13 @@ HEALTH_URL = "http://localhost:8421/api/health"
 REMOTE_TAR = "/tmp/automaton-manager-src.tar"
 REMOTE_BUILD = "/tmp/automaton-manager-build"
 HEALTH_WAIT_SECONDS = 90
+UPLOAD_STEP = "Sending the source"
+UNPACK_STEP = "Unpacking it on the server"
+IMAGE_STEP = "Building the image"
+RESTART_STEP = "Restarting the container"
+PRUNE_STEP = "Pruning old images"
+HEALTH_STEP = "Waiting for the new version"
+DEPLOY_STEPS = [UPLOAD_STEP, UNPACK_STEP, IMAGE_STEP, RESTART_STEP, PRUNE_STEP, HEALTH_STEP]
 
 
 def _Tool(name: str) -> str:
@@ -45,9 +56,9 @@ def _SshCommand(host: str, remote: str) -> list[str]:
 
 
 def _Ssh(host: str, remote: str, step: str) -> None:
-    result = subprocess.run(_SshCommand(host, remote), check=False)
-    if result.returncode != 0:
-        raise SystemExit(f"{step} failed on {host} with exit code {result.returncode}")
+    exitCode = RunQuiet(_SshCommand(host, remote))
+    if exitCode != 0:
+        raise SystemExit(f"{step} failed on {host} with exit code {exitCode}")
 
 
 def _AsPodman(command: str) -> str:
@@ -56,22 +67,26 @@ def _AsPodman(command: str) -> str:
 
 def _Upload(host: str) -> None:
     archive = subprocess.Popen([_Tool("git"), "archive", "--format=tar", "HEAD"], cwd=ROOT, stdout=subprocess.PIPE)
-    upload = subprocess.run(_SshCommand(host, f"cat > {REMOTE_TAR}"), stdin=archive.stdout, check=False)
+    uploadExit = RunQuiet(_SshCommand(host, f"cat > {REMOTE_TAR}"), stdin=archive.stdout)
     archive.stdout.close()
-    if (archive.wait() != 0) or (upload.returncode != 0):
+    if (archive.wait() != 0) or (uploadExit != 0):
         raise SystemExit(f"sending the source to {host} failed")
 
 
-def _BuildAndRestart(host: str) -> None:
+def _BuildAndRestart(host: str, progress: StepProgress) -> None:
+    progress.Next(UNPACK_STEP)
     unpack = (f"rm -rf {REMOTE_BUILD} && mkdir -p {REMOTE_BUILD} && tar -xf {REMOTE_TAR} -C {REMOTE_BUILD} "
               f"&& rm -f {REMOTE_TAR} && chmod -R a+rX {REMOTE_BUILD}")
     _Ssh(host, unpack, "unpacking the source")
+    progress.Next(IMAGE_STEP)
     try:
         _Ssh(host, _AsPodman(f"cd {REMOTE_BUILD} && podman build -t {IMAGE} ."), "building the image")
     finally:
         _Ssh(host, f"rm -rf {REMOTE_BUILD}", "removing the build folder")
+    progress.Next(RESTART_STEP)
     # the tag stays the same, so compose would keep the running container without the recreate
     _Ssh(host, _AsPodman(f"cd {STACK_DIR} && podman compose up -d --force-recreate"), "restarting the container")
+    progress.Next(PRUNE_STEP)
     _Ssh(host, _AsPodman("podman image prune -f"), "pruning old images")
 
 
@@ -83,27 +98,38 @@ def _WaitForVersion(host: str, version: str) -> None:
                                 check=False)
         answer = result.stdout.strip()
         if f'"version":"{version}"' in answer.replace(" ", ""):
-            print(f"{HEALTH_URL} answers {answer}")
             return
         time.sleep(3)
     raise SystemExit(f"the server did not come back as {version} within {HEALTH_WAIT_SECONDS} s (last answer: "
                      f"{answer or 'none'})")
 
 
-def Main() -> None:
+def _Deploy(host: str, version: str, progress: StepProgress) -> None:
+    progress.Next(UPLOAD_STEP)
+    _Upload(host)
+    _BuildAndRestart(host, progress)
+    progress.Next(HEALTH_STEP)
+    _WaitForVersion(host, version)
+
+
+def Main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--ssh", default=DEFAULT_SSH, help=f"ssh destination (default {DEFAULT_SSH})")
     host = parser.parse_args().ssh
     version = _Git("show", "HEAD:src/VERSION")
     commit = _Git("log", "-1", "--format=%h %s")
-    print(f"deploying {version} ({commit}) to {host}")
+    timer = BuildTimer()
+    print(Colored(f"Deploying {version} ({commit}) to {host}...", CYAN), flush=True)
     if _Git("status", "--porcelain", "--untracked-files=no"):
-        print("uncommitted changes are not deployed: only commits go")
-    _Upload(host)
-    _BuildAndRestart(host)
-    _WaitForVersion(host, version)
-    print(f"deployed {version}")
+        print(Colored("Uncommitted changes are not deployed: only commits go.", YELLOW), flush=True)
+    try:
+        _Deploy(host, version, StepProgress(DEPLOY_STEPS, timer))
+    except SystemExit as failure:
+        print(Colored(f"Deploy FAILED after {timer.Elapsed()}: {failure.code}", RED), file=sys.stderr)
+        return 1
+    print(Colored(f"Deployed {version} in {timer.Elapsed()}", GREEN))
+    return 0
 
 
 if __name__ == "__main__":
-    Main()
+    raise SystemExit(Main())

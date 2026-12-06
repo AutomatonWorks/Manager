@@ -11,11 +11,13 @@ from __future__ import annotations
 
 import argparse
 import shutil
-import subprocess
 import sys
 import time
 from datetime import date
 from pathlib import Path
+
+from BuildConsole import RED, BuildTimer, Colored, StepProgress
+from PyInstallerProgress import COMPILE_STEPS, PREPARE_STEP, RunPyInstaller
 
 from automaton_manager.desktop import SingleInstance
 
@@ -69,7 +71,6 @@ def _QuitRunningClient() -> None:
     """It runs elevated, so it is asked over its control channel rather than killed."""
     if not SingleInstance.SendVerb(SingleInstance.VERB_QUIT):
         return
-    print("Asked the running Automaton Manager to quit.")
     deadline = time.monotonic() + QUIT_WAIT_SECONDS
     while SingleInstance.SendVerb(SingleInstance.VERB_PING) and (time.monotonic() < deadline):
         time.sleep(0.5)
@@ -83,8 +84,10 @@ def Main() -> int:
     parser.add_argument("--no-admin", action="store_true")
     options = parser.parse_args()
     if not (SOURCE / "webui" / "index.html").is_file():
-        print("src/webui is missing: build the web app first (pnpm build in web/).", file=sys.stderr)
+        print(Colored("src/webui is missing: build the web app first (pnpm build in web/).", RED), file=sys.stderr)
         return 2
+    progress = StepProgress(COMPILE_STEPS, BuildTimer())
+    progress.Next(PREPARE_STEP)
     _QuitRunningClient()
     _WriteVersionFile()
     _CopyPackage()
@@ -92,7 +95,7 @@ def Main() -> int:
                      if wanted]
     command = [sys.executable, "-m", "PyInstaller", "--noconfirm", "--distpath", str(DIST),
                "--workpath", str(BUILD / "pyinstaller"), str(SPEC), "--", *specArguments]
-    return subprocess.call(command, cwd=ROOT)
+    return RunPyInstaller(command, ROOT, progress)
 
 
 if __name__ == "__main__":

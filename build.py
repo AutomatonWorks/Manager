@@ -14,12 +14,15 @@ import shutil
 import subprocess
 import sys
 import tempfile
-import time
 from pathlib import Path
 
 # Read by the VS Code extension: the exe is .compiled/<APP_NAME>.exe
 APP_NAME = "AutomatonManager"
 ROOT = Path(__file__).resolve().parent
+sys.path.insert(0, str(ROOT / "scripts"))
+from BuildConsole import CYAN, GREEN, RED, BuildTimer, Colored, RunQuiet, StepProgress
+from PyInstallerProgress import COMPILE_STEPS, WEB_BUILD_STEP, WEB_INSTALL_STEP
+
 VENV_PYTHON = ROOT / ".venv" / "Scripts" / "python.exe"
 WEB = ROOT / "web"
 WEBUI = ROOT / "src" / "webui"
@@ -33,9 +36,9 @@ def _Run(command: list[str], cwd: Path) -> None:
     executable = shutil.which(command[0])
     if executable is None:
         raise SystemExit(f"{command[0]} not found on PATH")
-    result = subprocess.run([executable, *command[1:]], cwd=cwd, check=False)
-    if result.returncode != 0:
-        raise SystemExit(f"{' '.join(command)} failed with exit code {result.returncode}")
+    exitCode = RunQuiet([executable, *command[1:]], cwd)
+    if exitCode != 0:
+        raise SystemExit(f"{' '.join(command)} failed with exit code {exitCode}")
 
 
 def _RefreshMirror() -> Path:
@@ -55,24 +58,27 @@ def _RefreshMirror() -> Path:
     return mirrorWeb
 
 
-def _BuildWeb() -> None:
+def _BuildWeb(progress: StepProgress) -> None:
     """pnpm build writes ../src/webui, which the exe serves in standalone mode."""
     mirrored = "#" in str(ROOT)
     webDir = _RefreshMirror() if mirrored else WEB
+    progress.Next(WEB_INSTALL_STEP)
     _Run(["pnpm", "install", "--frozen-lockfile"], webDir)
+    progress.Next(WEB_BUILD_STEP)
     _Run(["pnpm", "build"], webDir)
     if mirrored:
         shutil.rmtree(WEBUI, ignore_errors=True)
         shutil.copytree(WEB_MIRROR / "src" / "webui", WEBUI)
 
 
-def _BuildExe(exeArguments: list[str]) -> int:
+def _BuildExe(exeArguments: list[str], timer: BuildTimer) -> int:
     # --no-sync: a client started from the .venv keeps its files open and a sync would fail on them
     uv = shutil.which("uv")
     if uv is None:
         raise SystemExit("uv not found on PATH")
-    command = [uv, "run", "--no-sync", "--with", "pyinstaller", "python", "scripts/BuildExe.py", *exeArguments]
-    return subprocess.run(command, cwd=ROOT, check=False).returncode
+    command = [uv, "run", "--no-sync", "--quiet", "--with", "pyinstaller", "python", "scripts/BuildExe.py",
+               *exeArguments]
+    return subprocess.run(command, cwd=ROOT, check=False, env=timer.ChildEnvironment()).returncode
 
 
 def _OfferAfterBuild(duration: str) -> None:
@@ -102,15 +108,19 @@ def Main() -> int:
     parser.add_argument("--no-prompt", dest="noPrompt", action="store_true",
                         help="do not offer to run the exe or open its folder after the build")
     options, exeArguments = parser.parse_known_args()
-    started = time.monotonic()
-    _BuildWeb()
-    exitCode = _BuildExe(exeArguments)
+    timer = BuildTimer()
+    print(Colored(f"Building {APP_NAME}...", CYAN), flush=True)
+    try:
+        _BuildWeb(StepProgress(COMPILE_STEPS, timer))
+    except SystemExit as failure:
+        print(Colored(f"Build FAILED after {timer.Elapsed()}: {failure.code}", RED), file=sys.stderr)
+        return 1
+    exitCode = _BuildExe(exeArguments, timer)
     if exitCode != 0:
-        print(f"Build FAILED with exit code {exitCode}", file=sys.stderr)
+        print(Colored(f"Build FAILED after {timer.Elapsed()} with exit code {exitCode}", RED), file=sys.stderr)
         return exitCode
-    minutes, seconds = divmod(int(time.monotonic() - started), 60)
-    duration = f"{minutes}m {seconds:02d}s"
-    print(f"Build succeeded in {duration}: {EXE}")
+    duration = timer.Elapsed()
+    print(Colored(f"Build succeeded in {duration}: {EXE}", GREEN))
     if not options.noPrompt:
         _OfferAfterBuild(duration)
     return 0
