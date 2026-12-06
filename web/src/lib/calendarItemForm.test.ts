@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { makeRow } from './calendarFixture';
-import { buildFields, itemForm, notifyDays, placeholders, recurringEnd, settledEnd, snapToReset } from './calendarItemForm';
+import { accountField, buildFields, itemForm, notifyDays, placeholders, recurringEnd, settledEnd, snapToReset } from './calendarItemForm';
 import { applyImported, itemJson, parseItemJson } from './calendarItemJson';
 import { NOTICE_ICON } from './iconsValue';
 
@@ -158,5 +158,23 @@ describe('item JSON', () => {
       category: 'notice', name: 'Patch', icon: NOTICE_ICON, redDays: '1', recurring: true, cadenceDays: 7,
       durationDays: '2', notifyDays: '4',
     });
+  });
+});
+
+describe('accountField', () => {
+  it('always sends the choice on a create, null for every account', () => {
+    const blank = itemForm(null, 1, NOW);
+    expect(accountField(blank, blank, null)).toEqual({ forAccount: null });
+    expect(accountField({ ...blank, forAccount: 'one' }, blank, null)).toEqual({ forAccount: 'one' });
+  });
+
+  it('sends a user item\'s choice only once changed, and never a source item\'s', () => {
+    const user = makeRow({ forAccount: 'one' });
+    const initial = itemForm(user, 1, NOW);
+    expect(accountField(initial, initial, user)).toEqual({});
+    expect(accountField({ ...initial, forAccount: '' }, initial, user)).toEqual({ forAccount: null });
+    const source = makeRow({ origin: 'api' });
+    const sourceForm = itemForm(source, 1, NOW);
+    expect(accountField({ ...sourceForm, forAccount: 'two' }, sourceForm, source)).toEqual({});
   });
 });

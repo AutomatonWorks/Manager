@@ -36,6 +36,11 @@ class ServerConfig:
     calendarPollHours: float = CalendarRefresh.DEFAULT_POLL_HOURS
     # {source: on}, one switch per calendar source for every game; see eventcalendar.SourceSwitches
     calendarSources: dict[str, bool] = field(default_factory=SourceSwitches.DefaultSources)
+    # {game: [account ids]} each Events & Reminders card tracks; a game with no entry follows
+    # eventcalendar.CalendarAccounts.Track
+    calendarAccounts: dict[str, list] = field(default_factory=dict)
+    # the Tracking filter of Events & Reminders: one account's id, "" for every account
+    calendarTracking: str = ""
     # scheduled backups into <data>/backups; see backups.BackupSchedule
     backupAuto: bool = True
     backupIntervalHours: float = 12

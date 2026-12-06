@@ -10,6 +10,7 @@ from automaton_manager.eventcalendar import Games, ItemEdits
 from automaton_manager.eventcalendar.CalendarRefresh import DEFAULT_POLL_HOURS, RETRY_SECONDS
 from automaton_manager.eventcalendar.CalendarService import CalendarService
 from automaton_manager.eventcalendar.CalendarStore import StoreUnreadable
+from automaton_manager.eventcalendar.ItemShape import AccountState
 
 ENNEAD_KEY = "zzz:events:101:Test Festival"
 AW_KEY = "zzz:aw:events:test-festival"
@@ -147,35 +148,39 @@ def test_AnUnknownRegionIsRefused(service):
         service.SetRegion("zzz", "moon")
 
 
-def _Reminded(service, remindAt, **fields):
+def _Reminded(service, remindAt, **state):
     def Create(data):
         key, _ = ItemEdits.CreateUserItem(data, "zzz", {"name": "Invented reminder", "start_time": NOW - HOUR,
-                                                        "end_time": NOW + (2 * DAY), "remind_at": remindAt,
-                                                        **fields})
+                                                        "end_time": NOW + (2 * DAY),
+                                                        "accounts": {"": {"remind_at": remindAt, **state}}})
         return key
     return service.Edit(Create)
 
 
+def _State(service, key):
+    return AccountState(_Items(service)[key], "")
+
+
 def test_ADueReminderStaysDueUntilCleared(service):
     key = _Reminded(service, NOW - 1)
-    assert service.Tick() == [key]
+    assert service.Tick() == [(key, "")]
     [row] = [row for row in service.Payload()["items"]["zzz"] if row["key"] == key]
     assert (row["reminder_due"], row["remind_at"]) == (True, None)
-    service.Edit(lambda data: ItemEdits.SetReminder(data, key, None, NOW))
-    assert _Items(service)[key]["reminder_due_at"] is None
+    service.Edit(lambda data: ItemEdits.SetReminder(data, key, "", None, NOW))
+    assert _State(service, key)["reminder_due_at"] is None
 
 
 def test_AReminderDueWhileSnoozedIsDropped(service):
     key = _Reminded(service, NOW - 1, snoozed_until=NOW + DAY)
     assert service.Tick() == []
-    item = _Items(service)[key]
-    assert (item["remind_at"], item["reminder_due_at"]) == (None, None)
+    state = _State(service, key)
+    assert (state["remind_at"], state["reminder_due_at"]) == (None, None)
 
 
 def test_AFutureReminderWaits(service):
     key = _Reminded(service, NOW + HOUR)
     assert service.Tick() == []
-    assert _Items(service)[key]["remind_at"] == NOW + HOUR
+    assert _State(service, key)["remind_at"] == NOW + HOUR
 
 
 def test_TheTickPrunes(service):

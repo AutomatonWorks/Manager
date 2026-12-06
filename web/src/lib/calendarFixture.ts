@@ -33,6 +33,8 @@ export function makeRow(fields: Partial<CalendarRow> = {}): CalendarRow {
     upstream: null,
     serverFields: [],
     supersededBy: null,
+    forAccount: null,
+    account: '',
     fileKey: key,
     baseStart: startTime,
     baseEnd: endTime,
@@ -79,5 +81,7 @@ export function makePayload(rows: CalendarRow[], banners: CalendarPayload['banne
     categoryLabels: { notice: 'Notices', challenge: 'Challenges', event: 'Events', reminder: 'Reminders' },
     items: { zzz: rows },
     banners,
+    accounts: { zzz: [{ id: '', name: '', nickname: '' }] },
+    tracking: '',
   };
 }

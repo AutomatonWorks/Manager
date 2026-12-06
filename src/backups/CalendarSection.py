@@ -4,26 +4,30 @@ Items from a source (Ennead, the AutomatonWorks API) are the source's cache. One
 edited it or put state on it (done, a reminder, a snooze), and a restore replaces only that user layer: a source item
 missing from the bundle loses its edits and state but stays in the store, and the source cache fields of an item that
 is in it (its upstream snapshot, server-time fields, superseded_by) are kept as the store has them.
+
+The user's state on an item is per account ("accounts"); a bundle written before accounts keeps it on the item, and
+it goes to the game's default account like the store's own (AccountMigration). The section also carries which accounts
+each card tracks and the Tracking filter (CalendarAccountsSection).
 """
 
 from __future__ import annotations
 
 from automaton_manager.backups.BundleFormat import IsInt, IsNumber
+from automaton_manager.backups.CalendarAccountsSection import AccountsAreValid, ApplyChoices, CollectChoices
 from automaton_manager.eventcalendar import Games
-from automaton_manager.eventcalendar.CalendarService import CalendarService
+from automaton_manager.eventcalendar.AccountMigration import ItemToAccounts
 from automaton_manager.eventcalendar.CalendarStore import GameEntry
 from automaton_manager.eventcalendar.ItemShape import (
     CATEGORIES,
-    DONE_FIELDS,
     ITEM_DEFAULTS,
     ORIGIN_USER,
     SOURCE_ORIGINS,
+    STATE_DEFAULTS,
     NewItem,
 )
 from automaton_manager.icons.IconValue import CleanIcon
+from automaton_manager.server.ServerContext import ServerContext
 
-# state the user set by hand on an otherwise untouched source item
-USER_STATE_FIELDS = (*DONE_FIELDS, "remind_at", "reminder_due_at", "snoozed_until")
 # what the source keeps up to date on its own items; never part of a bundle
 CACHE_FIELDS = ("upstream", "server_fields", "superseded_by")
 # what makes an item itself; a reset never touches them
@@ -36,21 +40,30 @@ _BOOL_FIELDS = ("done", "user_edited")
 _TEXT_FIELDS = ("name", "icon")
 
 
+def _HasState(state: dict) -> bool:
+    return any(state.get(field, default) != default for field, default in STATE_DEFAULTS.items())
+
+
 def IsUserContent(item: dict) -> bool:
+    """A user item, an edited one, or one with state the user set by hand for any account."""
     if (item.get("origin") == ORIGIN_USER) or item.get("user_edited"):
         return True
-    return any(item.get(field, ITEM_DEFAULTS[field]) != ITEM_DEFAULTS[field] for field in USER_STATE_FIELDS)
+    return any(_HasState(state) for state in (item.get("accounts") or {}).values())
 
 
-def Collect(calendar: CalendarService) -> dict:
-    with calendar.store.Transaction() as (data, _mark):
+def Collect(context: ServerContext) -> dict:
+    with context.calendar.store.Transaction() as (data, _mark):
         items = [{field: value for field, value in item.items() if field not in CACHE_FIELDS}
                  for entry in data["games"].values() for item in entry["items"].values() if IsUserContent(item)]
-    return {"items": items}
+    return {"items": items, **CollectChoices(context)}
 
 
 def _HasValidFields(item: dict) -> bool:
     if item.get("origin", ORIGIN_USER) not in (ORIGIN_USER, *SOURCE_ORIGINS):
+        return False
+    if not AccountsAreValid(item.get("accounts") or {}):
+        return False
+    if (item.get("for_account") is not None) and not isinstance(item["for_account"], str):
         return False
     if item.get("category", ITEM_DEFAULTS["category"]) not in CATEGORIES:
         return False
@@ -72,9 +85,13 @@ def ItemIsValid(item: object) -> bool:
     return _HasValidFields(item)
 
 
-def _Sanitized(raw: dict) -> dict:
-    item = NewItem(**{field: value for field, value in raw.items()
+def _Sanitized(raw: dict, owner: str) -> dict:
+    """owner: the account a pre-accounts item's state goes to."""
+    older = dict(raw)
+    ItemToAccounts(older, owner)
+    item = NewItem(**{field: value for field, value in older.items()
                       if (field in ITEM_DEFAULTS) and (field not in CACHE_FIELDS)})
+    item["accounts"] = {account: dict(state) for account, state in item["accounts"].items()}
     item["icon"] = CleanIcon(item["icon"])
     return item
 
@@ -83,7 +100,7 @@ def _ResetUserLayer(item: dict) -> None:
     """Back to what the source says: every field the user can change to its default, then the source's own copy."""
     for field, default in ITEM_DEFAULTS.items():
         if (field not in IDENTITY_FIELDS) and (field not in CACHE_FIELDS):
-            item[field] = list(default) if isinstance(default, list) else default
+            item[field] = type(default)(default) if isinstance(default, list | dict) else default
     if item.get("upstream"):
         item.update(item["upstream"])
 
@@ -115,9 +132,11 @@ def _Put(data: dict, item: dict) -> None:
     items[item["key"]] = item
 
 
-def Apply(calendar: CalendarService, section: dict, dryRun: bool) -> tuple[dict, list[str]]:
+def Apply(context: ServerContext, section: dict, dryRun: bool) -> tuple[dict, list[str]]:
+    calendar = context.calendar
+    owners = calendar.Tracking().Defaults()
     rawItems = section.get("items") or []
-    items = [_Sanitized(raw) for raw in rawItems if ItemIsValid(raw)]
+    items = [_Sanitized(raw, owners[raw["game"]]) for raw in rawItems if ItemIsValid(raw)]
     warnings = []
     if len(items) < len(rawItems):
         warnings.append(f"{len(rawItems) - len(items)} calendar item(s) skipped: missing or malformed key, game or "
@@ -128,4 +147,5 @@ def Apply(calendar: CalendarService, section: dict, dryRun: bool) -> tuple[dict,
             for item in items:
                 _Put(data, item)
             mark()
+    warnings += ApplyChoices(context, section, dryRun)
     return {"set": len(items), "removed": removed, "reset": reset}, warnings

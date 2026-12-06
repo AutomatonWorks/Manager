@@ -126,7 +126,7 @@ def test_RestorePutsEverythingBackAndKeepsTheSourceCache(api, config):
 def test_ASourceItemMissingFromTheBundleLosesOnlyTheUserLayer(api):
     bundle = api.get(f"/api/backups/{api.post('/api/backups').json()['name']}").json()
     _EditFestival(api, "Edited later")
-    api.post("/api/calendar/done", json={"key": FESTIVAL, "done": True})
+    api.post("/api/calendar/done", json={"key": FESTIVAL, "account": "", "done": True})
     result = _Restore(api, bundle, sections=["calendar"]).json()
     assert result["counts"]["calendar"] == {"set": 0, "removed": 0, "reset": 1}
     festival = _Rows(api)[FESTIVAL]

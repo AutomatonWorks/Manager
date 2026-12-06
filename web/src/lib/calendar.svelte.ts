@@ -13,6 +13,7 @@ import {
   setRegion,
   setSnooze,
 } from './calendarApi';
+import { setTracking } from './calendarAccountsApi';
 import { doneBody } from './calendarDone';
 import { linkItems, unlinkItem } from './calendarFiltersApi';
 import { currentWeekStart } from './calendarReset';
@@ -119,7 +120,7 @@ export function markDone(row: CalendarRow, done: boolean): Promise<boolean> {
 export function snooze(row: CalendarRow, until: number | null): Promise<boolean> {
   return attempt(
     until ? "Couldn't snooze the item" : "Couldn't unsnooze the item",
-    () => setSnooze(row.fileKey, until),
+    () => setSnooze(row.fileKey, row.account, until),
     until ? 'snoozed' : 'unsnoozed',
   );
 }
@@ -149,7 +150,7 @@ export async function removeItem(row: CalendarRow): Promise<boolean> {
   }
   return attempt(
     isUser ? "Couldn't delete the item" : "Couldn't mark the item done",
-    () => deleteItem(row.fileKey),
+    () => deleteItem(row.fileKey, row.account),
     isUser ? 'deleted' : 'done',
   );
 }
@@ -165,6 +166,22 @@ export async function refreshNow(): Promise<void> {
     await showMessage("Couldn't refresh the calendar", errorText(error));
   } finally {
     calendar.refreshing = false;
+  }
+}
+
+/** The Tracking filter, saved on the server for every device; shown at once, put back if the server refuses. */
+export async function changeTracking(account: string): Promise<void> {
+  const payload = calendar.payload;
+  if (payload === null) {
+    return;
+  }
+  const was = payload.tracking;
+  payload.tracking = account;
+  try {
+    await setTracking(account);
+  } catch (error) {
+    payload.tracking = was;
+    await showMessage("Couldn't change the Tracking filter", errorText(error));
   }
 }
 

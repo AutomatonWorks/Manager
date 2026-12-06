@@ -1,10 +1,13 @@
 <script lang="ts">
-  /* The item modal's General tab: category, icon + message, and the window in the game's server time. Start and End
+  /* The item modal's General tab: category, icon + message, the accounts a user item is for (only where its game
+     tracks several) and the window in the game's server time. Start and End
      each have a button that snaps the time to the daily reset (End to the minute before it). A recurring item's End
      is derived from the Recurrence tab, so it is disabled rather than hidden (hiding would jump the layout). */
+  import Dropdown from '../../controls/Dropdown.svelte';
   import DateField from '../../ui/datefield/DateField.svelte';
   import Icon from '../../icons/Icon.svelte';
   import { settledEnd, snapToReset, type ItemForm } from '../../../lib/calendarItemForm';
+  import type { DropdownOption } from '../../../lib/dropdown';
   import type { Category } from '../../../lib/calendarTypes';
   import { NOTICE_ICON } from '../../../lib/iconsValue';
 
@@ -14,9 +17,11 @@
     /** store field names ("start_time") the user changed from what the source says */
     edited: string[];
     onpickicon: () => void;
+    /** the Accounts field's options; null where the item is for every account whatever the user says */
+    accountOptions: DropdownOption[] | null;
   }
 
-  let { form = $bindable(), offsetHours, edited, onpickicon }: Props = $props();
+  let { form = $bindable(), offsetHours, edited, onpickicon, accountOptions }: Props = $props();
 
   const CATEGORIES: [Category, string][] = [
     ['notice', 'Notice'],
@@ -86,6 +91,11 @@
     <input type="text" id="remName" aria-label="Message" placeholder="e.g. New patch out, macros may break" bind:value={form.name} />
   </div>
 </div>
+{#if accountOptions !== null}
+  <div class="field" data-field="accounts">
+    <Dropdown label="Accounts" options={accountOptions} value={form.forAccount} onchange={(account) => (form.forAccount = account)} wide />
+  </div>
+{/if}
 <div class="field" data-field="start">
   <span>Start (server time){@render editedMark('start_time')}</span>
   <DateField value={form.start} utcOffsetHours={offsetHours} onchange={setStart}>

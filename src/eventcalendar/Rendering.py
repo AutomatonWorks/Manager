@@ -6,6 +6,9 @@ start_time/end_time with the stored window in base_start/base_end, level, soon, 
 snooze_max (the latest a snooze may run to), recurring, reminder_due, edited_fields and revertable; and from the
 filters: hidden (a HIDE rule catches it), muted (a MUTE rule does) and twin (the other source's item it stands in
 for, see ManualLinks).
+
+An item gets its rows once per tracked account it is for (ItemShape.AccountsOf), each with that account's done,
+snooze and reminder state and the account's id in "account". Rows of different accounts share the item's key.
 """
 
 from __future__ import annotations
@@ -15,7 +18,15 @@ from datetime import UTC, timezone
 from automaton_manager.eventcalendar import Levels, ManualLinks
 from automaton_manager.eventcalendar.CalendarRules import ACTION_HIDE, ACTION_MUTE
 from automaton_manager.eventcalendar.ItemEdits import EditedFields
-from automaton_manager.eventcalendar.ItemShape import CATEGORY_ORDER, DAY, ORIGIN_USER, PAST_RETENTION_DAYS, IsSnoozed
+from automaton_manager.eventcalendar.ItemShape import (
+    CATEGORY_ORDER,
+    DAY,
+    ORIGIN_USER,
+    PAST_RETENTION_DAYS,
+    AccountsOf,
+    ForAccount,
+    IsSnoozed,
+)
 from automaton_manager.eventcalendar.ItemVisibility import VERDICT_OFF, ShowAll, Verdict
 from automaton_manager.eventcalendar.Timing import (
     REPEAT_PREVIEW_SECONDS,
@@ -100,7 +111,17 @@ def _StandsIn(items: dict, winnerKey: str | None, game: str, verdict: Verdict) -
     return (winner is None) or (verdict(game, winner) != VERDICT_OFF)
 
 
-def _GameRows(entry: dict, game: str, now: float, thresholds: dict, tz: timezone, verdict: Verdict) -> list[dict]:
+def _AccountRows(item: dict, tracked: list[str], now: float, thresholds: dict, tz: timezone) -> list[dict]:
+    rows = []
+    for account in AccountsOf(item, tracked):
+        for row in ItemRows(ForAccount(item, account), now, thresholds, tz):
+            row["account"] = account
+            rows.append(row)
+    return rows
+
+
+def _GameRows(entry: dict, game: str, tracked: list[str], now: float, thresholds: dict, tz: timezone,
+              verdict: Verdict) -> list[dict]:
     """Every row of one game, minus the twins another source's item stands in for and the items of a source switched
     off. A row a HIDE rule catches is kept, marked hidden, so the web can show it on request."""
     items = entry.get("items") or {}
@@ -113,7 +134,7 @@ def _GameRows(entry: dict, game: str, now: float, thresholds: dict, tz: timezone
         action = verdict(game, item)
         if action == VERDICT_OFF:
             continue
-        for row in ItemRows(item, now, thresholds, tz):
+        for row in _AccountRows(item, tracked, now, thresholds, tz):
             row["hidden"] = action == ACTION_HIDE
             row["muted"] = action == ACTION_MUTE
             row["twin"] = twins.get(item["key"])
@@ -122,12 +143,14 @@ def _GameRows(entry: dict, game: str, now: float, thresholds: dict, tz: timezone
 
 
 def ItemsFor(data: dict, games: list[str], now: float, thresholdsByGame: dict[str, dict],
-             tzByGame: dict[str, timezone], verdict: Verdict = ShowAll) -> dict[str, list[dict]]:
-    """{game: rows}, sorted by category and then by end, soonest first."""
+             tzByGame: dict[str, timezone], trackedByGame: dict[str, list[str]],
+             verdict: Verdict = ShowAll) -> dict[str, list[dict]]:
+    """{game: rows}, sorted by category and then by end, soonest first. trackedByGame: the accounts each game
+    tracks."""
     result = {}
     for game in games:
-        rows = _GameRows(data["games"].get(game) or {}, game, now, thresholdsByGame.get(game, {}),
-                         tzByGame.get(game, UTC), verdict)
+        rows = _GameRows(data["games"].get(game) or {}, game, trackedByGame.get(game, []), now,
+                         thresholdsByGame.get(game, {}), tzByGame.get(game, UTC), verdict)
         rows.sort(key=lambda row: (CATEGORY_ORDER.get(row["category"], len(CATEGORY_ORDER)),
                                    row["end_time"] or LAST_SORT_KEY))
         result[game] = rows

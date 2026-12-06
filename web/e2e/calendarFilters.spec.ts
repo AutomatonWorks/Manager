@@ -124,7 +124,7 @@ function sourceRow(key: string, origin: string, name: string, now: number) {
     baseStart: start, baseEnd: end, done: false, doneOccurrence: null, redH: null, amberH: null, leadH: null,
     repeatDays: 0, repeatMonthlyDay: 0, daysPerWeek: 0, doneCount: 0, doneWeek: null, remindAt: null,
     reminderDueAt: null, snoozedUntil: null, icon: '', userEdited: false, multiplier: 0, upstream: null,
-    serverFields: [], supersededBy: null, level: 'normal', soon: true, preview: false, pending: false,
+    serverFields: [], supersededBy: null, forAccount: null, account: '', level: 'normal', soon: true, preview: false, pending: false,
     snoozed: false, snoozeMax: end, recurring: false, reminderDue: false, editedFields: [], revertable: false,
     hidden: false, muted: false, twin: null,
   };

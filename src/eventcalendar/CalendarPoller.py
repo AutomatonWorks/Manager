@@ -21,7 +21,8 @@ async def RunPoller(service: CalendarService, notify: Notify) -> None:
         try:
             due = await asyncio.to_thread(TickAndPush, service, notify)
             if due:
-                log.info("calendar reminders due: %s", ", ".join(due))
+                names = ", ".join(f"{key} ({account or 'no account'})" for key, account in due)
+                log.info("calendar reminders due: %s", names)
         except Exception as error:
             log.warning("calendar tick failed: %s", error)
         await asyncio.sleep(TICK_SECONDS)

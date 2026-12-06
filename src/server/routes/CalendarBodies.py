@@ -57,18 +57,26 @@ class CreateItemBody(ItemFields):
     game: GameKey
     # chosen by the client so a retried create does not add a second item
     key: str | None = Field(default=None, min_length=1)
+    # ties the item to one tracked account; null is every account the game tracks
+    forAccount: str | None = None
 
 
 class EditItemBody(ItemFields):
     key: str
+    # user items only: ties the item to one tracked account, null to every account; left out, it stays as it is
+    forAccount: str | None = None
 
 
 class KeyBody(BaseModel):
     key: str
 
 
-class DoneBody(BaseModel):
-    key: str
+class AccountBody(KeyBody):
+    # whose state changes: a tracked account's id (eventcalendar.CalendarAccounts)
+    account: str
+
+
+class DoneBody(AccountBody):
     done: bool
     # the occurrence's start, for a recurring item
     occurrence: int | None = None
@@ -77,14 +85,12 @@ class DoneBody(BaseModel):
     doneWeek: int | None = None
 
 
-class SnoozeBody(BaseModel):
-    key: str
+class SnoozeBody(AccountBody):
     # unix time; null unsnoozes
     until: int | None = None
 
 
-class ReminderBody(BaseModel):
-    key: str
+class ReminderBody(AccountBody):
     # days from now; null clears the reminder and its due state
     days: float | None = Field(default=None, gt=0)
 

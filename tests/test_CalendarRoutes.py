@@ -63,26 +63,26 @@ def test_EditDoneSnoozeReminderAndDelete(client):
     key = client.post("/api/calendar/items", json=_Body()).json()["key"]
     edit = {key: value for key, value in _Body(name="Renamed").items() if key != "game"}
     assert client.put("/api/calendar/items", json={**edit, "key": key}).json() == {"key": key, "changed": True}
-    assert client.post("/api/calendar/done", json={"key": key, "done": True}).status_code == 200
+    assert client.post("/api/calendar/done", json={"key": key, "account": "", "done": True}).status_code == 200
     until = int(time.time()) + HOUR
-    assert client.post("/api/calendar/snooze", json={"key": key, "until": until}).status_code == 200
-    assert client.put("/api/calendar/reminder", json={"key": key, "days": 1}).status_code == 200
+    assert client.post("/api/calendar/snooze", json={"key": key, "account": "", "until": until}).status_code == 200
+    assert client.put("/api/calendar/reminder", json={"key": key, "account": "", "days": 1}).status_code == 200
     row = _Rows(client)[key]
     assert (row["name"], row["done"], row["snoozedUntil"]) == ("Renamed", True, until)
     assert row["remindAt"] > time.time()
-    assert client.request("DELETE", "/api/calendar/items", json={"key": key}).json() == {"action": "deleted"}
+    assert client.request("DELETE", "/api/calendar/items", json={"key": key, "account": ""}).json() == {"action": "deleted"}
     assert key not in _Rows(client)
 
 
 def test_AnUnknownKeyIs404(client):
-    assert client.post("/api/calendar/done", json={"key": "zzz:nothing", "done": True}).status_code == 404
+    assert client.post("/api/calendar/done", json={"key": "zzz:nothing", "account": "", "done": True}).status_code == 404
     assert client.post("/api/calendar/revert", json={"key": "zzz:nothing"}).status_code == 404
 
 
 def test_AZeroDayReminderIsRefusedNotClamped(client):
     key = client.post("/api/calendar/items", json=_Body()).json()["key"]
-    assert client.put("/api/calendar/reminder", json={"key": key, "days": 0}).status_code == 422
-    assert client.post("/api/calendar/done", json={"key": key, "done": True, "doneCount": 1}).status_code == 422
+    assert client.put("/api/calendar/reminder", json={"key": key, "account": "", "days": 0}).status_code == 422
+    assert client.post("/api/calendar/done", json={"key": key, "account": "", "done": True, "doneCount": 1}).status_code == 422
 
 
 def test_RevertingAUserItemIsAConflict(client):

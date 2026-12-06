@@ -18,7 +18,7 @@ export interface UpstreamFields {
   multiplier: number;
 }
 
-/** One stored item, as calendar_items.json keeps it. */
+/** One stored item, as calendar_items.json keeps it, with one account's done, snooze and reminder state on top. */
 export interface StoredItem {
   key: string;
   game: GameKey;
@@ -47,10 +47,15 @@ export interface StoredItem {
   upstream: UpstreamFields | null;
   serverFields: string[];
   supersededBy: string | null;
+  /** a user item for one account only; null for every account the game tracks */
+  forAccount: string | null;
 }
 
-/** One row of GET /api/calendar: an item's current occurrence, or a read-only preview of the next one. */
+/** One row of GET /api/calendar: an item's current occurrence, or a read-only preview of the next one, for one
+    tracked account. Rows of different accounts share the item's key. */
 export interface CalendarRow extends StoredItem {
+  /** the tracked account whose state the row carries; "" is the calendar's one account with no HoYoLAB login */
+  account: string;
   /** the stored key; a preview's own key ends in ":next" and does not exist in the store */
   fileKey: string;
   /** the stored window; startTime/endTime are the occurrence's */
@@ -147,6 +152,14 @@ export interface GameBanners {
   amberH: number;
 }
 
+/** A HoYoLAB account a game's card tracks (eventcalendar/CalendarAccounts.py): an opaque id, never a token. */
+export interface TrackedAccount {
+  id: string;
+  /** "" only for the account of a game no HoYoLAB login allows yet */
+  name: string;
+  nickname: string;
+}
+
 export interface CalendarPayload {
   now: number;
   games: GameInfo[];
@@ -156,6 +169,10 @@ export interface CalendarPayload {
   items: Partial<Record<GameKey, CalendarRow[]>>;
   /** null, not missing, for a game with nothing running */
   banners: Partial<Record<GameKey, GameBanners | null>>;
+  /** each card's tracked accounts, in account order: one section each */
+  accounts: Partial<Record<GameKey, TrackedAccount[]>>;
+  /** the Tracking filter: one account's id, "" for every account */
+  tracking: string;
 }
 
 /** The editable fields of an item, as POST and PUT /api/calendar/items take them. */
@@ -180,14 +197,19 @@ export interface CreateItemBody extends ItemFields {
   game: GameKey;
   /** chosen by the client so a retried create does not add a second item */
   key?: string;
+  /** ties the item to one tracked account; null or missing is every account */
+  forAccount?: string | null;
 }
 
 export interface EditItemBody extends ItemFields {
   key: string;
+  /** user items only; missing leaves it as it is */
+  forAccount?: string | null;
 }
 
 export interface DoneBody {
   key: string;
+  account: string;
   done: boolean;
   /** the occurrence's start, for a recurring item */
   occurrence?: number | null;
@@ -244,6 +266,28 @@ export interface SourceStatus {
 }
 
 export type SourceReport = Partial<Record<SourceName, SourceStatus>>;
+
+/** One account a client allows for a game, as Manage lists it (server/routes/CalendarTracking.py). */
+export interface AllowedAccount {
+  id: string;
+  name: string;
+  nickname: string | null;
+  level: number | null;
+  /** what the account's section of the card shows now */
+  open: number;
+  tracked: boolean;
+}
+
+export interface AccountsGame {
+  key: GameKey;
+  label: string;
+  accounts: AllowedAccount[];
+}
+
+export interface AccountsReport {
+  games: AccountsGame[];
+  tracking: string;
+}
 
 export type RuleAction = 'hide' | 'mute';
 export type RuleMatch = 'contains' | 'regex';

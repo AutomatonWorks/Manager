@@ -138,8 +138,8 @@ describe('doneBody', () => {
   const weekStart = 5_000_000;
 
   it('completes the current occurrence of a plain item', () => {
-    expect(doneBody(makeRow({ fileKey: 'k', startTime: 123 }), true, weekStart)).toEqual({ key: 'k', done: true, occurrence: 123 });
-    expect(doneBody(makeRow({ fileKey: 'k' }), false, weekStart)).toEqual({ key: 'k', done: false, occurrence: null });
+    expect(doneBody(makeRow({ fileKey: 'k', startTime: 123, account: 'a1' }), true, weekStart)).toEqual({ key: 'k', account: 'a1', done: true, occurrence: 123 });
+    expect(doneBody(makeRow({ fileKey: 'k' }), false, weekStart)).toEqual({ key: 'k', account: '', done: false, occurrence: null });
   });
 
   it('spends and gives back a day of a capped week', () => {

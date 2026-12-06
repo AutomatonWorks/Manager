@@ -1,6 +1,7 @@
 <script lang="ts">
-  /* One item on a month-view day: coloured by kind, its game on the left edge, an end day as an outline and a
-     projected cycle faded. One line, cut with an ellipsis; the full name is in its tooltip and the day panel. */
+  /* One item on a month-view day: coloured by kind, its game on the left edge, an end day as an outline, a
+     projected cycle faded and one done by every account in scope struck through. One line, cut with an ellipsis;
+     the full name is in its tooltip and the day panel. */
   import { GAME_TAG, type DayChip } from '../../lib/calendarMonth';
 
   interface Props {
@@ -16,6 +17,7 @@
   class="cal-chip g-{occurrence.game}"
   class:endchip={chip.endOnly}
   class:proj={occurrence.projected}
+  class:done={occurrence.done}
   class:ev={!chip.endOnly && (occurrence.kind === 'ev')}
   class:rm={!chip.endOnly && (occurrence.kind === 'rm')}
   class:ch={!chip.endOnly && (occurrence.kind === 'ch')}

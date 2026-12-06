@@ -48,18 +48,19 @@ def ServiceFixture(dataDir, clock):
 
 def _Put(service, startsInHours: float, endsInHours: float) -> str:
     fields = {"name": "Invented rerun", "start_time": NOW + (startsInHours * HOUR),
-              "end_time": NOW + (endsInHours * HOUR), "remind_at": NOW - 1}
+              "end_time": NOW + (endsInHours * HOUR), "accounts": {"": {"remind_at": NOW - 1}}}
     return service.Edit(lambda data: ItemEdits.CreateUserItem(data, "zzz", fields)[0])
 
 
 def _Item(service, key: str) -> dict:
-    return service.store.Load()["games"]["zzz"]["items"][key]
+    """The anonymous account's state on the item: these tests have no HoYoLAB account."""
+    return service.store.Load()["games"]["zzz"]["items"][key]["accounts"][""]
 
 
 def test_ADueReminderIsPushedWithTheGameAndName(service):
     key = _Put(service, 5, 48)
     notify = FakeNotify(delivered=1)
-    assert TickAndPush(service, notify) == [key]
+    assert TickAndPush(service, notify) == [(key, "")]
     assert notify.pushed == [("Zenless Zone Zero event reminder", "Invented rerun")]
     assert _Item(service, key)["remind_at"] is None
 
@@ -70,7 +71,7 @@ def test_AFailedPushBeforeTheEventStartsIsRetriedNextTick(service, clock):
     assert _Item(service, key)["remind_at"] == NOW
     clock.now = NOW + 60
     notify = FakeNotify(delivered=1)
-    assert TickAndPush(service, notify) == [key]
+    assert TickAndPush(service, notify) == [(key, "")]
     assert len(notify.pushed) == 1
     # still shown as due since the first time it came due
     assert _Item(service, key)["reminder_due_at"] == NOW - 1
@@ -101,7 +102,7 @@ def test_AReminderClearedByTheUserIsNotRetried(service, clock):
     key = _Put(service, 5, 48)
 
     def ClearThenFail(title: str, body: str) -> int:
-        service.Edit(lambda data: ItemEdits.SetReminder(data, key, None, clock.now))
+        service.Edit(lambda data: ItemEdits.SetReminder(data, key, "", None, clock.now))
         return 0
 
     TickAndPush(service, ClearThenFail)
@@ -113,7 +114,7 @@ def test_ANewReminderSetMeanwhileIsKept(service, clock):
     later = NOW + DAY
 
     def SetNewThenFail(title: str, body: str) -> int:
-        service.Edit(lambda data: ItemEdits.SetReminder(data, key, 1, clock.now))
+        service.Edit(lambda data: ItemEdits.SetReminder(data, key, "", 1, clock.now))
         return 0
 
     TickAndPush(service, SetNewThenFail)

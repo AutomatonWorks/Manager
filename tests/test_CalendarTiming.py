@@ -3,7 +3,7 @@ monthly-occurrence tests."""
 
 from datetime import UTC, datetime, timedelta, timezone
 
-from automaton_manager.eventcalendar.ItemShape import NewItem
+from automaton_manager.eventcalendar.ItemShape import STATE_DEFAULTS, NewItem
 from automaton_manager.eventcalendar.Levels import UPCOMING_HOURS, LevelFor
 from automaton_manager.eventcalendar.Rendering import ItemsFor
 from automaton_manager.eventcalendar.Timing import CurrentOccurrence, DailyResetBounds, WeeklyResetBounds
@@ -22,9 +22,13 @@ def _Soon(now, start, gameThresholds=None, **item):
 
 
 def _Rows(now, tz=UTC, **fields):
-    item = NewItem(key="zzz:file:manual:User1", game="zzz", category="event", name="Invented chore", **fields)
+    """fields may mix the item's own with the state of its one (anonymous) account."""
+    state = {name: value for name, value in fields.items() if name in STATE_DEFAULTS}
+    shared = {name: value for name, value in fields.items() if name not in STATE_DEFAULTS}
+    item = NewItem(key="zzz:file:manual:User1", game="zzz", category="event", name="Invented chore",
+                   accounts={"": state}, **shared)
     data = {"games": {"zzz": {"items": {item["key"]: item}}}}
-    return ItemsFor(data, ["zzz"], now, {}, {"zzz": tz})["zzz"]
+    return ItemsFor(data, ["zzz"], now, {}, {"zzz": tz}, {"zzz": [""]})["zzz"]
 
 
 def _Current(now, **fields):

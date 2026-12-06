@@ -15,8 +15,8 @@ async function seed(page: Page): Promise<void> {
   });
   expect(response.ok()).toBeTruthy();
   // a rerun against the same data folder starts from the same state
-  await page.request.post('/api/calendar/done', { data: { key: KEY, done: false } });
-  await page.request.post('/api/calendar/snooze', { data: { key: KEY, until: null } });
+  await page.request.post('/api/calendar/done', { data: { key: KEY, account: '', done: false } });
+  await page.request.post('/api/calendar/snooze', { data: { key: KEY, account: '', until: null } });
 }
 
 function zzzCard(page: Page) {

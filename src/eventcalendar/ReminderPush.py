@@ -1,6 +1,8 @@
 """Calendar reminders that came due, pushed to the subscribed browsers as "<Game> event reminder" with the item's
-name. One that no browser took is re-armed for the next tick until its event starts or, when it came due on an event
-already running, until that occurrence ends (Ultra's requeue). Runs on the calendar poller's worker thread."""
+name, one push per account: when the game tracks more than one account the title ends in " (<account name>)". A
+reminder of an account the game no longer tracks stays due on the item and is not pushed. One that no browser took
+is re-armed for the next tick until its event starts or, when it came due on an event already running, until that
+occurrence ends (Ultra's requeue). Runs on the calendar poller's worker thread."""
 
 from __future__ import annotations
 
@@ -9,8 +11,9 @@ from collections.abc import Callable
 from dataclasses import dataclass
 
 from automaton_manager.eventcalendar import Games
+from automaton_manager.eventcalendar.CalendarAccounts import AccountTracking
 from automaton_manager.eventcalendar.CalendarService import CalendarService
-from automaton_manager.eventcalendar.ItemShape import GameOfKey
+from automaton_manager.eventcalendar.ItemShape import EditState, GameOfKey
 from automaton_manager.eventcalendar.ItemVisibility import MayNotify
 from automaton_manager.eventcalendar.Timing import CurrentOccurrence
 
@@ -24,7 +27,9 @@ type Notify = Callable[[str, str], int]
 class DueReminder:
     key: str
     game: str
+    account: str
     name: str
+    title: str
     # retried until then; None when the item has no dates to tell
     retryUntil: int | None
 
@@ -36,18 +41,28 @@ def _RetryDeadline(service: CalendarService, item: dict, game: str, now: float) 
     return start if (start > now) else end
 
 
-def DueReminders(service: CalendarService, keys: list[str], now: float) -> list[DueReminder]:
-    """What the pushes need, read right after the tick that popped these keys. An item a rule hides or mutes, or one
-    whose source is switched off, is left out: it stays due on its row, it is just never pushed."""
+def _Title(service: CalendarService, tracking: AccountTracking, game: str, account: str) -> str:
+    label = service.gameSettings.get(game, {}).get("label") or Games.GAME_LABELS.get(game, game)
+    if tracking.Several(game):
+        return f"{label} event reminder ({tracking.NameOf(game, account)})"
+    return f"{label} event reminder"
+
+
+def DueReminders(service: CalendarService, due: list[tuple[str, str]], now: float) -> list[DueReminder]:
+    """What the pushes need, read right after the tick that popped these (key, account). An item a rule hides or
+    mutes, or one whose source is switched off, is left out: it stays due on its row, it is just never pushed."""
+    tracking = service.Tracking()
     data = service.store.Load()
     verdict = service.VerdictIn(data)
     reminders = []
-    for key in keys:
+    for key, account in due:
         game = GameOfKey(key)
         item = data["games"].get(game, {}).get("items", {}).get(key)
-        if (item is None) or not MayNotify(verdict(game, item)):
+        if (item is None) or (account not in tracking.TrackedIds(game)) or not MayNotify(verdict(game, item)):
             continue
-        reminders.append(DueReminder(key, game, item.get("name", ""), _RetryDeadline(service, item, game, now)))
+        reminders.append(DueReminder(key, game, account, item.get("name", ""),
+                                     _Title(service, tracking, game, account),
+                                     _RetryDeadline(service, item, game, now)))
     return reminders
 
 
@@ -59,22 +74,20 @@ def Requeue(service: CalendarService, reminder: DueReminder) -> bool:
         return False
     with service.store.Transaction() as (data, mark):
         item = data["games"].get(reminder.game, {}).get("items", {}).get(reminder.key)
-        if (item is None) or item.get("remind_at") or (item.get("reminder_due_at") is None):
+        if item is None:
             return False
-        item["remind_at"] = now
+        state = EditState(item, reminder.account)
+        if state["remind_at"] or (state["reminder_due_at"] is None):
+            return False
+        state["remind_at"] = now
         mark()
     return True
-
-
-def _Title(service: CalendarService, game: str) -> str:
-    label = service.gameSettings.get(game, {}).get("label") or Games.GAME_LABELS.get(game, game)
-    return f"{label} event reminder"
 
 
 def PushReminders(service: CalendarService, reminders: list[DueReminder], notify: Notify) -> None:
     for reminder in reminders:
         try:
-            sent = notify(_Title(service, reminder.game), reminder.name or "event")
+            sent = notify(reminder.title, reminder.name or "event")
         except Exception as error:
             log.warning("event reminder push failed: %s", error)
             sent = 0
@@ -86,9 +99,10 @@ def PushReminders(service: CalendarService, reminders: list[DueReminder], notify
             log.warning("event reminder not delivered and past its retry window: %s", reminder.name)
 
 
-def TickAndPush(service: CalendarService, notify: Notify) -> list[str]:
-    """One poller cycle: the calendar's tick, then a push for every reminder it turned due. Returns their keys."""
+def TickAndPush(service: CalendarService, notify: Notify) -> list[tuple[str, str]]:
+    """One poller cycle: the calendar's tick, then a push for every reminder it turned due. Returns their
+    (key, account)."""
     now = service.Now()
-    keys = service.Tick(now)
-    PushReminders(service, DueReminders(service, keys, now), notify)
-    return keys
+    due = service.Tick(now)
+    PushReminders(service, DueReminders(service, due, now), notify)
+    return due

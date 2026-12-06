@@ -39,7 +39,7 @@ test.beforeEach(async ({ page }) => {
 
 test.afterEach(async ({ page }) => {
   for (const key of KEYS) {
-    await page.request.delete('/api/calendar/items', { data: { key } });
+    await page.request.delete('/api/calendar/items', { data: { key, account: '' } });
   }
 });
 

@@ -1,22 +1,24 @@
 <script lang="ts">
   /* One item of the expanded day: a bar coloured like its chip, the full name, its type and time, and the done
-     toggle where done applies to this occurrence. Clicking it opens the item modal; a banner window has none. */
+     toggle of its account where done applies to this occurrence. Clicking it opens the item modal; a banner window
+     has none. */
   import LeadButtons from './LeadButtons.svelte';
-  import { chipKind, chipTime, doneRowOf } from '../../lib/calendarDayPanel';
+  import { chipKind, chipTime } from '../../lib/calendarDayPanel';
   import type { DayChip } from '../../lib/calendarMonth';
   import { editTarget } from '../../lib/calendarRows';
   import type { CalendarRow } from '../../lib/calendarTypes';
 
   interface Props {
     chip: DayChip;
+    /** the account's row to tick done from here; null where done does not apply */
+    doneRow: CalendarRow | null;
     onedit: (row: CalendarRow) => void;
   }
 
-  let { chip, onedit }: Props = $props();
+  let { chip, doneRow, onedit }: Props = $props();
 
   const occurrence = $derived(chip.occurrence);
-  const row = $derived(occurrence.row);
-  const doneRow = $derived(doneRowOf(occurrence));
+  const row = $derived(doneRow ?? occurrence.row);
 </script>
 
 {#snippet text()}

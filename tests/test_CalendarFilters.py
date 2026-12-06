@@ -290,7 +290,7 @@ def ServiceFixture(dataDir):
 
 def _DueItem(service, name, game="zzz"):
     fields = {"name": name, "category": "event", "start_time": NOW + HOUR, "end_time": NOW + DAY,
-              "remind_at": NOW - 1}
+              "accounts": {"": {"remind_at": NOW - 1}}}
     return service.Edit(lambda data: ItemEdits.CreateUserItem(data, game, fields)[0])
 
 

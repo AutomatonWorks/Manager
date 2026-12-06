@@ -5,8 +5,8 @@ Trust rules for a re-poll:
   - Neither source is trusted for an item already live: Ennead has dropped items before their real end, so once
     one runs the store is the truth for it until it ends.
   - A source that stops mentioning an item never deletes it; only age (PruneExpired) or the user does.
-  - done is cleared when a new window ends later than the old one (a periodic item reusing its key); a correction
-    that keeps or shortens the window keeps done.
+  - Every account's done is cleared when a new window ends later than the old one (a periodic item reusing its key); a
+    correction that keeps or shortens the window keeps it.
   - Undated items (start and end both missing) are skipped, and so is anything already old enough to prune.
 """
 
@@ -20,6 +20,7 @@ from automaton_manager.eventcalendar.ItemShape import (
     ORIGIN_AUTOMATONWORKS,
     ORIGIN_ENNEAD,
     SEED_FIELDS,
+    STATE_DEFAULTS,
     UPSTREAM_FIELDS,
     IsPrunable,
     NewItem,
@@ -50,8 +51,9 @@ def _TakeNewContent(current: dict, fresh: dict) -> bool:
     oldEnd = current.get("end_time")
     newEnd = freshContent["end_time"]
     if oldEnd and newEnd and (newEnd > oldEnd):
-        for field in DONE_FIELDS:
-            current[field] = ITEM_DEFAULTS[field]
+        for state in (current.get("accounts") or {}).values():
+            for field in DONE_FIELDS:
+                state[field] = STATE_DEFAULTS[field]
     current.update(freshContent)
     current["server_fields"] = list(fresh.get("server_fields") or [])
     return True
@@ -65,7 +67,7 @@ def UpsertFromSource(store: dict, game: str, items: list[dict], origin: str, now
     for fresh in items:
         if (not fresh.get("start_time")) and (not fresh.get("end_time")):
             continue
-        if IsPrunable(fresh, now):
+        if IsPrunable(fresh, now, []):
             continue
         current = existing.get(fresh["key"])
         if current is None:

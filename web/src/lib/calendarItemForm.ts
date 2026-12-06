@@ -28,6 +28,8 @@ export interface ItemForm {
   /** "" is one full cycle */
   durationDays: string;
   notifyDays: string;
+  /** a user item's one account, "" for every account the game tracks */
+  forAccount: string;
 }
 
 export interface ThresholdPlaceholders {
@@ -98,6 +100,7 @@ export function itemForm(item: CalendarRow | null, offsetHours: number, now: num
       category: 'reminder', name: '', icon: '', start, end: start + DAY - 60,
       redDays: '', amberDays: '', leadDays: '', repeatable: false, daysPerWeek: 7,
       recurring: false, monthly: false, cadenceDays: 7, monthlyDay: 1, durationDays: '', notifyDays: '',
+      forAccount: '',
     };
   }
   const monthly = item.repeatMonthlyDay > 0;
@@ -119,6 +122,7 @@ export function itemForm(item: CalendarRow | null, offsetHours: number, now: num
     monthlyDay: monthly ? item.repeatMonthlyDay : 1,
     durationDays: recurring ? durationValue(item.baseStart, item.baseEnd, monthly, item.repeatDays) : '',
     notifyDays: notifyText(item.remindAt, now),
+    forAccount: item.forAccount ?? '',
   };
 }
 
@@ -199,4 +203,13 @@ export function notifyDays(form: ItemForm, initial: ItemForm): number | null | u
   }
   const days = clampNum(form.notifyDays, 0, 3650);
   return ((days === null) || (days === 0)) ? null : days;
+}
+
+/** The Accounts field as Save sends it: always on a create (null is every account), on a user item's edit only once
+    changed, never on a source item, which is for every account. */
+export function accountField(form: ItemForm, initial: ItemForm, item: CalendarRow | null): { forAccount?: string | null } {
+  if ((item !== null) && ((item.origin !== 'user') || (form.forAccount === initial.forAccount))) {
+    return {};
+  }
+  return { forAccount: (form.forAccount === '') ? null : form.forAccount };
 }

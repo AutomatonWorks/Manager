@@ -5,11 +5,12 @@ eventcalendar.Rendering for what a row adds).
                                             resetUtcOffsetHours, enneadFetched, awFetched, awDocument,
                                             challengeCadenceDays}], regions: [{key, label, utcOffsetHours}],
                                             categories, categoryLabels, items: {game: [row]},
-                                            banners: {game: {...} | null}}
+                                            banners: {game: {...} | null},
+                                            accounts: {game: [{id, name, nickname}]}, tracking}
   POST   /api/calendar/refresh         -> the same, after fetching every source now
   POST   /api/calendar/items           CreateItemBody -> {key, created}
   PUT    /api/calendar/items           EditItemBody   -> {key, changed}
-  DELETE /api/calendar/items           {key}          -> {action: "deleted" | "done"}
+  DELETE /api/calendar/items           {key, account} -> {action: "deleted" | "done"}
   POST   /api/calendar/done            DoneBody       -> {ok}
   POST   /api/calendar/snooze          SnoozeBody     -> {ok}
   PUT    /api/calendar/reminder        ReminderBody   -> {ok}
@@ -20,6 +21,10 @@ eventcalendar.Rendering for what a row adds).
   PUT    /api/calendar/games/{game}/region  RegionBody -> {games: [...]}
   GET    /api/calendar/interval        -> {hours}: how often the sources are fetched
   PUT    /api/calendar/interval        IntervalBody -> {hours}
+
+Every route that changes one account's state (delete of a source item, done, snooze, reminder) and a create tied to
+one account take the account's id: 400 when the item's game does not track it. Rows carry their account in
+"account"; the tracked accounts and the Tracking filter are in routes.CalendarTracking.
 """
 
 from __future__ import annotations
@@ -30,10 +35,12 @@ from collections.abc import Callable
 
 from fastapi import APIRouter, HTTPException, Request
 
-from automaton_manager.eventcalendar import Games, ItemEdits
+from automaton_manager.eventcalendar import CalendarAccounts, Games, ItemEdits
 from automaton_manager.eventcalendar.CalendarService import CalendarService
+from automaton_manager.eventcalendar.ItemShape import GameOfKey
 from automaton_manager.server import ServerContext
 from automaton_manager.server.routes.CalendarBodies import (
+    AccountBody,
     CreateItemBody,
     DoneBody,
     EditItemBody,
@@ -82,6 +89,13 @@ def _Edit[Result](request: Request, change: Callable[[dict], Result]) -> Result:
         raise HTTPException(409, str(error)) from error
 
 
+def _CheckAccount(request: Request, game: str, account: str) -> None:
+    try:
+        _Calendar(request).Tracking().Check(game, account)
+    except CalendarAccounts.AccountNotTracked as error:
+        raise HTTPException(400, str(error)) from error
+
+
 @router.get("/api/calendar")
 def GetCalendar(request: Request) -> dict:
     return Camel(_Calendar(request).Payload())
@@ -96,7 +110,10 @@ def RefreshCalendar(request: Request) -> dict:
 
 @router.post("/api/calendar/items")
 def CreateItem(body: CreateItemBody, request: Request) -> dict:
-    key, created = _Edit(request, lambda data: ItemEdits.CreateUserItem(data, body.game, body.Stored(), body.key))
+    if body.forAccount is not None:
+        _CheckAccount(request, body.game, body.forAccount)
+    key, created = _Edit(request, lambda data: ItemEdits.CreateUserItem(data, body.game, body.Stored(), body.key,
+                                                                        body.forAccount))
     if created:
         log.info("calendar item created: %s", key)
     return {"key": key, "created": created}
@@ -104,13 +121,19 @@ def CreateItem(body: CreateItemBody, request: Request) -> dict:
 
 @router.put("/api/calendar/items")
 def EditItem(body: EditItemBody, request: Request) -> dict:
-    changed = _Edit(request, lambda data: ItemEdits.UpdateItem(data, body.key, body.Stored()))
+    fields = body.Stored()
+    if "forAccount" in body.model_fields_set:
+        if body.forAccount is not None:
+            _CheckAccount(request, GameOfKey(body.key), body.forAccount)
+        fields["for_account"] = body.forAccount
+    changed = _Edit(request, lambda data: ItemEdits.UpdateItem(data, body.key, fields))
     return {"key": body.key, "changed": changed}
 
 
 @router.delete("/api/calendar/items")
-def DeleteItem(body: KeyBody, request: Request) -> dict:
-    action = _Edit(request, lambda data: ItemEdits.DeleteItem(data, body.key))
+def DeleteItem(body: AccountBody, request: Request) -> dict:
+    _CheckAccount(request, GameOfKey(body.key), body.account)
+    action = _Edit(request, lambda data: ItemEdits.DeleteItem(data, body.key, body.account))
     log.info("calendar item %s: %s", action, body.key)
     return {"action": action}
 
@@ -119,8 +142,9 @@ def DeleteItem(body: KeyBody, request: Request) -> dict:
 def SetDone(body: DoneBody, request: Request) -> dict:
     if (body.doneWeek is None) != (body.doneCount is None):
         raise HTTPException(422, "doneCount and doneWeek go together")
+    _CheckAccount(request, GameOfKey(body.key), body.account)
     quota = {"done_count": body.doneCount, "done_week": body.doneWeek} if (body.doneWeek is not None) else None
-    _Edit(request, lambda data: ItemEdits.SetDone(data, body.key, body.done, body.occurrence, quota))
+    _Edit(request, lambda data: ItemEdits.SetDone(data, body.key, body.account, body.done, body.occurrence, quota))
     return {"ok": True}
 
 
@@ -128,14 +152,16 @@ def SetDone(body: DoneBody, request: Request) -> dict:
 def Snooze(body: SnoozeBody, request: Request) -> dict:
     """Its own route rather than a field of the edit: an edit pins the item, and a pinned source item stops taking
     its source's corrections."""
-    _Edit(request, lambda data: ItemEdits.SetSnooze(data, body.key, body.until))
+    _CheckAccount(request, GameOfKey(body.key), body.account)
+    _Edit(request, lambda data: ItemEdits.SetSnooze(data, body.key, body.account, body.until))
     return {"ok": True}
 
 
 @router.put("/api/calendar/reminder")
 def SetReminder(body: ReminderBody, request: Request) -> dict:
+    _CheckAccount(request, GameOfKey(body.key), body.account)
     now = _Calendar(request).Now()
-    _Edit(request, lambda data: ItemEdits.SetReminder(data, body.key, body.days, now))
+    _Edit(request, lambda data: ItemEdits.SetReminder(data, body.key, body.account, body.days, now))
     return {"ok": True}
 
 

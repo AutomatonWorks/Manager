@@ -1,7 +1,9 @@
 /* The month view's content, from Ultra's calendar/month.js: every occurrence that touches a month (the rows
    themselves, recurring items projected cycle by cycle, challenges projected from their known cadence, and the
    banner windows), then one chip per item per day. Days are the browser's own; a recurring item's projection is
-   done in its game's server time, like the server's own. Times here are milliseconds. */
+   done in its game's server time, like the server's own. Times here are milliseconds.
+   An item shows once per day whatever the number of accounts its rows come for; its chip is done only when every
+   account in the payload has it done for that window. */
 
 import { RESET_HOUR } from './calendarReset';
 import type { CalendarPayload, CalendarRow, GameKey } from './calendarTypes';
@@ -46,8 +48,10 @@ export interface Occurrence {
   end: number;
   projected: boolean;
   identity: string;
-  /** the calendar row it comes from; null for a banner window */
+  /** the calendar row it comes from (one account's); null for a banner window */
   row: CalendarRow | null;
+  /** the row's own window, done for every account the payload has a row of it for */
+  done: boolean;
 }
 
 export function kindOf(category: string): ChipKind {
@@ -144,20 +148,35 @@ function rowOccurrences(push: (row: CalendarRow, identity: string) => Push, game
   }
 }
 
+/** Every account's rows by row key: the same occurrence of one item, once per account. */
+function rowsByKey(rows: CalendarRow[]): Map<string, CalendarRow[]> {
+  const byKey = new Map<string, CalendarRow[]>();
+  for (const row of rows) {
+    byKey.set(row.key, [...(byKey.get(row.key) ?? []), row]);
+  }
+  return byKey;
+}
+
+function doneByAll(row: CalendarRow | null, siblings: CalendarRow[], start: number, projected: boolean): boolean {
+  return (row !== null) && !projected && (start === (row.startTime * 1000)) && siblings.every((each) => each.done);
+}
+
 /** Every occurrence touching [monthStart, monthEnd). */
 export function monthOccurrences(payload: CalendarPayload, monthStart: Date, monthEnd: Date): Occurrence[] {
   const month = { start: monthStart.getTime(), end: monthEnd.getTime() };
   const offsets = gameOffsetsMs(payload);
   const result: Occurrence[] = [];
-  const add = (game: GameKey, name: string, kind: ChipKind, identity: string, row: CalendarRow | null): Push =>
+  const add = (game: GameKey, name: string, kind: ChipKind, identity: string, row: CalendarRow | null, siblings: CalendarRow[] = []): Push =>
     (start, end, projected) => {
       if ((end > month.start) && (start < month.end)) {
-        result.push({ game, name, kind, start, end, projected, identity, row });
+        result.push({ game, name, kind, start, end, projected, identity, row, done: doneByAll(row, siblings, start, projected) });
       }
     };
   for (const game of payload.games) {
-    const rows = payload.items[game.key] ?? [];
-    const push = (row: CalendarRow, identity: string): Push => add(game.key, row.name, kindOf(row.category), identity, row);
+    const byKey = rowsByKey(payload.items[game.key] ?? []);
+    const rows = [...byKey.values()].map((siblings) => siblings[0]);
+    const push = (row: CalendarRow, identity: string): Push =>
+      add(game.key, row.name, kindOf(row.category), identity, row, byKey.get(row.key));
     rowOccurrences(push, game.key, rows, month, offsets[game.key] ?? 0);
     for (const span of payload.banners[game.key]?.calendar ?? []) {
       add(game.key, span.name, 'bn', `${game.key}:${span.name}`, null)(span.startTime * 1000, span.endTime * 1000, false);

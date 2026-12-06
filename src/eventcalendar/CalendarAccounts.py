@@ -1,0 +1,122 @@
+"""Which HoYoLAB accounts each game's Events & Reminders card tracks. The accounts a game may track are the ones a
+client allows for it (hoyolab.NoteCards.AllowedPairs: the client always decides over the server); which of them are
+on is the server's choice, ServerConfig.calendarAccounts ({game: [account ids]}). A game with no stored choice tracks
+its first allowed account, so a second account changes nothing until the user turns it on. Any number may be on,
+none included.
+
+A game no account allows (no HoYoLAB login yet) has the calendar's one anonymous account, ANONYMOUS: the calendar
+works as it did before accounts, and the state kept under it is handed to the first account that comes (see
+AccountMigration).
+
+The Tracking filter (ServerConfig.calendarTracking) narrows the dashboard to one tracked account; a stored account no
+game tracks any more reads as every account.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+
+from automaton_manager.eventcalendar.Games import GAME_KEYS
+from automaton_manager.hoyolab.NoteCards import AllowedPairs
+
+ANONYMOUS = ""
+ALL_ACCOUNTS = ""
+
+
+class AccountNotTracked(ValueError):
+    pass
+
+
+@dataclass(frozen=True)
+class CalendarAccount:
+    id: str
+    name: str
+    # the in-game nickname the client saw at login, "" when unknown
+    nickname: str
+    # the account's note card for this game (NoteCards.CardKey), which keeps its cached nickname and level
+    cardKey: str
+
+    def Describe(self) -> dict:
+        return {"id": self.id, "name": self.name, "nickname": self.nickname}
+
+
+ANONYMOUS_ACCOUNT = CalendarAccount(ANONYMOUS, "", "", "")
+
+
+@dataclass(frozen=True)
+class AccountTracking:
+    """One snapshot of the accounts: {game: allowed} and {game: tracked}, both in account order, and the filter."""
+
+    allowed: dict[str, list[CalendarAccount]]
+    tracked: dict[str, list[CalendarAccount]]
+    filter: str = ALL_ACCOUNTS
+
+    def Default(self, game: str) -> str:
+        """The first allowed account: the one a game with no stored choice tracks, and the heir of older state."""
+        allowed = self.allowed.get(game) or []
+        return allowed[0].id if allowed else ANONYMOUS
+
+    def Defaults(self) -> dict[str, str]:
+        return {game: self.Default(game) for game in GAME_KEYS}
+
+    def Tracked(self, game: str) -> list[CalendarAccount]:
+        if not self.allowed.get(game):
+            return [ANONYMOUS_ACCOUNT]
+        return self.tracked.get(game) or []
+
+    def TrackedIds(self, game: str) -> list[str]:
+        return [account.id for account in self.Tracked(game)]
+
+    def TrackedByGame(self) -> dict[str, list[str]]:
+        return {game: self.TrackedIds(game) for game in GAME_KEYS}
+
+    def Several(self, game: str) -> bool:
+        return len(self.Tracked(game)) > 1
+
+    def Check(self, game: str, account: str) -> None:
+        if account not in self.TrackedIds(game):
+            raise AccountNotTracked(f"account {account!r} is not tracked for {game}")
+
+    def NameOf(self, game: str, account: str) -> str:
+        return next((entry.name for entry in self.Tracked(game) if entry.id == account), account)
+
+
+def _Allowed(accounts: list[dict]) -> dict[str, list[CalendarAccount]]:
+    allowed: dict[str, list[CalendarAccount]] = {}
+    for pair in AllowedPairs(accounts):
+        allowed.setdefault(pair.game, []).append(CalendarAccount(pair.accountId, pair.accountName, pair.nickname,
+                                                                 pair.key))
+    return allowed
+
+
+def _EffectiveFilter(tracked: dict[str, list[CalendarAccount]], wanted: str) -> str:
+    known = {account.id for accounts in tracked.values() for account in accounts}
+    return wanted if (wanted in known) else ALL_ACCOUNTS
+
+
+def Track(accounts: list[dict], choices: dict[str, list], wanted: str = ALL_ACCOUNTS) -> AccountTracking:
+    allowed = _Allowed(accounts)
+    tracked = {}
+    for game, entries in allowed.items():
+        if game in choices:
+            tracked[game] = [account for account in entries if account.id in choices[game]]
+        else:
+            tracked[game] = entries[:1]
+    return AccountTracking(allowed, tracked, _EffectiveFilter(tracked, wanted))
+
+
+def NoAccounts() -> AccountTracking:
+    return AccountTracking({}, {})
+
+
+def SetTracked(tracking: AccountTracking, choices: dict[str, list], game: str, account: str,
+               on: bool) -> dict[str, list]:
+    """The new choices once one account of one game is switched; the game's current set is written out first, so
+    switching a second account on keeps the default one on. Raises AccountNotTracked for an account the game does
+    not allow."""
+    allowedIds = [entry.id for entry in tracking.allowed.get(game) or []]
+    if account not in allowedIds:
+        raise AccountNotTracked(f"no client allows account {account!r} for {game}")
+    current = set(tracking.TrackedIds(game))
+    current = (current | {account}) if on else (current - {account})
+    return {**choices, game: [entry for entry in allowedIds if entry in current]}

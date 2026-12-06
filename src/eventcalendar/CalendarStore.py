@@ -1,5 +1,7 @@
 """The calendar's file, calendar_items.json in the data folder: one JSON object, one lock for every load, change and
-save. A missing file is a fresh install; one that cannot be read raises and is never saved over."""
+save. A missing file is a fresh install; one that cannot be read raises and is never saved over. Every load brings
+an older file up to date (AccountMigration); a transaction saves what that changed even when its body changed
+nothing."""
 
 from __future__ import annotations
 
@@ -9,11 +11,12 @@ from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from pathlib import Path
 
+from automaton_manager.eventcalendar import AccountMigration
 from automaton_manager.eventcalendar.SourceSwitches import SOURCE_NAMES
 from automaton_manager.shared.AtomicFile import WriteTextAtomic
 
 FILE_NAME = "calendar_items.json"
-STORE_VERSION = 2
+STORE_VERSION = AccountMigration.ACCOUNTS_VERSION
 
 
 class StoreUnreadable(Exception):
@@ -42,12 +45,19 @@ def GameEntry(store: dict, game: str) -> dict:
 
 
 class CalendarStore:
-    def __init__(self, dataDir: Path) -> None:
+    def __init__(self, dataDir: Path, defaultAccounts: Callable[[], dict[str, str]] = dict) -> None:
         self.path = dataDir / FILE_NAME
+        # {game: the account older state goes to}, read at every load; see AccountMigration
+        self._defaultAccounts = defaultAccounts
         # reentrant: a transaction may call code that opens another one
         self.lock = threading.RLock()
 
     def Load(self) -> dict:
+        store = self._Read()
+        AccountMigration.Migrate(store, self._defaultAccounts())
+        return store
+
+    def _Read(self) -> dict:
         try:
             text = self.path.read_text(encoding="utf-8")
         except FileNotFoundError:
@@ -71,8 +81,9 @@ class CalendarStore:
     def Transaction(self) -> Iterator[tuple[dict, Callable[[], None]]]:
         """Load, let the body change it, save once if the body called mark()."""
         with self.lock:
-            store = self.Load()
+            store = self._Read()
+            migrated = AccountMigration.Migrate(store, self._defaultAccounts())
             marks: list[bool] = []
             yield store, lambda: marks.append(True)
-            if marks:
+            if marks or migrated:
                 self.Save(store)

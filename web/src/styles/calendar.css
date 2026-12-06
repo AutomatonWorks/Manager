@@ -167,6 +167,59 @@
   margin-top: 0;
 }
 
+/* one tracked account's part of a card, the day panel and the Completed / Upcoming lists */
+.cal-account {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.cal-account + .cal-account {
+  margin-top: 8px;
+}
+
+/* the Tracking filter on its own line, below the two-column breakpoint */
+.cal-tracking-line {
+  margin: -4px 2px 14px;
+}
+
+.cal-manage {
+  font-size: 11px;
+  font-weight: 500;
+  padding: 2px 8px;
+}
+
+.cal-account-head {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  padding-bottom: 3px;
+  margin: 10px 0 4px;
+  border-bottom: 1px solid var(--line2);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.9px;
+  text-transform: uppercase;
+  color: var(--accent);
+}
+
+.cal-account-head:first-child {
+  margin-top: 0;
+}
+
+.cal-account-nick {
+  font-size: 12px;
+  font-weight: 400;
+  letter-spacing: normal;
+  text-transform: none;
+  color: var(--faint);
+}
+
+.cal-account-empty {
+  font-size: 12px;
+  color: var(--faint);
+}
+
 /* a game card with nothing active: centred in the height the row gives it, a deliberate state */
 .note-body.is-empty {
   flex: 1;

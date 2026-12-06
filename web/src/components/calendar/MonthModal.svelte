@@ -71,7 +71,7 @@
     <DayPanel
       dayStart={selected}
       chips={selectedChips}
-      games={payload.games}
+      {payload}
       onstep={openDay}
       {onedit}
       onclose={() => (selected = null)}

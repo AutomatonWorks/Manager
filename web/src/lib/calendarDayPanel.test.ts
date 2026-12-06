@@ -8,7 +8,7 @@ const dayStart = at(15, 0);
 const dayEnd = at(16, 0);
 
 function occurrence(fields: Partial<Occurrence>): Occurrence {
-  return { game: 'zzz', name: 'Chore', kind: 'rm', start: at(15, 10), end: at(15, 20), projected: false, identity: 'zzz:x', row: null, ...fields };
+  return { game: 'zzz', name: 'Chore', kind: 'rm', start: at(15, 10), end: at(15, 20), projected: false, identity: 'zzz:x', row: null, done: false, ...fields };
 }
 
 function chipOf(fields: Partial<Occurrence>) {
@@ -17,20 +17,43 @@ function chipOf(fields: Partial<Occurrence>) {
 
 describe('groupByGame', () => {
   it('groups the day by game, in the payload order, leaving out games with nothing', () => {
-    const [zzz] = makePayload([]).games;
-    const games = [
-      { ...zzz, key: 'genshin' as const, label: 'Genshin Impact' },
-      { ...zzz, key: 'hsr' as const, label: 'Honkai: Star Rail' },
-      zzz,
-    ];
+    const base = makePayload([]);
+    const [zzz] = base.games;
+    const payload = {
+      ...base,
+      games: [
+        { ...zzz, key: 'genshin' as const, label: 'Genshin Impact' },
+        { ...zzz, key: 'hsr' as const, label: 'Honkai: Star Rail' },
+        zzz,
+      ],
+    };
     const chips = dayChips([
       occurrence({ game: 'zzz', identity: 'a' }),
       occurrence({ game: 'genshin', identity: 'b' }),
       occurrence({ game: 'zzz', identity: 'c' }),
     ], dayStart, dayEnd, true);
-    const groups = groupByGame(chips, games);
+    const groups = groupByGame(chips, payload);
     expect(groups.map((group) => group.label)).toEqual(['Genshin Impact', 'Zenless Zone Zero']);
-    expect(groups.find((group) => group.game === 'zzz')?.chips.map((chip) => chip.occurrence.identity)).toEqual(['a', 'c']);
+    expect(groups.find((group) => group.game === 'zzz')?.shared.map((chip) => chip.occurrence.identity)).toEqual(['a', 'c']);
+  });
+
+  it('splits a game\'s day by tracked account, each with its own row to tick', () => {
+    const start = at(15, 10) / 1000;
+    const window = { startTime: start, endTime: start + 3600, baseStart: start, baseEnd: start + 3600 };
+    const rows = [
+      makeRow({ key: 'zzz:a', fileKey: 'zzz:a', account: 'one', ...window }),
+      makeRow({ key: 'zzz:a', fileKey: 'zzz:a', account: 'two', done: true, ...window }),
+      makeRow({ key: 'zzz:b', fileKey: 'zzz:b', name: 'Other chore', account: 'two', ...window }),
+    ];
+    const payload = {
+      ...makePayload(rows),
+      accounts: { zzz: [{ id: 'one', name: 'Main', nickname: '' }, { id: 'two', name: 'Alt', nickname: '' }] },
+    };
+    const occurrences = monthOccurrences(payload, new Date(2026, 11, 1), new Date(2027, 0, 1));
+    const [group] = groupByGame(dayChips(occurrences, dayStart, dayEnd, true), payload);
+    expect(group.accounts.map((each) => [each.account.id, each.items.length])).toEqual([['one', 1], ['two', 2]]);
+    expect(group.accounts[1].items[0].doneRow?.done).toBe(true);
+    expect(group.accounts[0].items[0].doneRow?.account).toBe('one');
   });
 });
 
@@ -59,8 +82,8 @@ describe('doneRowOf', () => {
     const start = at(1, 10) / 1000;
     const row = makeRow({ repeatDays: 7, startTime: start, endTime: start + 3600, baseStart: start, baseEnd: start + 3600 });
     const occurrences = monthOccurrences(makePayload([row]), new Date(2026, 11, 1), new Date(2027, 0, 1));
-    expect(occurrences.map((each) => doneRowOf(each) !== null)).toEqual([true, false, false, false, false]);
-    expect(doneRowOf(occurrence({ row: null }))).toBeNull();
+    expect(occurrences.map((each) => doneRowOf(each, [row]) !== null)).toEqual([true, false, false, false, false]);
+    expect(doneRowOf(occurrence({ row: null }), [row])).toBeNull();
   });
 });
 

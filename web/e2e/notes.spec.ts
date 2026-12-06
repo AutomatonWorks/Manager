@@ -207,7 +207,7 @@ test('Cards per row previews at once, snaps back unsaved, and Save sends it with
   const notes = page.locator('#notes');
   await expect(notes).toHaveAttribute('data-cols', '2');
 
-  await page.getByRole('button', { name: 'Manage' }).click();
+  await page.getByTitle('Choose which cards and note lines show').click();
   const dialog = page.getByRole('dialog', { name: 'Game notes' });
   await dialog.getByRole('tab', { name: 'Layout' }).click();
   await dialog.getByRole('button', { name: '1', exact: true }).click();
@@ -217,7 +217,7 @@ test('Cards per row previews at once, snaps back unsaved, and Save sends it with
   await expect(notes).toHaveAttribute('data-cols', '2');
   expect(mock.writes).toHaveLength(0);
 
-  await page.getByRole('button', { name: 'Manage' }).click();
+  await page.getByTitle('Choose which cards and note lines show').click();
   await dialog.getByRole('tab', { name: 'Layout' }).click();
   await dialog.getByRole('button', { name: '1', exact: true }).click();
   await dialog.getByRole('tab', { name: 'Lines' }).click();
@@ -259,7 +259,7 @@ test('dragging a card edge freezes the widths, and Reset layout puts the grid ba
   const saved = await page.evaluate(() => localStorage.getItem('ua_note_card_widths_2'));
   expect(Object.keys(JSON.parse(saved ?? '{}') as object)).toEqual(['genshin:a1', 'zzz:a1']);
 
-  await page.getByRole('button', { name: 'Manage' }).click();
+  await page.getByTitle('Choose which cards and note lines show').click();
   await page.getByRole('tab', { name: 'Layout' }).click();
   await page.getByRole('button', { name: 'Reset layout' }).click();
   await expect(page.locator('#notes .note-row')).toHaveCount(0);
@@ -352,7 +352,7 @@ test('Manage > Cards switches a card per account and asks for a poll on Save', a
     ],
   }];
   await open(page, mock);
-  await page.getByRole('button', { name: 'Manage' }).click();
+  await page.getByTitle('Choose which cards and note lines show').click();
   const dialog = page.getByRole('dialog', { name: 'Game notes' });
   const group = dialog.getByTestId('card-group');
   await expect(group).toContainText('Zelda Lv42 - UID 1500000003');

@@ -17,9 +17,10 @@
   import LinkPickerModal from '../LinkPickerModal.svelte';
   import { errorText } from '../../../lib/api';
   import { calendar, gameInfo, offsetHours, reloadCalendar, removeItem, revert, unlinkSame } from '../../../lib/calendar.svelte';
+  import { itemAccountOptions, offersAccountChoice } from '../../../lib/calendarAccounts';
   import { createItem, editItem, setReminder } from '../../../lib/calendarApi';
   import { canLink, ruleLike } from '../../../lib/calendarFilters';
-  import { buildFields, itemForm, notifyDays } from '../../../lib/calendarItemForm';
+  import { accountField, buildFields, itemForm, notifyDays } from '../../../lib/calendarItemForm';
   import { applyImported, itemJson, parseItemJson } from '../../../lib/calendarItemJson';
   import type { CalendarRow, GameKey } from '../../../lib/calendarTypes';
   import { toast } from '../../../lib/dialogs.svelte';
@@ -50,6 +51,13 @@
   let error = $state('');
   let saving = $state(false);
 
+  // a source item is for every account; a user item may be tied to one where the game tracks several
+  const accountOptions = $derived.by(() => {
+    const accounts = calendar.payload?.accounts[game] ?? [];
+    const userItem = (item === null) || (item.origin === 'user');
+    return (userItem && offersAccountChoice(accounts)) ? itemAccountOptions(gameInfo(game)?.label ?? game, accounts) : null;
+  });
+
   const tabs = $derived<[Tab, string][]>([
     ['general', 'General'],
     ['recurrence', 'Recurrence'],
@@ -67,12 +75,12 @@
     saving = true;
     try {
       if (item === null) {
-        await createItem({ ...fields, game });
+        await createItem({ ...fields, ...accountField(form, initial, item), game });
       } else {
-        await editItem({ ...fields, key: item.fileKey });
+        await editItem({ ...fields, ...accountField(form, initial, item), key: item.fileKey });
         const days = notifyDays(form, initial);
         if (days !== undefined) {
-          await setReminder(item.fileKey, days);
+          await setReminder(item.fileKey, item.account, days);
         }
       }
     } catch (failure) {
@@ -175,7 +183,7 @@
   </div>
   <div class="modal-body">
     {#if tab === 'general'}
-      <ItemGeneralTab bind:form offsetHours={offset} edited={item?.editedFields ?? []} onpickicon={() => (popup = 'icon')} />
+      <ItemGeneralTab bind:form offsetHours={offset} edited={item?.editedFields ?? []} onpickicon={() => (popup = 'icon')} {accountOptions} />
     {:else if tab === 'recurrence'}
       <ItemRecurrenceTab bind:form />
     {:else if tab === 'alerts'}

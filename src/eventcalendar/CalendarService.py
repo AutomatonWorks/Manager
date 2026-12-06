@@ -9,6 +9,7 @@ from pathlib import Path
 
 from automaton_manager.alerts import Thresholds
 from automaton_manager.eventcalendar import CalendarRefresh, CalendarRules, Games, ManualLinks, SourceSwitches
+from automaton_manager.eventcalendar.CalendarAccounts import AccountTracking, NoAccounts
 from automaton_manager.eventcalendar.CalendarStore import CalendarStore, GameEntry
 from automaton_manager.eventcalendar.ChallengeCadence import DEFAULT_CHALLENGE_CADENCE_DAYS
 from automaton_manager.eventcalendar.ItemEdits import PopDueReminders
@@ -22,8 +23,11 @@ class CalendarService:
     def __init__(self, dataDir: Path, gameSettings: dict[str, dict], saveSettings: Callable[[], None],
                  sources: CalendarSources, clock: Callable[[], float] = time.time,
                  thresholdOverrides: dict | None = None, sourceSwitches: dict[str, bool] | None = None,
-                 pollHours: Callable[[], float] = lambda: CalendarRefresh.DEFAULT_POLL_HOURS) -> None:
-        self.store = CalendarStore(dataDir)
+                 pollHours: Callable[[], float] = lambda: CalendarRefresh.DEFAULT_POLL_HOURS,
+                 tracking: Callable[[], AccountTracking] = NoAccounts) -> None:
+        # read on every use: the accounts the clients allow and the ones the user tracks change while it runs
+        self.Tracking = tracking
+        self.store = CalendarStore(dataDir, lambda: self.Tracking().Defaults())
         # read on every refresh, so a change in Settings applies without a restart
         self._pollHours = pollHours
         # the live "games" of server.json: a region change made through SetRegion is seen at once
@@ -50,13 +54,14 @@ class CalendarService:
         CalendarRefresh.Refresh(self.store, self._sources, self.gameSettings, self.sourceSwitches,
                                 self._clock() if (now is None) else now, force, self._pollHours())
 
-    def Tick(self, now: float | None = None) -> list[str]:
+    def Tick(self, now: float | None = None) -> list[tuple[str, str]]:
         """One poller cycle: refresh what is due, prune, and turn reminders that came due into due ones. Returns the
-        keys of the reminders that just came due."""
+        (key, account) of the reminders that just came due."""
         now = self._clock() if (now is None) else now
         self.Refresh(now=now)
+        tracked = self.Tracking().TrackedByGame()
         with self.store.Transaction() as (data, mark):
-            pruned = PruneExpired(data, now)
+            pruned = PruneExpired(data, now, tracked)
             popped, changed = PopDueReminders(data, now)
             dropped = ManualLinks.DropDangling(data)
             if pruned or changed or dropped:
@@ -97,9 +102,10 @@ class CalendarService:
         games = Games.VisibleGames(self.gameSettings)
         tzByGame = {game: Games.ServerTimezone(self.gameSettings, game) for game in games}
         table = Thresholds.Effective(self.thresholdOverrides)
+        tracking = self.Tracking()
         with self.store.Transaction() as (data, _mark):
             items = ItemsFor(data, games, now, {game: table[game]["events"] for game in games}, tzByGame,
-                             self.VerdictIn(data))
+                             tracking.TrackedByGame(), self.VerdictIn(data))
             banners = {game: GameEntry(data, game)["banners"] for game in games}
             cadence = CalendarRefresh.CadenceByGame(data)
             gameInfo = [self._GameInfo(data, game, cadence[game]) for game in games]
@@ -111,11 +117,33 @@ class CalendarService:
             "categories": list(CATEGORIES),
             "category_labels": CATEGORY_LABELS,
             "items": items,
+            # {game: [{id, name, nickname}]}: the accounts each card has a section for, in account order
+            "accounts": {game: [account.Describe() for account in tracking.Tracked(game)] for game in games},
+            # the Tracking filter: one account's id, "" for every account
+            "tracking": tracking.filter,
             # null, not missing, for a game with nothing running: the web keeps a card for it
             "banners": {game: ({**banners[game], "red_h": table[game]["banner"]["red_h"],
                                 "amber_h": table[game]["banner"]["amber_h"]} if banners[game] else None)
                         for game in games},
         }
+
+    def OpenCounts(self, now: float | None = None) -> dict[str, dict[str, int]]:
+        """{game: {account: open items}} for every account a client allows for a visible game, tracked or not: the
+        rows its section of the card would show (not done, soon, not ended, not hidden)."""
+        now = self._clock() if (now is None) else now
+        games = Games.VisibleGames(self.gameSettings)
+        tzByGame = {game: Games.ServerTimezone(self.gameSettings, game) for game in games}
+        table = Thresholds.Effective(self.thresholdOverrides)
+        allowed = {game: [account.id for account in accounts] for game, accounts in self.Tracking().allowed.items()}
+        with self.store.Transaction() as (data, _mark):
+            rows = ItemsFor(data, games, now, {game: table[game]["events"] for game in games}, tzByGame, allowed,
+                            self.VerdictIn(data))
+        counts: dict[str, dict[str, int]] = {game: dict.fromkeys(allowed.get(game, []), 0) for game in games}
+        for game in games:
+            for row in rows[game]:
+                if (not row["done"]) and row["soon"] and (row["end_time"] >= now) and (not row["hidden"]):
+                    counts[game][row["account"]] += 1
+        return counts
 
     def RawEnnead(self) -> dict:
         return self._rawExport(self._sources.fetchEnnead)
@@ -154,8 +182,9 @@ class CalendarService:
         now = self._clock() if (now is None) else now
         games = Games.OrderedGames(self.gameSettings)
         tzByGame = {game: Games.ServerTimezone(self.gameSettings, game) for game in games}
+        tracked = self.Tracking().TrackedByGame()
         with self.store.Transaction() as (data, _mark):
-            rows = ItemsFor(data, games, now, {}, tzByGame, self.VerdictIn(data))
+            rows = ItemsFor(data, games, now, {}, tzByGame, tracked, self.VerdictIn(data))
             status = {game: GameEntry(data, game)["source_status"] for game in games}
         return {source: _SourceSummary(source, self.sourceSwitches, games, rows, status)
                 for source in SourceSwitches.SOURCE_NAMES}

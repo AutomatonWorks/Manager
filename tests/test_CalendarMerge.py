@@ -8,6 +8,7 @@ from automaton_manager.eventcalendar.ItemShape import (
     ORIGIN_AUTOMATONWORKS,
     ORIGIN_ENNEAD,
     PRUNE_AFTER_DAYS,
+    STATE_DEFAULTS,
     NewItem,
     PruneExpired,
 )
@@ -21,7 +22,7 @@ BOUNTY = "zzz:aw:bounties:DataBounty"
 
 
 def _Empty():
-    return {"version": 2, "games": {}}
+    return {"version": 3, "games": {}}
 
 
 def _Fresh(start, end, name="Invented Assault", key=KEY, **extra):
@@ -33,25 +34,29 @@ def _Item(data, key=KEY):
 
 
 def _SeedDone(data, start, end, now):
+    """The item done by two accounts; returns their states."""
     UpsertFromSource(data, "zzz", _Fresh(start, end), ORIGIN_ENNEAD, now)
     item = _Item(data)
-    item.update(done=True, done_occurrence=start, done_count=2, done_week=start)
-    return item
+    item["accounts"] = {account: {"done": True, "done_occurrence": start, "done_count": 2, "done_week": start}
+                        for account in ("a1", "a2")}
+    return item["accounts"]["a1"], item["accounts"]["a2"]
 
 
 def test_ANewCycleClearsDone():
     data = _Empty()
-    item = _SeedDone(data, NOW - (7 * DAY), NOW - DAY, NOW)
+    first, second = _SeedDone(data, NOW - (7 * DAY), NOW - DAY, NOW)
     UpsertFromSource(data, "zzz", _Fresh(NOW + DAY, NOW + (7 * DAY)), ORIGIN_ENNEAD, NOW)
-    assert (item["done"], item["done_occurrence"], item["done_count"], item["done_week"]) == (False, None, 0, None)
-    assert item["start_time"] == NOW + DAY
+    for state in (first, second):
+        assert (state["done"], state["done_occurrence"], state["done_count"], state["done_week"]) == (False, None, 0,
+                                                                                                      None)
+    assert _Item(data)["start_time"] == NOW + DAY
 
 
 def test_ACorrectionToTheSameWindowKeepsDone():
     data = _Empty()
-    item = _SeedDone(data, NOW - (7 * DAY), NOW - DAY, NOW)
+    first, _second = _SeedDone(data, NOW - (7 * DAY), NOW - DAY, NOW)
     UpsertFromSource(data, "zzz", _Fresh(NOW - (7 * DAY), NOW - (2 * DAY), "Invented Assault II"), ORIGIN_ENNEAD, NOW)
-    assert (item["done"], item["name"]) == (True, "Invented Assault II")
+    assert (first["done"], _Item(data)["name"]) == (True, "Invented Assault II")
 
 
 @pytest.mark.parametrize("origin", [ORIGIN_ENNEAD, ORIGIN_AUTOMATONWORKS])
@@ -64,11 +69,11 @@ def test_NoSourceCorrectsALiveItem(origin):
 
 def test_AUserEditIsNeverTouchedButItsUpstreamIsRefreshed():
     data = _Empty()
-    _SeedDone(data, NOW - (7 * DAY), NOW - DAY, NOW)
+    first, _second = _SeedDone(data, NOW - (7 * DAY), NOW - DAY, NOW)
     ItemEdits.UpdateItem(data, KEY, {"name": "My name"})
     UpsertFromSource(data, "zzz", _Fresh(NOW + DAY, NOW + (7 * DAY)), ORIGIN_ENNEAD, NOW)
     item = _Item(data)
-    assert (item["done"], item["start_time"], item["name"]) == (True, NOW - (7 * DAY), "My name")
+    assert (first["done"], item["start_time"], item["name"]) == (True, NOW - (7 * DAY), "My name")
     assert item["upstream"]["start_time"] == NOW + DAY
     assert ItemEdits.EditedFields(item) == ["name", "start_time", "end_time"]
 
@@ -122,8 +127,15 @@ def test_SavingWithoutChangesDoesNotPin():
 
 
 def _Stored(**fields):
-    item = NewItem(key="zzz:file:manual:User1", game="zzz", category="event", name="Event", **fields)
+    """fields may mix the item's own with the state of its one account, "a1"."""
+    state = {name: value for name, value in fields.items() if name in STATE_DEFAULTS}
+    shared = {name: value for name, value in fields.items() if name not in STATE_DEFAULTS}
+    item = NewItem(key="zzz:file:manual:User1", game="zzz", category="event", name="Event", accounts={"a1": state},
+                   **shared)
     return {"games": {"zzz": {"items": {item["key"]: item}}}}
+
+
+TRACKED = {"zzz": ["a1"]}
 
 
 def _Count(data):
@@ -132,24 +144,28 @@ def _Count(data):
 
 def test_ANotDoneItemIsPrunedAfterTwoPatches():
     kept = _Stored(origin=ORIGIN_ENNEAD, start_time=NOW - (90 * DAY), end_time=NOW - ((PRUNE_AFTER_DAYS - 1) * DAY))
-    assert (PruneExpired(kept, NOW), _Count(kept)) == (False, 1)
+    assert (PruneExpired(kept, NOW, TRACKED), _Count(kept)) == (False, 1)
     gone = _Stored(origin=ORIGIN_ENNEAD, start_time=NOW - (95 * DAY), end_time=NOW - ((PRUNE_AFTER_DAYS + 1) * DAY))
-    assert (PruneExpired(gone, NOW), _Count(gone)) == (True, 0)
+    assert (PruneExpired(gone, NOW, TRACKED), _Count(gone)) == (True, 0)
 
 
 def test_ADoneUserItemGoesWhenItEndsButASourceItemWaits():
-    assert PruneExpired(_Stored(done=True, start_time=NOW - DAY, end_time=NOW - 1), NOW)
-    assert not PruneExpired(_Stored(done=True, start_time=NOW - DAY, end_time=NOW + DAY), NOW)
+    assert PruneExpired(_Stored(done=True, start_time=NOW - DAY, end_time=NOW - 1), NOW, TRACKED)
+    assert not PruneExpired(_Stored(done=True, start_time=NOW - DAY, end_time=NOW + DAY), NOW, TRACKED)
     assert not PruneExpired(_Stored(origin=ORIGIN_AUTOMATONWORKS, done=True, start_time=NOW - DAY,
-                                    end_time=NOW - 1), NOW)
+                                    end_time=NOW - 1), NOW, TRACKED)
+
+
+def test_AUserItemDoneByOnlyOneOfTwoAccountsStays():
+    assert not PruneExpired(_Stored(done=True, start_time=NOW - DAY, end_time=NOW - 1), NOW, {"zzz": ["a1", "a2"]})
 
 
 def test_RecurringSnoozedAndRemindedItemsAreNeverPruned():
     old = {"start_time": NOW - (200 * DAY), "end_time": NOW - (190 * DAY)}
-    assert not PruneExpired(_Stored(repeat_days=7, **old), NOW)
-    assert not PruneExpired(_Stored(repeat_monthly_day=3, **old), NOW)
-    assert not PruneExpired(_Stored(snoozed_until=NOW + DAY, **old), NOW)
-    assert not PruneExpired(_Stored(remind_at=NOW + DAY, **old), NOW)
+    assert not PruneExpired(_Stored(repeat_days=7, **old), NOW, TRACKED)
+    assert not PruneExpired(_Stored(repeat_monthly_day=3, **old), NOW, TRACKED)
+    assert not PruneExpired(_Stored(snoozed_until=NOW + DAY, **old), NOW, TRACKED)
+    assert not PruneExpired(_Stored(remind_at=NOW + DAY, **old), NOW, TRACKED)
 
 
 def test_ARegionChangeMovesEnneadAndServerTimesButNotUtcOnes():

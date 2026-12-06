@@ -26,7 +26,7 @@ from automaton_manager.server.ServerContext import ServerContext
 type Applier = Callable[[ServerContext, dict, bool], tuple[dict, list[str]]]
 
 _COLLECTORS: dict[str, Callable[[ServerContext], dict]] = {
-    "calendar": lambda context: CalendarSection.Collect(context.calendar),
+    "calendar": CalendarSection.Collect,
     "calendarFilters": lambda context: CalendarFiltersSection.Collect(context.calendar),
     "links": LinksSection.Collect,
     "thresholds": SettingsSections.CollectThresholds,
@@ -37,7 +37,7 @@ _COLLECTORS: dict[str, Callable[[ServerContext], dict]] = {
 }
 
 _APPLIERS: dict[str, Applier] = {
-    "calendar": lambda context, section, dryRun: CalendarSection.Apply(context.calendar, section, dryRun),
+    "calendar": CalendarSection.Apply,
     "calendarFilters": lambda context, section, dryRun: CalendarFiltersSection.Apply(context.calendar, section,
                                                                                  dryRun),
     "links": LinksSection.Apply,
@@ -58,7 +58,7 @@ def EmptyBundle() -> dict:
     """What every section holds on a fresh install."""
     defaults = ServerConfig()
     return {"kind": KIND, "version": VERSION, "sections": {
-        "calendar": {"items": []},
+        "calendar": {"items": [], "calendarAccounts": {}, "calendarTracking": ""},
         "calendarFilters": {"sources": {}, "rules": [], "links": {}},
         "links": {"customLinks": [], "linkIconSize": defaults.linkIconSize,
                   "linkIconRestyle": defaults.linkIconRestyle},

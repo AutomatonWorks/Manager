@@ -1,26 +1,28 @@
 <script lang="ts">
   /* The month view's expanded day, over the dimmed month: every item of the day (the month's filters still
-     apply), grouped by game, with the full names. It registers as its own dialog, so Escape closes it before the
+     apply), grouped by game and then by account, with the full names. It registers as its own dialog, so Escape closes it before the
      month; a press and release outside it closes it too. Focus moves in on open and back to the day on close. */
   import { onMount } from 'svelte';
+  import AccountHead from './AccountHead.svelte';
   import DayPanelItem from './DayPanelItem.svelte';
   import { dayTitle, groupByGame, shiftDay } from '../../lib/calendarDayPanel';
   import type { DayChip } from '../../lib/calendarMonth';
-  import type { CalendarRow, GameInfo } from '../../lib/calendarTypes';
+  import type { CalendarPayload, CalendarRow } from '../../lib/calendarTypes';
   import { focusFirst, restoreFocus, trapTab } from '../../lib/focusTrap';
   import { registerDialog } from '../../lib/modalStack';
 
   interface Props {
     dayStart: number;
     chips: DayChip[];
-    games: GameInfo[];
+    /** the month's payload: its games, rows and tracked accounts in scope */
+    payload: CalendarPayload;
     /** opens another day: the one before or after */
     onstep: (dayStart: number) => void;
     onedit: (row: CalendarRow) => void;
     onclose: () => void;
   }
 
-  let { dayStart, chips, games, onstep, onedit, onclose }: Props = $props();
+  let { dayStart, chips, payload, onstep, onedit, onclose }: Props = $props();
 
   // the month modal's own layer: opened after it, so it is the topmost of the two
   const LAYER = 30;
@@ -28,7 +30,7 @@
   let panelEl: HTMLDivElement;
   let downOutside = false;
 
-  const groups = $derived(groupByGame(chips, games));
+  const groups = $derived(groupByGame(chips, payload));
 
   onMount(() => {
     const previous = document.activeElement;
@@ -85,8 +87,16 @@
       {#each groups as group (group.game)}
         <section class="cal-day-group" aria-label={group.label}>
           <h4 class="cal-day-group-head g-{group.game}">{group.label}</h4>
-          {#each group.chips as chip (chip.occurrence.identity)}
-            <DayPanelItem {chip} {onedit} />
+          {#each group.shared as chip (chip.occurrence.identity)}
+            <DayPanelItem {chip} doneRow={null} {onedit} />
+          {/each}
+          {#each group.accounts as accountGroup (accountGroup.account.id)}
+            <div class="cal-day-account" data-testid="cal-day-account" data-account={accountGroup.account.id}>
+              <AccountHead account={accountGroup.account} />
+              {#each accountGroup.items as item (item.chip.occurrence.identity)}
+                <DayPanelItem chip={item.chip} doneRow={item.doneRow} {onedit} />
+              {/each}
+            </div>
           {/each}
         </section>
       {:else}
