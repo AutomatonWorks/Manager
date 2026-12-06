@@ -7,7 +7,7 @@ import time
 
 import pytest
 
-from automaton_manager.agent.GachaExport import COMMANDS, GachaExport
+from automaton_manager.agent.GachaExport import CHANGED_MARK, CLIPBOARD_MARK, COMMANDS, GachaExport
 from automaton_manager.agent.LocalAutomatons import OrderRefused
 
 URL = "https://public-operation-hk4e-sg.hoyoverse.com/gacha_info/api/getGachaLog?authkey=abc&game_biz=hk4e_global"
@@ -60,13 +60,44 @@ def test_GenshinsPrintedUrlIsTheResult(powershell):
     assert args[1:4] == ["-NoProfile", "-NonInteractive", "-Command"]
 
 
-def test_TheClipboardUrlOfZzzIsFoundAndNotRepeatedInTheOutput(powershell):
-    powershell(stdout=f"Signal history URL copied to clipboard.\n{URL}\n")
+SAVED = "Attempting to locate Signal Url!\nSignal Url found!\nSignal Url has been saved to clipboard.\n"
+ZZZ_URL = ("https://public-operation-common-sg.hoyoverse.com/common/gacha_record/api/getGachaLog?authkey=abc"
+           "&game_biz=nap_global")
+
+
+def _Clipboard(url, changed):
+    """What the wrapper prints after the script: the clipboard behind its marker."""
+    changedLine = f"{CHANGED_MARK}\n" if changed else ""
+    return f"{CLIPBOARD_MARK}\n{changedLine}{url}\n"
+
+
+def test_TheUrlZzzCopiedToTheClipboardIsTheResultAndStaysOutOfTheOutput(powershell):
+    powershell(stdout=SAVED + _Clipboard(ZZZ_URL, changed=True))
     export = GachaExport()
     export.Start("ZZZ")
     state = _Finished(export)
-    assert (state["ok"], state["game"], state["url"]) == (True, "zzz", URL)
-    assert state["output"] == "Signal history URL copied to clipboard."
+    assert (state["ok"], state["game"], state["url"]) == (True, "zzz", ZZZ_URL)
+    assert state["output"] == SAVED.strip()
+
+
+def test_AnExportRunTwiceFindsItsUrlAlreadyOnTheClipboard(powershell):
+    # the same cached request gives the same URL: the clipboard did not change, yet it is this export's
+    powershell(stdout=SAVED + _Clipboard(ZZZ_URL, changed=False))
+    export = GachaExport()
+    export.Start("zzz")
+    assert _Finished(export)["url"] == ZZZ_URL
+
+
+@pytest.mark.parametrize("script", [SAVED, "Attempting to locate Signal Url!\n"])
+def test_AStaleClipboardIsNeverTakenNorShown(powershell, script):
+    # another game's URL, or a script that never said it saved one
+    stale = URL if (script == SAVED) else ZZZ_URL
+    powershell(stdout=script + _Clipboard(stale, changed=False))
+    export = GachaExport()
+    export.Start("zzz")
+    state = _Finished(export)
+    assert (state["ok"], state["url"]) == (False, "")
+    assert "authkey" not in (state["output"] + state["hint"] + state["error"])
 
 
 def test_NoCachedRequestIsExplainedOnceWhateverTheScriptsWording(powershell):
