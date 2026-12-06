@@ -1,14 +1,13 @@
 /* The account settings an automaton lets the manager change, as its manifest describes them
    (automaton_commons.remote.RemoteSchema.ManifestJson, schema version 1):
 
-   {"version": 1, "groups": [{"title", "fields": [field, ...]}], "stages"?: {"types": [{id, name, stages: [{id, name}]}]}}
+   {"version": 1, "groups": [group, ...], "stages"?: {"types": [{id, name, stages: [{id, name}]}]}}
+   group: {"title", "fields": [field, ...], "tab"?: the tab by its shown name, "toggle"?: key of a bool field shown in the header}
    field: {"key", "type", "label", "default", "help"?, "disabled_by"?, "shown_when"?: [key, value]}
      bool         true / false
      number       an int, "min" and "max" (null = no bound)
      choice       one of "choices": [{"value", "label"}] (ints or strings, sent back with their own type)
      stage        {"type": id, "stage": id} from "stages", or null for none
-     stage_teams  [{"type": id, "stage": id, "team": id}], the teams being the non-zero choices of the team
-                  choice beside it in the same group
 
    The automaton checks every value it is sent and refuses the write with the key that failed. */
 
@@ -35,6 +34,16 @@ export interface FieldDef {
 export interface SettingsGroup {
   title: string;
   fields: FieldDef[];
+  /** the tab the group goes on, by its shown name; none = General */
+  tab?: string;
+  /** a bool field shown as a switch in the group's header; while it is off the rest of the group is greyed out */
+  toggle?: string;
+}
+
+export interface SettingsTab {
+  key: string;
+  label: string;
+  groups: SettingsGroup[];
 }
 
 export interface StageRef {
@@ -61,13 +70,9 @@ export interface StagePick {
   stage: number;
 }
 
-export interface StageTeam extends StagePick {
-  team: number;
-}
-
 export type SettingValues = Record<string, unknown>;
 
-export const EDITABLE_TYPES = new Set(['bool', 'number', 'choice', 'stage', 'stage_teams']);
+export const EDITABLE_TYPES = new Set(['bool', 'number', 'choice', 'stage']);
 
 /** The schema, or why it cannot be shown. */
 export function readSchema(raw: Record<string, unknown> | undefined): { schema: SettingsSchema } | { problem: string } {
@@ -116,27 +121,28 @@ export function changedValues(original: SettingValues, current: SettingValues): 
   return changes;
 }
 
-/** The teams a stage can be given: the non-zero choices of the team choice in the same group. */
-export function teamChoices(group: SettingsGroup): Choice[] {
-  for (const field of group.fields) {
-    if ((field.type === 'choice') && (field.choices !== undefined)) {
-      return field.choices.filter((choice) => choice.value !== 0);
+/** The groups split by tab, General first, the others in the order the schema first names them. */
+export function settingsTabs(groups: SettingsGroup[]): SettingsTab[] {
+  const tabs: SettingsTab[] = [{ key: '', label: 'General', groups: [] }];
+  for (const group of groups) {
+    const key = group.tab ?? '';
+    let tab = tabs.find((candidate) => candidate.key === key);
+    if (tab === undefined) {
+      tab = { key, label: key, groups: [] };
+      tabs.push(tab);
     }
+    tab.groups.push(group);
   }
-  return [];
+  return tabs.filter((tab) => tab.groups.length > 0);
+}
+
+/** A group whose toggle is off: its other rows grey out. */
+export function isToggledOff(group: SettingsGroup, values: SettingValues): boolean {
+  return (group.toggle !== undefined) && (values[group.toggle] !== true);
 }
 
 export function stageType(catalog: StageCatalog | undefined, typeId: number): StageType | undefined {
   return catalog?.types.find((entry) => entry.id === typeId);
-}
-
-export function stageName(catalog: StageCatalog | undefined, pick: StagePick): string {
-  const type = stageType(catalog, pick.type);
-  const stage = type?.stages.find((entry) => entry.id === pick.stage);
-  if ((type === undefined) || (stage === undefined)) {
-    return `${pick.type}-${pick.stage}`;
-  }
-  return `${type.name}: ${stage.name}`;
 }
 
 /** A number field's text as the automaton should get it: an int when it reads as one, else as typed, so the

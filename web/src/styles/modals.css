@@ -162,6 +162,14 @@
   padding: 9px 0;
 }
 
+.line-group-head .group-toggle {
+  margin-left: auto;
+}
+
+.line-group-body.toggled-off .settings-row > :first-child {
+  opacity: 0.45;
+}
+
 .settings-row select {
   max-width: 260px;
 }
@@ -182,45 +190,6 @@
   gap: 6px;
   flex-wrap: wrap;
   justify-content: flex-end;
-}
-
-.stage-teams {
-  padding: 4px 0 10px;
-}
-
-.stage-team-row {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 6px 0;
-  border-bottom: 1px solid var(--line);
-  font-size: 13px;
-}
-
-.stage-team-row .stage-name {
-  flex: 1 1 auto;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.stage-team-add {
-  display: flex;
-  gap: 6px;
-  flex-wrap: wrap;
-  align-items: center;
-  margin-top: 8px;
-}
-
-.stage-team-add select {
-  flex: 1 1 120px;
-  min-width: 0;
-}
-
-.row-del:hover {
-  color: var(--danger);
-  border-color: var(--danger);
 }
 
 /* ---------- phone: every modal becomes a bottom sheet ---------- */

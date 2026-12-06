@@ -9,6 +9,8 @@ from __future__ import annotations
 
 import json
 import re
+import secrets
+import shutil
 import subprocess
 import tempfile
 from pathlib import Path
@@ -30,9 +32,14 @@ class CliError(Exception):
 
 def RemoteSettingsCli(exe: str, request: dict, timeoutSeconds: float = DEFAULT_TIMEOUT_SECONDS) -> dict:
     exePath = _CheckedExe(exe)
-    with tempfile.TemporaryDirectory(prefix="automaton-settings-") as folder:
-        requestFile = Path(folder) / "request.json"
-        replyFile = Path(folder) / "reply.json"
+    # Not TemporaryDirectory: since Python 3.13, mkdtemp's 0o700 on Windows is an ACL for the owner, and an
+    # elevated agent's objects are owned by Administrators, which the unelevated CLI cannot use. A plain mkdir
+    # inherits the user's TEMP ACL instead.
+    folder = Path(tempfile.gettempdir()) / f"automaton-settings-{secrets.token_hex(8)}"
+    folder.mkdir()
+    try:
+        requestFile = folder / "request.json"
+        replyFile = folder / "reply.json"
         requestFile.write_text(json.dumps(request, ensure_ascii=False), encoding="utf-8")
         exitCode = UnelevatedProcess.Run([str(exePath), SETTINGS_ARG, str(requestFile), str(replyFile)],
                                          cwd=str(exePath.parent), timeoutSeconds=timeoutSeconds)
@@ -42,6 +49,8 @@ def RemoteSettingsCli(exe: str, request: dict, timeoutSeconds: float = DEFAULT_T
             reply = json.loads(replyFile.read_text(encoding="utf-8"))
         except (UnicodeDecodeError, ValueError) as error:
             raise CliError(f"{exePath.name} wrote a reply that is not JSON (exit code {exitCode})") from error
+    finally:
+        shutil.rmtree(folder, ignore_errors=True)
     if not isinstance(reply, dict):
         raise CliError(f"{exePath.name} wrote a reply that is not a JSON object (exit code {exitCode})")
     return reply

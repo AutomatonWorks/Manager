@@ -7,7 +7,7 @@
   import { errorText, type ClientInfo } from '../../lib/api';
   import { versionLine } from '../../lib/clients';
   import { showMessage, toast } from '../../lib/dialogs.svelte';
-  import { appliedNotice, changedValues, readSchema, type SettingValues } from '../../lib/settingsSchema';
+  import { appliedNotice, changedValues, readSchema, settingsTabs, type SettingValues } from '../../lib/settingsSchema';
   import { loadAccounts, readAccount, writeAccount, type Account } from '../../lib/settingsSession';
 
   interface Props {
@@ -24,6 +24,10 @@
   const hostname = $derived(client?.name || clientId);
   const online = $derived(client?.online === true);
   const parsed = $derived(readSchema(entry?.manifest?.remoteSettings));
+  const tabs = $derived('problem' in parsed ? [] : settingsTabs(parsed.schema.groups));
+  // the tab stays put when the account changes
+  let tabKey = $state('');
+  const shownTab = $derived(tabs.find((tab) => tab.key === tabKey) ?? tabs[0]);
 
   let message = $state('');
   let accounts = $state<Account[]>([]);
@@ -128,27 +132,44 @@
     {#if 'problem' in parsed}
       <div class="empty">{parsed.problem}</div>
     {:else}
-      {#if accounts.length > 0}
-        <div class="settings-row">
-          <div>Account</div>
-          <select aria-label="Account" value={account} disabled={!online} onchange={(event) => void showAccount(event.currentTarget.value)}>
-            {#each accounts as option (option.id)}
-              <option value={option.id}>{option.name}</option>
-            {/each}
-          </select>
+      {#if (accounts.length > 0) || (tabs.length > 1)}
+        <div class="settings-topbar">
+          {#if accounts.length > 0}
+            <label class="settings-account">
+              <span>Account</span>
+              <select value={account} disabled={!online} onchange={(event) => void showAccount(event.currentTarget.value)}>
+                {#each accounts as option (option.id)}
+                  <option value={option.id}>{option.name}</option>
+                {/each}
+              </select>
+            </label>
+          {/if}
+          {#if tabs.length > 1}
+            <div class="tabs" role="tablist">
+              {#each tabs as entry (entry.key)}
+                <button type="button" class="tab-btn" class:active={entry.key === shownTab?.key} role="tab"
+                  aria-selected={entry.key === shownTab?.key} onclick={() => (tabKey = entry.key)}>{entry.label}</button>
+              {/each}
+            </div>
+          {/if}
         </div>
       {/if}
       {#if message}
         <div class="empty">{message}</div>
       {/if}
-      {#if loaded}
+      {#if loaded && shownTab}
         {#if pending}
           <p class="settings-notice">Changes made while a macro runs are waiting for it to end; they take effect on the next run.</p>
         {/if}
         <fieldset class="settings-groups" disabled={!online || saving}>
-          {#each parsed.schema.groups as group, index (index)}
+          {#each shownTab.groups.filter((group) => !group.title) as group, index (index)}
             <SettingsGroupPanel {group} stages={parsed.schema.stages} {values} onchange={setValue} />
           {/each}
+          <div class="settings-columns">
+            {#each shownTab.groups.filter((group) => group.title) as group, index (index)}
+              <SettingsGroupPanel {group} stages={parsed.schema.stages} {values} onchange={setValue} />
+            {/each}
+          </div>
         </fieldset>
       {/if}
     {/if}
@@ -167,7 +188,44 @@
     min-width: 0;
   }
 
-  .settings-row {
-    margin-bottom: 12px;
+  /* two columns on a desktop-wide modal; the browser balances them and keeps each group whole */
+  .settings-columns {
+    columns: 2;
+    column-gap: 14px;
+  }
+
+  .settings-columns :global(.line-group) {
+    break-inside: avoid;
+  }
+
+  .settings-topbar {
+    display: flex;
+    align-items: flex-end;
+    flex-wrap: wrap;
+    gap: 4px 24px;
+    border-bottom: 1px solid var(--line);
+    margin-bottom: 16px;
+  }
+
+  .settings-topbar .tabs {
+    border-bottom: none;
+  }
+
+  .settings-account {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding-bottom: 8px;
+    color: var(--dim);
+  }
+
+  :global(#automatonSettingsModal .modal) {
+    max-width: 980px;
+  }
+
+  @media (max-width: 760px) {
+    .settings-columns {
+      columns: 1;
+    }
   }
 </style>

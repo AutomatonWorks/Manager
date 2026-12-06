@@ -1,9 +1,9 @@
 <script lang="ts">
-  /* One group of the automaton's account form, as a boxed panel with a header strip. Rows tied to a choice
-     (shown_when) hide; rows tied to a switch (disabled_by) grey out, as in the automaton's own form. */
+  /* One group of the automaton's account form, as a boxed panel with a header strip (none for an untitled group).
+     Rows tied to a choice (shown_when) hide; rows tied to a switch (disabled_by) grey out, as in the automaton's own
+     form. A group's toggle is a switch in its header that greys out the rest of the group while it is off. */
   import SettingRow from './SettingRow.svelte';
-  import StageTeamsEditor from './StageTeamsEditor.svelte';
-  import { isDisabled, isShown, teamChoices, type SettingValues, type SettingsGroup, type StageCatalog } from '../../lib/settingsSchema';
+  import { isDisabled, isShown, isToggledOff, type SettingValues, type SettingsGroup, type StageCatalog } from '../../lib/settingsSchema';
 
   interface Props {
     group: SettingsGroup;
@@ -14,31 +14,35 @@
 
   let { group, stages, values, onchange }: Props = $props();
 
-  const teams = $derived(teamChoices(group));
+  // the switch needs the header to sit in, so an untitled group keeps its toggle as a plain row
+  const toggleField = $derived(group.title ? group.fields.find((field) => (field.key === group.toggle) && (field.type === 'bool')) : undefined);
+  const rows = $derived(group.fields.filter((field) => field !== toggleField));
+  const off = $derived((toggleField !== undefined) && isToggledOff(group, values));
 </script>
 
 <div class="line-group">
-  <div class="line-group-head">{group.title}</div>
-  <div class="line-group-body">
-    {#each group.fields as field (field.key)}
+  {#if group.title}
+    <div class="line-group-head">
+      <span>{group.title}</span>
+      {#if toggleField}
+        <label class="switch group-toggle" title={toggleField.label}>
+          <input type="checkbox" aria-label="{toggleField.label} {group.title}" checked={values[toggleField.key] === true}
+            onchange={(event) => onchange(toggleField.key, event.currentTarget.checked)} />
+          <span class="track"></span>
+        </label>
+      {/if}
+    </div>
+  {/if}
+  <div class="line-group-body" class:toggled-off={off}>
+    {#each rows as field (field.key)}
       {#if isShown(field, values)}
-        {#if field.type === 'stage_teams'}
-          <StageTeamsEditor
-            label={field.label}
-            {stages}
-            {teams}
-            entries={(values[field.key] as never) ?? []}
-            onchange={(next) => onchange(field.key, next)}
-          />
-        {:else}
-          <SettingRow
-            {field}
-            {stages}
-            value={values[field.key]}
-            disabled={isDisabled(field, values)}
-            onchange={(next) => onchange(field.key, next)}
-          />
-        {/if}
+        <SettingRow
+          {field}
+          {stages}
+          value={values[field.key]}
+          disabled={off || isDisabled(field, values)}
+          onchange={(next) => onchange(field.key, next)}
+        />
       {/if}
     {/each}
   </div>

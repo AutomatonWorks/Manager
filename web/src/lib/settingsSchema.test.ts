@@ -5,10 +5,10 @@ import {
   changedValues,
   isDisabled,
   isShown,
+  isToggledOff,
   numberValue,
   readSchema,
-  stageName,
-  teamChoices,
+  settingsTabs,
   type FieldDef,
   type SettingsGroup,
 } from './settingsSchema';
@@ -73,31 +73,26 @@ describe('numberValue', () => {
   });
 });
 
-describe('stage teams', () => {
-  it('take their teams from the team choice of the same group, without None', () => {
-    const group: SettingsGroup = {
-      title: 'Team settings',
-      fields: [
-        {
-          key: 'DefaultTeam',
-          type: 'choice',
-          label: 'Default team used',
-          default: 0,
-          choices: [
-            { value: 0, label: 'None' },
-            { value: 1, label: 'Team one' },
-          ],
-        },
-        { key: 'stage_teams', type: 'stage_teams', label: 'Team per stage', default: [] },
-      ],
-    };
-    expect(teamChoices(group)).toEqual([{ value: 1, label: 'Team one' }]);
+describe('tabs', () => {
+  const group = (title: string, tab?: string, toggle?: string): SettingsGroup => ({ title, fields: [area], tab, toggle });
+
+  it('put untagged groups on General first and the rest in the order the schema names them', () => {
+    const tabs = settingsTabs([group('Default team', 'Teams'), group('Dailies'), group('Team A', 'Teams'), group('Run')]);
+    expect(tabs.map((tab) => [tab.label, tab.groups.map((entry) => entry.title)])).toEqual([
+      ['General', ['Dailies', 'Run']],
+      ['Teams', ['Default team', 'Team A']],
+    ]);
   });
 
-  it('name a stage by its type and name, or by its ids when the catalog lacks it', () => {
-    const catalog = { types: [{ id: 1, name: 'Patrol', stages: [{ id: 7, name: 'Duet' }] }] };
-    expect(stageName(catalog, { type: 1, stage: 7 })).toBe('Patrol: Duet');
-    expect(stageName(catalog, { type: 9, stage: 9 })).toBe('9-9');
+  it('leave out General when every group has a tab of its own', () => {
+    expect(settingsTabs([group('Team A', 'Teams')]).map((tab) => tab.key)).toEqual(['Teams']);
+  });
+
+  it('grey out a group only while its toggle is off', () => {
+    const team = group('Team A', 'Teams', 'TeamAEnabled');
+    expect(isToggledOff(team, { TeamAEnabled: false })).toBe(true);
+    expect(isToggledOff(team, { TeamAEnabled: true })).toBe(false);
+    expect(isToggledOff(group('Dailies'), {})).toBe(false);
   });
 });
 
