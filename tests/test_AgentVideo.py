@@ -13,14 +13,13 @@ from conftest import FAKE_CLIENT_ID, FAKE_CLIENT_NAME, FAKE_TOKEN
 from websockets.asyncio.server import serve
 
 from automaton_manager.agent.Agent import Agent
-from automaton_manager.agent.video import PlaceholderCard
+from automaton_manager.agent.video import PlaceholderCard, VideoPeer
 from automaton_manager.agent.video import VideoEncoder as VideoEncoderModule
 from automaton_manager.agent.video.VideoStreams import MAX_STREAMS, TOO_MANY_STREAMS, VideoStreams
 from automaton_manager.shared import WireProtocol
 
 WAIT_SECONDS = 5
-# the whole start through the agent: connect, both peers' ICE gathering (the agent alone may wait 5 s), the first
-# frame; the CI's Windows runner needs well over WAIT_SECONDS for all of it
+# the whole start through the agent: connect, both peers' ICE gathering, the first frame
 START_SECONDS = 20
 
 
@@ -35,7 +34,7 @@ class Manager:
 
 
 async def _Viewer() -> RTCPeerConnection:
-    viewer = RTCPeerConnection()
+    viewer = VideoPeer.NewPeer([])
     viewer.addTransceiver("video", direction="recvonly")
     await viewer.setLocalDescription(await viewer.createOffer())
     return viewer

@@ -14,9 +14,10 @@ ICE_GATHER_SECONDS = 5.0
 
 
 def NewPeer(iceServers: list | None) -> RTCPeerConnection:
-    """`iceServers` as the offer carries them: [{urls, username?, credential?}], empty on a LAN."""
+    """`iceServers` as the offer carries them: [{urls, username?, credential?}], empty on a LAN. Always an explicit
+    list: with no configuration aiortc asks Google's STUN server, and gathering then waits on it where UDP is slow."""
     servers = [RTCIceServer(**server) for server in (iceServers or [])]
-    return RTCPeerConnection(RTCConfiguration(iceServers=servers) if servers else None)
+    return RTCPeerConnection(RTCConfiguration(iceServers=servers))
 
 
 def _H264Only() -> list:
