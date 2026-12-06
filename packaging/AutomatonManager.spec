@@ -59,6 +59,8 @@ a = Analysis(
     binaries=binaries,
     datas=datas,
     hiddenimports=hiddenimports,
+    # stale contrib hooks are overridden here (pycparser, zoneinfo)
+    hookspath=[str(PACKAGING / "hooks")],
     excludes=QT_EXCLUDES + ["setuptools", "pydoc_data", "numpy"],
 )
 a.binaries = [entry for entry in a.binaries

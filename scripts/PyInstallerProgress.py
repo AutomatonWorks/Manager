@@ -15,15 +15,16 @@ from BuildConsole import RED, YELLOW, Colored, StepProgress
 WEB_INSTALL_STEP = "Installing the web app's packages"
 WEB_BUILD_STEP = "Building the web app"
 PREPARE_STEP = "Preparing the sources"
-# (step, start of the PyInstaller INFO message that begins it), in build order
+# (step, start of the PyInstaller INFO message that begins it), in build order. PYZ, PKG and EXE log "checking" even
+# when they are up to date and PyInstaller skips rebuilding them.
 PYINSTALLER_STEPS = (
     ("Analyzing the standard library", "Initializing module dependency graph"),
     ("Following the imports", "Caching module dependency graph"),
     ("Running module hooks", "Processing module hooks (post-graph stage)"),
     ("Collecting DLLs", "Looking for dynamic libraries"),
-    ("Packing Python modules", "Building PYZ ("),
-    ("Packing the archive", "Building PKG ("),
-    ("Writing the exe", "Building EXE from"),
+    ("Packing Python modules", "checking PYZ"),
+    ("Packing the archive", "checking PKG"),
+    ("Writing the exe", "checking EXE"),
 )
 COMPILE_STEPS = [WEB_INSTALL_STEP, WEB_BUILD_STEP, PREPARE_STEP, *(step for step, _marker in PYINSTALLER_STEPS)]
 LOG_LINE = re.compile(r"^\d+ (DEBUG|INFO|WARNING|ERROR|CRITICAL): (.*)$")
