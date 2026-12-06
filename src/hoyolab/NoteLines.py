@@ -176,9 +176,11 @@ def _Hsr(data: dict, offset: int | None, th: dict, now: float) -> list[Line]:
     dailiesDone = data.get("current_train_score", 0) >= data.get("max_train_score", 1)
     lines.append((f"Dailies: {Check(dailiesDone)}", DailyLevel(dailiesDone, offset, now, th["dailies"])))
 
-    simulated, simulatedMax = data.get("current_rogue_score", 0), data.get("max_rogue_score", 18000)
-    lines.append((f"DU/CW: {simulated}/{simulatedMax}",
-                  WeeklyLevel((simulated >= simulatedMax > 0), offset, now, th["du_cw"])))
+    # DU and CW share one weekly score, period_score; rogue_tourn_weekly_cur, grid_fight_weekly_cur and
+    # current_rogue_score mirror it (rogue_tourn_weekly_max stays at 1000 regardless)
+    weeklyScore, weeklyMax = data.get("period_score", 0), data.get("period_max_score", 18000)
+    lines.append((f"DU/CW: {weeklyScore}/{weeklyMax}",
+                  WeeklyLevel((weeklyScore >= weeklyMax > 0), offset, now, th["du_cw"])))
 
     echoes = data.get("weekly_cocoon_cnt", 0)
     lines.append((f"Echo of War: {echoes} left", WeeklyLevel(echoes <= 0, offset, now, th["echo_of_war"])))
@@ -186,9 +188,7 @@ def _Hsr(data: dict, offset: int | None, th: dict, now: float) -> list[Line]:
     # Assignments disabled: the endpoint reports accepted_epedition_num=0 with an empty expeditions[] even for
     # accounts with assignments running, so the line could only ever say "none queued". (The API's own spelling
     # really is "epedition".) Re-enable if HoYo ever fills it in.
-    # DU and CW share one weekly score: rogue_tourn_weekly_cur, grid_fight_weekly_cur and period_score all mirror
-    # current_rogue_score (rogue_tourn_weekly_max stays at 1000 regardless). Still unidentified:
-    # rogue_tourn_exp_is_full, current_ts
+    # Still unidentified: rogue_tourn_exp_is_full, current_ts
     return lines
 
 

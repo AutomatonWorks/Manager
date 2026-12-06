@@ -41,7 +41,7 @@ def GenshinNote(**changes) -> dict:
 def HsrNote(**changes) -> dict:
     note = {"current_stamina": 50, "max_stamina": 300, "stamina_recover_time": 90000,
             "current_reserve_stamina": 100, "current_train_score": 500, "max_train_score": 500,
-            "current_rogue_score": 0, "max_rogue_score": 14000, "weekly_cocoon_cnt": 3}
+            "period_score": 0, "period_max_score": 18000, "weekly_cocoon_cnt": 3}
     note.update(changes)
     return note
 

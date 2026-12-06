@@ -137,6 +137,8 @@ def test_HsrLinesAndTheReserve():
     lines = FormatLines("hsr", HsrNote(), HSR_UID, now=NOW)
     assert [text.split(":")[0] for text, _level in lines] == ["Power", "Reserve", "Dailies", "DU/CW", "Echo of War"]
     assert _Line(lines, "Reserve") == ("Reserve: 100/2400", LEVEL_NORMAL)
+    done = FormatLines("hsr", HsrNote(period_score=18000, current_rogue_score=0), HSR_UID, now=NOW)
+    assert _Line(done, "DU/CW") == ("DU/CW: 18000/18000", LEVEL_DONE)
 
 
 # ---- the Parametric Transformer ----
