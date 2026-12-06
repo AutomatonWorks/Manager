@@ -1,8 +1,8 @@
 import { expect, test, type Page } from '@playwright/test';
 
-// The multi-account tour: Game notes mocked with cards from two invented accounts and /api/tours mocked as never
-// seen; the manager's own calendar stays real and has no HoYoLAB account, so its Tracking filter is not on screen
-// and the tour leaves that step out.
+// The multi-account tour: Game notes mocked with cards from invented accounts, /api/tours mocked as never seen and the
+// calendar's multiAccount set from those cards; the rest of the calendar stays real and has no HoYoLAB account, so
+// its Tracking filter is not on screen and the tour leaves that step out.
 
 interface ToursMock {
   seen: string[];
@@ -23,7 +23,14 @@ const TWO_ACCOUNTS = [
 ];
 
 async function open(page: Page, tours: ToursMock, cards: object[] = TWO_ACCOUNTS): Promise<void> {
-  const accounts = new Set(cards.map((entry) => (entry as { account: string }).account)).size;
+  const entries = cards as { account: string; game: string }[];
+  const accounts = new Set(entries.map((entry) => entry.account)).size;
+  // what the manager says from its accounts: some game has two of them
+  const multiAccount = new Set(entries.map((entry) => entry.game)).size < entries.length;
+  await page.route('**/api/calendar', async (route) => {
+    const answer = await route.fetch();
+    await route.fulfill({ response: answer, json: { ...(await answer.json()), multiAccount } });
+  });
   await page.route('**/api/notes', (route) =>
     route.fulfill({ json: { cards, accounts, updated: 1, age_seconds: 5, last_error: null } }),
   );
@@ -84,11 +91,18 @@ test('Escape skips the tour and it does not come back', async ({ page }) => {
   await expect(popover(page)).toHaveCount(0);
 });
 
-test('one account never starts it', async ({ page }) => {
+const ONE_GAME_EACH = [
+  noteCard('genshin', 'Genshin Impact', 'a1', 'Pilot'),
+  noteCard('zzz', 'Zenless Zone Zero', 'a2', 'Reroll 2'),
+  noteCard('hsr', 'Honkai: Star Rail', 'a3', 'Reroll 3'),
+];
+
+test('accounts with one game each never start it, nor show the Account filter', async ({ page }) => {
   const tours: ToursMock = { seen: [], marked: [] };
-  await open(page, tours, TWO_ACCOUNTS.slice(0, 2));
-  await expect(page.getByTestId('note-card')).toHaveCount(2);
-  // the tour waits for the calendar too: once it is on screen, a tour would have started
-  await expect(page.locator('[data-tour="events-manage"]').first()).toBeVisible();
+  await open(page, tours, ONE_GAME_EACH);
+  await expect(page.getByTestId('note-card')).toHaveCount(3);
+  // the tour waits for the calendar too: once its cards are on screen, a tour would have started
+  await expect(page.getByTestId('event-card').first()).toBeVisible();
+  await expect(page.getByRole('button', { name: /^Account:/ })).toHaveCount(0);
   await expect(popover(page)).toHaveCount(0);
 });

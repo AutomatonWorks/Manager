@@ -173,6 +173,9 @@ export interface CalendarPayload {
   accounts: Partial<Record<GameKey, TrackedAccount[]>>;
   /** the Tracking filter: one account's id, "" for every account */
   tracking: string;
+  /** a shown game has more than one HoYoLAB account; three accounts with one game each are, in practice, one: until
+      a game has two, the account filters, the cards' Manage, the account headings and the tour stay out of sight */
+  multiAccount: boolean;
 }
 
 /** The editable fields of an item, as POST and PUT /api/calendar/items take them. */

@@ -73,6 +73,11 @@ class AccountTracking:
     def Several(self, game: str) -> bool:
         return len(self.Tracked(game)) > 1
 
+    def SeveralForAGame(self, games: list[str]) -> bool:
+        """Some of these games has more than one account. Three accounts with one game each are, in practice, one
+        account: until a game has two, the dashboard says nothing about accounts."""
+        return any(len(self.allowed.get(game) or []) > 1 for game in games)
+
     def Check(self, game: str, account: str) -> None:
         if account not in self.TrackedIds(game):
             raise AccountNotTracked(f"account {account!r} is not tracked for {game}")

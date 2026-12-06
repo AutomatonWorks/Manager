@@ -82,6 +82,12 @@ function record(mock: Mock, request: Request): void {
 }
 
 async function mockNotes(page: Page, mock: Mock): Promise<void> {
+  // the manager's word for the account filters: some game has two accounts, here as the mocked cards say
+  await page.route('**/api/calendar', async (route) => {
+    const answer = await route.fetch();
+    const multiAccount = new Set(mock.cards.map((entry) => entry.game)).size < mock.cards.length;
+    await route.fulfill({ response: answer, json: { ...(await answer.json()), multiAccount } });
+  });
   await page.route('**/api/notes', (route) =>
     route.fulfill({
       json: { cards: mock.cards, accounts: mock.accounts, updated: 1, age_seconds: mock.ageSeconds, last_error: null },

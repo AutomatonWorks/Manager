@@ -10,6 +10,7 @@
   import NotesManageModal from './NotesManageModal.svelte';
   import NoteCard from './NoteCard.svelte';
   import RowGrip from './RowGrip.svelte';
+  import { calendar } from '../../lib/calendar.svelte';
   import { DESKTOP } from '../../lib/desktopQuery';
   import { accountOptions, effectiveAccount, filterCards, hasSeveralAccounts } from '../../lib/noteAccounts';
   import { noteLayouts } from '../../lib/noteLayouts.svelte';
@@ -23,7 +24,7 @@
   const desktop = new MediaQuery(DESKTOP);
 
   const allCards = $derived(notes.payload?.cards ?? []);
-  const filtering = $derived(hasSeveralAccounts(allCards));
+  const filtering = $derived((calendar.payload?.multiAccount === true) && hasSeveralAccounts(allCards));
   const account = $derived(filtering ? effectiveAccount(allCards, notes.account) : '');
   const cards = $derived(filterCards(allCards, account));
   const cols = $derived(notesCols(notes.columns, cards.length));

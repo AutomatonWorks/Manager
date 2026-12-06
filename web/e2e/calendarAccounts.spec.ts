@@ -13,6 +13,8 @@ const ALT = { id: 'acc-alt', name: 'Alt', nickname: '' };
 
 interface Mock {
   tracked: string[];
+  /** some game has two accounts; false is the one-account-per-game manager */
+  multiAccount: boolean;
   tracking: string;
   done: Record<string, boolean>;
   sent: { path: string; method: string; body: unknown }[];
@@ -55,6 +57,7 @@ async function mockServer(page: Page, mock: Mock): Promise<void> {
     const tracked = [MAIN, ALT].filter((account) => mock.tracked.includes(account.id));
     payload.accounts = { ...payload.accounts, zzz: tracked };
     payload.tracking = mock.tracking;
+    payload.multiAccount = mock.multiAccount;
     payload.items = { ...payload.items, zzz: tracked.map((account) => row(account.id, mock.done[account.id] ?? false, now)) };
     await route.fulfill({ response: answer, json: payload });
   });
@@ -85,7 +88,7 @@ function zzzCard(page: Page) {
 }
 
 function newMock(tracked: string[]): Mock {
-  return { tracked, tracking: '', done: {}, sent: [] };
+  return { tracked, multiAccount: true, tracking: '', done: {}, sent: [] };
 }
 
 test('a card with one tracked account shows its heading, and Manage turns a second one on', async ({ page }) => {
@@ -137,6 +140,16 @@ test('each account ticks the item off on its own, and the Tracking filter narrow
   expect(mock.sent[1]).toEqual({ path: 'tracking', method: 'PUT', body: { account: ALT.id } });
   await expect(sections).toHaveCount(1);
   await expect(sections.first().getByTestId('cal-account-head')).toContainText('Alt');
+});
+
+test('with no game on two accounts, the cards say nothing about accounts', async ({ page }) => {
+  const mock = { ...newMock([MAIN.id]), multiAccount: false };
+  await mockServer(page, mock);
+  await page.goto('/');
+  await expect(zzzCard(page).getByTestId('cal-row')).toHaveCount(1);
+  await expect(zzzCard(page).getByTestId('cal-account-head')).toHaveCount(0);
+  await expect(zzzCard(page).getByRole('button', { name: 'Manage' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: /^Tracking/ })).toHaveCount(0);
 });
 
 test('a card with no account on says so', async ({ page }) => {

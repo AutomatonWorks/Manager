@@ -6,7 +6,6 @@
      The multi-account tour starts the first time Game notes has cards from more than one account. */
   import { registerDialog } from '../../lib/modalStack';
   import { calendar } from '../../lib/calendar.svelte';
-  import { hasSeveralAccounts } from '../../lib/noteAccounts';
   import { notes } from '../../lib/notes.svelte';
   import {
     MULTI_ACCOUNT_STEPS,
@@ -40,7 +39,7 @@
   );
 
   $effect(() => {
-    if (notes.loaded && calendar.loaded && hasSeveralAccounts(notes.payload?.cards ?? [])) {
+    if (notes.loaded && calendar.loaded && (calendar.payload?.multiAccount === true)) {
       void offerTour(MULTI_ACCOUNT_TOUR, MULTI_ACCOUNT_STEPS);
     }
   });

@@ -6,6 +6,7 @@
   import Icon from '../icons/Icon.svelte';
   import AccountHead from './AccountHead.svelte';
   import CardSections from './CardSections.svelte';
+  import { calendar } from '../../lib/calendar.svelte';
   import { accountSections } from '../../lib/calendarAccounts';
   import { compactSections } from '../../lib/calendarRows';
   import type { CalendarRow, GameInfo, TrackedAccount } from '../../lib/calendarTypes';
@@ -41,7 +42,9 @@
 <div class="card" data-testid="event-card" data-game={game.key}>
   <h3>
     {game.label}
-    <button class="cal-manage" title="Choose which HoYoLAB accounts this card tracks" data-tour="events-manage" onclick={onmanage}>Manage</button>
+    {#if calendar.payload?.multiAccount}
+      <button class="cal-manage" title="Choose which HoYoLAB accounts this card tracks" data-tour="events-manage" onclick={onmanage}>Manage</button>
+    {/if}
     <span class="meta">
       {#if hidden > 0}
         <button class="hidden-toggle" aria-pressed={showHidden} title={showHidden ? 'Stop showing the items your filter rules hide' : 'Show the items your filter rules hide'} onclick={ontogglehidden}

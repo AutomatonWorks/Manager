@@ -121,6 +121,8 @@ class CalendarService:
             "accounts": {game: [account.Describe() for account in tracking.Tracked(game)] for game in games},
             # the Tracking filter: one account's id, "" for every account
             "tracking": tracking.filter,
+            # a shown game has more than one account: account filters, Manage, headings and the tour show only then
+            "multi_account": tracking.SeveralForAGame(games),
             # null, not missing, for a game with nothing running: the web keeps a card for it
             "banners": {game: ({**banners[game], "red_h": table[game]["banner"]["red_h"],
                                 "amber_h": table[game]["banner"]["amber_h"]} if banners[game] else None)

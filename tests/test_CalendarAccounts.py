@@ -67,6 +67,15 @@ def test_EachGameTracksItsFirstAllowedAccountUntilTheUserPicks(api):
     assert api.get("/api/calendar").json()["accounts"]["zzz"] == [{"id": MAIN_ID, "name": "Main", "nickname": ""}]
 
 
+def test_AccountsCountAsSeveralOnlyWhenAGameHasTwo(api):
+    # MAIN and ALT both play ZZZ
+    assert api.get("/api/calendar").json()["multiAccount"] is True
+    # three games, one account each: in practice one account
+    mainGenshinHsr = MAIN | {"uids": {"genshin": MAIN["uids"]["genshin"], "hsr": MAIN["uids"]["hsr"]}}
+    api.app.state.context.notes.accounts.MergeFromClient("client-a", [mainGenshinHsr, ALT])
+    assert api.get("/api/calendar").json()["multiAccount"] is False
+
+
 def test_TurningASecondAccountOnKeepsTheFirstAndAddsItsSection(api, serverConfig):
     key = _Chore(api)
     assert _Track(api, "zzz", ALT_ID).status_code == 200

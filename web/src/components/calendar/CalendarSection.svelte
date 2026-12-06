@@ -41,7 +41,7 @@
   let monthItemTarget = $state<ItemTarget | null>(null);
   const desktop = new MediaQuery(DESKTOP);
 
-  const filtering = $derived((calendar.payload !== null) && hasSeveralTracked(calendar.payload));
+  const filtering = $derived((calendar.payload !== null) && calendar.payload.multiAccount && hasSeveralTracked(calendar.payload));
   const tracking = $derived((calendar.payload === null) ? '' : effectiveTracking(calendar.payload));
   const scoped = $derived<CalendarPayload | null>((calendar.payload === null) ? null : scopedPayload(calendar.payload, tracking));
 

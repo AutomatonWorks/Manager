@@ -6,7 +6,8 @@ eventcalendar.Rendering for what a row adds).
                                             challengeCadenceDays}], regions: [{key, label, utcOffsetHours}],
                                             categories, categoryLabels, items: {game: [row]},
                                             banners: {game: {...} | null},
-                                            accounts: {game: [{id, name, nickname}]}, tracking}
+                                            accounts: {game: [{id, name, nickname}]}, tracking,
+                                            multiAccount}
   POST   /api/calendar/refresh         -> the same, after fetching every source now
   POST   /api/calendar/items           CreateItemBody -> {key, created}
   PUT    /api/calendar/items           EditItemBody   -> {key, changed}

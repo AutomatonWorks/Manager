@@ -83,5 +83,6 @@ export function makePayload(rows: CalendarRow[], banners: CalendarPayload['banne
     banners,
     accounts: { zzz: [{ id: '', name: '', nickname: '' }] },
     tracking: '',
+    multiAccount: false,
   };
 }
