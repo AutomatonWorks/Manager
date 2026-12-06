@@ -1,5 +1,6 @@
 import asyncio
 import contextlib
+import subprocess
 import threading
 import time
 
@@ -168,3 +169,21 @@ def test_TheLogButtonGetsTheRunsLinesSoFar(wired):
     server, _platform = wired
     response = _Command(server, {"action": "get_log"})
     assert response.json()["result"] == {"ok": True, "running": False, "lines": []}
+
+
+def test_ThePullHistoryExportRunsOnThePcAndIsPolledForItsUrl(wired, monkeypatch):
+    server, _platform = wired
+    url = "https://example.invalid/getGachaLog?authkey=abc"
+    monkeypatch.setattr(subprocess, "run", lambda args, **_kwargs: subprocess.CompletedProcess(args, 0, url, ""))
+    started = _Command(server, {"action": "export_gacha", "data": {"game": "hsr"}}).json()["result"]
+    assert started == {"ok": True, "running": True, "game": "hsr"}
+    _WaitFor(lambda: not _Command(server, {"action": "gacha_result"}).json()["result"]["running"])
+    result = _Command(server, {"action": "gacha_result"}).json()["result"]
+    assert (result["ok"], result["game"], result["url"]) == (True, "hsr", url)
+
+
+def test_APullHistoryExportNeedsAGameTheAgentKnows(wired):
+    server, _platform = wired
+    assert _Command(server, {"action": "export_gacha", "data": {}}).status_code == 422
+    refused = _Command(server, {"action": "export_gacha", "data": {"game": "Get-Process"}}).json()["result"]
+    assert refused == {"ok": False, "error": "refused", "detail": "no pull history export for 'Get-Process'"}

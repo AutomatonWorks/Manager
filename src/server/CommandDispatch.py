@@ -96,6 +96,10 @@ def _Order(action: str, data: dict) -> dict:
         return {"order": "refresh"}
     if action == "get_log":
         return {"order": "getLog"}
+    if action == "export_gacha":
+        return {"order": "exportGacha", "game": _Text(data, "game")}
+    if action == "gacha_result":
+        return {"order": "gachaResult"}
     raise HTTPException(422, f"unknown action {action}")
 
 

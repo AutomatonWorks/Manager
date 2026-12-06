@@ -20,6 +20,8 @@
   import NotesSection from './components/notes/NotesSection.svelte';
   import LoginScreen from './components/shell/LoginScreen.svelte';
   import TourGuide from './components/tour/TourGuide.svelte';
+  import GachaResultPopup from './components/calendar/GachaResultPopup.svelte';
+  import { gachaResult } from './lib/gachaExport.svelte';
   import { dialog, inputDialog, pickDialog } from './lib/dialogs.svelte';
   import { live } from './lib/live.svelte';
   import { closeTopmost } from './lib/modalStack';
@@ -77,6 +79,12 @@
   </main>
 
   <TourGuide />
+
+  {#if gachaResult.current !== null}
+    {#key gachaResult.current}
+      <GachaResultPopup result={gachaResult.current} />
+    {/key}
+  {/if}
 
   {#if player.current !== null}
     {#key player.current}

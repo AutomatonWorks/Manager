@@ -11,6 +11,8 @@
   {"action": "settings", "data": {"automaton": <app>, "request": {"op": ..., ...}}}
   {"action": "refresh"}
   {"action": "get_log"}                                 the client's run log so far (the Log button)
+  {"action": "export_gacha", "data": {"game": <game key>}}   the banner card's Export pull history, run on that PC
+  {"action": "gacha_result"}                            how that export is going (polled)
   wake (optional, false): a PC that is not connected is woken (Wake-on-LAN) and waited for, up to wakeTimeout seconds
 -> {"ok": true, "woke": bool, "result": <the agent's reply>}; 409 when the PC is not connected, 504 when it never
 answers (server.CommandDispatch has the rest). Modes and macros go by key, never by number or position; a queue holds

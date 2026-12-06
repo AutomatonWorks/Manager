@@ -2,18 +2,20 @@
   /* One game's current banners (Ultra's bannerCard): the version, a countdown coloured by the game's banner
      thresholds, then the 5-star and 4-star characters, the 5-star weapons and a special banner with its own
      countdown. One ball per line (gold 5-star, purple 4-star), names split by "|". A game between versions keeps
-     its card, with a placeholder, so the row does not go lopsided. Ultra's "Export pull history" runs on a client
-     PC and is left for when the agent can do it. */
+     its card, with a placeholder, so the row does not go lopsided. "Export pull history" runs on the PC that plays
+     the game (lib/gachaExport). */
   import { bannerTimer } from '../../lib/calendarBanners';
   import type { BannerCharacter, GameBanners } from '../../lib/calendarTypes';
+  import { GACHA_TERM, exportGacha } from '../../lib/gachaExport.svelte';
   import { clock } from '../../lib/live.svelte';
 
   interface Props {
+    game: string;
     label: string;
     banners: GameBanners | null;
   }
 
-  let { label, banners }: Props = $props();
+  let { game, label, banners }: Props = $props();
 
   const timer = $derived(banners === null ? null : bannerTimer(banners.endTime, banners.redH, banners.amberH, clock.now));
   const specialTimer = $derived(
@@ -39,6 +41,13 @@
   <h3>
     {label}
     <span class="banner-ver">Banners{banners?.version ? ` ${banners.version}` : ''}</span>
+    {#if GACHA_TERM[game]}
+      <button
+        class="quiet banner-export"
+        title="Export your {GACHA_TERM[game]} history through stardb.gg (runs on the client PC)"
+        onclick={() => void exportGacha(game, label)}>Export pull history</button
+      >
+    {/if}
     {#if timer !== null}
       <span class="meta"><span class="banner-timer {timer.level}">{timer.text}</span></span>
     {/if}

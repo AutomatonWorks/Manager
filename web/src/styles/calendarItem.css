@@ -141,7 +141,8 @@ button.danger:hover {
   color: var(--urgent);
 }
 
-#jsonModal textarea {
+#jsonModal textarea,
+#gachaModal textarea {
   width: 100%;
   min-height: 260px;
   font-family: ui-monospace, monospace;
