@@ -1,7 +1,8 @@
 """The "notes" part of a backup: the note lines hidden from the notes pane (Ultra's notes_hidden; Ultra's note
 thresholds are the Manager's own "thresholds" section), which note cards show (notesCards) and their order
 (notesOrder). A game whose entry is not a list of texts, or a card whose choice is not true/false, is skipped with a
-warning; an order that is not a list of texts is dropped with one."""
+warning; an order that is not a list of texts is dropped with one. A bundle with no notesCards or notesOrder at all
+(Ultra's export: Ultra has neither) leaves the manager's own as they are."""
 
 from __future__ import annotations
 
@@ -42,7 +43,9 @@ def Apply(context: ServerContext, section: dict, dryRun: bool) -> tuple[dict, li
     order, orderWarnings = _Order(section)
     if not dryRun:
         context.config.notesHidden = hidden
-        context.config.notesCards = cards
-        context.config.notesOrder = order
+        if "notesCards" in section:
+            context.config.notesCards = cards
+        if "notesOrder" in section:
+            context.config.notesOrder = order
         context.config.Save(context.dataDir)
     return {"set": len(hidden), "cards": len(cards)}, warnings + cardWarnings + orderWarnings

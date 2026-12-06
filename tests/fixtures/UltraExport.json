@@ -2,7 +2,7 @@
   "kind": "automaton-manager-backup",
   "version": 2,
   "exportedAt": 1767225600,
-  "ultraVersion": "0.65.12",
+  "ultraVersion": "0.65.14",
   "sections": {
     "calendar": {
       "items": [
@@ -99,15 +99,7 @@
             }
           }
         }
-      ],
-      "calendarAccounts": {
-        "genshin": [
-          "2cd505c77335"
-        ],
-        "zzz": [
-          "32d2701caabc"
-        ]
-      }
+      ]
     },
     "links": {
       "customLinks": [

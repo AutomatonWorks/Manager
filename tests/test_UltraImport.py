@@ -95,11 +95,20 @@ def test_AnotherAccountOfTheGameGetsNoneOfIt(api):
     """ACCOUNT is Genshin's first account here, but Ultra read Genshin from GENSHIN_ACCOUNT."""
     _Pair(api, ACCOUNT, GENSHIN_ACCOUNT)
     _Restore(api, EXPORT)
-    assert _TrackedIds(api, "genshin") == [AccountId(GENSHIN_ACCOUNT)]
+    api.put("/api/calendar/accounts", json={"game": "genshin", "account": AccountId(GENSHIN_ACCOUNT), "tracked": True})
     fair = _Rows(api, "genshin", AccountId(GENSHIN_ACCOUNT))[FAIR]
     assert (fair["name"], fair["done"]) == ("Renamed fair", True)
-    api.put("/api/calendar/accounts", json={"game": "genshin", "account": AccountId(ACCOUNT), "tracked": True})
     assert not _Rows(api, "genshin", AccountId(ACCOUNT))[FAIR]["done"]
+
+
+def test_TheManagersOwnAccountChoicesSurviveTheImport(api, config):
+    """Ultra has no note card choices and no tracked accounts: the import leaves the manager's as they were."""
+    _Pair(api, ACCOUNT, GENSHIN_ACCOUNT)
+    api.put("/api/calendar/accounts", json={"game": "genshin", "account": AccountId(GENSHIN_ACCOUNT), "tracked": True})
+    config.notesCards = {"genshin:812345678": True}
+    _Restore(api, EXPORT)
+    assert _TrackedIds(api, "genshin") == [AccountId(ACCOUNT), AccountId(GENSHIN_ACCOUNT)]
+    assert config.notesCards == {"genshin:812345678": True}
 
 
 def test_StateWaitsForItsAccountToBePaired(api):

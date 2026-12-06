@@ -1,6 +1,7 @@
 """The per-account part of the calendar backup: each item's {accountId: state} (eventcalendar.ItemShape), which
 accounts each game's card tracks (ServerConfig.calendarAccounts) and the Tracking filter (calendarTracking). A bundle
-is untrusted input: a state, a game's account list or a filter of the wrong shape is skipped with a warning."""
+is untrusted input: a state, a game's account list or a filter of the wrong shape is skipped with a warning. A bundle
+with no calendarAccounts or calendarTracking at all (Ultra's export) leaves the manager's own as they are."""
 
 from __future__ import annotations
 
@@ -53,7 +54,9 @@ def ApplyChoices(context: ServerContext, section: dict, dryRun: bool) -> list[st
         warnings.append("calendar Tracking filter skipped: not an account id")
         tracking = ""
     if not dryRun:
-        context.config.calendarAccounts = choices
-        context.config.calendarTracking = tracking
+        if "calendarAccounts" in section:
+            context.config.calendarAccounts = choices
+        if "calendarTracking" in section:
+            context.config.calendarTracking = tracking
         context.config.Save(context.dataDir)
     return warnings
