@@ -63,14 +63,21 @@ class HoyolabAccounts:
         return stat.st_mtime_ns, stat.st_size
 
     def Load(self) -> list[dict]:
+        return self.Read()[0]
+
+    def Read(self) -> tuple[list[dict], bool]:
+        """The saved accounts, and whether the file was there and readable. An empty list read from the file means
+        every account was deleted on purpose; one from a missing or unreadable file does not."""
         if not self.path.is_file():
-            return []
+            return [], False
         try:
             data = json.loads(self._unprotect(self.path.read_bytes()).decode("utf-8"))
         except (OSError, ValueError) as error:
             log.warning("could not read the saved HoYoLAB accounts (%s): log in again", error)
-            return []
-        return DedupAccounts(data) if isinstance(data, list) else []
+            return [], False
+        if not isinstance(data, list):
+            return [], False
+        return DedupAccounts(data), True
 
     def _Save(self, accounts: list[dict]) -> None:
         WriteBytesAtomic(self.path, self._protect(json.dumps(accounts).encode("utf-8")))

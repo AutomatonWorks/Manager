@@ -84,7 +84,15 @@ def test_AFileThisUserCannotOpenReadsAsNoAccounts(tmp_path: Path) -> None:
     def Refuse(_data: bytes) -> bytes:
         raise ValueError("not this user's")
 
-    assert HoyolabAccounts(tmp_path, protect=_Seal, unprotect=Refuse).Load() == []
+    assert HoyolabAccounts(tmp_path, protect=_Seal, unprotect=Refuse).Read() == ([], False)
+
+
+def test_OnlyAReadableFileVouchesForAnEmptyList(tmp_path: Path) -> None:
+    store = _Store(tmp_path)
+    assert store.Read() == ([], False)
+    store.SetEnabled(LTUID, "genshin", uid=GENSHIN_UID, baseAccount=ACCOUNT)
+    store.Delete(LTUID)
+    assert store.Read() == ([], True)
 
 
 @pytest.mark.skipif(sys.platform != "win32", reason="DPAPI is Windows only")
@@ -135,7 +143,7 @@ def _WaitFor(condition, seconds=10.0):
         time.sleep(0.05)
 
 
-def test_TheAgentSendsItsAccountsAndThenEveryChange(liveServer, tmp_path: Path) -> None:
+def test_TheAgentSendsItsAccountsEveryChangeAndDeletingTheLastOne(liveServer, tmp_path: Path) -> None:
     clientStore = _Store(tmp_path / "client")
     clientStore.SetEnabled(LTUID, "genshin", uid=GENSHIN_UID, baseAccount=ACCOUNT)
     serverStore = AccountStore(tmp_path / "data")
@@ -149,7 +157,8 @@ def test_TheAgentSendsItsAccountsAndThenEveryChange(liveServer, tmp_path: Path) 
         await asyncio.to_thread(_WaitFor, lambda: ServerEnabled() == [["genshin"]])
         await asyncio.to_thread(clientStore.SetEnabled, LTUID, "zzz", ZZZ_UID)
         await asyncio.to_thread(_WaitFor, lambda: ServerEnabled() == [["genshin", "zzz"]])
+        await asyncio.to_thread(clientStore.Delete, LTUID)
+        await asyncio.to_thread(_WaitFor, lambda: ServerEnabled() == [])
         task.cancel()
 
     asyncio.run(Scenario())
-    assert serverStore.Load()[0]["_owner"] == FAKE_CLIENT_ID

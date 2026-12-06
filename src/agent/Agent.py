@@ -128,9 +128,10 @@ class Agent:
             current = self.accounts.Stamp()
             if (sent is None) or (current != stamp):
                 stamp = current
-                accounts = await asyncio.to_thread(self.accounts.Load)
+                accounts, saved = await asyncio.to_thread(self.accounts.Read)
                 if accounts != sent:
-                    await socket.send(WireProtocol.Encode(WireProtocol.ACCOUNTS, {"accounts": accounts}))
+                    payload = {"accounts": accounts, "saved": saved}
+                    await socket.send(WireProtocol.Encode(WireProtocol.ACCOUNTS, payload))
                     log.debug("pushed %d account(s)", len(accounts))
                     sent = accounts
             await asyncio.sleep(STATUS_SECONDS)

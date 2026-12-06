@@ -4,7 +4,8 @@ login reset (auth.Reset) wipes them with every other credential. Tokens never le
 HoYoLAB itself: no route, log or backup carries them.
 
 Each account is tagged with the client that pushed it (_owner). A client's push REPLACES its own set, so removing one
-of several accounts on the PC propagates here; a push that would wipe a client's set to zero is refused.
+of several accounts on the PC propagates here. A push that would wipe a client's set to zero is refused unless the
+client read that empty list from its saved file (`saved`), which is what deleting every account looks like.
 """
 
 from __future__ import annotations
@@ -58,14 +59,14 @@ class AccountStore:
         stored = self._secrets.Get(SECRET_NAME)
         return DedupAccounts(stored) if isinstance(stored, list) else []
 
-    def MergeFromClient(self, clientId: str, accounts: list) -> bool:
+    def MergeFromClient(self, clientId: str, accounts: list, saved: bool = False) -> bool:
         """Replaces this client's accounts. True when the stored set changed."""
         with _lock:
             existing = self.Load()
             owned = [account for account in existing if account.get(OWNER_KEY) == clientId]
-            if (not accounts) and owned:
-                # an empty push wiping a client's good accounts almost always means its local credentials went
-                # missing (fresh install, moved folder), not a deliberate delete-all
+            if (not accounts) and owned and (not saved):
+                # an empty push with no readable file behind it means the local credentials went missing (fresh
+                # install, moved folder, another Windows user), not a deliberate delete-all
                 log.warning("ignored empty accounts push from %s (had %d account(s) tracked)", clientId, len(owned))
                 return False
             kept = [account for account in existing if account.get(OWNER_KEY) != clientId]

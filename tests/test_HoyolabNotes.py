@@ -154,6 +154,8 @@ def test_APushReplacesThatClientsSetAndAnEmptyOneIsRefused(dataDir):
     assert sorted(account["ltuid_v2"] for account in store.Load()) == sorted([LTUID, "100000077"])
     store.MergeFromClient("client-a", [ACCOUNT | {"nickname": "Renamed"}, ACCOUNT | {"nickname": "Twice"}])
     assert [account.get("nickname") for account in store.Load() if account["ltuid_v2"] == LTUID] == ["Twice"]
+    assert store.MergeFromClient("client-a", [], saved=True) is True
+    assert [account["ltuid_v2"] for account in store.Load()] == ["100000077"]
 
 
 def test_AccountsAreEncryptedOnDiskAndGoWithALoginReset(service, dataDir):

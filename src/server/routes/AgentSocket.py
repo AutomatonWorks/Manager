@@ -85,11 +85,13 @@ async def _Received(context: ServerContext.ServerContext, clientId: str, message
         ended = message.data if isinstance(message.data, dict) else {}
         context.video.Ended(str(ended.get("streamId", "")), str(ended.get("reason", "")))
     elif message.verb == WireProtocol.ACCOUNTS:
-        accounts = (message.data if isinstance(message.data, dict) else {}).get("accounts") or []
+        pushed = message.data if isinstance(message.data, dict) else {}
+        accounts = pushed.get("accounts") or []
         accounts = accounts if isinstance(accounts, list) else []
+        saved = pushed.get("saved") is True
         context.registry.SetAccountGames(clientId, accounts)
         # encrypted file I/O: off the event loop
-        changed = await asyncio.to_thread(context.notes.accounts.MergeFromClient, clientId, accounts)
+        changed = await asyncio.to_thread(context.notes.accounts.MergeFromClient, clientId, accounts, saved)
         if changed:
             # a newly paired PC or a new login shows its cards now, not at the next poll
             task = asyncio.create_task(NotesService.RunCycle(context.notes))
