@@ -25,7 +25,7 @@ export function stepMode(step: QueueStep, entry: AutomatonEntry | undefined): st
 export function queueModeOptions(entry: AutomatonEntry | undefined): PickerGroup[] {
   const options = (entry?.manifest?.launchModes ?? [])
     .filter((mode) => mode.key !== LAUNCH_MENU_KEY)
-    .map((mode) => ({ value: mode.key, label: mode.label, disabled: false }));
+    .map((mode) => ({ value: mode.key, label: mode.label }));
   return options.length > 0 ? [{ label: 'Launch modes', options }] : [];
 }
 

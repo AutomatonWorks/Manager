@@ -12,6 +12,7 @@ from PySide6.QtWidgets import QMessageBox, QWidget
 from automaton_manager.agent.HoyolabAccounts import AccountsWithGame, HoyolabAccounts
 from automaton_manager.eventcalendar.Games import GAME_LABELS
 from automaton_manager.hoyolab.AccountStore import AccountForGame
+from automaton_manager.shared.WindowLog import SHOWN_IN_WINDOW
 
 TITLE = "HoYoLAB account"
 
@@ -35,5 +36,5 @@ def OfferExistingAccounts(owner: QWidget, store: HoyolabAccounts, automatonName:
             except Exception as error:
                 QMessageBox.critical(owner, TITLE, f"Could not save:\n{error}")
                 return
-            log.info("Reused a saved HoYoLAB account for %s.", label)
+            log.info("Reused a saved HoYoLAB account for %s.", label, extra=SHOWN_IN_WINDOW)
             break

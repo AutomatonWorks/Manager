@@ -159,9 +159,9 @@ test('combat: pick a stage, see the preview, and Run sends the macro with the pi
   const card = await openCard(page, seen, [ZZZ]);
   const picker = card.locator('select.sel-mode');
 
-  // a needs-GUI macro with a stage picker is offered; one without stays out of reach
+  // a needs-GUI macro with a stage picker is offered; one without is not listed
   await expect(picker.locator('option', { hasText: 'Farm mats' })).not.toHaveAttribute('disabled', '');
-  await expect(picker.locator('option', { hasText: 'Watch (needs someone at the PC)' })).toHaveAttribute('disabled', '');
+  await expect(picker.locator('option', { hasText: 'Watch' })).toHaveCount(0);
   await run(card, 'Farm mats');
 
   const modal = page.getByRole('dialog', { name: /^Farm mats: Zed-Automaton @ / });

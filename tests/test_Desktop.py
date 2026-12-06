@@ -10,6 +10,7 @@ from pathlib import Path
 from automaton_manager.agent.AgentConfig import SERVER, AgentConfig
 from automaton_manager.desktop.Backend import Backend, WebUrl
 from automaton_manager.desktop.LogBuffer import LogBuffer
+from automaton_manager.shared.WindowLog import SHOWN_IN_WINDOW
 
 WAIT_SECONDS = 5
 
@@ -39,6 +40,7 @@ def test_ServerModeWithoutTokenReportsTheProblem(tmp_path: Path) -> None:
 
 def test_LogBufferKeepsTheLastLines() -> None:
     buffer = LogBuffer(maxLines=2)
+    buffer.SetShownLevel("INFO")
     logger = logging.getLogger("test.logbuffer")
     logger.addHandler(buffer)
     logger.setLevel(logging.INFO)
@@ -52,6 +54,7 @@ def test_LogBufferKeepsTheLastLines() -> None:
 
 def test_UvicornsEverydayLinesDoNotReadAsErrors() -> None:
     buffer = LogBuffer()
+    buffer.SetShownLevel("INFO")
     record = logging.LogRecord("uvicorn.error", logging.INFO, __file__, 1, "Application startup complete.", None,
                                None)
     buffer.handle(record)
@@ -59,9 +62,22 @@ def test_UvicornsEverydayLinesDoNotReadAsErrors() -> None:
     assert record.name == "uvicorn.error"
 
 
+def test_TheLogBoxStartsAtWarningsButKeepsTheMarkedInfoLines() -> None:
+    buffer = LogBuffer()
+    logger = logging.getLogger("test.logbuffer.level")
+    logger.addHandler(buffer)
+    logger.setLevel(logging.INFO)
+    logger.info("connection open")
+    logger.info("Run finished.", extra=SHOWN_IN_WINDOW)
+    logger.warning("could not reach the server")
+    logger.removeHandler(buffer)
+    assert [line.rsplit(": ", 1)[1] for line in buffer.Lines()] == ["Run finished.",
+                                                                   "could not reach the server"]
+
 
 def test_LogBufferHandsOutOnlyTheNewLines() -> None:
     buffer = LogBuffer(maxLines=3)
+    buffer.SetShownLevel("INFO")
     logger = logging.getLogger("test.logbuffer.since")
     logger.addHandler(buffer)
     logger.setLevel(logging.INFO)

@@ -12,6 +12,7 @@ from __future__ import annotations
 import contextlib
 import ctypes
 import json
+import logging
 import subprocess
 import sys
 import tempfile
@@ -26,6 +27,8 @@ from websockets.sync.client import ClientConnection, connect
 from automaton_manager.desktop.hoyolab.BrowserFinder import FindChromium
 from automaton_manager.hoyolab.HoyolabApi import HoyolabApi
 
+log = logging.getLogger("automaton_manager.desktop")
+
 LOGIN_URL = "https://www.hoyolab.com/home"
 POLL_SECONDS = 1.5
 # for a starting browser to open its DevTools port
@@ -33,6 +36,9 @@ DEVTOOLS_TIMEOUT_SECONDS = 30
 # for the browser to answer one DevTools request
 REPLY_TIMEOUT_SECONDS = 15
 CLOSE_TIMEOUT_SECONDS = 10
+# Chromium started by an admin process hands itself over to an unelevated copy through the shell and exits 0, so the
+# login lost its browser; this keeps it as the process the login started
+DO_NOT_DE_ELEVATE = "--do-not-de-elevate"
 LOOPBACK = "127.0.0.1"
 
 
@@ -51,7 +57,7 @@ def CaptureAccount(cancel: threading.Event, status: Callable[[str], None]) -> di
     with tempfile.TemporaryDirectory(prefix="hoyolab-login-", ignore_cleanup_errors=True) as profile:
         browser = _StartBrowser([
             str(exe), f"--user-data-dir={profile}", "--remote-debugging-port=0",
-            "--no-first-run", "--no-default-browser-check", LOGIN_URL,
+            "--no-first-run", "--no-default-browser-check", DO_NOT_DE_ELEVATE, LOGIN_URL,
         ])
         url = None
         try:
@@ -106,10 +112,11 @@ def _DevtoolsUrl(profile: Path, browser: subprocess.Popen, cancel: threading.Eve
         if len(lines) >= 2:
             return f"ws://{LOOPBACK}:{lines[0]}{lines[1]}"
         if time.monotonic() > deadline:
-            raise RuntimeError("the browser never opened its DevTools port")
+            raise RuntimeError("The login browser didn't start. Try again.")
         time.sleep(0.2)
     if (not cancel.is_set()) and (browser.returncode is not None):
-        raise RuntimeError(f"the browser closed before the login page opened (exit code {browser.returncode})")
+        log.warning("the login browser exited with code %s before it was ready", browser.returncode)
+        raise RuntimeError("The login browser closed right away. Try again.")
     return None
 
 
@@ -127,7 +134,7 @@ def _WaitForSession(cdp: ClientConnection, cancel: threading.Event) -> dict | No
         except ConnectionClosed:
             return None
         except TimeoutError:
-            raise RuntimeError("the browser stopped responding") from None
+            raise RuntimeError("The login browser stopped responding. Try again.") from None
         jar = {cookie["name"]: cookie["value"] for cookie in reply.get("result", {}).get("cookies", [])}
         if jar.get("ltoken_v2") and jar.get("ltuid_v2"):
             return jar

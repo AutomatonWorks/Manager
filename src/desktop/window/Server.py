@@ -12,6 +12,7 @@ from PySide6.QtWidgets import QMessageBox
 from automaton_manager.agent.AgentConfig import STANDALONE
 from automaton_manager.desktop.framework.Theme import Repolish
 from automaton_manager.server.ServerConfig import DEFAULT_PORT, ServerConfig
+from automaton_manager.shared.WindowLog import SHOWN_IN_WINDOW
 
 log = logging.getLogger("automaton_manager.desktop")
 
@@ -30,7 +31,7 @@ class ServerMixin:
             self._DisconnectManager()
         self._SaveUiState()
         state = "will" if self.serverAutostartVar.Get() else "won't"
-        log.info("Local server %s start with the app.", state)
+        log.info("Local server %s start with the app.", state, extra=SHOWN_IN_WINDOW)
 
     def _ToggleServer(self) -> None:
         if self.backend.IsServing():
@@ -56,13 +57,13 @@ class ServerMixin:
             return
         self._SyncServerPanel()
         self._UpdateTrayMenu()
-        log.info("Local manager listening on %s", self.backend.DashboardUrl())
+        log.info("Local manager listening on %s", self.backend.DashboardUrl(), extra=SHOWN_IN_WINDOW)
 
     def _StopServer(self) -> None:
         self.backend.Stop()
         self._SyncServerPanel()
         self._UpdateTrayMenu()
-        log.info("Local manager stopped.")
+        log.info("Local manager stopped.", extra=SHOWN_IN_WINDOW)
 
     def _SyncServerPanel(self) -> None:
         """Context-aware: local server controls (port/start/stop/restart) when hosting locally, or just a link to

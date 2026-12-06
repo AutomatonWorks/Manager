@@ -27,6 +27,7 @@ from automaton_manager.agent.RunSteps import (
     StepResult,
 )
 from automaton_manager.agent.StallWatchdog import LogPaths, LogSignature, StallWatchdog
+from automaton_manager.shared.WindowLog import SHOWN_IN_WINDOW
 
 MIN_POLL_SECONDS = 0.2
 PRESET_SOURCE = "queue"
@@ -88,7 +89,7 @@ class StepRunner:
                 pid = self.platform.StartPlain(str(automaton.exe))
             except Exception as error:
                 return StepResult(step, ERROR, f"failed to launch {image}: {error}")
-            log.info("Launched %s (pid %s). Waiting for EndScreen...", image, pid)
+            log.info("Launched %s (pid %s). Waiting for EndScreen...", image, pid, extra=SHOWN_IN_WINDOW)
             return RunWatch(None, AutomatonTracker(self.platform, pid, image, alreadyRunning), since)
         try:
             reply = self.automatons.Run(step.automaton, step.kind, step.target, runId, step.pick)
@@ -99,9 +100,9 @@ class StepRunner:
         tracker = None
         if reply.get("started"):
             tracker = AutomatonTracker(self.platform, int(reply.get("pid") or 0), image, alreadyRunning)
-            log.info("Launched %s (pid %s). Waiting for EndScreen...", image, reply.get("pid"))
+            log.info("Launched %s (pid %s). Waiting for EndScreen...", image, reply.get("pid"), extra=SHOWN_IN_WINDOW)
         else:
-            log.info("%s took the run. Waiting for EndScreen...", step.automaton)
+            log.info("%s took the run. Waiting for EndScreen...", step.automaton, extra=SHOWN_IN_WINDOW)
         return RunWatch(runId, tracker)
 
     def _WritePreset(self, step: RunStep) -> None:
@@ -175,7 +176,7 @@ class StepRunner:
     def _Reached(verdict: tuple[dict | None, str], watch: RunWatch) -> tuple[dict | None, str]:
         lastEnd, outcome = verdict
         if lastEnd is not None:
-            log.info("EndScreen reached (status=%s).", lastEnd.get("status"))
+            log.info("EndScreen reached (status=%s).", lastEnd.get("status"), extra=SHOWN_IN_WINDOW)
         elif watch.olderSurvivors:
             pids = ", ".join(str(pid) for pid in sorted(watch.olderSurvivors))
             log.warning("An earlier %s (pid %s) is still running - it may have turned this launch away.",

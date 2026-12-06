@@ -16,7 +16,7 @@ from pathlib import Path
 from types import SimpleNamespace
 
 from automaton_manager.agent import AutomatonManifest, GamePresence
-from automaton_manager.agent.AutomatonManifest import Manifest, ManifestError
+from automaton_manager.agent.AutomatonManifest import OUTDATED, Manifest, ManifestError, ManifestMissing
 
 SETTINGS_OPS = ("accounts", "schema", "read", "write")
 RUN_KINDS = ("launch", "macro")
@@ -95,6 +95,9 @@ class LocalAutomatons:
                 self.platform.ExportManifest(str(automaton.exe))
             automaton.manifest = AutomatonManifest.Load(AutomatonManifest.FindIn(automaton.dataDir))
             automaton.problem = ""
+        except ManifestMissing as error:
+            automaton.problem = OUTDATED.format(app=automaton.exe.stem)
+            log.warning("automaton %s: %s", automaton.exe.name, error)
         except (ManifestError, OSError, TimeoutError) as error:
             automaton.problem = str(error)
             log.warning("automaton %s: %s", automaton.exe.name, error)
@@ -171,22 +174,22 @@ class LocalAutomatons:
     def _CheckClosedRun(manifest: Manifest, kind: str, target: str, pick: dict[str, int] | None) -> None:
         if kind == "launch":
             if target not in [mode.key for mode in manifest.launchModes]:
-                raise OrderRefused(f"{manifest.app} has no launch mode {target}")
+                raise OrderRefused(OUTDATED.format(app=manifest.app))
             return
         for macro in manifest.macros:
             if macro.macroId.lower() == target.lower():
                 LocalAutomatons._CheckClosedMacro(macro, pick)
                 return
-        raise OrderRefused(f"{manifest.app} has no macro {target}")
+        raise OrderRefused(OUTDATED.format(app=manifest.app))
 
     @staticmethod
     def _CheckClosedMacro(macro, pick: dict[str, int] | None) -> None:
         if (pick is not None) and (macro.stagePicker is None):
             raise OrderRefused(f"{macro.label} takes no stage pick")
         if macro.needsGui and (macro.stagePicker is None):
-            raise OrderRefused(f"{macro.label} needs someone at the PC")
+            raise OrderRefused(f"{macro.label} can't be started remotely.")
         if macro.needsGui and (pick is None):
-            raise OrderRefused(f"{macro.label} needs a stage pick")
+            raise OrderRefused(f"Pick a stage for {macro.label} first.")
 
     def Settings(self, automatonId: str, request: dict) -> dict:
         if (not isinstance(request, dict)) or (request.get("op") not in SETTINGS_OPS):

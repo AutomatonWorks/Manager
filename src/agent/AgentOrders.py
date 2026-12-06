@@ -29,6 +29,7 @@ from automaton_manager.agent.LocalAutomatons import RUN_KINDS, LocalAutomatons, 
 from automaton_manager.agent.RunEngine import RunEngine
 from automaton_manager.agent.RunSteps import RunSettings, RunStep
 from automaton_manager.shared import RunTimeouts, StagePick
+from automaton_manager.shared.WindowLog import SHOWN_IN_WINDOW
 
 log = logging.getLogger("automaton_manager.agent")
 
@@ -86,7 +87,7 @@ def _StartAutomaton(automatons: LocalAutomatons, name: str) -> dict:
     if error:
         log.warning("Could not start %s: %s", name, error)
         return {"ok": False, "error": "failed", "detail": error}
-    log.info("Started %s beside its open game.", name)
+    log.info("Started %s beside its open game.", name, extra=SHOWN_IN_WINDOW)
     return {"ok": True}
 
 

@@ -75,9 +75,11 @@ class HoyolabAccounts:
     def _Save(self, accounts: list[dict]) -> None:
         WriteBytesAtomic(self.path, self._protect(json.dumps(accounts).encode("utf-8")))
 
-    def SetEnabled(self, ltuid: str, game: str, uid: str | None = None, baseAccount: dict | None = None) -> None:
+    def SetEnabled(self, ltuid: str, game: str, uid: str | None = None, baseAccount: dict | None = None,
+                   nickname: str | None = None, name: str | None = None) -> None:
         """Marks the game enabled for the account with this ltuid. An account not saved yet (a fresh login) is
-        created from baseAccount."""
+        created from baseAccount. `nickname` is the player's name in that game; `name` is the one the user gave
+        the account."""
         with _lock:
             accounts = self.Load()
             account = next((entry for entry in accounts if entry.get("ltuid_v2") == ltuid), None)
@@ -91,6 +93,29 @@ class HoyolabAccounts:
             account["enabled"] = sorted(EnabledGames(account) | {game})
             if uid is not None:
                 account.setdefault("uids", {})[game] = uid
+            if nickname:
+                account.setdefault("nicknames", {})[game] = nickname
+            if name:
+                account["name"] = name
+            self._Save(accounts)
+
+    def SetName(self, ltuid: str, name: str) -> None:
+        """The name the user gave the account, which names it in the window."""
+        with _lock:
+            accounts = self.Load()
+            for account in accounts:
+                if account.get("ltuid_v2") == ltuid:
+                    account["name"] = name
+            self._Save(accounts)
+
+    def SetDisabled(self, ltuid: str, game: str) -> None:
+        """Stops using the game from this account; its UID stays, so it can be turned back on."""
+        with _lock:
+            accounts = self.Load()
+            account = next((entry for entry in accounts if entry.get("ltuid_v2") == ltuid), None)
+            if account is None:
+                raise ValueError(f"no saved account with ltuid {ltuid!r}")
+            account["enabled"] = sorted(EnabledGames(account) - {game})
             self._Save(accounts)
 
     def Delete(self, ltuid: str) -> bool:

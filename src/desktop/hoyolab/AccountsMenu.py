@@ -1,21 +1,34 @@
-"""The window's Accounts menu (Ultra's gui/mixins/accounts.py): Log in to HoYoLAB, and one submenu per saved account
-with its uid and Delete. The login runs the browser capture in a thread behind a small Cancel dialog, then opens
-the per-game picker."""
+"""The window's Accounts menu (Ultra's gui/mixins/accounts.py): Log in to HoYoLAB, and one submenu per saved account,
+named as the user named it: its UID (a click copies it), a submenu per bound game with its on/off tick and its UID,
+Rename and Delete. The login runs the browser capture in a thread behind a small Cancel dialog, then opens the
+per-game picker, which asks for the account's name."""
 
 from __future__ import annotations
 
 import logging
 import threading
 
-from PySide6.QtWidgets import QDialog, QLabel, QMenu, QMessageBox, QPushButton, QVBoxLayout, QWidget
+from PySide6.QtGui import QMouseEvent
+from PySide6.QtWidgets import (
+    QApplication,
+    QDialog,
+    QInputDialog,
+    QLabel,
+    QMenu,
+    QMessageBox,
+    QPushButton,
+    QVBoxLayout,
+    QWidget,
+)
 
 from automaton_manager.agent.HoyolabAccounts import HoyolabAccounts
 from automaton_manager.desktop.hoyolab import HoyolabLogin
 from automaton_manager.desktop.hoyolab.AccountPicker import AccountPicker, CenterOver
 from automaton_manager.desktop.hoyolab.AccountPreview import PreviewAccount
 from automaton_manager.desktop.hoyolab.MainThreadCall import MainThreadCall, Quietly
-from automaton_manager.eventcalendar.Games import GAME_LABELS
+from automaton_manager.eventcalendar.Games import GAME_KEYS, GAME_LABELS
 from automaton_manager.hoyolab.AccountStore import EnabledGames
+from automaton_manager.shared.WindowLog import SHOWN_IN_WINDOW
 
 LOGIN_DIALOG_SIZE = (300, 110)
 
@@ -23,11 +36,37 @@ log = logging.getLogger("automaton_manager.desktop")
 
 
 def AccountLabel(account: dict) -> str:
-    # HoYoLAB's API does not expose the account's email; Ultra named accounts by the nickname of a cached notes
-    # card, which this client does not fetch
-    nickname = account.get("nickname")
-    games = ", ".join(GAME_LABELS.get(game, game) for game in sorted(EnabledGames(account)))
-    return f"{nickname or 'HoYoLAB account'} ({games or 'no games enabled'})"
+    """The name the user gave the account; one saved before accounts had names goes by its player's name in the
+    first enabled game, else in any game."""
+    if account.get("name"):
+        return account["name"]
+    nicknames = account.get("nicknames") or {}
+    enabled = EnabledGames(account)
+    ordered = [game for game in GAME_KEYS if game in enabled] + [game for game in GAME_KEYS if game not in enabled]
+    return next((nicknames[game] for game in ordered if nicknames.get(game)), "HoYoLAB account")
+
+
+class StayOpenMenu(QMenu):
+    """Ticking a game keeps the menu open, so several can be changed in one go."""
+
+    def mouseReleaseEvent(self, event: QMouseEvent) -> None:
+        action = self.activeAction()
+        if (action is not None) and action.isCheckable() and action.isEnabled():
+            action.trigger()
+            event.accept()
+            return
+        super().mouseReleaseEvent(event)
+
+
+def _GameTitle(game: str, enabled: bool) -> str:
+    return GAME_LABELS[game] if enabled else f"{GAME_LABELS[game]} (off)"
+
+
+def _AddUid(menu: QMenu, label: str, uid: str) -> None:
+    """A UID line that copies the number when clicked."""
+    action = menu.addAction(f"{label} {uid}")
+    action.setToolTip("Click to copy")
+    action.triggered.connect(lambda _checked=False: QApplication.clipboard().setText(uid))
 
 
 class AccountsMenu:
@@ -48,11 +87,48 @@ class AccountsMenu:
             menu.addAction("(no saved accounts)").setEnabled(False)
             return
         for account in accounts:
-            ltuid = account.get("ltuid_v2", "?")
-            submenu = menu.addMenu(AccountLabel(account))
-            submenu.addAction(f"uid {ltuid}").setEnabled(False)
-            submenu.addSeparator()
-            submenu.addAction("Delete", lambda lt=ltuid: self.Delete(lt))
+            menu.addMenu(self._AccountMenu(menu, account))
+
+    def _AccountMenu(self, parent: QMenu, account: dict) -> QMenu:
+        ltuid = account.get("ltuid_v2", "?")
+        submenu = StayOpenMenu(AccountLabel(account), parent)
+        _AddUid(submenu, "HoYoLAB UID", ltuid)
+        submenu.addSeparator()
+        uids = account.get("uids") or {}
+        enabled = EnabledGames(account)
+        for game in GAME_KEYS:
+            if uids.get(game):
+                submenu.addMenu(self._GameMenu(submenu, ltuid, game, uids[game], game in enabled))
+        submenu.addSeparator()
+        submenu.addAction("Rename...", lambda: self.Rename(ltuid, AccountLabel(account)))
+        submenu.addAction("Delete", lambda: self.Delete(ltuid))
+        return submenu
+
+    def _GameMenu(self, parent: QMenu, ltuid: str, game: str, uid: str, enabled: bool) -> QMenu:
+        gameMenu = StayOpenMenu(_GameTitle(game, enabled), parent)
+        toggle = gameMenu.addAction("Enabled")
+        toggle.setCheckable(True)
+        toggle.setChecked(enabled)
+
+        def Toggled(checked: bool) -> None:
+            self.SetGame(ltuid, game, checked)
+            gameMenu.setTitle(_GameTitle(game, checked))
+
+        toggle.toggled.connect(Toggled)
+        _AddUid(gameMenu, "UID", uid)
+        return gameMenu
+
+    def Rename(self, ltuid: str, current: str) -> None:
+        name, ok = QInputDialog.getText(self.owner, "Rename account", "Account name", text=current)
+        if ok and name.strip():
+            self.store.SetName(ltuid, name.strip())
+
+    def SetGame(self, ltuid: str, game: str, enabled: bool) -> None:
+        if enabled:
+            self.store.SetEnabled(ltuid, game)
+        else:
+            self.store.SetDisabled(ltuid, game)
+        log.info("%s %s for a HoYoLAB account.", GAME_LABELS.get(game, game), "on" if enabled else "off", extra=SHOWN_IN_WINDOW)
 
     def Delete(self, ltuid: str) -> None:
         answer = QMessageBox.question(
@@ -62,7 +138,7 @@ class AccountsMenu:
         if answer != QMessageBox.StandardButton.Yes:
             return
         self.store.Delete(ltuid)
-        log.info("Deleted a saved HoYoLAB account.")
+        log.info("Deleted a saved HoYoLAB account.", extra=SHOWN_IN_WINDOW)
 
     def Login(self) -> None:
         if self.loginActive:

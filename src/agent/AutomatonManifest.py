@@ -14,10 +14,18 @@ from pathlib import Path
 
 SUPPORTED_VERSIONS = (5,)
 FILE_SUFFIX = ".manifest.json"
+# what the user reads: a manifest this manager cannot use always means one side is out of date
+OUTDATED = "{app} is outdated. Update it to the latest version."
+UNREADABLE = "{app} could not be read. Update it to the latest version."
+NEWER = "{app} is newer than this Automaton Manager. Update Automaton Manager."
 
 
 class ManifestError(Exception):
     pass
+
+
+class ManifestMissing(ManifestError):
+    """The data folder holds no manifest: the automaton never wrote one."""
 
 
 @dataclass(frozen=True)
@@ -106,15 +114,23 @@ def _RemoteApi(raw) -> RemoteApi:
     return RemoteApi(protocol, _Text(raw, "pipe"), tuple(str(op) for op in ops))
 
 
-def Parse(raw) -> Manifest:
+def Parse(raw, name: str = "This automaton") -> Manifest:
+    """`name` stands in for the app's own name when the manifest is too broken to give it."""
     if not isinstance(raw, dict):
-        raise ManifestError("not a JSON object")
+        raise ManifestError(UNREADABLE.format(app=name))
+    app = str(raw.get("app") or name)
     version = raw.get("manifest_version")
     if version not in SUPPORTED_VERSIONS:
-        app = str(raw.get("app") or "This automaton")
         if isinstance(version, int) and (version > max(SUPPORTED_VERSIONS)):
-            raise ManifestError(f"{app} is newer than this Automaton Manager. Update Automaton Manager.")
-        raise ManifestError(f"{app} is outdated. Update it to the latest version.")
+            raise ManifestError(NEWER.format(app=app))
+        raise ManifestError(OUTDATED.format(app=app))
+    try:
+        return _Manifest(raw)
+    except ManifestError as error:
+        raise ManifestError(UNREADABLE.format(app=app)) from error
+
+
+def _Manifest(raw: dict) -> Manifest:
     settings = raw.get("remote_settings")
     return Manifest(
         app=_Text(raw, "app"), appVersion=_Text(raw, "app_version"), commonsVersion=_Text(raw, "commons_version"),
@@ -126,18 +142,17 @@ def Parse(raw) -> Manifest:
 
 
 def Load(path: Path) -> Manifest:
+    name = path.name.removesuffix(FILE_SUFFIX)
     try:
         raw = json.loads(path.read_text(encoding="utf-8"))
     except (OSError, UnicodeDecodeError, json.JSONDecodeError) as error:
-        raise ManifestError(f"{path.name}: {error}") from error
-    return Parse(raw)
+        raise ManifestError(UNREADABLE.format(app=name)) from error
+    return Parse(raw, name)
 
 
 def FindIn(dataDir: Path) -> Path:
-    """The one manifest in an automaton's data folder."""
-    found = sorted(dataDir.glob(f"*{FILE_SUFFIX}"))
+    """The automaton's manifest; when an old one was left beside it (a renamed app), the newest."""
+    found = list(dataDir.glob(f"*{FILE_SUFFIX}"))
     if not found:
-        raise ManifestError(f"no manifest in {dataDir}")
-    if len(found) > 1:
-        raise ManifestError(f"more than one manifest in {dataDir}: {', '.join(path.name for path in found)}")
-    return found[0]
+        raise ManifestMissing(f"no manifest in {dataDir}")
+    return max(found, key=lambda path: path.stat().st_mtime)

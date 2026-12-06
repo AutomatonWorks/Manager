@@ -19,6 +19,10 @@ from automaton_manager.hoyolab.GameServers import GAME_ID_MAP, GAMES, RegionProb
 DS_SALT = "6s25p5ox5y14umn1p61aqyyvbvvl3lrt"
 CARDS_URL = "https://bbs-api-os.hoyolab.com/game_record/card/wapi/getGameRecordCard"
 REQUEST_TIMEOUT_SECONDS = 8
+# the account hides its Real-Time Notes from the API
+RETCODE_NOT_PUBLIC = 10102
+NOT_PUBLIC_MESSAGE = ("This account's data is not public. Turn on Real-Time Notes in HoYoLAB "
+                      "(Battle Chronicle settings).")
 _USER_AGENT = (
     "Mozilla/5.0 (Linux; Android 11; SAMSUNG SM-G973U) "
     "AppleWebKit/537.36 (KHTML, like Gecko) "
@@ -71,8 +75,11 @@ class HoyolabApi:
 
     def Note(self, game: str, uid: str, account: dict) -> dict:
         payload = self.RawNote(game, uid, account)
-        if payload.get("retcode") != 0:
-            raise RuntimeError(f"HoYoLAB error {payload.get('retcode')}: {payload.get('message')}")
+        retcode = payload.get("retcode")
+        if retcode == RETCODE_NOT_PUBLIC:
+            raise RuntimeError(NOT_PUBLIC_MESSAGE)
+        if retcode != 0:
+            raise RuntimeError(f"HoYoLAB error {retcode}: {payload.get('message')}")
         return payload["data"]
 
     def RecordCards(self, account: dict) -> dict[str, dict]:

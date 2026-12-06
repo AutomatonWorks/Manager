@@ -6,7 +6,7 @@ from __future__ import annotations
 import webbrowser
 
 from PySide6.QtCore import Qt
-from PySide6.QtGui import QFont
+from PySide6.QtGui import QActionGroup, QFont
 from PySide6.QtWidgets import (
     QApplication,
     QFrame,
@@ -28,6 +28,7 @@ from automaton_manager.desktop.framework import Icons
 from automaton_manager.desktop.framework.Compat import BoolVar
 from automaton_manager.desktop.framework.Theme import RepolishApp, StylesheetFor, TokensFor
 from automaton_manager.desktop.hoyolab.AccountsMenu import AccountsMenu
+from automaton_manager.desktop.LogBuffer import DEFAULT_LEVEL, LOG_LEVELS
 
 REPO_URL = "https://github.com/AutomatonWorks/Manager"
 # the app lives for days in the tray
@@ -67,7 +68,25 @@ class LayoutMixin:
         self.remoteConnectVar.Bind(self.remoteConnectAction)
         settingsMenu.addAction("Pair with a server...", lambda: self._PairWithServer(fromToggle=False))
         settingsMenu.addSeparator()
+        self._BuildLogLevelMenu(settingsMenu.addMenu("Log level"))
         settingsMenu.addAction("Open config file", self._OpenConfigFile)
+
+    def _BuildLogLevelMenu(self, menu) -> None:
+        group = QActionGroup(menu)
+        self.logLevelActions = {}
+        for level, label in LOG_LEVELS.items():
+            action = menu.addAction(label)
+            action.setCheckable(True)
+            group.addAction(action)
+            action.triggered.connect(lambda _checked=False, chosen=level: self._SetLogLevel(chosen))
+            self.logLevelActions[level] = action
+
+    def _SetLogLevel(self, level: str, save: bool = True) -> None:
+        level = level if (level in LOG_LEVELS) else DEFAULT_LEVEL
+        self.logBuffer.SetShownLevel(level)
+        self.logLevelActions[level].setChecked(True)
+        if save:
+            self._SaveUiState()
 
     def _ApplyTheme(self, theme: str) -> None:
         """Same palette as the web dashboard's base.css, applied globally so every dialog (accounts picker, pairing,
@@ -107,6 +126,7 @@ class LayoutMixin:
         self.addButton.clicked.connect(self._AddAutomaton)
         layout.addWidget(self.addButton)
         self.accountButton = QPushButton("Add HoYoLAB account")
+        self.accountButton.setObjectName("primary")
         self.accountButton.clicked.connect(self.accountsMenu.Login)
         layout.addWidget(self.accountButton)
         layout.addStretch(1)

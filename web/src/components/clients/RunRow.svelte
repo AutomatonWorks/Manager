@@ -128,7 +128,7 @@
       {#each groups as group (group.label)}
         <optgroup label={group.label}>
           {#each group.options as option (option.value)}
-            <option value={option.value} disabled={option.disabled}>{option.label}</option>
+            <option value={option.value}>{option.label}</option>
           {/each}
         </optgroup>
       {/each}

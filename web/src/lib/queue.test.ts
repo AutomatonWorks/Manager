@@ -54,8 +54,8 @@ describe('a queued step', () => {
       {
         label: 'Launch modes',
         options: [
-          { value: 'dailies', label: 'Do dailies', disabled: false },
-          { value: 'everything', label: 'Do everything', disabled: false },
+          { value: 'dailies', label: 'Do dailies' },
+          { value: 'everything', label: 'Do everything' },
         ],
       },
     ]);

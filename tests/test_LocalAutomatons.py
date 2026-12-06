@@ -36,11 +36,21 @@ def test_AnUnknownManifestVersionSaysWhatToUpdate(version, message):
     assert str(refused.value) == message
 
 
-def test_AManifestWithoutRemoteApiIsRefused():
+def test_ABrokenManifestSaysToUpdateTheAutomaton():
     raw = ManifestJson()
     del raw["remote_api"]
-    with pytest.raises(ManifestError, match="remote_api"):
+    with pytest.raises(ManifestError) as refused:
         AutomatonManifest.Parse(raw)
+    assert str(refused.value) == "Fake-Automaton could not be read. Update it to the latest version."
+
+
+def test_TheNewestOfSeveralManifestsIsRead(tmp_path):
+    old = tmp_path / "Old-Automaton.manifest.json"
+    new = tmp_path / "Fake-Automaton.manifest.json"
+    old.write_text("{}", encoding="utf-8")
+    new.write_text("{}", encoding="utf-8")
+    os.utime(old, (1_000_000, 1_000_000))
+    assert AutomatonManifest.FindIn(tmp_path) == new
 
 
 def test_AClosedAutomatonShowsClosedWithItsManifest(tmp_path):
@@ -82,9 +92,9 @@ def test_AClosedAppIsStartedWithTheRunOnItsCommandLine(tmp_path):
 
 
 @pytest.mark.parametrize(("kind", "target", "reason"), [
-    ("launch", "format_disk", "no launch mode"),
-    ("macro", "fishing", "needs someone at the PC"),
-    ("macro", "nope", "no macro"),
+    ("launch", "format_disk", "Fake-Automaton is outdated"),
+    ("macro", "fishing", "can't be started remotely"),
+    ("macro", "nope", "Fake-Automaton is outdated"),
     ("shell", "dir", "unknown run kind"),
 ])
 def test_AClosedAppIsNeverStartedForSomethingItDoesNotOffer(tmp_path, kind, target, reason):

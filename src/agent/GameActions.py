@@ -12,6 +12,7 @@ from types import SimpleNamespace
 
 from automaton_manager.agent import GamePresence
 from automaton_manager.agent.LocalAutomatons import LocalAutomaton, LocalAutomatons
+from automaton_manager.shared.WindowLog import SHOWN_IN_WINDOW
 
 LogFn = Callable[[str], None]
 
@@ -102,11 +103,11 @@ def CloseGames(platform: SimpleNamespace, automatons: LocalAutomatons, name: str
         platform.KillProcessesByName(image)
         (stuck if platform.AnyProcessByName(image) else closed).append(automaton.automatonId)
     if closed:
-        log.info("Manager command closed game(s): %s", ", ".join(closed))
+        log.info("Manager command closed game(s): %s", ", ".join(closed), extra=SHOWN_IN_WINDOW)
     if stuck:
         log.warning("Manager command could not close: %s (try using the task manager or reboot)", ", ".join(stuck))
     if (not closed) and (not stuck):
-        log.info("Manager close_game: no matching game was running.")
+        log.info("Manager close_game: no matching game was running.", extra=SHOWN_IN_WINDOW)
     if stuck:
         return {"ok": False, "closed": closed, "error": "failed",
                 "detail": f"{', '.join(stuck)} process could not be terminated (try using the task manager or reboot)"}

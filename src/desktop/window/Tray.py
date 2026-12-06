@@ -14,6 +14,7 @@ from PySide6.QtWidgets import QApplication, QMenu, QMessageBox, QStyle, QSystemT
 from automaton_manager import VERSION
 from automaton_manager.agent import ReportMute
 from automaton_manager.desktop import Autostart
+from automaton_manager.shared.WindowLog import SHOWN_IN_WINDOW
 
 # Ultra's app icon; the exe embeds the same file
 ICON_PATH = Path(__file__).resolve().parent.parent / "automaton_manager.ico"
@@ -98,13 +99,13 @@ class TrayMixin:
         if self.autostartVar.Get():
             error = Autostart.Enable()
             if not error:
-                log.info("Autostart enabled (scheduled task at logon, elevated).")
+                log.info("Autostart enabled (scheduled task at logon, elevated).", extra=SHOWN_IN_WINDOW)
             else:
                 self.autostartVar.Set(False)
                 QMessageBox.critical(self, "Autostart", f"Could not create the task:\n{error}")
         else:
             error = Autostart.Disable()
             if not error:
-                log.info("Autostart disabled.")
+                log.info("Autostart disabled.", extra=SHOWN_IN_WINDOW)
             else:
                 QMessageBox.critical(self, "Autostart", f"Could not delete the task:\n{error}")

@@ -23,6 +23,7 @@ def PreviewAccount(account: dict, api: HoyolabApi | None = None) -> dict[str, di
             lines, error = FormatLines(game, api.Note(game, uid, account), uid), None
         except Exception as problem:
             lines, error = [], str(problem)
-        preview[game] = {"label": GAME_LABELS.get(game, game), "header": CardHeader(cards.get(game, {})),
-                         "lines": lines, "error": error, "uid": uid}
+        card = cards.get(game, {})
+        preview[game] = {"label": GAME_LABELS.get(game, game), "header": CardHeader(card),
+                         "lines": lines, "error": error, "uid": uid, "nickname": card.get("nickname")}
     return preview

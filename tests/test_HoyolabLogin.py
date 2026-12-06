@@ -1,4 +1,4 @@
-"""The HoYoLAB login when the browser it opens dies at once: an error with the exit code, never a silent nothing."""
+"""The HoYoLAB login when the browser it opens dies at once: a plain error, never a silent nothing."""
 
 from __future__ import annotations
 
@@ -21,12 +21,12 @@ def DeadBrowser(_command: list[str]) -> SimpleNamespace:
     return browser
 
 
-def test_ABrowserThatClosesAtOnceIsReportedWithItsExitCode(monkeypatch) -> None:
+def test_ABrowserThatClosesAtOnceIsReported(monkeypatch) -> None:
     from automaton_manager.desktop.hoyolab import HoyolabLogin
 
     monkeypatch.setattr(HoyolabLogin, "FindChromium", lambda: Path("brave.exe"))
     monkeypatch.setattr(HoyolabLogin.subprocess, "Popen", DeadBrowser)
-    with pytest.raises(RuntimeError, match=r"closed before the login page opened \(exit code 21\)"):
+    with pytest.raises(RuntimeError, match="The login browser closed right away. Try again."):
         HoyolabLogin.CaptureAccount(threading.Event(), lambda _message: None)
 
 

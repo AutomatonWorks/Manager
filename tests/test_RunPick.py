@@ -57,7 +57,7 @@ def test_AClosedAppIsStartedWithThePick(tmp_path):
 def test_ANeedsGuiMacroWithAPickerNeedsThePickWhenClosed(tmp_path):
     automatons, platform, _exe = _Automatons(tmp_path, running=False)
     reply = _Ask(automatons, "farm")
-    assert (reply["error"], reply["detail"]) == ("refused", "Farm needs a stage pick")
+    assert (reply["error"], reply["detail"]) == ("refused", "Pick a stage for Farm first.")
     assert not [call for call in platform.calls if call[0] == "start"]
 
 

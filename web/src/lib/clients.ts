@@ -9,7 +9,6 @@ import { ago } from './format';
 export const LAUNCH_MENU_KEY = 'launch_menu';
 const MODE_PREFIX = 'mode:';
 const MACRO_PREFIX = 'macro:';
-const NEEDS_GUI_SUFFIX = ' (needs someone at the PC)';
 
 export function shortAutomaton(id: string): string {
   return id.replace(/-automaton$/i, '');
@@ -52,7 +51,6 @@ export function versionLine(manifest: Manifest): string {
 export interface PickerOption {
   value: string;
   label: string;
-  disabled: boolean;
 }
 
 export interface PickerGroup {
@@ -121,7 +119,7 @@ export function runOptions(manifest: Manifest | undefined, gameOpen: boolean | n
   const groups: PickerGroup[] = [];
   const modes = manifest.launchModes
     .filter((mode) => mode.key !== LAUNCH_MENU_KEY)
-    .map((mode) => ({ value: MODE_PREFIX + mode.key, label: mode.label, disabled: false }));
+    .map((mode) => ({ value: MODE_PREFIX + mode.key, label: mode.label }));
   if ((gameOpen !== true) && (modes.length > 0)) {
     groups.push({ label: 'Launch modes', options: modes });
   }
@@ -131,13 +129,12 @@ export function runOptions(manifest: Manifest | undefined, gameOpen: boolean | n
   const sections = new Map<string, PickerOption[]>();
   for (const macro of manifest.macros) {
     const section = macro.section || 'Macros';
-    // a macro that needs someone at the PC runs remotely only through its stage picker
-    const blocked = macro.needsGui && (macroFlow(macro) === null);
-    const option = {
-      value: MACRO_PREFIX + macro.id,
-      label: blocked ? macro.label + NEEDS_GUI_SUFFIX : macro.label,
-      disabled: blocked,
-    };
+    // a macro that opens its own window on the PC runs remotely only through its stage picker; without one it
+    // cannot be started from here at all, so it is not offered (the user's call, 2026-12-06)
+    if (macro.needsGui && (macroFlow(macro) === null)) {
+      continue;
+    }
+    const option = { value: MACRO_PREFIX + macro.id, label: macro.label };
     sections.set(section, [...(sections.get(section) ?? []), option]);
   }
   for (const [label, options] of sections) {
@@ -180,7 +177,7 @@ export function runData(automaton: string, value: string): Record<string, string
 }
 
 export function canPick(groups: PickerGroup[], value: string): boolean {
-  return groups.some((group) => group.options.some((option) => (option.value === value) && !option.disabled));
+  return groups.some((group) => group.options.some((option) => option.value === value));
 }
 
 /** Why the cog is greyed out, or '' when it can open. */

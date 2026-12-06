@@ -77,7 +77,7 @@ def _RunAsInvoker() -> dict[str, str]:
 def _ShellToken():
     shellWindow = ctypes.windll.user32.GetShellWindow()
     if not shellWindow:
-        raise OSError("no shell window: nobody is logged on to this desktop")
+        raise OSError("Nobody is signed in to Windows on this PC.")
     _threadId, shellPid = win32process.GetWindowThreadProcessId(shellWindow)
     shellProcess = win32api.OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, False, shellPid)
     shellToken = win32security.OpenProcessToken(shellProcess, win32con.TOKEN_DUPLICATE)

@@ -123,7 +123,7 @@ test('a run refusal shows the automaton reason', async ({ page }) => {
   await expect(picker).toBeEnabled({ timeout: 15_000 });
 
   await expect(picker.locator('option', { hasText: 'Launch menu' })).toHaveCount(0);
-  await expect(picker.locator('option', { hasText: 'Watch (needs someone at the PC)' })).toHaveAttribute('disabled', '');
+  await expect(picker.locator('option', { hasText: 'Watch' })).toHaveCount(0);
   await expect(picker.locator('option', { hasText: 'Farm' })).not.toHaveAttribute('disabled', '');
   await picker.selectOption({ label: 'Do dailies' });
   await card.getByRole('button', { name: 'Run', exact: true }).click();

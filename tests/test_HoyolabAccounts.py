@@ -11,6 +11,7 @@ from automaton_manager.agent.Agent import Agent
 from automaton_manager.agent.HoyolabAccounts import FILE_NAME, AccountsWithGame, HoyolabAccounts
 from automaton_manager.desktop.hoyolab.AccountPreview import PreviewAccount
 from automaton_manager.hoyolab.AccountStore import AccountStore
+from automaton_manager.hoyolab.HoyolabApi import HoyolabApi
 
 
 # stands in for DPAPI off Windows: reversible, and never the plain JSON
@@ -37,6 +38,38 @@ def test_AddingASecondGameKeepsTheFirst(tmp_path: Path) -> None:
     store.SetEnabled(LTUID, "zzz", uid=ZZZ_UID)
 
     assert store.Load()[0]["enabled"] == ["genshin", "zzz"]
+
+
+def test_TurningAGameOffKeepsItsUidToTurnItBackOn(tmp_path: Path) -> None:
+    store = _Store(tmp_path)
+    store.SetEnabled(LTUID, "genshin", uid=GENSHIN_UID, baseAccount=ACCOUNT)
+    store.SetEnabled(LTUID, "zzz", uid=ZZZ_UID)
+
+    store.SetDisabled(LTUID, "zzz")
+    assert (store.Load()[0]["enabled"], store.Load()[0]["uids"]["zzz"]) == (["genshin"], ZZZ_UID)
+    store.SetEnabled(LTUID, "zzz")
+    assert store.Load()[0]["enabled"] == ["genshin", "zzz"]
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="the Accounts menu is the Windows client's")
+def test_AnAccountGoesByTheNameTheUserGaveIt(tmp_path: Path) -> None:
+    from automaton_manager.desktop.hoyolab.AccountsMenu import AccountLabel
+
+    store = _Store(tmp_path)
+    assert AccountLabel({"uids": {"genshin": GENSHIN_UID}}) == "HoYoLAB account"
+    store.SetEnabled(LTUID, "zzz", uid=ZZZ_UID, baseAccount=ACCOUNT, nickname="Zelda")
+    store.SetEnabled(LTUID, "genshin", uid=GENSHIN_UID, nickname="ItsNirvash")
+    assert AccountLabel(store.Load()[0]) == "ItsNirvash"
+    store.SetDisabled(LTUID, "genshin")
+    assert AccountLabel(store.Load()[0]) == "Zelda"
+    store.SetName(LTUID, "Nirvash")
+    assert AccountLabel(store.Load()[0]) == "Nirvash"
+
+
+def test_AnAccountAddedWithANameKeepsIt(tmp_path: Path) -> None:
+    store = _Store(tmp_path)
+    store.SetEnabled(LTUID, "genshin", uid=GENSHIN_UID, baseAccount=ACCOUNT, name="Main")
+    assert store.Load()[0]["name"] == "Main"
 
 
 def test_TheFileNeverHoldsTheTokenInTheClear(tmp_path: Path) -> None:
@@ -81,6 +114,17 @@ def test_PreviewShowsLinesForLiveGamesAndTheErrorForDeadOnes() -> None:
     assert preview["genshin"]["lines"] and (preview["genshin"]["error"] is None)
     assert preview["zzz"]["lines"] == []
     assert "invented failure" in preview["zzz"]["error"]
+
+
+def test_AnAccountThatHidesItsNotesSaysSoPlainly() -> None:
+    hidden = HoyolabApi(getJson=lambda _url, _params, _ltoken, _ltuid: {
+        "retcode": 10102, "message": "Data is not public for the user", "data": None})
+
+    with pytest.raises(RuntimeError) as refused:
+        hidden.Note("genshin", GENSHIN_UID, ACCOUNT)
+
+    assert str(refused.value) == ("This account's data is not public. Turn on Real-Time Notes in HoYoLAB "
+                                  "(Battle Chronicle settings).")
 
 
 def _WaitFor(condition, seconds=10.0):

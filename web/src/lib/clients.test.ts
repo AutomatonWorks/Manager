@@ -161,20 +161,19 @@ describe('the run picker', () => {
     expect(groups[0].options.map((option) => option.value)).toEqual(['mode:dailies', 'mode:everything']);
   });
 
-  it('disables a macro that needs someone at the PC and says why', () => {
-    const watch = groups[1].options.find((option) => option.value === 'macro:watch');
-    expect(watch).toEqual({ value: 'macro:watch', label: 'Watch (needs someone at the PC)', disabled: true });
+  it('leaves out a macro that opens a window on the PC and has no stage picker', () => {
+    expect(groups[1].options.map((option) => option.value)).not.toContain('macro:watch');
     expect(canPick(groups, 'macro:watch')).toBe(false);
     expect(canPick(groups, 'macro:claim_mail')).toBe(true);
   });
 
-  it('enables a macro that needs someone at the PC but has a stage picker, as it is', () => {
+  it('offers a macro that opens a window on the PC but has a stage picker, as it is', () => {
     const farm = groups[1].options.find((option) => option.value === 'macro:farm');
-    expect(farm).toEqual({ value: 'macro:farm', label: 'Farm', disabled: false });
+    expect(farm).toEqual({ value: 'macro:farm', label: 'Farm' });
     expect(canPick(groups, 'macro:farm')).toBe(true);
   });
 
-  it('keeps a picker this Manager does not know disabled', () => {
+  it('leaves out a macro whose picker this Manager does not know', () => {
     const odd = runOptions(
       manifest({ macros: [{ id: 'odd', label: 'Odd', section: 'S', needsGui: true, stagePicker: 'grid' }] }),
     );

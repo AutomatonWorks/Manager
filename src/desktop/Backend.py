@@ -16,6 +16,7 @@ from automaton_manager.agent.AgentConfig import SERVER, AgentConfig
 from automaton_manager.agent.HoyolabAccounts import HoyolabAccounts
 from automaton_manager.agent.LocalAutomatons import LocalAutomatons
 from automaton_manager.agent.RunEngine import RunEngine
+from automaton_manager.shared.WindowLog import SHOWN_IN_WINDOW
 
 STOP_TIMEOUT_SECONDS = 10
 
@@ -91,7 +92,7 @@ class Backend:
         self._thread = None
 
     def Restart(self) -> None:
-        log.info("restarting with the new connection settings")
+        log.info("restarting with the new connection settings", extra=SHOWN_IN_WINDOW)
         self.Stop()
         self.Start()
 

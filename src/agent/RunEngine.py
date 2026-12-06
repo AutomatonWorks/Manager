@@ -18,6 +18,7 @@ from automaton_manager.agent.LocalAutomatons import LocalAutomatons
 from automaton_manager.agent.RunLog import RunLog
 from automaton_manager.agent.RunSteps import ABORTED, COMPLETED, Preflight, RunSettings, RunStep, StepResult
 from automaton_manager.agent.StepRunner import StepRunner
+from automaton_manager.shared.WindowLog import SHOWN_IN_WINDOW
 
 RUNNING = "running"
 IDLE = "idle"
@@ -78,10 +79,10 @@ class RunEngine:
             self._Halted("; ".join(problems))
             return accepted
         if queue:
-            log.info("Manager queue: %s", " -> ".join(step.automaton for step in known))
+            log.info("Manager queue: %s", " -> ".join(step.automaton for step in known), extra=SHOWN_IN_WINDOW)
         else:
             log.info("Manager run: %s (%s %s, end %s)", known[0].automaton, known[0].kind, known[0].target,
-                     known[0].onFinish)
+                     known[0].onFinish, extra=SHOWN_IN_WINDOW)
         self._Begin(automatons, known, runId, queue, settings)
         return accepted
 
@@ -136,17 +137,17 @@ class RunEngine:
 
     def _RunQueue(self, runner: StepRunner, steps: list[RunStep], runId: str) -> None:
         total = len(steps)
-        log.info("Starting run: %d automaton(s) queued.", total)
+        log.info("Starting run: %d automaton(s) queued.", total, extra=SHOWN_IN_WINDOW)
         for index, step in enumerate(steps, start=1):
             if self.stopEvent.is_set():
                 log.warning("Run aborted by user.")
                 return
-            log.info("=== [%d/%d] %s ===", index, total, step.automaton)
+            log.info("=== [%d/%d] %s ===", index, total, step.automaton, extra=SHOWN_IN_WINDOW)
             self._SetState({"state": RUNNING, "automaton": step.automaton, "step": index, "total": total})
             result = runner.Run(step, f"{runId}-{index}")
             self.results.append(result)
             if result.outcome == COMPLETED:
-                log.info("%s: done.", step.automaton)
+                log.info("%s: done.", step.automaton, extra=SHOWN_IN_WINDOW)
                 continue
             # only a real abort reports as one: a stall sets the same flag and must keep its own reason, or the
             # dashboard would say the user stopped a run nobody touched
@@ -161,4 +162,4 @@ class RunEngine:
         if self.stopEvent.is_set():
             log.warning("Run aborted by user.")
             return
-        log.info("Run finished.")
+        log.info("Run finished.", extra=SHOWN_IN_WINDOW)

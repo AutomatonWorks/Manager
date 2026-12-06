@@ -15,6 +15,7 @@ from automaton_manager.agent.HoyolabAccounts import HoyolabAccounts
 from automaton_manager.desktop.framework.Theme import TokensFor
 from automaton_manager.desktop.window.AccountReuse import OfferExistingAccounts
 from automaton_manager.desktop.window.AutomatonRow import AutomatonRow, EntryDataDir
+from automaton_manager.shared.WindowLog import SHOWN_IN_WINDOW
 
 log = logging.getLogger("automaton_manager.desktop")
 
@@ -47,7 +48,7 @@ class RowsMixin:
     def _FinishAdd(self, entry: dict) -> None:
         row = self._AddRow(entry)
         self._SaveRows()
-        log.info("Added %s (%s)", row.name, entry["exe"])
+        log.info("Added %s (%s)", row.name, entry["exe"], extra=SHOWN_IN_WINDOW)
         OfferExistingAccounts(self, HoyolabAccounts(self.backend.dataDir), row.name)
 
     def _AddRow(self, entry: dict) -> AutomatonRow:

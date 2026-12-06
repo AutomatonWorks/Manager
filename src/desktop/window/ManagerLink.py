@@ -14,6 +14,7 @@ from automaton_manager.agent.AgentConfig import SERVER, STANDALONE, AgentConfig
 from automaton_manager.desktop.Backend import WebUrl
 from automaton_manager.desktop.window import ServerPairing
 from automaton_manager.shared import Discovery
+from automaton_manager.shared.WindowLog import SHOWN_IN_WINDOW
 
 log = logging.getLogger("automaton_manager.desktop")
 
@@ -43,19 +44,19 @@ class ManagerLinkMixin:
         config.mode = SERVER
         config.Save(self.backend.dataDir)
         self.backend.Restart()
-        log.info("Connecting to manager at %s...", WebUrl(config.managerUrl))
+        log.info("Connecting to manager at %s...", WebUrl(config.managerUrl), extra=SHOWN_IN_WINDOW)
 
     def _DisconnectManager(self) -> None:
         self.backend.Stop()
         self._SaveMode(STANDALONE)
         self._managerConnected = False
-        log.info("Manager link disconnected.")
+        log.info("Manager link disconnected.", extra=SHOWN_IN_WINDOW)
         # Ultra resynced from the agent's disconnect callback; the backend here has none
         self._SyncServerPanel()
 
     def _DiscoverAndConnectManager(self) -> None:
         """Broadcasts a LAN probe for a manager and pairs with whichever one replies first."""
-        log.info("Searching the LAN for a manager...")
+        log.info("Searching the LAN for a manager...", extra=SHOWN_IN_WINDOW)
 
         def Work() -> None:
             result = Discovery.Discover(timeout=3.0)
@@ -75,7 +76,7 @@ class ManagerLinkMixin:
                                     "Make sure it's running and on the same LAN.")
             self._PairingEnded(fromToggle=True, paired=False)
             return
-        log.info("Found a manager at %s, pairing...", result)
+        log.info("Found a manager at %s, pairing...", result, extra=SHOWN_IN_WINDOW)
         self._PairWithServer(fromToggle=True, address=result)
 
     def _FindServer(self) -> None:
@@ -84,7 +85,7 @@ class ManagerLinkMixin:
         since a single probe can just miss the reply on a busy LAN."""
         self.webFind.setEnabled(False)
         self.webFind.setText("Searching...")
-        log.info("Searching the LAN for a manager...")
+        log.info("Searching the LAN for a manager...", extra=SHOWN_IN_WINDOW)
 
         def Work() -> None:
             result = None
@@ -106,7 +107,7 @@ class ManagerLinkMixin:
                                     "No manager found on this network after 3 attempts.\n"
                                     "Make sure it's running and on the same LAN.")
             return
-        log.info("Found a manager at %s, pairing...", result)
+        log.info("Found a manager at %s, pairing...", result, extra=SHOWN_IN_WINDOW)
         self._PairWithServer(fromToggle=False, address=result)
 
     def _PairWithServer(self, fromToggle: bool, address: str = "") -> None:
@@ -144,7 +145,7 @@ class ManagerLinkMixin:
         self.serverAutostartVar.Set(False)
         self._SaveUiState()
         self.backend.Restart()
-        log.info("Paired with %s, connecting...", WebUrl(result.agentUrl))
+        log.info("Paired with %s, connecting...", WebUrl(result.agentUrl), extra=SHOWN_IN_WINDOW)
         self._PairingEnded(fromToggle, paired=True)
 
     def _PairingEnded(self, fromToggle: bool, paired: bool) -> None:
@@ -159,5 +160,5 @@ class ManagerLinkMixin:
         if connected == self._managerConnected:
             return
         self._managerConnected = connected
-        log.info("Manager link %s.", "connected" if connected else "disconnected")
+        log.info("Manager link %s.", "connected" if connected else "disconnected", extra=SHOWN_IN_WINDOW)
         self._SyncServerPanel()
