@@ -8,6 +8,7 @@ import {
   isToggledOff,
   numberValue,
   readSchema,
+  settingsColumns,
   settingsTabs,
   type FieldDef,
   type SettingsGroup,
@@ -86,6 +87,13 @@ describe('tabs', () => {
 
   it('leave out General when every group has a tab of its own', () => {
     expect(settingsTabs([group('Team A', 'Teams')]).map((tab) => tab.key)).toEqual(['Teams']);
+  });
+
+  it('split into two columns with the first half, the larger one when odd, on the left', () => {
+    const titles = (columns: SettingsGroup[][]): string[][] => columns.map((column) => column.map((entry) => entry.title));
+    const five = ['Dailies', 'Training', 'Run', 'Outposts', 'Preset'].map((title) => group(title));
+    expect(titles(settingsColumns(five))).toEqual([['Dailies', 'Training', 'Run'], ['Outposts', 'Preset']]);
+    expect(titles(settingsColumns([group('Myriad')]))).toEqual([['Myriad']]);
   });
 
   it('grey out a group only while its toggle is off', () => {

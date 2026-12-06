@@ -136,6 +136,16 @@ export function settingsTabs(groups: SettingsGroup[]): SettingsTab[] {
   return tabs.filter((tab) => tab.groups.length > 0);
 }
 
+/** The groups in two columns, the first half (the larger one when odd) on the left, so each column keeps the
+    schema's order; a single group gets one column. */
+export function settingsColumns(groups: SettingsGroup[]): SettingsGroup[][] {
+  if (groups.length < 2) {
+    return [groups];
+  }
+  const half = Math.ceil(groups.length / 2);
+  return [groups.slice(0, half), groups.slice(half)];
+}
+
 /** A group whose toggle is off: its other rows grey out. */
 export function isToggledOff(group: SettingsGroup, values: SettingValues): boolean {
   return (group.toggle !== undefined) && (values[group.toggle] !== true);

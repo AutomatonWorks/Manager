@@ -7,7 +7,7 @@
   import { errorText, type ClientInfo } from '../../lib/api';
   import { versionLine } from '../../lib/clients';
   import { showMessage, toast } from '../../lib/dialogs.svelte';
-  import { appliedNotice, changedValues, readSchema, settingsTabs, type SettingValues } from '../../lib/settingsSchema';
+  import { appliedNotice, changedValues, readSchema, settingsColumns, settingsTabs, type SettingValues } from '../../lib/settingsSchema';
   import { loadAccounts, readAccount, writeAccount, type Account } from '../../lib/settingsSession';
 
   interface Props {
@@ -28,6 +28,7 @@
   // the tab stays put when the account changes
   let tabKey = $state('');
   const shownTab = $derived(tabs.find((tab) => tab.key === tabKey) ?? tabs[0]);
+  const columns = $derived(shownTab ? settingsColumns(shownTab.groups.filter((group) => group.title)) : []);
 
   let message = $state('');
   let accounts = $state<Account[]>([]);
@@ -166,8 +167,12 @@
             <SettingsGroupPanel {group} stages={parsed.schema.stages} {values} onchange={setValue} />
           {/each}
           <div class="settings-columns">
-            {#each shownTab.groups.filter((group) => group.title) as group, index (index)}
-              <SettingsGroupPanel {group} stages={parsed.schema.stages} {values} onchange={setValue} />
+            {#each columns as column, at (at)}
+              <div class="settings-column">
+                {#each column as group, index (index)}
+                  <SettingsGroupPanel {group} stages={parsed.schema.stages} {values} onchange={setValue} />
+                {/each}
+              </div>
             {/each}
           </div>
         </fieldset>
@@ -188,14 +193,13 @@
     min-width: 0;
   }
 
-  /* two columns on a desktop-wide modal; the browser balances them and keeps each group whole */
+  /* two columns on a desktop-wide modal: the first half of the groups on the left, in schema order */
   .settings-columns {
-    columns: 2;
+    display: grid;
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(0, 1fr);
     column-gap: 14px;
-  }
-
-  .settings-columns :global(.line-group) {
-    break-inside: avoid;
+    align-items: start;
   }
 
   .settings-topbar {
@@ -225,7 +229,7 @@
 
   @media (max-width: 760px) {
     .settings-columns {
-      columns: 1;
+      grid-auto-flow: row;
     }
   }
 </style>
