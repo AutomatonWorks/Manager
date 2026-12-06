@@ -63,3 +63,27 @@ test('Debug downloads the Ennead export as a JSON file', async ({ page }) => {
   await dialog.getByTestId('export-ennead').click();
   expect((await download).suggestedFilename()).toBe('ennead_export.json');
 });
+
+test('Debug sends a test notification and says how many devices got it', async ({ page }) => {
+  let posts = 0;
+  await page.route('**/api/push/test', (route) => {
+    posts += 1;
+    return route.fulfill({ json: { ok: true, sent: 2 } });
+  });
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Settings', exact: true }).click();
+  const dialog = page.locator('#settingsModal');
+  await dialog.getByRole('tab', { name: 'Debug' }).click();
+  await dialog.getByTestId('test-push').click();
+  await expect(page.getByText('test notification sent to 2 devices')).toBeVisible();
+  expect(posts).toBe(1);
+});
+
+test('Debug says why a test notification reached no device', async ({ page }) => {
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Settings', exact: true }).click();
+  const dialog = page.locator('#settingsModal');
+  await dialog.getByRole('tab', { name: 'Debug' }).click();
+  await dialog.getByTestId('test-push').click();
+  await expect(page.getByText(/test notification failed: .*turn on the bell first/)).toBeVisible();
+});

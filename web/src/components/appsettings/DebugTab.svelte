@@ -1,11 +1,26 @@
 <script lang="ts">
-  /* Settings > Debug (Ultra's Debug tab): raw upstream JSON downloads. Dummy mode has no backend yet, so it shows
-     disabled. Nothing here goes through the modal's Save. */
+  /* Settings > Debug (Ultra's Debug tab): raw upstream JSON downloads and a test push notification (the latter is
+     not in Ultra; approved by the user). Dummy mode has no backend yet, so it shows disabled. Nothing here goes
+     through the modal's Save. */
   import { errorText } from '../../lib/api';
   import { toast } from '../../lib/dialogs.svelte';
   import { downloadJson } from '../../lib/jsonDownload';
+  import { sendTestPush } from '../../lib/push';
 
   let busy = $state(false);
+  let sending = $state(false);
+
+  async function testPush(): Promise<void> {
+    sending = true;
+    try {
+      const sent = await sendTestPush();
+      toast(`test notification sent to ${sent} device${(sent === 1) ? '' : 's'}`);
+    } catch (failure) {
+      toast(`test notification failed: ${errorText(failure)}`);
+    } finally {
+      sending = false;
+    }
+  }
 
   async function exportJson(path: string, filename: string): Promise<void> {
     busy = true;
@@ -25,6 +40,13 @@
     <div class="desc">Runs a dummy window to save time debugging. Not ported yet.</div>
   </div>
   <label class="switch"><input type="checkbox" aria-label="Dummy mode" disabled /><span class="track"></span></label>
+</div>
+<div class="settings-row">
+  <div>
+    <div>Send a test notification</div>
+    <div class="desc">Pushes a notification to every browser that turned on the bell, to check that notifications arrive.</div>
+  </div>
+  <button data-testid="test-push" disabled={sending} onclick={() => void testPush()}>Send</button>
 </div>
 <div class="settings-row">
   <div>

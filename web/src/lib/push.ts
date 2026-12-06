@@ -64,3 +64,8 @@ export async function disablePush(subscription: PushSubscription): Promise<void>
   });
   await subscription.unsubscribe();
 }
+
+/** Asks the manager to push a test notification to every subscribed browser; returns how many took it. */
+export async function sendTestPush(): Promise<number> {
+  return (await request<{ ok: boolean; sent: number }>('/api/push/test', { method: 'POST' })).sent;
+}
