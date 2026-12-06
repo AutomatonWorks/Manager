@@ -1,6 +1,7 @@
 """Restoring the file Ultra's "Export for Automaton Manager" writes (tests/fixtures/UltraExport.json, made by Ultra's
 own exporter from an invented data set): every section lands where the Manager keeps it, what Ultra marked done stays
-done, and a damaged export is refused before anything is written."""
+done on the same HoYoLAB account that holds the game's UID in Ultra (never on another account of the game), and a
+damaged export is refused before anything is written."""
 
 import copy
 import json
@@ -25,6 +26,9 @@ FESTIVAL = "zzz:events:101:Test Festival"
 TOWER = "zzz:challenges:7:Trial Tower"
 USER_ITEM = "zzz:file:manual:UserA1b2c3d4"
 FAIR = "genshin:events:201:Spring Fair"
+# the second account of Ultra's invented data set, the one it read Genshin from
+GENSHIN_ACCOUNT = {"ltoken_v2": "invented-ltoken", "ltuid_v2": "100000077", "nickname": "Second",
+                   "uids": {"genshin": "812345678"}}
 
 
 def _Ennead(eventId: int, name: str, challenges=None) -> dict:
@@ -53,8 +57,13 @@ def _Restore(api, bundle, **body):
     return api.post("/api/backups/restore", json={"bundle": bundle, **body})
 
 
-def _Rows(api, game):
-    return {row["fileKey"]: row for row in api.get("/api/calendar").json()["items"][game] if not row["preview"]}
+def _Rows(api, game, account=""):
+    return {row["fileKey"]: row for row in api.get("/api/calendar").json()["items"][game]
+            if (not row["preview"]) and (row.get("account", "") == account)}
+
+
+def _Pair(api, *accounts):
+    api.app.state.context.notes.accounts.MergeFromClient("client-a", list(accounts))
 
 
 def test_ThePreviewReportsEverySectionAndWritesNothing(api):
@@ -66,16 +75,42 @@ def test_ThePreviewReportsEverySectionAndWritesNothing(api):
     assert api.get("/api/links").json()["links"] == []
 
 
-def test_WhatUltraMarkedDoneStaysDone(api):
+def test_WhatUltraMarkedDoneStaysDoneOnTheSameAccount(api):
+    _Pair(api, ACCOUNT)
     assert _Restore(api, EXPORT).status_code == 200
-    zzz = _Rows(api, "zzz")
+    zzz = _Rows(api, "zzz", AccountId(ACCOUNT))
     assert zzz[FESTIVAL]["done"]
     assert zzz[TOWER]["snoozed"]
     assert (zzz[USER_ITEM]["name"], zzz[USER_ITEM]["recurring"]) == ("Invented weekly chore", True)
-    fair = _Rows(api, "genshin")[FAIR]
-    assert (fair["name"], fair["done"]) == ("Renamed fair", True)
     api.post("/api/calendar/refresh")
-    assert _Rows(api, "zzz")[FESTIVAL]["done"]
+    assert _Rows(api, "zzz", AccountId(ACCOUNT))[FESTIVAL]["done"]
+
+
+def _TrackedIds(api, game):
+    [entry] = [entry for entry in api.get("/api/calendar/accounts").json()["games"] if entry["key"] == game]
+    return [account["id"] for account in entry["accounts"] if account["tracked"]]
+
+
+def test_AnotherAccountOfTheGameGetsNoneOfIt(api):
+    """ACCOUNT is Genshin's first account here, but Ultra read Genshin from GENSHIN_ACCOUNT."""
+    _Pair(api, ACCOUNT, GENSHIN_ACCOUNT)
+    _Restore(api, EXPORT)
+    assert _TrackedIds(api, "genshin") == [AccountId(GENSHIN_ACCOUNT)]
+    fair = _Rows(api, "genshin", AccountId(GENSHIN_ACCOUNT))[FAIR]
+    assert (fair["name"], fair["done"]) == ("Renamed fair", True)
+    api.put("/api/calendar/accounts", json={"game": "genshin", "account": AccountId(ACCOUNT), "tracked": True})
+    assert not _Rows(api, "genshin", AccountId(ACCOUNT))[FAIR]["done"]
+
+
+def test_StateWaitsForItsAccountToBePaired(api):
+    _Restore(api, EXPORT)
+    assert not _Rows(api, "zzz")[FESTIVAL]["done"]
+    # the user's own reminder is for that account only, so nobody sees it yet
+    assert USER_ITEM not in _Rows(api, "zzz")
+    _Pair(api, ACCOUNT)
+    zzz = _Rows(api, "zzz", AccountId(ACCOUNT))
+    assert zzz[FESTIVAL]["done"]
+    assert USER_ITEM in zzz
 
 
 def test_TheGeneralAndEachItemsOwnThresholdsArrive(api):
@@ -102,14 +137,6 @@ def test_TheSettingsLandWhereTheManagerKeepsThem(api, config):
     assert api.get("/api/calendar/interval").json() == {"hours": 4}
     assert api.get("/api/poll_interval").json() == {"seconds": 600}
     assert api.get("/api/run_timeouts").json() == {"launchTimeout": 2400, "stallTimeout": 900}
-
-
-def test_WithAnAccountAlreadyPairedTheDoneGoesToIt(api):
-    api.app.state.context.notes.accounts.MergeFromClient("client-a", [ACCOUNT])
-    _Restore(api, EXPORT)
-    [festival] = [row for row in api.get("/api/calendar").json()["items"]["zzz"]
-                  if (row["fileKey"] == FESTIVAL) and not row["preview"]]
-    assert (festival["account"], festival["done"]) == (AccountId(ACCOUNT), True)
 
 
 def test_ADamagedExportIsRefusedBeforeAnythingIsWritten(api):

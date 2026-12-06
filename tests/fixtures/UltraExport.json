@@ -2,7 +2,7 @@
   "kind": "automaton-manager-backup",
   "version": 2,
   "exportedAt": 1767225600,
-  "ultraVersion": "0.65.11",
+  "ultraVersion": "0.65.12",
   "sections": {
     "calendar": {
       "items": [
@@ -14,21 +14,20 @@
           "name": "Test Festival",
           "start_time": 1767225600,
           "end_time": 2082758400,
-          "done": true,
-          "done_occurrence": null,
           "red_h": null,
           "amber_h": null,
           "lead_h": null,
           "repeat_days": 0,
           "repeat_monthly_day": 0,
           "days_per_week": 0,
-          "done_count": 0,
-          "done_week": null,
-          "remind_at": null,
-          "snoozed_until": null,
           "icon": "",
           "user_edited": false,
-          "multiplier": 0
+          "multiplier": 0,
+          "accounts": {
+            "32d2701caabc": {
+              "done": true
+            }
+          }
         },
         {
           "key": "zzz:file:manual:UserA1b2c3d4",
@@ -38,21 +37,21 @@
           "name": "Invented weekly chore",
           "start_time": 1767225600,
           "end_time": 2082758400,
-          "done": false,
-          "done_occurrence": null,
           "red_h": null,
           "amber_h": null,
           "lead_h": null,
           "repeat_days": 7,
           "repeat_monthly_day": 0,
           "days_per_week": 0,
-          "done_count": 0,
-          "done_week": null,
-          "remind_at": 2082672000,
-          "snoozed_until": null,
           "icon": "mdi:broom",
           "user_edited": true,
-          "multiplier": 0
+          "multiplier": 0,
+          "accounts": {
+            "32d2701caabc": {
+              "remind_at": 2082672000
+            }
+          },
+          "for_account": "32d2701caabc"
         },
         {
           "key": "zzz:challenges:7:Trial Tower",
@@ -62,21 +61,20 @@
           "name": "Trial Tower",
           "start_time": 1767225600,
           "end_time": 2082758400,
-          "done": false,
-          "done_occurrence": null,
           "red_h": 5,
           "amber_h": 20,
           "lead_h": null,
           "repeat_days": 0,
           "repeat_monthly_day": 0,
           "days_per_week": 0,
-          "done_count": 0,
-          "done_week": null,
-          "remind_at": null,
-          "snoozed_until": 2082754800,
           "icon": "",
           "user_edited": true,
-          "multiplier": 0
+          "multiplier": 0,
+          "accounts": {
+            "32d2701caabc": {
+              "snoozed_until": 2082754800
+            }
+          }
         },
         {
           "key": "genshin:events:201:Spring Fair",
@@ -86,23 +84,30 @@
           "name": "Renamed fair",
           "start_time": 1767225600,
           "end_time": 2082758400,
-          "done": true,
-          "done_occurrence": null,
           "red_h": null,
           "amber_h": null,
           "lead_h": 72,
           "repeat_days": 0,
           "repeat_monthly_day": 0,
           "days_per_week": 0,
-          "done_count": 0,
-          "done_week": null,
-          "remind_at": null,
-          "snoozed_until": null,
           "icon": "",
           "user_edited": true,
-          "multiplier": 0
+          "multiplier": 0,
+          "accounts": {
+            "2cd505c77335": {
+              "done": true
+            }
+          }
         }
-      ]
+      ],
+      "calendarAccounts": {
+        "genshin": [
+          "2cd505c77335"
+        ],
+        "zzz": [
+          "32d2701caabc"
+        ]
+      }
     },
     "links": {
       "customLinks": [
