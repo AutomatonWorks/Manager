@@ -3,7 +3,8 @@ server.json under "games". Every game starts enabled; only the enabled ones show
 one switch per source for every game (SourceSwitches).
 
 The region is the server the player is on. It gives the daily reset (04:00 server time) and the weekly one (Monday
-04:00), converts the AutomatonWorks API's server times to UTC, and sets how far Ennead's times are shifted.
+04:00), converts the AutomatonWorks API's server times to UTC, and is where Ennead's server times are moved to
+(EnneadTimes).
 """
 
 from __future__ import annotations
@@ -19,9 +20,6 @@ GAME_SHORT_LABELS = {"genshin": "Genshin", "zzz": "ZZZ", "hsr": "HSR"}
 REGION_UTC_OFFSETS = {"america": -5, "europe": 1, "asia": 8, "tw_hk_mo": 8}
 REGION_LABELS = {"america": "America", "europe": "Europe", "asia": "Asia", "tw_hk_mo": "TW, HK, MO"}
 DEFAULT_REGION = "europe"
-
-# api.ennead.cc anchors every time to the CN server (UTC+8), whatever server the player is on
-ENNEAD_REFERENCE_UTC_OFFSET = 8
 HOUR = 3600
 
 
@@ -86,8 +84,3 @@ def RegionOffsetHours(settings: dict[str, dict], game: str) -> int:
 
 def ServerTimezone(settings: dict[str, dict], game: str) -> timezone:
     return timezone(timedelta(hours=RegionOffsetHours(settings, game)))
-
-
-def EnneadShiftSeconds(settings: dict[str, dict], game: str) -> int:
-    """What to add to an Ennead time so it lands on the player's own server reset instead of China's."""
-    return (ENNEAD_REFERENCE_UTC_OFFSET - RegionOffsetHours(settings, game)) * HOUR

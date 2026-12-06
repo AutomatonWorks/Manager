@@ -18,8 +18,9 @@ def EnneadPayload(now: float = NOW, events=None, challenges=None, banners=None) 
              "start_time": int(now - DAY), "end_time": int(now + (10 * DAY))},
         ],
         "challenges": challenges if (challenges is not None) else [
+            # 04:00 on the Asia server, where the challenges reset
             {"id": 7, "name": "Trial Tower", "type_name": "ChallengeTypeChasm",
-             "start_time": int(now - (5 * DAY)), "end_time": int(now + (37 * DAY))},
+             "start_time": int(now - (5 * DAY) + (8 * HOUR)), "end_time": int(now + (37 * DAY) + (8 * HOUR))},
         ],
         "banners": banners or [],
     }

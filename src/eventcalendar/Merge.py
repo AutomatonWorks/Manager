@@ -12,7 +12,7 @@ Trust rules for a re-poll:
 
 from __future__ import annotations
 
-from automaton_manager.eventcalendar import Games
+from automaton_manager.eventcalendar import EnneadTimes, Games
 from automaton_manager.eventcalendar.CalendarStore import GameEntry
 from automaton_manager.eventcalendar.ItemShape import (
     DONE_FIELDS,
@@ -103,28 +103,56 @@ def ShiftBanners(banners: dict | None, delta: int) -> None:
         _Shift(span, ("start_time", "end_time"), delta)
 
 
-def ApplyRegion(store: dict, game: str, settings: dict[str, dict]) -> bool:
-    """Re-express a game's stored source times for its current region: Ennead items and banners by the change of
-    the CN shift, and the AutomatonWorks API fields given in server time by the change of the region offset. A
-    coordinate fix rather than a content update, so it reaches live and edited items too (Ultra's A2 fix)."""
-    entry = GameEntry(store, game)
+def _MoveServerFields(entry: dict, origin: str, delta: int) -> None:
+    for item in entry["items"].values():
+        if item.get("origin") == origin:
+            _Shift(item, item.get("server_fields") or [], delta)
+            _Shift(item.get("upstream"), item.get("server_fields") or [], delta)
+
+
+def _PlaceLegacyEnneadItems(entry: dict, accountOffset: int, playerOffset: int) -> None:
+    """Items stored before Ennead's times were placed field by field had both times moved by one shift (api_shift),
+    as if Ennead's account were always on Asia: take it back off and place them again, live and edited ones too."""
+    boundaries = EnneadTimes.PatchBoundaries(entry)
+    for item in entry["items"].values():
+        if item.get("origin") != ORIGIN_ENNEAD:
+            continue
+        for times in (item, item.get("upstream")):
+            if times:
+                _Shift(times, EnneadTimes.TIME_FIELDS, -entry["api_shift"])
+        item["server_fields"] = EnneadTimes.PlaceTimes(item, boundaries, accountOffset, playerOffset)
+        if item.get("upstream"):
+            EnneadTimes.PlaceTimes(item["upstream"], boundaries, accountOffset, playerOffset)
+
+
+def _ApplyEnneadRegion(entry: dict, offset: int) -> bool:
     changed = False
-    shiftDelta = Games.EnneadShiftSeconds(settings, game) - entry["api_shift"]
-    if shiftDelta:
-        for item in entry["items"].values():
-            if item.get("origin") == ORIGIN_ENNEAD:
-                _Shift(item, ("start_time", "end_time"), shiftDelta)
-                _Shift(item.get("upstream"), ("start_time", "end_time"), shiftDelta)
-        ShiftBanners(entry["banners"], shiftDelta)
-        entry["api_shift"] += shiftDelta
+    accountOffset = EnneadTimes.AccountOffsetHours(entry["challenges"])
+    if entry["ennead_offset"] is None:
+        _PlaceLegacyEnneadItems(entry, accountOffset, offset)
+        entry["ennead_offset"] = offset
         changed = True
+    elif entry["ennead_offset"] != offset:
+        _MoveServerFields(entry, ORIGIN_ENNEAD, (entry["ennead_offset"] - offset) * HOUR)
+        entry["ennead_offset"] = offset
+        changed = True
+    bannerDelta = EnneadTimes.ShiftSeconds(accountOffset, offset) - entry["api_shift"]
+    if bannerDelta:
+        ShiftBanners(entry["banners"], bannerDelta)
+        entry["api_shift"] += bannerDelta
+        changed = True
+    return changed
+
+
+def ApplyRegion(store: dict, game: str, settings: dict[str, dict]) -> bool:
+    """Re-express a game's stored source times for its current region: the fields each source gave in server time
+    move by the change of the region offset, Ennead's banners by the change of their single shift. A coordinate fix
+    rather than a content update, so it reaches live and edited items too (Ultra's A2 fix)."""
+    entry = GameEntry(store, game)
     offset = Games.RegionOffsetHours(settings, game)
+    changed = _ApplyEnneadRegion(entry, offset)
     if (entry["aw_offset"] is not None) and (entry["aw_offset"] != offset):
-        delta = (entry["aw_offset"] - offset) * HOUR
-        for item in entry["items"].values():
-            if item.get("origin") == ORIGIN_AUTOMATONWORKS:
-                _Shift(item, item.get("server_fields") or [], delta)
-                _Shift(item.get("upstream"), item.get("server_fields") or [], delta)
+        _MoveServerFields(entry, ORIGIN_AUTOMATONWORKS, (entry["aw_offset"] - offset) * HOUR)
         entry["aw_offset"] = offset
         changed = True
     return changed

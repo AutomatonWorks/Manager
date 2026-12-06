@@ -1,7 +1,8 @@
 """api.ennead.cc's calendar for one game: events and challenges as calendar items, with Genshin's quirks.
 
-Times are returned as Ennead gives them (anchored to the CN server); the caller applies the region shift once, at
-ingest. The challenges are also kept raw (type, start, end) for HSR's challenge cadence.
+Times are returned as Ennead gives them (real instants from Ennead's own account); EnneadTimes places them on the
+player's server once, at ingest. The challenges are also kept raw (type, start, end) for HSR's challenge cadence and
+for telling which server Ennead's account is on.
 """
 
 from __future__ import annotations

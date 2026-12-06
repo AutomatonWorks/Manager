@@ -172,7 +172,8 @@ def test_ARegionChangeMovesEnneadAndServerTimesButNotUtcOnes():
     settings = Games.DefaultGameSettings()
     data = _Empty()
     ApplyRegion(data, "zzz", settings)
-    UpsertFromSource(data, "zzz", _Fresh(NOW - DAY, NOW + DAY), ORIGIN_ENNEAD, NOW)
+    UpsertFromSource(data, "zzz", _Fresh(NOW - DAY, NOW + DAY, server_fields=["start_time", "end_time"]),
+                     ORIGIN_ENNEAD, NOW)
     UpsertFromSource(data, "zzz", _Fresh(NOW, NOW + (2 * DAY), key=BOUNTY, server_fields=["end_time"]),
                      ORIGIN_AUTOMATONWORKS, NOW)
     data["games"]["zzz"]["aw_offset"] = 1

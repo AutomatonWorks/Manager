@@ -59,14 +59,29 @@ def test_FetchesRunWithoutTheStoreLock(service, fakes):
     assert all(seen)
 
 
-def test_EnneadTimesGetTheCnShiftAndApiTimesDoNot(service):
+def test_EnneadServerTimesMoveFromItsAccountsServerAndApiTimesDoNot(service):
     service.Refresh()
     items = _Items(service)
-    europeShift = 7 * HOUR
-    assert items["zzz:challenges:7:Trial Tower"]["start_time"] == NOW - (5 * DAY) + europeShift
+    # Ennead's account is on Asia (its challenge resets at 04:00 UTC+8); the player is on Europe
+    asiaToEurope = 7 * HOUR
+    assert items["zzz:challenges:7:Trial Tower"]["start_time"] == NOW - (5 * DAY) + (8 * HOUR) + asiaToEurope
+    assert items["zzz:challenges:7:Trial Tower"]["server_fields"] == ["start_time", "end_time"]
     # "2026-11-20T04:00" Europe is 03:00 UTC
     assert items[BOUNTY_KEY]["start_time"] == 1_795_143_600
     assert items[BOUNTY_KEY]["multiplier"] == 2
+
+
+def test_EnneadTimesAtTheUpdateAreTheSameInstantOnEveryServer(service, fakes):
+    patchStart = NOW - (2 * DAY)
+    # stores the API's patch notice first, the boundary Ennead's times are compared with
+    service.Refresh()
+    fakes.ennead["zzz"] = EnneadPayload(events=[
+        {"id": 102, "name": "Grand Defense", "type_name": "ActivityTypeOther",
+         "start_time": patchStart + HOUR, "end_time": NOW + (40 * DAY) + HOUR}])
+    service.Refresh(force=True)
+    item = _Items(service)["zzz:events:102:Grand Defense"]
+    assert (item["start_time"], item["end_time"]) == (patchStart, NOW + (40 * DAY))
+    assert item["server_fields"] == []
 
 
 def test_EnneadWinsAMatchedPairAndTheTwinIsHidden(service, fakes):

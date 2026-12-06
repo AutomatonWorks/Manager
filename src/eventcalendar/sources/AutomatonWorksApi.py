@@ -6,8 +6,7 @@ Mapping into calendar items:
   - patch, pre-download and maintenance (of the current version and of the upcoming one), new_stages and burnout
     are notices.
 Each time is {"utc": unix} or {"server": "YYYY-MM-DDTHH:MM"} in the player's server time; the second is converted
-with the region's offset and remembered in the item's server_fields, so a later region change can move it. These
-times carry no CN shift: that is Ennead's quirk alone.
+with the region's offset and remembered in the item's server_fields, so a later region change can move it.
 """
 
 from __future__ import annotations

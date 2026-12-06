@@ -28,8 +28,6 @@ def test_SavedSettingsAreKeptAndMissingFieldsFilled(dataDir):
     config = ServerConfig.Load(dataDir)
     assert config.games["hsr"] == {"label": "Honkai: Star Rail", "order": -1, "region": "asia", "enabled": True}
     assert Games.OrderedGames(config.games)[0] == "hsr"
-    assert Games.EnneadShiftSeconds(config.games, "hsr") == 0
-    assert Games.EnneadShiftSeconds(config.games, "zzz") == 7 * 3600
 
 
 def test_OldPerGameSourceSwitchesAreDroppedAndAllSourcesStartOn(dataDir):

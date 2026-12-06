@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import logging
 
-from automaton_manager.eventcalendar import Games, Merge, SourceSwitches
+from automaton_manager.eventcalendar import EnneadTimes, Games, Merge, SourceSwitches
 from automaton_manager.eventcalendar.CalendarStore import CalendarStore, GameEntry
 from automaton_manager.eventcalendar.ChallengeCadence import ChallengeCadenceDays
 from automaton_manager.eventcalendar.ItemShape import ORIGIN_AUTOMATONWORKS, ORIGIN_ENNEAD
@@ -73,14 +73,16 @@ def _MergeEnnead(data: dict, game: str, payload: object, settings: dict[str, dic
         entry["fetched"] = _RetrySoon(now, pollHours)
         _SetStatus(data, game, SOURCE_ENNEAD, now, f"unreadable calendar: {error}")
         return
-    shift = Games.EnneadShiftSeconds(settings, game)
+    accountOffset = EnneadTimes.AccountOffsetHours(challenges)
+    playerOffset = Games.RegionOffsetHours(settings, game)
+    boundaries = EnneadTimes.PatchBoundaries(entry)
     for item in items:
-        for field in ("start_time", "end_time"):
-            if item[field]:
-                item[field] += shift
+        item["server_fields"] = EnneadTimes.PlaceTimes(item, boundaries, accountOffset, playerOffset)
+    shift = EnneadTimes.ShiftSeconds(accountOffset, playerOffset)
     Merge.ShiftBanners(banners, shift)
     Merge.UpsertFromSource(data, game, items, ORIGIN_ENNEAD, now)
     entry["banners"] = banners
+    entry["api_shift"] = shift
     entry["challenges"] = challenges
     entry["fetched"] = now
     _SetStatus(data, game, SOURCE_ENNEAD, now, None)
