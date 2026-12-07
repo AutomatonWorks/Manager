@@ -1,6 +1,6 @@
 <script lang="ts">
   /* The phone menu: slides in from the left (the header's burger, or a swipe from the left edge, lib/drawerSwipe.ts).
-     The views first, then everything the phone header leaves out: the links strip, notifications, theme, Settings.
+     The views first, then everything the phone header leaves out: the links strip, notifications, theme, Settings, Log out.
      Above the phone breakpoint it is never shown (styles/phone.css). */
   import HeaderLinks from '../links/HeaderLinks.svelte';
   import PushBell from './PushBell.svelte';
@@ -8,6 +8,7 @@
   import { live } from '../../lib/live.svelte';
   import { registerDialog } from '../../lib/modalStack';
   import { PHONE_VIEWS, phoneNav, setDrawerOpen, showView } from '../../lib/phoneNav.svelte';
+  import { logOut } from '../../lib/session.svelte';
   import { openSettings } from '../../lib/settingsLaunch.svelte';
 
   let { onaddlink }: { onaddlink: () => void } = $props();
@@ -27,6 +28,11 @@
   function settings(): void {
     close();
     openSettings();
+  }
+
+  function signOut(): void {
+    close();
+    void logOut();
   }
 
   function addLink(): void {
@@ -74,5 +80,11 @@
       ><line x1="4" y1="7" x2="20" y2="7" /><circle cx="9.5" cy="7" r="2.1" /><line x1="4" y1="17" x2="20" y2="17" /><circle cx="14.5" cy="17" r="2.1" /></svg
     >
     <span>Settings</span>
+  </button>
+  <button class="drawer-row" onclick={signOut}>
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"
+      ><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" /><polyline points="16 17 21 12 16 7" /><line x1="21" y1="12" x2="9" y2="12" /></svg
+    >
+    <span>Log out</span>
   </button>
 </nav>

@@ -1,8 +1,9 @@
 """One step of a run (Ultra's _run_one_inner, _wait_for_end and _failure_detail in client/orchestrator.py): write the
 step's preset stage, start the automaton's run, follow it until its end screen, then do the step's finish action.
 
-Anything but a clean finish ends the step with a reason, and the engine halts the queue on it: it is treated as
-something for the user to fix. Ultra waited for the status.ini an automaton dropped at its end screen; here the
+Anything but a clean finish ends the step with a reason. A failure halts the queue: it is something for the user to
+fix. A stall or the run time limit is a safeguard instead: the game and the automaton are closed and the engine
+moves on. Ultra waited for the status.ini an automaton dropped at its end screen; here the
 automaton's remote `status` says when the run is over and how its end screen went.
 """
 
@@ -43,6 +44,10 @@ def _RefusalText(reply: dict) -> str:
 
 def _IsPlain(step: RunStep) -> bool:
     return (step.kind == "launch") and (step.target == "")
+
+
+def _Duration(seconds: int) -> str:
+    return f"{seconds // 60} min" if ((seconds % 60) == 0) else f"{seconds}s"
 
 
 class StepRunner:
@@ -122,31 +127,27 @@ class StepRunner:
             log.warning("queue: could not write the preset stage for %s: %s", step.automaton, _RefusalText(reply))
 
     def _Failed(self, step: RunStep, automaton: LocalAutomaton, outcome: str) -> StepResult:
-        stallAction = step.onFinish if (outcome == STALLED) else ""
-        # A stuck game is not a licence to do something the user didn't ask for: the finish action they chose is
-        # the finish action they get, here as much as after a clean run.
-        if stallAction in ("minimize", "close"):
-            GameActions.HandleStallWindow(self.platform, automaton, stallAction, log.info, log.warning)
-        if outcome == STALLED:
-            # stop, exactly as if Stop had been pressed: nothing else in this queue starts behind a stuck game
-            self.stopEvent.set()
-        if stallAction == "sleep":
-            log.warning("Stalled with on_finish=sleep: putting the PC to sleep.")
-            self.platform.PowerAction("sleep")
+        # Stalled or past the run time limit: a safeguard for runs nobody watches. The game and its automaton are
+        # killed so the queue can go on, and a step that ends in sleep still sleeps.
+        if outcome in (STALLED, TIMEOUT):
+            reason = "Stalled" if (outcome == STALLED) else "Run time limit reached"
+            GameActions.KillAbandonedRun(self.platform, automaton, reason, log.info, log.warning)
+            if step.onFinish == "sleep":
+                log.warning("%s with on_finish=sleep: putting the PC to sleep.", reason)
+                self.platform.PowerAction("sleep")
         return StepResult(step, outcome, self._FailureDetail(step, outcome))
 
     def _FailureDetail(self, step: RunStep, outcome: str) -> str:
         return {
             ERROR: "the automaton reported an error (status=error)",
-            TIMEOUT: f"timed out after {self.settings.launchTimeout}s waiting for EndScreen",
+            TIMEOUT: f"still running after the run time limit of {_Duration(self.settings.launchTimeout)}",
             EXITED: "the automaton exited without signalling EndScreen",
-            STALLED: f"no log activity for {self.settings.stallTimeout}s (game presumed stuck)",
+            STALLED: f"no log activity for {_Duration(self.settings.stallTimeout)}",
         }.get(outcome, outcome)
 
     def _Watchdog(self, automaton: LocalAutomaton) -> StallWatchdog:
         paths = LogPaths(automaton.dataDir, automaton.automatonId)
-        return StallWatchdog(lambda: LogSignature(paths), max(0, self.settings.stallTimeout),
-                             lambda: GameActions.GameHung(self.platform, automaton), log.info)
+        return StallWatchdog(lambda: LogSignature(paths), max(0, self.settings.stallTimeout))
 
     def _Status(self, automaton: LocalAutomaton) -> dict | None:
         # a pipe that times out once is a busy app, not a verdict: asked again on the next poll
@@ -158,7 +159,8 @@ class StepRunner:
 
     def _WaitForEnd(self, step: RunStep, automaton: LocalAutomaton, watch: RunWatch) -> tuple[dict | None, str]:
         poll = max(MIN_POLL_SECONDS, self.settings.pollInterval)
-        deadline = time.monotonic() + self.settings.launchTimeout
+        # 0 turns the run time limit off
+        deadline = (time.monotonic() + self.settings.launchTimeout) if self.settings.launchTimeout else None
         watchdog = self._Watchdog(automaton)
         while True:
             if self.stopEvent.is_set():
@@ -169,7 +171,7 @@ class StepRunner:
             verdict = watch.Check(status)
             if verdict is not None:
                 return self._Reached(verdict, watch)
-            if time.monotonic() >= deadline:
+            if (deadline is not None) and (time.monotonic() >= deadline):
                 return None, TIMEOUT
             self.stopEvent.wait(poll)
 

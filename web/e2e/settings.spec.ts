@@ -7,8 +7,10 @@ const DEFAULT_LAYOUT = ['genshin', 'zzz', 'hsr'].map((key) => ({ key, enabled: t
 
 test.afterEach(async ({ page }) => {
   await page.request.put('/api/calendar/games', { data: { games: DEFAULT_LAYOUT } });
-  const table = (await (await page.request.get('/api/thresholds')).json()) as { thresholds: { zzz: { events: Record<string, number> } } };
-  table.thresholds.zzz.events.lead_h = 36;
+  const table = (await (await page.request.get('/api/thresholds')).json()) as { thresholds: Record<string, { events: Record<string, number> }> };
+  for (const lines of Object.values(table.thresholds)) {
+    lines.events.lead_h = 36;
+  }
   await page.request.put('/api/thresholds', { data: { thresholds: table.thresholds } });
 });
 
@@ -39,13 +41,14 @@ test('Alert thresholds saves a changed field and a blank item field shows it', a
   await page.getByRole('button', { name: 'Settings', exact: true }).click();
   const dialog = page.locator('#settingsModal');
   await dialog.getByRole('tab', { name: 'Alert thresholds' }).click();
-  await dialog.getByRole('tab', { name: 'Zenless Zone Zero' }).click();
-  await dialog.locator('#th-zzz-events-lead_h').fill('48');
+  await dialog.getByRole('tab', { name: 'General' }).click();
+  await dialog.locator('#th-general-events-lead_h').fill('48');
   await dialog.getByRole('button', { name: 'Save' }).click();
   await expect(dialog).toHaveCount(0);
 
-  const table = (await (await page.request.get('/api/thresholds')).json()) as { thresholds: { zzz: { events: { lead_h: number } } } };
-  expect(table.thresholds.zzz.events.lead_h).toBe(48);
+  const table = (await (await page.request.get('/api/thresholds')).json()) as { thresholds: Record<string, { events: { lead_h: number } }> };
+  // General writes its lines to every game
+  expect(['genshin', 'zzz', 'hsr'].map((game) => table.thresholds[game].events.lead_h)).toEqual([48, 48, 48]);
   await page.locator('[data-testid="event-card"][data-game="zzz"]').getByRole('button', { name: 'Add a new item' }).click();
   await page.locator('#reminderModal').getByRole('tab', { name: 'Alert thresholds' }).click();
   await expect(page.locator('#reminderModal').getByLabel('Lead time (days)')).toHaveAttribute('placeholder', '2.0');

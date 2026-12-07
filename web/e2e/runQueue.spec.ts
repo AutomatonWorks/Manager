@@ -229,10 +229,10 @@ test('a run in progress shows its step and can be stopped; the last one says how
   await dialog.getByRole('button', { name: 'Stop' }).click();
   await expect.poll(() => commands).toEqual([{ action: 'stop', data: {} }]);
 
-  scene.run = { state: 'idle', outcome: 'halted', reason: 'Test-Automaton: timed out after 1800s waiting for EndScreen' };
+  scene.run = { state: 'idle', outcome: 'halted', reason: 'Test-Automaton: the automaton reported an error (status=error)' };
   scene.runAge = null;
   await page.reload();
   await expect(facts).toContainText('Last run');
-  await expect(facts.locator('.run-halted')).toHaveText('halted (Test-Automaton: timed out after 1800s waiting for EndScreen)');
+  await expect(facts.locator('.run-halted')).toHaveText('halted (Test-Automaton: the automaton reported an error (status=error))');
   await expect(card.getByRole('button', { name: 'Stop', exact: true })).toBeDisabled();
 });

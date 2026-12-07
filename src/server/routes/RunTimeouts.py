@@ -39,5 +39,5 @@ def SetRunTimeouts(request: Request, body: object = Body(...)) -> dict:
     context.config.launchTimeout = timeouts["launchTimeout"]
     context.config.stallTimeout = timeouts["stallTimeout"]
     context.config.Save(context.dataDir)
-    log.info("run timeouts set: max wait %ds, stall %ds", timeouts["launchTimeout"], timeouts["stallTimeout"])
+    log.info("run timeouts set: run time limit %ds, stall %ds", timeouts["launchTimeout"], timeouts["stallTimeout"])
     return timeouts

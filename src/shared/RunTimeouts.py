@@ -1,7 +1,7 @@
 """The run timeouts, one pair for every PC, set in the dashboard's Settings > General, kept in server.json and sent
 with every run the manager tells an agent to start (the order's "timeouts").
 
-  {"launchTimeout": <s>, "stallTimeout": <s>}   whole seconds, 0..MAX_SECONDS; stallTimeout 0 turns the watchdog off
+  {"launchTimeout": <s>, "stallTimeout": <s>}   whole seconds, 0..MAX_SECONDS; 0 turns either off
 
 The manager and the agent check them the same way: both read untrusted input (a request body, a backup, an order).
 """

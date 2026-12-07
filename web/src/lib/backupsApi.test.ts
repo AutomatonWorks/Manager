@@ -1,20 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { backupSize, clampWhole, coverageText, describeCounts, SECTION_KEYS, sectionLabel } from './backupsApi';
+import { backupSize, clampWhole, describeCounts, SECTION_KEYS, sectionLabel } from './backupsApi';
 
-describe('coverageText', () => {
-  it('says hours under two days', () => {
-    expect(coverageText(12, 3)).toBe('3 x 12h is about 36 hours of history.');
-  });
-
-  it('says weeks when the span is whole weeks', () => {
-    expect(coverageText(12, 14)).toBe('14 x 12h is about 1 week of history.');
-    expect(coverageText(24, 14)).toBe('14 x 24h is about 2 weeks of history.');
-  });
-
-  it('says days otherwise', () => {
-    expect(coverageText(12, 5)).toBe('5 x 12h is about 3 days of history.');
-  });
-});
 
 describe('clampWhole', () => {
   it('rounds and clamps into the range', () => {

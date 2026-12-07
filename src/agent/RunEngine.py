@@ -1,6 +1,7 @@
 """The agent's run engine (Ultra's client/orchestrator.py with the run plumbing of gui/mixins/run.py and
-manager_runs.py): runs the steps one after another, fail-fast, on a thread of its own, and keeps the run state the
-dashboard shows (which step of how many, and how the last run ended).
+manager_runs.py): runs the steps one after another on a thread of its own, and keeps the run state the dashboard
+shows (which step of how many, and how the last run ended). A failed step halts the queue; one the safeguards gave
+up on (stalled, or past the run time limit) has its game and automaton closed and the queue goes on.
 
 Two ways in, one engine, both from the manager: the dashboard's (or a schedule's) Run (one step) and Run queue (the
 staged steps), each with the timeouts the manager keeps (shared.RunTimeouts). Stop halts at the step in progress:
@@ -16,13 +17,24 @@ from collections.abc import Callable
 
 from automaton_manager.agent.LocalAutomatons import LocalAutomatons
 from automaton_manager.agent.RunLog import RunLog
-from automaton_manager.agent.RunSteps import ABORTED, COMPLETED, Preflight, RunSettings, RunStep, StepResult
+from automaton_manager.agent.RunSteps import (
+    ABORTED,
+    COMPLETED,
+    STALLED,
+    TIMEOUT,
+    Preflight,
+    RunSettings,
+    RunStep,
+    StepResult,
+)
 from automaton_manager.agent.StepRunner import StepRunner
 from automaton_manager.shared.WindowLog import SHOWN_IN_WINDOW
 
 RUNNING = "running"
 IDLE = "idle"
 DEFAULT_POLL_SECONDS = 1.0
+# the safeguards' outcomes: the step is written off and the queue goes on
+GAVE_UP = (STALLED, TIMEOUT)
 
 log = logging.getLogger("automaton_manager.run")
 
@@ -37,6 +49,8 @@ class RunEngine:
         self.stopEvent = threading.Event()
         self._state: dict = {"state": IDLE}
         self.haltReason = ""
+        # "<automaton>: <why>" for every step the safeguards gave up on
+        self.gaveUp: list[str] = []
         self.results: list[StepResult] = []
         self.runLog = RunLog()
 
@@ -102,6 +116,7 @@ class RunEngine:
                settings: RunSettings) -> None:
         self.stopEvent = threading.Event()
         self.haltReason = ""
+        self.gaveUp = []
         self.results = []
         self.runLog.Clear()
         self.runLog.Attach()
@@ -122,17 +137,19 @@ class RunEngine:
             log.exception("run crashed")
             self.haltReason = f"Run crashed: {error}"
         finally:
-            # Stop makes the run return without a halt reason
+            # Stop makes the run return without a halt reason; steps given up on finish it as completed, with why
             stopped = (not self.haltReason) and self.stopEvent.is_set()
             outcome = "halted" if (self.haltReason or stopped) else "completed"
-            self._SetState({"state": IDLE, "outcome": outcome,
-                            "reason": self.haltReason or ("aborted" if stopped else "")})
+            reason = self.haltReason or ("aborted" if stopped else "; ".join(self.gaveUp))
+            self._SetState({"state": IDLE, "outcome": outcome, "reason": reason})
             self.runLog.Detach()
 
     def _RunSingle(self, runner: StepRunner, step: RunStep, runId: str) -> None:
         result = runner.Run(step, runId)
         self.results = [result]
-        if result.outcome != COMPLETED:
+        if result.outcome in GAVE_UP:
+            self.gaveUp.append(result.detail)
+        elif result.outcome != COMPLETED:
             self.haltReason = result.detail or result.outcome
 
     def _RunQueue(self, runner: StepRunner, steps: list[RunStep], runId: str) -> None:
@@ -149,8 +166,11 @@ class RunEngine:
             if result.outcome == COMPLETED:
                 log.info("%s: done.", step.automaton, extra=SHOWN_IN_WINDOW)
                 continue
-            # only a real abort reports as one: a stall sets the same flag and must keep its own reason, or the
-            # dashboard would say the user stopped a run nobody touched
+            if result.outcome in GAVE_UP:
+                # the safeguards: the step's game and automaton are already closed, the queue goes on
+                self.gaveUp.append(f"{step.automaton}: {result.detail}")
+                log.warning("%s: given up (%s); moving on.", step.automaton, result.detail, extra=SHOWN_IN_WINDOW)
+                continue
             if result.outcome == ABORTED:
                 log.warning("Run aborted by user.")
                 return

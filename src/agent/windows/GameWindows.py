@@ -119,11 +119,6 @@ def VirtualScreenRect() -> tuple[int, int, int, int]:
             top + _user32.GetSystemMetrics(SM_CYVIRTUALSCREEN))
 
 
-def IsWindowHung(hwnd: int) -> bool:
-    """True when the window stopped pumping messages: the check the shell makes before it greys a window out."""
-    return bool(_user32.IsHungAppWindow(hwnd))
-
-
 def ForceCloseGame(window: GameWindow, grace: float = CLOSE_GRACE_SECONDS) -> bool:
     """Asks the game window to close, then kills the process if it lingers. False when it still runs after that."""
     _user32.PostMessageW(window.hwnd, WM_CLOSE, 0, 0)

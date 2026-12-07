@@ -47,7 +47,7 @@ class ServerConfig:
     backupAuto: bool = True
     backupIntervalHours: float = 12
     # how many scheduled backups to keep; manual ones are never pruned
-    backupKeep: int = 14
+    backupKeep: int = 16
     # epoch of the last successful scheduled backup, so one missed while the manager was off runs at the next start
     backupAutoLast: float = 0.0
     # seconds between HoYoLAB notes polls, at least MIN_POLL_SECONDS; see hoyolab.NotesService

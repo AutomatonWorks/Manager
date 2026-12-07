@@ -6,9 +6,9 @@
     backupAuto: boolean;
     backupIntervalHours: number;
     backupKeep: number;
-    /** the run timeouts in seconds, as typed: the server checks them on Save */
-    launchTimeout: string;
-    stallTimeout: string;
+    /** the run timeouts in minutes, as typed: checked on Save */
+    launchMinutes: string;
+    stallMinutes: string;
   }
 </script>
 
@@ -19,7 +19,6 @@
   import BackupActions from './BackupActions.svelte';
   import {
     clampWhole,
-    coverageText,
     MAX_BACKUP_HOURS,
     MAX_KEEP,
     MAX_POLL_HOURS,
@@ -30,13 +29,6 @@
   import { MIN_NOTES_MINUTES } from '../../lib/notesApi';
 
   let { draft = $bindable() }: { draft: GeneralDraft } = $props();
-
-  // the coverage line follows the inputs as they are typed, before they are clamped on change
-  let typedInterval = $state(String(draft.backupIntervalHours));
-  let typedKeep = $state(String(draft.backupKeep));
-  const coverage = $derived(
-    coverageText(clampWhole(typedInterval, MIN_BACKUP_HOURS, MAX_BACKUP_HOURS, MIN_BACKUP_HOURS), clampWhole(typedKeep, MIN_KEEP, MAX_KEEP, MIN_KEEP)),
-  );
 
   function setNotesMinutes(input: HTMLInputElement): void {
     draft.notesMinutes = clampWhole(input.value, MIN_NOTES_MINUTES, Number.MAX_SAFE_INTEGER, MIN_NOTES_MINUTES);
@@ -51,13 +43,11 @@
   function setBackupInterval(input: HTMLInputElement): void {
     draft.backupIntervalHours = clampWhole(input.value, MIN_BACKUP_HOURS, MAX_BACKUP_HOURS, draft.backupIntervalHours);
     input.value = String(draft.backupIntervalHours);
-    typedInterval = input.value;
   }
 
   function setKeep(input: HTMLInputElement): void {
     draft.backupKeep = clampWhole(input.value, MIN_KEEP, MAX_KEEP, draft.backupKeep);
     input.value = String(draft.backupKeep);
-    typedKeep = input.value;
   }
 </script>
 
@@ -82,7 +72,7 @@
 <div class="settings-row">
   <div>
     <div>Event calendar refresh interval</div>
-    <div class="desc">How often the manager re-queries api.ennead.cc for game events.</div>
+    <div class="desc">How often the manager queries the APIs for game events.</div>
   </div>
   <div class="number-field">
     <input
@@ -100,38 +90,40 @@
 </div>
 <div class="settings-row">
   <div>
-    <div>Max wait per game</div>
-    <div class="desc">Counted from launch. If a game doesn't reach its end screen within this many seconds, it's given up on.</div>
+    <div>Run time limit</div>
+    <div class="desc">A safeguard for each game in a run. If its macro is still going after this long, the game and the macro are closed and the queue moves on; a step set to sleep still sleeps. 0 turns this off.</div>
   </div>
   <div class="number-field">
     <input
       id="launchTimeoutInput"
       type="number"
-      aria-label="Max wait per game (s)"
+      aria-label="Run time limit (min)"
       min="0"
+      max="1440"
       step="1"
-      value={draft.launchTimeout}
-      oninput={(event) => (draft.launchTimeout = event.currentTarget.value)}
+      value={draft.launchMinutes}
+      oninput={(event) => (draft.launchMinutes = event.currentTarget.value)}
     />
-    <span class="sub">s</span>
+    <span class="sub">min</span>
   </div>
 </div>
 <div class="settings-row">
   <div>
     <div>Stall timeout</div>
-    <div class="desc">If a running game's log goes quiet for this long, it's declared stuck: its on_finish action runs and the queue halts. 0 disables the watchdog.</div>
+    <div class="desc">Same safeguard, for a macro whose log has gone quiet this long. 0 turns this off.</div>
   </div>
   <div class="number-field">
     <input
       id="stallTimeoutInput"
       type="number"
-      aria-label="Stall timeout (s)"
+      aria-label="Stall timeout (min)"
       min="0"
+      max="1440"
       step="1"
-      value={draft.stallTimeout}
-      oninput={(event) => (draft.stallTimeout = event.currentTarget.value)}
+      value={draft.stallMinutes}
+      oninput={(event) => (draft.stallMinutes = event.currentTarget.value)}
     />
-    <span class="sub">s</span>
+    <span class="sub">min</span>
   </div>
 </div>
 <hr class="settings-sep" />
@@ -156,17 +148,13 @@
       max={MAX_BACKUP_HOURS}
       step="1"
       value={draft.backupIntervalHours}
-      oninput={(event) => (typedInterval = event.currentTarget.value)}
       onchange={(event) => setBackupInterval(event.currentTarget)}
     />
     <span class="sub">h</span>
   </div>
 </div>
 <div class="settings-row last-row">
-  <div>
-    <div>Keep</div>
-    <div class="desc">Oldest are deleted past this. <span data-testid="backup-coverage">{coverage}</span></div>
-  </div>
+  <div><div>Keep</div></div>
   <div class="number-field">
     <input
       id="backupKeepInput"
@@ -176,7 +164,6 @@
       max={MAX_KEEP}
       step="1"
       value={draft.backupKeep}
-      oninput={(event) => (typedKeep = event.currentTarget.value)}
       onchange={(event) => setKeep(event.currentTarget)}
     />
     <span class="sub">files</span>

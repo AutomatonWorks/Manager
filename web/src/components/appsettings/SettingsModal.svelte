@@ -88,8 +88,8 @@
           backupAuto: schedule.auto,
           backupIntervalHours: schedule.intervalHours,
           backupKeep: schedule.keep,
-          launchTimeout: String(timeouts.launchTimeout),
-          stallTimeout: String(timeouts.stallTimeout),
+          launchMinutes: String(timeouts.launchMinutes),
+          stallMinutes: String(timeouts.stallMinutes),
         };
         games = list.map((game) => ({ key: game.key, label: game.label, enabled: game.enabled }));
         thresholds = table;
@@ -116,7 +116,7 @@
         await savePollMinutes(general.notesMinutes);
       }
       await savePollHours(general.pollHours);
-      await saveRunTimeouts(general.launchTimeout, general.stallTimeout);
+      await saveRunTimeouts(general.launchMinutes, general.stallMinutes);
       await saveSchedule({ auto: general.backupAuto, intervalHours: general.backupIntervalHours, keep: general.backupKeep });
       await setGameLayout(games.map((game) => ({ key: game.key, enabled: game.enabled })));
       await saveThresholds(clampedTable($state.snapshot(thresholds.thresholds)));

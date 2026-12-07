@@ -43,7 +43,7 @@ class RunStep:
 
 @dataclass(frozen=True)
 class RunSettings:
-    # seconds to wait for a step's end screen
+    # seconds a step may run before its finish action runs and the queue stops; 0 turns the limit off
     launchTimeout: int = RunTimeouts.DEFAULT_LAUNCH_TIMEOUT
     # seconds of a quiet log before the window is asked whether it hangs; 0 turns the watchdog off
     stallTimeout: int = RunTimeouts.DEFAULT_STALL_TIMEOUT

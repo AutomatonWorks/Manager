@@ -1,38 +1,72 @@
 <script lang="ts">
-  /* Settings > Alert thresholds (Ultra's thresholds tab): one pill per game, then a row per line with its Urgent /
-     Warn / Lead time fields. Edits only the draft table; the modal's Save sends it. */
+  /* Settings > Alert thresholds (Ultra's thresholds tab): a General segment and one per game, then a row per line
+     with its Urgent / Warn / Lead time fields. General holds the lines every game has (events, the limited banner):
+     the server keeps them per game, so a General edit is written to every game, and opening the tab lines the games
+     up with the first one. Edits only the draft table; the modal's Save sends it. */
   import { untrack } from 'svelte';
   import NumberStepper from '../settings/NumberStepper.svelte';
   import { gameInfo } from '../../lib/calendar.svelte';
   import type { GameKey } from '../../lib/calendarTypes';
   import { FIELD_SHAPES, type ThresholdData } from '../../lib/thresholdsApi';
 
+  const GENERAL = 'general';
+  const GENERAL_LINES = ['events', 'banner'];
+
   let { data = $bindable() }: { data: ThresholdData } = $props();
 
-  let active = $state<GameKey | undefined>(untrack(() => data.games[0]));
+  let active = $state<string>(GENERAL);
+
+  // the games the General lines are written to: every one that has them
+  function gamesWith(line: string): GameKey[] {
+    return data.games.filter((game) => data.thresholds[game]?.[line] !== undefined);
+  }
+
+  untrack(() => {
+    for (const line of GENERAL_LINES) {
+      const [first, ...rest] = gamesWith(line);
+      for (const game of rest) {
+        data.thresholds[game]![line] = { ...data.thresholds[first]![line] };
+      }
+    }
+  });
+
+  const rows = $derived.by(() => {
+    if (active === GENERAL) {
+      const first = data.games[0];
+      return (data.fields[first] ?? []).filter(({ line }) => GENERAL_LINES.includes(line)).map((row) => ({ ...row, game: first }));
+    }
+    const game = active as GameKey;
+    return (data.fields[game] ?? []).filter(({ line }) => !GENERAL_LINES.includes(line)).map((row) => ({ ...row, game }));
+  });
 
   // the typed number as is; the modal clamps the table to each field's range when it saves
-  function setField(game: GameKey, line: string, field: string, value: number | string): void {
-    const table = data.thresholds[game];
+  function setField(line: string, field: string, value: number | string): void {
     const parsed = parseFloat(String(value));
-    if ((table !== undefined) && !Number.isNaN(parsed)) {
-      table[line][field] = parsed;
+    if (Number.isNaN(parsed)) {
+      return;
+    }
+    const games = (active === GENERAL) ? gamesWith(line) : [active as GameKey];
+    for (const game of games) {
+      data.thresholds[game]![line][field] = parsed;
     }
   }
 </script>
 
-{#if active === undefined}
+{#if data.games.length === 0}
   <div class="empty">No games to show.</div>
 {:else}
-  <div class="subtabs" role="tablist">
+  <div class="seg" role="tablist" aria-label="Game">
+    <button type="button" role="tab" class="seg-btn" class:active={active === GENERAL} aria-selected={active === GENERAL} onclick={() => (active = GENERAL)}
+      >General</button
+    >
     {#each data.games as game (game)}
-      <button type="button" role="tab" class:active={active === game} aria-selected={active === game} onclick={() => (active = game)}
+      <button type="button" role="tab" class="seg-btn" class:active={active === game} aria-selected={active === game} onclick={() => (active = game)}
         >{gameInfo(game)?.label ?? game}</button
       >
     {/each}
   </div>
-  {#each data.fields[active] ?? [] as { line, label } (line)}
-    {@const values = data.thresholds[active]?.[line] ?? {}}
+  {#each rows as { line, label, game } (line)}
+    {@const values = data.thresholds[game]?.[line] ?? {}}
     <div class="th-row" data-line={line}>
       <div>{label}</div>
       <div class="th-inputs">
@@ -46,7 +80,7 @@
               {max}
               {step}
               disabled={false}
-              onchange={(value) => setField(active as GameKey, line, field, value)}
+              onchange={(value) => setField(line, field, value)}
             /></label
           >
         {/each}

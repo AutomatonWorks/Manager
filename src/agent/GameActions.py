@@ -1,8 +1,8 @@
-"""What a run does to a game window (Ultra's _finish_window, _handle_stall_window and _game_window_hung in
-client/orchestrator.py, and _close_games in gui/mixins/manager_commands.py), through the agent's platform.
+"""What a run does to a game window (Ultra's _finish_window and _handle_stall_window in client/orchestrator.py, and
+_close_games in gui/mixins/manager_commands.py), through the agent's platform.
 
-The automaton process itself is never killed: the automaton launched the game, so the game is its child, and killing
-the automaton took the game (and the focus) with it.
+After a normal finish the automaton process is never killed: the automaton launched the game, so the game is its
+child, and killing the automaton took the game (and the focus) with it. A run that was given up on loses both.
 """
 
 from __future__ import annotations
@@ -60,32 +60,20 @@ def FinishGame(platform: SimpleNamespace, automaton: LocalAutomaton, action: str
     return ""
 
 
-def HandleStallWindow(platform: SimpleNamespace, automaton: LocalAutomaton, action: str, info: LogFn,
-                      warn: LogFn) -> None:
-    """The game is presumed stuck: its step's on_finish (minimize or close) is applied to it."""
+def KillAbandonedRun(platform: SimpleNamespace, automaton: LocalAutomaton, reason: str, info: LogFn,
+                     warn: LogFn) -> None:
+    """The run was given up on (stalled, or past the run time limit): its game and the automaton driving it are
+    killed, so the next step starts clean. `reason` starts each log line."""
     image = GamePresence.GameImage(automaton)
-    if not image:
-        warn("Stalled, and no game exe is known; leaving the game as-is.")
-        return
-    for window in platform.WindowsByProcess(image):
-        if action == "close":
-            info(f"Stalled; force-closing '{window.title}' (pid {window.pid})...")
+    if image:
+        for window in platform.WindowsByProcess(image):
+            info(f"{reason}; force-closing '{window.title}' (pid {window.pid})...")
             platform.ForceCloseGame(window)
-        else:
-            platform.MinimizeWindow(window.hwnd)
-            info(f"Stalled; minimized '{window.title}'.")
-    if action == "close":
         platform.KillProcessesByName(image)
-
-
-def GameHung(platform: SimpleNamespace, automaton: LocalAutomaton) -> bool:
-    """Is the game wedged? No window means the game is not up (or already went away), which is left to the launch
-    timeout rather than guessed at here."""
-    image = GamePresence.GameImage(automaton)
-    if not image:
-        return False
-    windows = platform.WindowsByProcess(image)
-    return bool(windows) and all(platform.IsWindowHung(window.hwnd) for window in windows)
+    else:
+        warn(f"{reason}, and no game exe is known; only the automaton is closed.")
+    info(f"{reason}; closing {automaton.exe.name}.")
+    platform.KillProcessesByName(automaton.exe.name)
 
 
 def CloseGames(platform: SimpleNamespace, automatons: LocalAutomatons, name: str | None, log) -> dict:

@@ -124,23 +124,44 @@ def test_StopHaltsAtTheCurrentStepAndNeverKillsTheAutomaton(rig):
     assert not [call for call in platform.calls if call[0] in ("close", "power")]
 
 
-def test_AStuckGameRunsItsFinishActionAndHaltsTheQueue(rig):
+def test_AQuietLogClosesTheGameAndTheAutomatonAndTheQueueGoesOn(rig):
     engine, platform = rig
-    platform.hung.add(GAME_HWND)
-    ScriptedAutomaton(platform, ["never", "completed"])
-    _Start(engine, [_Step(onFinish="close"), _Step()], stallTimeout=1)
+    automaton = ScriptedAutomaton(platform, ["never", "completed"])
+    _Start(engine, [_Step(), _Step()], stallTimeout=1)
     state = _WaitIdle(engine)
-    assert state["reason"] == "Fake-Automaton: no log activity for 1s (game presumed stuck)"
-    assert GAME_PID not in platform.processes
+    assert state == {"state": "idle", "outcome": "completed", "reason": "Fake-Automaton: no log activity for 1s"}
+    assert automaton.runs == ["abc-1", "abc-2"]
+    assert ("close", GAME_HWND) in platform.calls
 
 
-def test_AQuietLogWithAWindowStillRespondingCarriesOnUntilTheTimeout(rig, caplog):
+def test_ARunPastItsTimeLimitIsClosedAndASleepStepStillSleeps(rig):
     engine, platform = rig
-    caplog.set_level("INFO")
+    automaton = ScriptedAutomaton(platform, ["never", "completed"])
+    _Start(engine, [_Step(), _Step(onFinish="sleep")], launchTimeout=1, stallTimeout=0)
+    state = _WaitIdle(engine)
+    assert state["outcome"] == "completed"
+    assert state["reason"] == "Fake-Automaton: still running after the run time limit of 1s"
+    assert automaton.runs == ["abc-1", "abc-2"]
+    assert GAME_PID not in platform.processes
+    assert ("power", "sleep") in platform.calls
+
+
+def test_ASingleRunPastItsTimeLimitSleepsWhenItsEndActionIsSleep(rig):
+    engine, platform = rig
     ScriptedAutomaton(platform, ["never"])
-    _Start(engine, [_Step()], queue=False, launchTimeout=2, stallTimeout=1)
-    assert _WaitIdle(engine)["reason"] == "timed out after 2s waiting for EndScreen"
-    assert "the game window is still responding - carrying on" in caplog.text
+    _Start(engine, [_Step(onFinish="sleep")], queue=False, launchTimeout=1, stallTimeout=0)
+    assert _WaitIdle(engine)["reason"] == "still running after the run time limit of 1s"
+    assert ("power", "sleep") in platform.calls
+
+
+def test_ARunTimeLimitOfZeroNeverEndsARun(rig):
+    engine, platform = rig
+    ScriptedAutomaton(platform, ["never"])
+    _Start(engine, [_Step()], queue=False, launchTimeout=0, stallTimeout=0)
+    time.sleep(0.5)
+    assert engine.IsRunning()
+    engine.Stop()
+    assert _WaitIdle(engine)["reason"] == "aborted"
 
 
 def test_AClosedAutomatonIsStartedAndFollowedUntilItExits(rig):

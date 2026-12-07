@@ -27,7 +27,7 @@ export const MULTI_ACCOUNT_STEPS: TourStep[] = [
   {
     target: '[data-tour="notes-manage"]',
     title: 'Manage the cards',
-    body: "Manage picks which accounts' cards show and which lines each one has. Its Reset layout undoes every move and resize.",
+    body: "Manage picks which accounts' cards show and which trackers each one has. Its Reset layout undoes every move and resize.",
   },
   {
     target: '#eventsSection .dropdown',

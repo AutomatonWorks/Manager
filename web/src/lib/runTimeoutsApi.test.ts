@@ -1,15 +1,17 @@
 import { describe, expect, it } from 'vitest';
-import { typedSeconds } from './runTimeoutsApi';
+import { typedMinutesToSeconds } from './runTimeoutsApi';
 
-describe('typedSeconds', () => {
-  it('sends a number when the field reads as one', () => {
-    expect(typedSeconds('1800')).toBe(1800);
-    expect(typedSeconds(' 0 ')).toBe(0);
-    expect(typedSeconds('1.5')).toBe(1.5);
+describe('typedMinutesToSeconds', () => {
+  it('turns whole minutes into seconds', () => {
+    expect(typedMinutesToSeconds('Stall timeout', '30')).toBe(1800);
+    expect(typedMinutesToSeconds('Stall timeout', ' 0 ')).toBe(0);
+    expect(typedMinutesToSeconds('Stall timeout', '1440')).toBe(86400);
   });
 
-  it('sends anything else as typed, for the server to refuse', () => {
-    expect(typedSeconds('')).toBe('');
-    expect(typedSeconds('soon')).toBe('soon');
+  it('refuses anything else with the field and the range', () => {
+    const reason = 'Stall timeout must be a whole number of minutes from 0 to 1440';
+    for (const text of ['', 'soon', '1.5', '-1', '1441']) {
+      expect(() => typedMinutesToSeconds('Stall timeout', text)).toThrow(reason);
+    }
   });
 });

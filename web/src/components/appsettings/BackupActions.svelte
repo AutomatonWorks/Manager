@@ -57,8 +57,8 @@
 </script>
 
 <div class="sched-form">
-  <button class="quiet" disabled={busy} onclick={() => void backUp()}>Back up now</button>
-  <button class="quiet" onclick={() => (listing = true)}>Restore</button>
+  <button disabled={busy} onclick={() => void backUp()}>Back up now</button>
+  <button onclick={() => (listing = true)}>Restore</button>
   <button class="danger-solid" onclick={() => (applying = { mode: 'clear' })}>Clear</button>
   <input type="file" accept=".json" hidden data-testid="backup-file" bind:this={fileInput} onchange={() => void pickFile()} />
 </div>

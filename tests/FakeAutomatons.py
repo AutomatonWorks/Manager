@@ -42,7 +42,7 @@ class FakePlatform(SimpleNamespace):
     process listed in `unkillable` survives every kill (an anti-cheat protected game)."""
 
     def __init__(self, running: bool = False) -> None:
-        super().__init__(running=running, calls=[], pipeReplies={}, processes={}, windows=[], hung=set(),
+        super().__init__(running=running, calls=[], pipeReplies={}, processes={}, windows=[],
                          unkillable=set(), nextPid=4242)
 
     def SendRequest(self, pipeName, request, timeoutMs=5000):
@@ -93,9 +93,6 @@ class FakePlatform(SimpleNamespace):
 
     def MinimizeWindow(self, hwnd):
         self.calls.append(("minimize", hwnd))
-
-    def IsWindowHung(self, hwnd):
-        return hwnd in self.hung
 
     def _Kill(self, pid) -> None:
         if pid not in self.unkillable:

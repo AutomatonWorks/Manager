@@ -32,7 +32,7 @@ export const SECTIONS: [string, string][] = [
   ['links', 'Header links'],
   ['thresholds', 'Alert thresholds'],
   ['games', 'Games (order, enabled)'],
-  ['notes', 'Hidden note lines'],
+  ['notes', 'Hidden trackers'],
   ['prefs', 'Refresh intervals and run timeouts'],
   ['schedules', 'Schedules'],
 ];
@@ -54,19 +54,6 @@ export function clampWhole(value: string | number, min: number, max: number, fal
   return Math.min(max, Math.max(min, parsed));
 }
 
-/** How far back the kept copies reach (Ultra's coverage line): the two numbers only mean something together. */
-export function coverageText(everyHours: number, keep: number): string {
-  const hours = everyHours * keep;
-  let span: string;
-  if (hours < 48) {
-    span = `${hours} hours`;
-  } else if (((hours % 168) === 0) && (hours >= 168)) {
-    span = `${hours / 168} week${(hours === 168) ? '' : 's'}`;
-  } else {
-    span = `${Math.round(hours / 24)} days`;
-  }
-  return `${keep} x ${everyHours}h is about ${span} of history.`;
-}
 
 export function sectionLabel(key: string): string {
   return SECTIONS.find(([section]) => section === key)?.[1] ?? key;

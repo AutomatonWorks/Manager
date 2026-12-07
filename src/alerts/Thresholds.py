@@ -44,15 +44,15 @@ THRESHOLD_FIELDS = {
     "genshin": [
         ("events", "Events & Reminders"), ("resin", "Resin"), ("dailies", "Dailies"),
         ("weekly_boss", "Weekly boss discounts"), ("expedition", "Expeditions"), ("realm_coins", "Realm coins"),
-        ("transformer", "Parametric Transformer"), ("banner", "Banner ending"),
+        ("transformer", "Parametric Transformer"), ("banner", "Limited Banner"),
     ],
     "zzz": [
         ("events", "Events & Reminders"), ("battery", "Battery"), ("dailies", "Dailies"),
-        ("hollow_zero", "Periodic Conquest"), ("ridu_weekly", "Ridu weekly"), ("banner", "Banner ending"),
+        ("hollow_zero", "Periodic Conquest"), ("ridu_weekly", "Ridu weekly"), ("banner", "Limited Banner"),
     ],
     "hsr": [
         ("events", "Events & Reminders"), ("power", "Power"), ("dailies", "Dailies"), ("du_cw", "DU/CW"),
-        ("echo_of_war", "Echo of War"), ("banner", "Banner ending"),
+        ("echo_of_war", "Echo of War"), ("banner", "Limited Banner"),
     ],
 }
 

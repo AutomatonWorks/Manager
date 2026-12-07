@@ -1,15 +1,11 @@
-"""Stall watchdog (Ultra's client/stall_watchdog.py): the automatons log constantly, so a quiet log file hints that
-the game is stuck although the run still goes. A quiet log alone never decides it: the game window is asked whether
-it still pumps messages, and only a hung window counts."""
+"""Stall watchdog (Ultra's client/stall_watchdog.py): the automatons log constantly at INFO, so a log file that stays
+quiet for the stall timeout means the run is stuck, whatever the game window says."""
 
 from __future__ import annotations
 
 import time
 from collections.abc import Callable
 from pathlib import Path
-
-# how often the window is asked again once the log went quiet
-STALL_RECHECK_SECONDS = 15
 
 
 def LogPaths(dataDir: Path, app: str) -> tuple[Path, Path]:
@@ -30,20 +26,15 @@ def LogSignature(paths: tuple[Path, ...]) -> tuple[int, float] | None:
 
 
 class StallWatchdog:
-    def __init__(self, signature: Callable[[], tuple | None], stallAfter: int, isHung: Callable[[], bool],
-                 info: Callable[[str], None]) -> None:
+    def __init__(self, signature: Callable[[], tuple | None], stallAfter: int) -> None:
         self._signature = signature
         # seconds; 0 turns the watchdog off
         self.stallAfter = stallAfter
-        self._isHung = isHung
-        self._info = info
         self._lastSignature: tuple | None = None
         self._lastActivity = time.monotonic()
-        self._lastStallCheck = 0.0
-        self._warnedQuiet = False
 
     def Poll(self) -> bool:
-        """True once the game is judged stuck."""
+        """True once the log has been quiet for the stall timeout."""
         if not self.stallAfter:
             return False
         signature = self._signature()
@@ -51,18 +42,4 @@ class StallWatchdog:
             self._lastSignature = signature
             self._lastActivity = time.monotonic()
             return False
-        if (time.monotonic() - self._lastActivity) < self.stallAfter:
-            return False
-        # At a low log level a healthy run writes nothing for many minutes, and calling that "stuck" is how a good
-        # run got cut short. A game that hangs while still pumping messages is left to the launch timeout.
-        now = time.monotonic()
-        if (now - self._lastStallCheck) < STALL_RECHECK_SECONDS:
-            return False
-        self._lastStallCheck = now
-        if self._isHung():
-            return True
-        if not self._warnedQuiet:
-            self._warnedQuiet = True
-            self._info(f"Log has been quiet for {int(now - self._lastActivity)}s, but the "
-                       f"game window is still responding - carrying on.")
-        return False
+        return (time.monotonic() - self._lastActivity) >= self.stallAfter

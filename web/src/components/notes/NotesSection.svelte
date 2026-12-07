@@ -50,7 +50,7 @@
     {#if filtering && desktop.current}
       {@render accountFilter(false)}
     {/if}
-    <button title="Choose which cards and note lines show" data-tour="notes-manage" onclick={() => (manageOpen = true)}>Manage</button>
+    <button title="Choose which cards and trackers show" data-tour="notes-manage" onclick={() => (manageOpen = true)}>Manage</button>
     <button class="btn-refresh" class:busy={notes.refreshing} onclick={() => void refreshNow()}><Icon glyph="refresh" size="15px" /> Refresh</button>
   </div>
   {#if filtering && !desktop.current}

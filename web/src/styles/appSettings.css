@@ -1,8 +1,9 @@
 /* The Settings modal (Ultra's #settingsModal): its tab bar inside the modal, the fixed body height so switching
-   tabs never resizes it, the per-game pills of Alert thresholds and the threshold rows. */
+   tabs never resizes it, the per-game switch of Alert thresholds and the threshold rows. */
 
+/* as tall as the tallest tab, Genshin's Alert thresholds, so no tab scrolls on a desktop screen */
 #settingsModal .modal-body {
-  height: min(600px, 78vh);
+  height: min(680px, 78vh);
   overflow-y: auto;
 }
 
@@ -14,25 +15,6 @@
   border: none;
   border-top: 2px solid var(--line2);
   margin: 0 0 14px;
-}
-
-.subtabs {
-  display: flex;
-  gap: 8px;
-  margin-bottom: 12px;
-  flex-wrap: wrap;
-}
-
-.subtabs button {
-  padding: 5px 13px;
-  border-radius: 999px;
-  font-size: 12.5px;
-}
-
-.subtabs button.active {
-  background: var(--accent);
-  border-color: var(--accent);
-  color: #fff;
 }
 
 .th-row {

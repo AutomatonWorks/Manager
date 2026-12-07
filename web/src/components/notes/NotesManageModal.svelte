@@ -28,7 +28,7 @@
   type Tab = 'cards' | 'lines' | 'layout';
   const TABS: [Tab, string][] = [
     ['cards', 'Cards'],
-    ['lines', 'Lines'],
+    ['lines', 'Trackers'],
     ['layout', 'Layout'],
   ];
   const COLUMN_CHOICES = Array.from({ length: (MAX_COLUMNS - MIN_COLUMNS) + 1 }, (_, index) => MIN_COLUMNS + index);
@@ -183,7 +183,7 @@
         onmove={moveCard}
       />
     {:else if tab === 'lines'}
-      <p class="sub hidden-note">Hidden lines disappear from the dashboard and never trigger push notifications.</p>
+      <p class="sub hidden-note">Hidden trackers disappear from the dashboard and never trigger push notifications.</p>
       {#if lines === null}
         <div class="empty">{loadError || 'Loading...'}</div>
       {:else if games.length === 0}

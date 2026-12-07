@@ -51,7 +51,7 @@ def DefaultPlatform() -> SimpleNamespace:
         PidsByName=Processes.PidsByName, AnyProcessByName=Processes.AnyProcessByName, IsAlive=Processes.IsAlive,
         KillProcessesByName=Processes.KillProcessesByName, ImagesWithWindow=GameWindows.ImagesWithWindow,
         WindowsByProcess=GameWindows.WindowsByProcess, MinimizeWindow=GameWindows.MinimizeWindow,
-        IsWindowHung=GameWindows.IsWindowHung, ForceCloseGame=GameWindows.ForceCloseGame,
+        ForceCloseGame=GameWindows.ForceCloseGame,
         PowerAction=Power.PowerAction)
 
 

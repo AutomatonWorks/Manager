@@ -240,7 +240,7 @@ test('Cards per row previews at once, snaps back unsaved, and Save sends it with
   const notes = page.locator('#notes');
   await expect(notes).toHaveAttribute('data-cols', '2');
 
-  await page.getByTitle('Choose which cards and note lines show').click();
+  await page.getByTitle('Choose which cards and trackers show').click();
   const dialog = page.getByRole('dialog', { name: 'Game notes' });
   await dialog.getByRole('tab', { name: 'Layout' }).click();
   await dialog.getByRole('button', { name: '1', exact: true }).click();
@@ -250,10 +250,10 @@ test('Cards per row previews at once, snaps back unsaved, and Save sends it with
   await expect(notes).toHaveAttribute('data-cols', '2');
   expect(mock.writes).toHaveLength(0);
 
-  await page.getByTitle('Choose which cards and note lines show').click();
+  await page.getByTitle('Choose which cards and trackers show').click();
   await dialog.getByRole('tab', { name: 'Layout' }).click();
   await dialog.getByRole('button', { name: '1', exact: true }).click();
-  await dialog.getByRole('tab', { name: 'Lines' }).click();
+  await dialog.getByRole('tab', { name: 'Trackers' }).click();
   await expect(dialog.getByTestId('line-group')).toHaveCount(2);
   // the switch's checkbox is visually hidden, so the click goes to its track
   await dialog.locator('[data-game="genshin"]').getByText('Resin').locator('xpath=following-sibling::label').click();
@@ -317,7 +317,7 @@ test('dragging a card edge freezes the widths, and Reset layout puts the grid ba
   const saved = await page.evaluate(() => localStorage.getItem('ua_note_card_widths_2'));
   expect(Object.keys(JSON.parse(saved ?? '{}') as object)).toEqual(['genshin:a1', 'zzz:a1']);
 
-  await page.getByTitle('Choose which cards and note lines show').click();
+  await page.getByTitle('Choose which cards and trackers show').click();
   await page.getByRole('tab', { name: 'Layout' }).click();
   await page.getByRole('button', { name: 'Reset layout' }).click();
   await expect(page.locator('#notes .note-row')).toHaveCount(0);
@@ -380,7 +380,7 @@ test('the events grip makes the cards taller or shorter, and Reset layout puts e
   );
   expect(scrolling).toBeGreaterThan(0);
 
-  await page.getByTitle('Choose which cards and note lines show').click();
+  await page.getByTitle('Choose which cards and trackers show').click();
   await page.getByRole('tab', { name: 'Layout' }).click();
   await page.getByRole('button', { name: 'Reset layout' }).click();
   await expect(body).toHaveCSS('overflow-y', 'visible');
@@ -454,7 +454,7 @@ test('Manage > Cards switches a card per account and asks for a poll on Save', a
     ],
   }];
   await open(page, mock);
-  await page.getByTitle('Choose which cards and note lines show').click();
+  await page.getByTitle('Choose which cards and trackers show').click();
   const dialog = page.getByRole('dialog', { name: 'Game notes' });
   const group = dialog.getByTestId('card-group');
   await expect(group).toContainText('Zelda Lv42 - UID 1500000003');
@@ -480,7 +480,7 @@ test('Manage > Cards arrows move a card within its game and Save sends the new c
     ],
   }];
   await open(page, mock);
-  await page.getByTitle('Choose which cards and note lines show').click();
+  await page.getByTitle('Choose which cards and trackers show').click();
   const dialog = page.getByRole('dialog', { name: 'Game notes' });
   const rows = dialog.locator('[data-testid="card-group"] .settings-row');
   await expect(dialog.getByRole('button', { name: 'Move Pilot up' })).toBeDisabled();
