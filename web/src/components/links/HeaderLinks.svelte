@@ -35,6 +35,20 @@
     }, CLOSE_DELAY_MS);
   }
 
+  // hover opens and closes for a mouse only: a tap fires a pointerenter right before its click, which would open the
+  // menu and let the click's toggle shut it again
+  function onEnter(event: PointerEvent, id: string): void {
+    if (event.pointerType === 'mouse') {
+      openMenu(id);
+    }
+  }
+
+  function onLeave(event: PointerEvent, id: string): void {
+    if (event.pointerType === 'mouse') {
+      scheduleClose(id);
+    }
+  }
+
   // touch has no hover, so the click toggle is the only way there
   function toggleMenu(event: MouseEvent, id: string): void {
     event.stopPropagation();
@@ -63,7 +77,7 @@
         ><img src={iconSrc(link) || undefined} alt="" referrerpolicy="no-referrer" /></a
       >
     {:else}
-      <div class="hdr-link-group" class:open={openId === link.id} role="group" onmouseenter={() => openMenu(link.id)} onmouseleave={() => scheduleClose(link.id)}>
+      <div class="hdr-link-group" class:open={openId === link.id} role="group" onpointerenter={(event) => onEnter(event, link.id)} onpointerleave={(event) => onLeave(event, link.id)}>
         <button class="hdr-link" title={link.name} aria-label={link.name} aria-expanded={openId === link.id} onclick={(event) => toggleMenu(event, link.id)}
           ><img src={iconSrc(link) || undefined} alt="" referrerpolicy="no-referrer" /></button
         >

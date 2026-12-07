@@ -87,6 +87,8 @@ test('a tap on a link with game pages opens its menu, and its entries open a new
   try {
     await page.reload();
     await page.getByRole('button', { name: 'Menu' }).tap();
+    // a real tap sends a touch pointerenter before its click; that used to open the menu and the click shut it
+    await drawer(page).locator('.hdr-link-group').dispatchEvent('pointerenter', { pointerType: 'touch' });
     await drawer(page).getByRole('button', { name: 'E2E Map' }).tap();
     const entry = drawer(page).getByRole('link', { name: 'Zenless Zone Zero' });
     await expect(entry).toBeVisible();

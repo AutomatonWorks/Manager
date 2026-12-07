@@ -317,6 +317,10 @@
   cursor: default;
 }
 
+#notes .note-links.wrapped {
+  margin-right: auto;
+}
+
 /* the height of the title plus the in-game header under it */
 #notes .note-link {
   display: grid;

@@ -10,11 +10,27 @@
 
   const phone = new MediaQuery(PHONE);
   const entries = $derived(gameLinksFor(headerLinks.links, game));
+
+  /** Beside the title the strip sits at the right; wrapped under it (a narrow card) it centres. CSS cannot tell a
+      wrapped flex item, so the strip compares its top with the text block's on every resize of the card head.
+      Only margins change, which never moves the wrap point. */
+  function centreWhenWrapped(strip: HTMLElement): () => void {
+    const head = strip.parentElement;
+    if (head === null) {
+      return () => {};
+    }
+    const observer = new ResizeObserver(() => {
+      const text = strip.previousElementSibling as HTMLElement | null;
+      strip.classList.toggle('wrapped', (text !== null) && (strip.offsetTop > text.offsetTop + 1));
+    });
+    observer.observe(head);
+    return () => observer.disconnect();
+  }
 </script>
 
 {#if !phone.current && (entries.length > 0)}
   <!-- the title drags the card: a press on a link must stay a click -->
-  <span class="note-links" data-testid="note-links" role="presentation" onpointerdown={(event) => event.stopPropagation()}>
+  <span class="note-links" data-testid="note-links" role="presentation" onpointerdown={(event) => event.stopPropagation()} {@attach centreWhenWrapped}>
     {#each entries as { link, url } (link.id)}
       <a class="note-link" href={url} target="_blank" rel="noopener" title={link.name} aria-label={link.name}
         ><img src={iconSrc(link) || undefined} alt="" referrerpolicy="no-referrer" /></a
