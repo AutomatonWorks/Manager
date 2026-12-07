@@ -56,7 +56,7 @@ test('General saves the run timeouts, and a refused one says why', async ({ page
   const runTimeLimit = settings.getByLabel('Run time limit (min)');
   await expect(runTimeLimit).toHaveValue('30');
   await expect(settings.getByLabel('Stall timeout (min)')).toHaveValue('10');
-  await expect(settings).toContainText('0 turns this off.');
+  await expect(settings).toContainText('0 to disable.');
   await runTimeLimit.fill('1500');
   await settings.getByRole('button', { name: 'Save' }).click();
   await expect(settings.getByRole('alert')).toHaveText('Failed: Run time limit must be a whole number of minutes from 0 to 1440');

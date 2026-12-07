@@ -3,6 +3,7 @@
 import type { HeaderLink } from './linksApi';
 
 export const DEFAULT_ICON_SIZE = 20;
+export const DEFAULT_NOTE_ICON_SIZE = 32;
 export const MIN_ICON_SIZE = 10;
 export const MAX_ICON_SIZE = 64;
 

@@ -321,12 +321,12 @@
   margin-right: auto;
 }
 
-/* the height of the title plus the in-game header under it */
+/* the height of the title plus the in-game header under it at the default 32px icon; Settings > Links sizes it */
 #notes .note-link {
   display: grid;
   place-items: center;
-  width: 40px;
-  height: 40px;
+  width: calc(var(--note-link-icon-size, 32px) + 8px);
+  height: calc(var(--note-link-icon-size, 32px) + 8px);
   border: 1px solid transparent;
   border-radius: var(--radius);
 }
@@ -337,8 +337,8 @@
 }
 
 #notes .note-link img {
-  width: 32px;
-  height: 32px;
+  width: var(--note-link-icon-size, 32px);
+  height: var(--note-link-icon-size, 32px);
   display: block;
   border-radius: 4px;
 }

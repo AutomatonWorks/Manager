@@ -34,7 +34,7 @@
   }
 </script>
 
-<p class="sub settings-intro">Where the calendar's events come from, and rules that hide or mute some of them.</p>
+<p class="sub settings-intro">Source of the calendar events and rules that hide or mute some of them.</p>
 <div class="line-group">
   <div class="line-group-head"><span>All games</span></div>
   <div class="line-group-body">

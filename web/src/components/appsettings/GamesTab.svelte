@@ -21,7 +21,7 @@
 </script>
 
 <p class="sub settings-intro">
-  Games you track and the display order from left to right
+  Tracked games and the order they are displayed, from left to right.
 </p>
 {#each games as game, index (game.key)}
   <div class="settings-row" data-game={game.key}>

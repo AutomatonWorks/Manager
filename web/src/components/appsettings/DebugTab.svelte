@@ -42,30 +42,18 @@
   <label class="switch"><input type="checkbox" aria-label="Dummy mode" disabled /><span class="track"></span></label>
 </div>
 <div class="settings-row">
-  <div>
-    <div>Send a test notification</div>
-    <div class="desc">Pushes a notification to every browser that turned on the bell, to check that notifications arrive.</div>
-  </div>
+  <div>Send a test notification</div>
   <button data-testid="test-push" disabled={sending} onclick={() => void testPush()}>Send</button>
 </div>
 <div class="settings-row">
-  <div>
-    <div>Export HoYoLAB API JSON</div>
-    <div class="desc">The raw HoYoLAB response for the visible games, the data the notes card is built from.</div>
-  </div>
+  <div>Export HoYoLAB API JSON</div>
   <button data-testid="export-hoyo" disabled={busy} onclick={() => void exportJson('/api/debug/hoyo_export', 'hoyolab_export.json')}>Download</button>
 </div>
 <div class="settings-row">
-  <div>
-    <div>Export ennead.cc API JSON</div>
-    <div class="desc">The raw api.ennead.cc response for the visible games, fetched now. The events and banner cards are built from it.</div>
-  </div>
+  <div>Export ennead.cc API JSON</div>
   <button data-testid="export-ennead" disabled={busy} onclick={() => void exportJson('/api/debug/ennead_export', 'ennead_export.json')}>Download</button>
 </div>
 <div class="settings-row">
-  <div>
-    <div>Export AutomatonWorks API JSON</div>
-    <div class="desc">The raw AutomatonWorks API calendar files for the visible games, fetched now. The events cards are built from them alongside Ennead's.</div>
-  </div>
+  <div>Export AutomatonWorks API JSON</div>
   <button data-testid="export-automatonworks" disabled={busy} onclick={() => void exportJson('/api/debug/automatonworks_export', 'automatonworks_export.json')}>Download</button>
 </div>

@@ -29,6 +29,8 @@ export interface LinksPayload {
 
 export interface IconSettings {
   size: number;
+  /** the game notes cards' link icons, in px */
+  noteSize: number;
   restyle: boolean;
 }
 

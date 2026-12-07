@@ -5,22 +5,23 @@
 
 import { errorText } from './api';
 import { showMessage, toast } from './dialogs.svelte';
-import { DEFAULT_ICON_SIZE } from './linkDisplay';
+import { DEFAULT_ICON_SIZE, DEFAULT_NOTE_ICON_SIZE } from './linkDisplay';
 import {
   createLink, fetchIconSettings, fetchLinks, saveIconSettings, type HeaderLink, type IconSettings, type LinkFields,
 } from './linksApi';
 
 const POLL_MS = 8000;
+const DEFAULT_STYLE: IconSettings = { size: DEFAULT_ICON_SIZE, noteSize: DEFAULT_NOTE_ICON_SIZE, restyle: true };
 
 export const headerLinks = $state({
   links: [] as HeaderLink[],
   types: {} as Record<string, string>,
   defaultType: '',
   /** what the header shows: the saved settings, or Settings' live preview */
-  style: { size: DEFAULT_ICON_SIZE, restyle: true } as IconSettings,
+  style: { ...DEFAULT_STYLE },
 });
 
-let savedStyle: IconSettings = { size: DEFAULT_ICON_SIZE, restyle: true };
+let savedStyle: IconSettings = { ...DEFAULT_STYLE };
 
 export async function reloadLinks(): Promise<void> {
   try {

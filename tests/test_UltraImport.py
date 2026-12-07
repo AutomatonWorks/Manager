@@ -138,7 +138,7 @@ def test_TheSettingsLandWhereTheManagerKeepsThem(api, config):
     _Restore(api, EXPORT)
     [link] = api.get("/api/links").json()["links"]
     assert (link["id"], link["gameLinks"]) == ("a1b2c3d4", {"zzz": "https://wiki.example/zzz"})
-    assert api.get("/api/links/settings").json() == {"size": 28, "restyle": False}
+    assert api.get("/api/links/settings").json() == {"size": 28, "noteSize": 32, "restyle": False}
     games = api.get("/api/calendar/games").json()["games"]
     assert [(game["key"], game["enabled"], game["region"]) for game in games] == [
         ("zzz", True, "europe"), ("genshin", True, "europe"), ("hsr", False, "europe")]

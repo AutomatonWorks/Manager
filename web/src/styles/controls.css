@@ -111,6 +111,19 @@ input:disabled {
   max-width: 100%;
 }
 
+.num-value {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 0;
+}
+
+.num-unit {
+  padding: 0 6px 0 2px;
+  font-size: 12px;
+  color: var(--faint);
+}
+
 .num-wrap input[type='number'] {
   border: none;
   background: transparent;
@@ -469,13 +482,14 @@ input:disabled {
     align-self: stretch;
   }
 
-  /* except the switch rows, where a full-width row for a 40px toggle is silly */
-  .settings-row:has(> .switch) {
+  /* except the switch rows and the button rows with no description: a full-width row for a toggle or a one-word
+     button is silly */
+  .settings-row:is(:has(> .switch), :has(> button):not(:has(.desc))) {
     flex-direction: row;
     align-items: center;
   }
 
-  .settings-row:has(> .switch) > :last-child {
+  .settings-row:is(:has(> .switch), :has(> button):not(:has(.desc))) > :last-child {
     align-self: center;
   }
 }

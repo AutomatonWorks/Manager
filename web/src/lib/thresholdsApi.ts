@@ -14,15 +14,20 @@ export interface ThresholdData {
   fields: Partial<Record<GameKey, { line: string; label: string }[]>>;
 }
 
-/** [field, colour class, label, min, max, step]: one control per numeric field a line has, in this order. */
-export const FIELD_SHAPES: [string, string, string, number, number, number][] = [
-  ['red_h', 'red', 'Urgent (hours)', 1, 168, 0.5],
-  ['amber_h', 'amber', 'Warn (hours)', 1, 168, 0.5],
-  ['urgent_pct', 'red', 'Urgent (%)', 0, 100, 1],
-  ['warn_pct', 'amber', 'Warn (%)', 0, 100, 1],
+/** [field, colour class, label, unit, min, max, step]: one control per numeric field a line has, in this order. */
+export const FIELD_SHAPES: [string, string, string, string, number, number, number][] = [
+  ['red_h', 'red', 'Urgent', 'h', 1, 168, 0.5],
+  ['amber_h', 'amber', 'Warn', 'h', 1, 168, 0.5],
+  ['urgent_pct', 'red', 'Urgent', '%', 0, 100, 1],
+  ['warn_pct', 'amber', 'Warn', '%', 0, 100, 1],
   // not a traffic-light stage: how far before an item's start it moves from Upcoming onto the card
-  ['lead_h', '', 'Lead time (hours)', 1, 720, 1],
+  ['lead_h', '', 'Lead time', 'h', 1, 720, 1],
 ];
+
+/** What a line's Urgent / Warn count: hours left, or the share of an item's time left (the events line). */
+export function thresholdUnitNote(values: Record<string, unknown>): string {
+  return ('urgent_pct' in values) ? '% of time remaining' : 'hours remaining';
+}
 
 /** A value clamped to the field's range and rounded to one decimal. */
 export function clampedField(value: number, min: number, max: number): number {
@@ -34,7 +39,7 @@ export function clampedTable(table: ThresholdTable): ThresholdTable {
   const result: ThresholdTable = structuredClone(table);
   for (const lines of Object.values(result)) {
     for (const values of Object.values(lines)) {
-      for (const [field, , , min, max] of FIELD_SHAPES) {
+      for (const [field, , , , min, max] of FIELD_SHAPES) {
         const value = values[field];
         if (typeof value === 'number') {
           values[field] = clampedField(value, min, max);

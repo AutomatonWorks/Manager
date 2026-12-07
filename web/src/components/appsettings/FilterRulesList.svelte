@@ -53,7 +53,7 @@
         </span>
       </div>
     {:else}
-      <div class="empty">No rules. Hide keeps an item out of the calendar; Mute keeps it shown but silent.</div>
+      <div class="empty">No rules defined.</div>
     {/each}
   </div>
 </div>

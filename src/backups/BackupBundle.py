@@ -61,7 +61,7 @@ def EmptyBundle() -> dict:
         "calendar": {"items": [], "calendarAccounts": {}, "calendarTracking": "", "calendarAccountOrder": {}},
         "calendarFilters": {"sources": {}, "rules": [], "links": {}},
         "links": {"customLinks": [], "linkIconSize": defaults.linkIconSize,
-                  "linkIconRestyle": defaults.linkIconRestyle},
+                  "noteLinkIconSize": defaults.noteLinkIconSize, "linkIconRestyle": defaults.linkIconRestyle},
         "thresholds": {"thresholds": {}},
         "games": {"games": {game: {field: entry[field] for field in SettingsSections.GAME_FIELDS}
                             for game, entry in Games.DefaultGameSettings().items()}},

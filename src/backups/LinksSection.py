@@ -1,4 +1,5 @@
-"""The header links' part of a backup: the links, the icon size and the restyle switch (Ultra's _apply_links).
+"""The header links' part of a backup: the links, the header and game notes icon sizes and the restyle switch (Ultra's
+_apply_links).
 
 A bundle is untrusted: a URL that is not http(s) is dropped (it lands in an <a href>), an unknown link type degrades
 to untyped, and an id that could not name a file in link_icons/ drops the link.
@@ -22,7 +23,7 @@ LINK_ID_RE = re.compile(r"^[A-Za-z0-9_-]{1,64}$")
 def Collect(context: ServerContext) -> dict:
     config = context.config
     return {"customLinks": [dict(link) for link in config.customLinks], "linkIconSize": config.linkIconSize,
-            "linkIconRestyle": config.linkIconRestyle}
+            "noteLinkIconSize": config.noteLinkIconSize, "linkIconRestyle": config.linkIconRestyle}
 
 
 def _SafeUrl(url: object) -> str:
@@ -71,6 +72,9 @@ def Apply(context: ServerContext, section: dict, dryRun: bool) -> tuple[dict, li
         size = section.get("linkIconSize")
         if IsInt(size):
             config.linkIconSize = max(MIN_ICON_SIZE, min(MAX_ICON_SIZE, size))
+        noteSize = section.get("noteLinkIconSize")
+        if IsInt(noteSize):
+            config.noteLinkIconSize = max(MIN_ICON_SIZE, min(MAX_ICON_SIZE, noteSize))
         restyle = section.get("linkIconRestyle")
         if isinstance(restyle, bool):
             config.linkIconRestyle = restyle

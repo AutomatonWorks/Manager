@@ -30,7 +30,8 @@
 
 {#if !phone.current && (entries.length > 0)}
   <!-- the title drags the card: a press on a link must stay a click -->
-  <span class="note-links" data-testid="note-links" role="presentation" onpointerdown={(event) => event.stopPropagation()} {@attach centreWhenWrapped}>
+  <span class="note-links" data-testid="note-links" role="presentation" style:--note-link-icon-size={`${headerLinks.style.noteSize}px`}
+    onpointerdown={(event) => event.stopPropagation()} {@attach centreWhenWrapped}>
     {#each entries as { link, url } (link.id)}
       <a class="note-link" href={url} target="_blank" rel="noopener" title={link.name} aria-label={link.name}
         ><img src={iconSrc(link) || undefined} alt="" referrerpolicy="no-referrer" /></a

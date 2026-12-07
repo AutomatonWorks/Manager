@@ -5,8 +5,8 @@ manager's own copy of each favicon.
                                       defaultType}
   POST   /api/links                LinkBody  -> the link
   PUT    /api/links/order          OrderBody -> {links}
-  GET    /api/links/settings       -> {size, restyle}
-  PUT    /api/links/settings       IconSettingsBody -> {size, restyle}
+  GET    /api/links/settings       -> {size, noteSize, restyle}
+  PUT    /api/links/settings       IconSettingsBody -> {size, noteSize, restyle}
   PUT    /api/links/{linkId}       LinkBody  -> the link
   DELETE /api/links/{linkId}       -> {ok}
   GET    /api/links/{linkId}/icon  -> the cached favicon (404 while there is none)
@@ -60,6 +60,7 @@ class OrderBody(BaseModel):
 
 class IconSettingsBody(BaseModel):
     size: int
+    noteSize: int
     restyle: bool
 
 
@@ -94,7 +95,7 @@ def _WithIcon(request: Request, link: dict) -> dict:
 
 def _Settings(request: Request) -> dict:
     config = ServerContext.FromRequest(request).config
-    return {"size": config.linkIconSize, "restyle": config.linkIconRestyle}
+    return {"size": config.linkIconSize, "noteSize": config.noteLinkIconSize, "restyle": config.linkIconRestyle}
 
 
 def _SaveLinks(request: Request, links: list[dict]) -> None:
@@ -146,6 +147,7 @@ def GetIconSettings(request: Request) -> dict:
 def SetIconSettings(body: IconSettingsBody, request: Request) -> dict:
     context = ServerContext.FromRequest(request)
     context.config.linkIconSize = max(MIN_ICON_SIZE, min(MAX_ICON_SIZE, body.size))
+    context.config.noteLinkIconSize = max(MIN_ICON_SIZE, min(MAX_ICON_SIZE, body.noteSize))
     context.config.linkIconRestyle = body.restyle
     context.config.Save(context.dataDir)
     return _Settings(request)

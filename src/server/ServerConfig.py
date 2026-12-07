@@ -29,8 +29,10 @@ class ServerConfig:
     thresholds: dict[str, dict] = field(default_factory=dict)
     # the header's custom links, in display order: [{id, name, url, favicon, type, gameLinks}]; see routes.HeaderLinks
     customLinks: list[dict] = field(default_factory=list)
-    # the header link icons' size in px, and whether they are flattened to grayscale
+    # the header link icons' size in px, the game notes cards' link icons' size in px, and whether they are
+    # flattened to grayscale
     linkIconSize: int = 20
+    noteLinkIconSize: int = 32
     linkIconRestyle: bool = True
     # hours between fetches of the calendar's sources (Ennead, the AutomatonWorks API)
     calendarPollHours: float = CalendarRefresh.DEFAULT_POLL_HOURS

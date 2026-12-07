@@ -149,12 +149,12 @@ def test_DeletingALinkDropsItsIcon(tmp_path):
 
 def test_IconSettingsAreClampedAndSaved(tmp_path):
     client = _Client(tmp_path, FakeWeb())
-    assert client.get("/api/links/settings").json() == {"size": 20, "restyle": True}
-    assert client.put("/api/links/settings", json={"size": 500, "restyle": False}).json() == {"size": 64,
-                                                                                             "restyle": False}
-    assert client.put("/api/links/settings", json={"size": 1, "restyle": True}).json()["size"] == 10
+    assert client.get("/api/links/settings").json() == {"size": 20, "noteSize": 32, "restyle": True}
+    assert client.put("/api/links/settings", json={"size": 500, "noteSize": 500, "restyle": False}).json() == {
+        "size": 64, "noteSize": 64, "restyle": False}
+    assert client.put("/api/links/settings", json={"size": 1, "noteSize": 24, "restyle": True}).json()["size"] == 10
     saved = ServerConfig.Load(tmp_path / "data")
-    assert (saved.linkIconSize, saved.linkIconRestyle) == (10, True)
+    assert (saved.linkIconSize, saved.noteLinkIconSize, saved.linkIconRestyle) == (10, 24, True)
 
 
 def test_AMissingCopyIsFetchedInTheBackgroundAndAFailureBacksOff(tmp_path):

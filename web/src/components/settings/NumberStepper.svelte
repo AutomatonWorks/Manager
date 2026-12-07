@@ -10,11 +10,15 @@
     max: number | null;
     /** the - / + step; 1 unless given */
     step?: number;
+    /** shown after the number, inside the box ("h", "%") */
+    unit?: string;
+    /** the input's accessible name, when no <label> wraps the stepper */
+    label?: string;
     disabled: boolean;
     onchange: (value: number | string) => void;
   }
 
-  let { id, value, min, max, step: stepSize = 1, disabled, onchange }: Props = $props();
+  let { id, value, min, max, step: stepSize = 1, unit = '', label, disabled, onchange }: Props = $props();
 
   // wait HOLD_DELAY after the first step, then repeat, speeding up to the REPEAT_MIN floor
   const HOLD_DELAY = 350;
@@ -55,17 +59,21 @@
 <span class="num-wrap">
   <button type="button" class="num-btn num-minus" tabindex="-1" aria-hidden="true" {disabled}
     onpointerdown={(event) => startHold(event, -1)} onpointerup={stopHold} onpointercancel={stopHold}>&minus;</button>
-  <input
-    {id}
-    bind:this={input}
-    type="number"
-    step={stepSize}
-    min={min ?? undefined}
-    max={max ?? undefined}
-    value={String(value ?? '')}
-    {disabled}
-    oninput={(event) => onchange(numberValue(event.currentTarget.value))}
-  />
+  <span class="num-value">
+    <input
+      {id}
+      aria-label={label}
+      bind:this={input}
+      type="number"
+      step={stepSize}
+      min={min ?? undefined}
+      max={max ?? undefined}
+      value={String(value ?? '')}
+      {disabled}
+      oninput={(event) => onchange(numberValue(event.currentTarget.value))}
+    />
+    {#if unit}<span class="num-unit">{unit}</span>{/if}
+  </span>
   <button type="button" class="num-btn num-plus" tabindex="-1" aria-hidden="true" {disabled}
     onpointerdown={(event) => startHold(event, 1)} onpointerup={stopHold} onpointercancel={stopHold}>+</button>
 </span>
@@ -73,5 +81,18 @@
 <style>
   .num-wrap input {
     width: 56px;
+  }
+
+  /* number and unit centred together: the input only as wide as what is typed in it, the box a fixed width so
+     steppers in a column line up; a parent sets --num-value-width when its units need more room */
+  .num-value:has(.num-unit) {
+    min-width: var(--num-value-width, 62px);
+  }
+
+  .num-value:has(.num-unit) input {
+    width: 4ch;
+    field-sizing: content;
+    min-width: 1ch;
+    padding-right: 0;
   }
 </style>

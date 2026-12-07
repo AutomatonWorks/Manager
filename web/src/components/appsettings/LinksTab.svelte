@@ -1,6 +1,7 @@
 <script lang="ts">
-  /* Settings > Links (Ultra's Links tab): the icon size and restyle switch, previewed live on the header, and the
-     links with up / down / edit / delete. Everything edits a draft the modal's Save commits. */
+  /* Settings > Links (Ultra's Links tab): the header and game notes icon sizes and the restyle switch, previewed live,
+     and the links with up / down / edit / delete. Everything edits a draft the modal's Save commits. */
+  import NumberStepper from '../settings/NumberStepper.svelte';
   import Icon from '../icons/Icon.svelte';
   import { calendar } from '../../lib/calendar.svelte';
   import { askConfirm } from '../../lib/dialogs.svelte';
@@ -24,14 +25,24 @@
     return games.find((game) => game.key === key)?.shortLabel ?? key;
   }
 
-  function setSize(value: string): void {
-    style.size = clampIconSize(value);
-    previewStyle(style);
+  // the sizes are kept as typed so a half-typed number is not overwritten; the header shows them clamped, and the
+  // server clamps them on Save
+  function preview(): void {
+    previewStyle({ ...style, size: clampIconSize(style.size), noteSize: clampIconSize(style.noteSize) });
+  }
+
+  function setSize(field: 'size' | 'noteSize', value: number | string): void {
+    const parsed = parseInt(String(value), 10);
+    if (Number.isNaN(parsed)) {
+      return;
+    }
+    style[field] = parsed;
+    preview();
   }
 
   function setRestyle(restyle: boolean): void {
     style.restyle = restyle;
-    previewStyle(style);
+    preview();
   }
 
   function move(index: number, delta: number): void {
@@ -46,29 +57,22 @@
 </script>
 
 <p class="sub settings-intro">Shown as small icons in the header.</p>
-<div class="settings-row">
-  <div>
-    <div>Icon size</div>
-    <div class="desc">Size of each header link icon.</div>
-  </div>
-  <div class="size-field">
-    <input
-      id="linkIconSize"
-      type="number"
-      aria-label="Icon size"
-      min={MIN_ICON_SIZE}
-      max={MAX_ICON_SIZE}
-      step="1"
-      value={style.size}
-      onchange={(event) => setSize(event.currentTarget.value)}
-    />
-    <span class="sub">px</span>
-  </div>
+<div class="settings-row icon-sizes">
+  <label class="size-field"
+    ><span>Header icon size</span>
+    <NumberStepper id="linkIconSize" value={style.size} min={MIN_ICON_SIZE} max={MAX_ICON_SIZE} unit="px" disabled={false}
+      onchange={(value) => setSize('size', value)} /></label
+  >
+  <label class="size-field"
+    ><span>Game note icon size</span>
+    <NumberStepper id="noteLinkIconSize" value={style.noteSize} min={MIN_ICON_SIZE} max={MAX_ICON_SIZE} unit="px" disabled={false}
+      onchange={(value) => setSize('noteSize', value)} /></label
+  >
 </div>
 <div class="settings-row">
   <div>
     <div>Restyle icons</div>
-    <div class="desc">Grayscale-filter favicons to match the header's plain-icon look.</div>
+    <div class="desc">Grayscale filter the favicons.</div>
   </div>
   <label class="switch"
     ><input type="checkbox" id="linkIconRestyle" aria-label="Restyle icons" checked={style.restyle} onchange={(event) => setRestyle(event.currentTarget.checked)} /><span
@@ -115,10 +119,6 @@
   .size-field {
     display: flex;
     align-items: center;
-    gap: 6px;
-  }
-
-  .size-field input {
-    width: 70px;
+    gap: 10px;
   }
 </style>

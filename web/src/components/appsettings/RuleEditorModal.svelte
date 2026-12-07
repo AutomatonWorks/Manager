@@ -86,7 +86,7 @@
       </div>
       <input type="text" aria-label="Title text" placeholder={(draft.match === 'contains') ? 'e.g. tcg' : 'e.g. ^genius invokation'} bind:value={draft.text} />
     </div>
-    <p class="sub rem-note">
+    <p class="sub rem-note match-note">
       {(draft.match === 'contains')
         ? 'Matches titles holding these words, ignoring case and punctuation.'
         : 'A Python regular expression, case-insensitive, run on the title as published.'}
@@ -96,6 +96,10 @@
         <button type="button" class="seg-btn" class:active={draft.action === key} aria-pressed={draft.action === key} title={tip} onclick={() => (draft.action = key)}>{label}</button>
       {/each}
     </div>
+    <p class="sub action-note">
+      Hide to keep an item out of the calendar.<br />
+      Mute to keep it shown but don't get notified.
+    </p>
     <p class="rem-error" role="alert">{error}</p>
   </div>
   {#snippet foot()}
@@ -103,3 +107,13 @@
     <button class="primary" onclick={save}>{isNew ? 'Add' : 'Apply'}</button>
   {/snippet}
 </Modal>
+
+<style>
+  .match-note {
+    margin-bottom: 14px;
+  }
+
+  .action-note {
+    margin: 8px 0 0;
+  }
+</style>

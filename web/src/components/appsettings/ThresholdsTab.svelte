@@ -7,7 +7,7 @@
   import NumberStepper from '../settings/NumberStepper.svelte';
   import { gameInfo } from '../../lib/calendar.svelte';
   import type { GameKey } from '../../lib/calendarTypes';
-  import { FIELD_SHAPES, type ThresholdData } from '../../lib/thresholdsApi';
+  import { FIELD_SHAPES, thresholdUnitNote, type ThresholdData } from '../../lib/thresholdsApi';
 
   const GENERAL = 'general';
   const GENERAL_LINES = ['events', 'banner'];
@@ -68,9 +68,9 @@
   {#each rows as { line, label, game } (line)}
     {@const values = data.thresholds[game]?.[line] ?? {}}
     <div class="th-row" data-line={line}>
-      <div>{label}</div>
+      <div class="th-title">{label}<span class="th-unit-note">{thresholdUnitNote(values)}</span></div>
       <div class="th-inputs">
-        {#each FIELD_SHAPES.filter(([field]) => field in values) as [field, colour, text, min, max, step] (field)}
+        {#each FIELD_SHAPES.filter(([field]) => field in values) as [field, colour, text, unit, min, max, step] (field)}
           <label class="th-field {colour}"
             ><span class="th-field-label">{text}</span>
             <NumberStepper
@@ -79,6 +79,7 @@
               {min}
               {max}
               {step}
+              {unit}
               disabled={false}
               onchange={(value) => setField(line, field, value)}
             /></label
