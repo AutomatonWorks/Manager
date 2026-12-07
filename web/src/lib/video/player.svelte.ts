@@ -24,10 +24,23 @@ export function closePlayer(): void {
   player.current = null;
 }
 
+/* TypeScript's DOM lib dropped lock(): only Chromium on Android implements it. */
+type LockableOrientation = ScreenOrientation & { lock?: (orientation: 'landscape') => Promise<void> };
+
+/** The stream is a PC screen, so a phone held upright turns it sideways to fill the display. Desktops and iOS
+    reject or lack the lock, which just leaves the orientation alone. Leaving fullscreen releases it. */
+function lockLandscape(): void {
+  const orientation = screen.orientation as LockableOrientation | undefined;
+  void orientation?.lock?.('landscape').catch(() => {});
+}
+
 export function toggleFullscreen(shell: HTMLElement): void {
   if (document.fullscreenElement !== null) {
     void document.exitFullscreen().catch(() => {});
   } else {
-    shell.requestFullscreen().catch((error: Error) => toast(`fullscreen failed: ${error.message}`));
+    shell
+      .requestFullscreen()
+      .then(lockLandscape)
+      .catch((error: Error) => toast(`fullscreen failed: ${error.message}`));
   }
 }
