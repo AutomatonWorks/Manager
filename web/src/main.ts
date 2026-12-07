@@ -22,6 +22,7 @@ import './styles/rowSize.css';
 import './styles/gripDots.css';
 import './styles/login.css';
 import './styles/tour.css';
+import './styles/phone.css';
 
 const target = document.getElementById('app');
 if (target === null) {

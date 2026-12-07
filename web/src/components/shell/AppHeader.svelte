@@ -1,25 +1,35 @@
 <script lang="ts">
   /* Ultra's header: brand + version, the manager status, the custom links strip, and the action icons on the right,
-     in Ultra's order: the push-notifications bell, the theme toggle, the busy spinner, Settings. The modals sit
+     in Ultra's order: the push-notifications bell, the theme toggle, the busy spinner, Settings. On a phone the
+     header is the burger, the brand and the current view, and the rest moves into PhoneDrawer. The modals sit
      outside <header>: its backdrop-filter would pin a fixed child to it. */
+  import { MediaQuery } from 'svelte/reactivity';
   import SettingsModal from '../appsettings/SettingsModal.svelte';
   import HeaderLinks from '../links/HeaderLinks.svelte';
   import LinkEditorModal from '../links/LinkEditorModal.svelte';
+  import PhoneDrawer from './PhoneDrawer.svelte';
   import PushBell from './PushBell.svelte';
   import ThemeToggle from './ThemeToggle.svelte';
   import { addLinkNow, headerLinks } from '../../lib/links.svelte';
   import { live } from '../../lib/live.svelte';
+  import { PHONE, phoneNav, setDrawerOpen, viewLabel } from '../../lib/phoneNav.svelte';
   import { closeSettings, openSettings, settingsLaunch } from '../../lib/settingsLaunch.svelte';
+
+  const phone = new MediaQuery(PHONE);
 
   let addingLink = $state(false);
 </script>
 
 <header>
   <div class="header-inner">
+    <button class="icon quiet hdr-burger" title="Menu" aria-label="Menu" aria-expanded={phoneNav.drawerOpen} onclick={() => setDrawerOpen(true)}>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h16" /></svg>
+    </button>
     <div class="brand">
       <img src="/icon.svg" alt="" />
       <h1>Automaton Manager</h1>
       <span class="ver" data-testid="version">v{live.version}</span>
+      <span class="hdr-view">{viewLabel(phoneNav.view)}</span>
     </div>
     <span class="status-pill">
       <span class="dot" class:on={live.reachable && live.booted}></span>
@@ -42,6 +52,11 @@
     </div>
   </div>
 </header>
+
+<!-- only at phone width: above it the header itself holds all of this -->
+{#if phone.current}
+  <PhoneDrawer onaddlink={() => (addingLink = true)} />
+{/if}
 
 {#if settingsLaunch.open}
   <SettingsModal tab={settingsLaunch.tab} rule={settingsLaunch.rule} onclose={closeSettings} />

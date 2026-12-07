@@ -3,7 +3,8 @@
        "notes clients" / "events events" / "banners banners" from 980px up (one column below):
        #notesSection   Game notes (HoYoLAB)        left of the clients, 3fr : 2fr
        #eventsSection  Events & Reminders          full row under them
-       #bannersSection Current Banners (gacha)     full row at the bottom */
+       #bannersSection Current Banners (gacha)     full row at the bottom
+     On a phone <main> shows one view at a time, picked in the drawer (data-view, styles/phone.css). */
   import { onMount } from 'svelte';
   import AppHeader from './components/shell/AppHeader.svelte';
   import BannersSection from './components/calendar/BannersSection.svelte';
@@ -28,6 +29,9 @@
   import { restoreRowHeights } from './lib/rowSize';
   import { bootSession, session } from './lib/session.svelte';
   import { installSheetSwipe, installTapTips, installViewportHeight } from './lib/touch';
+  import { installDrawerSwipe } from './lib/drawerSwipe';
+  import { phoneNav } from './lib/phoneNav.svelte';
+  import DesktopSiteBanner from './components/shell/DesktopSiteBanner.svelte';
 
   function onKeydown(event: KeyboardEvent): void {
     // Escape in fullscreen is the browser's own "leave fullscreen"
@@ -41,7 +45,7 @@
 
   onMount(() => {
     restoreRowHeights();
-    const teardowns = [bootSession(), installTapTips(), installViewportHeight(), installSheetSwipe()];
+    const teardowns = [bootSession(), installTapTips(), installViewportHeight(), installSheetSwipe(), installDrawerSwipe()];
     return () => {
       for (const teardown of teardowns) {
         teardown();
@@ -71,7 +75,7 @@
 
   <div id="bootLoader"><span class="spinner" aria-hidden="true"></span><span>Loading the dashboard...</span></div>
 
-  <main>
+  <main data-view={phoneNav.view}>
     <NotesSection />
     <ClientsSection />
     <CalendarSection />
@@ -94,6 +98,7 @@
 {/if}
 
 <Toast />
+<DesktopSiteBanner />
 {#if runLog.current !== null}
   {#key runLog.current}
     <RunLogModal target={runLog.current} />

@@ -2,13 +2,14 @@
   /* The light / dark toggle of Ultra's header, also on the login screen. */
   import { currentTheme, toggleTheme, type Theme } from '../../lib/theme';
 
-  let { extraClass = '' }: { extraClass?: string } = $props();
+  /** label given: the phone drawer's row form, with an on / off box for "dark" */
+  let { extraClass = '', label = '' }: { extraClass?: string; label?: string } = $props();
 
   let theme = $state<Theme>(currentTheme());
 </script>
 
 <button
-  class="icon quiet {extraClass}"
+  class="{label ? 'drawer-row' : 'icon quiet'} {extraClass}"
   type="button"
   title="Toggle light / dark"
   aria-label="Toggle light / dark"
@@ -24,5 +25,9 @@
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"
       ><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4 8.5 8.5 0 1 0 20 14.5Z" /></svg
     >
+  {/if}
+  {#if label}
+    <span>{label}</span>
+    <span class="drawer-check" class:on={theme === 'dark'}></span>
   {/if}
 </button>

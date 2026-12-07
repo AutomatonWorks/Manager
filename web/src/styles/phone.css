@@ -1,0 +1,361 @@
+/* The phone layout (up to 640px): a compact header with the burger, one view of <main> at a time (data-view,
+   lib/phoneNav.svelte.ts), the side drawer, and event rows on two lines. Loaded last, so it wins over the
+   section stylesheets at equal specificity. Also the "Desktop site is on" banner, which shows at any width. */
+
+.hdr-burger,
+.hdr-view,
+.phone-drawer,
+.phone-scrim {
+  display: none;
+}
+
+/* ---------- desktop-site banner ---------- */
+.desktop-site {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 99997;
+  padding: 14px 16px;
+  font-size: 15px;
+  line-height: 1.4;
+  color: var(--fg);
+  background: color-mix(in srgb, var(--warn) 16%, var(--panel));
+  border-bottom: 1px solid color-mix(in srgb, var(--warn) 45%, transparent);
+}
+
+.desktop-site strong {
+  display: block;
+  color: var(--warn);
+}
+
+.desktop-site p {
+  margin: 4px 0 0;
+}
+
+.desktop-site .desktop-site-how {
+  font-size: 13px;
+  color: var(--dim);
+}
+
+.desktop-site button {
+  margin-top: 10px;
+  font-size: 14px;
+}
+
+@media (max-width: 640px) {
+  /* ---------- header: burger, brand over the current view, the status dot ---------- */
+  .hdr-burger {
+    display: block;
+    order: 0;
+    margin-left: -6px;
+  }
+
+  .header-inner::after {
+    display: none;
+  }
+
+  .brand {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0;
+  }
+
+  .brand img,
+  .brand .ver {
+    display: none;
+  }
+
+  .brand h1 {
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--faint);
+    letter-spacing: 0;
+  }
+
+  .hdr-view {
+    display: block;
+    font-size: 17px;
+    font-weight: 700;
+  }
+
+  .status-pill {
+    order: 4;
+    padding: 0;
+    background: none;
+    border: 0;
+  }
+
+  .status-pill > span:last-child,
+  header .hdr-links,
+  header .hdr-actions > :not(.hdr-busy) {
+    display: none;
+  }
+
+  .hdr-actions {
+    order: 3;
+    margin-left: 0;
+  }
+
+  /* ---------- one view at a time ---------- */
+  main[data-view='overview'] {
+    grid-template-areas: 'notes' 'events';
+  }
+
+  main[data-view='clients'] {
+    grid-template-areas: 'clients';
+  }
+
+  main[data-view='banners'] {
+    grid-template-areas: 'banners';
+  }
+
+  main[data-view='overview'] :is(#clientsSection, #bannersSection),
+  main[data-view='clients'] :is(#notesSection, #eventsSection, #bannersSection),
+  main[data-view='banners'] :is(#notesSection, #eventsSection, #clientsSection) {
+    display: none;
+  }
+
+  /* alone on the page, a client card grows to its content: the fixed-height scrolling pane hid Run under the fold */
+  main[data-view='clients'] .client-panes {
+    min-height: 0;
+  }
+
+  main[data-view='clients'] .client-pane {
+    position: static;
+    overflow: visible;
+  }
+
+  /* ---------- the drawer ---------- */
+  .phone-scrim {
+    display: block;
+    position: fixed;
+    inset: 0;
+    z-index: 27;
+    background: rgba(0, 0, 0, 0.55);
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.22s;
+  }
+
+  .phone-scrim.open {
+    opacity: 1;
+    pointer-events: auto;
+  }
+
+  .phone-drawer {
+    display: flex;
+    flex-direction: column;
+    position: fixed;
+    top: 0;
+    bottom: 0;
+    left: 0;
+    z-index: 27;
+    width: min(300px, 84vw);
+    overflow-y: auto;
+    padding: 14px 0 calc(14px + env(safe-area-inset-bottom));
+    background: var(--panel);
+    border-right: 1px solid var(--line2);
+    transform: translateX(-100%);
+    visibility: hidden;
+    transition: transform 0.22s ease, visibility 0s 0.22s;
+  }
+
+  .phone-drawer.open,
+  .phone-drawer.dragging {
+    transform: none;
+    visibility: visible;
+    transition: transform 0.22s ease;
+  }
+
+  .phone-drawer.dragging,
+  .phone-scrim.dragging {
+    transition: none;
+  }
+
+  .drawer-head {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 0 18px 14px;
+    margin-bottom: 6px;
+    border-bottom: 1px solid var(--line);
+  }
+
+  .drawer-status {
+    font-size: 14px;
+    font-weight: 600;
+  }
+
+  .drawer-ver {
+    font-size: 11px;
+    color: var(--faint);
+  }
+
+  .drawer-row {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    width: 100%;
+    padding: 12px 18px;
+    font-size: 15px;
+    text-align: left;
+    color: var(--dim);
+    background: none;
+    border: 0;
+    border-radius: 0;
+  }
+
+  .drawer-row:hover {
+    background: var(--panel2);
+  }
+
+  .drawer-row svg {
+    width: 19px;
+    height: 19px;
+    flex: none;
+    color: var(--faint);
+  }
+
+  .drawer-row.current {
+    color: var(--fg);
+    font-weight: 600;
+    background: var(--panel3);
+  }
+
+  .drawer-row.current svg {
+    color: var(--accent);
+  }
+
+  .drawer-check {
+    position: relative;
+    width: 18px;
+    height: 18px;
+    margin-left: auto;
+    flex: none;
+    border: 1px solid var(--line2);
+    border-radius: 3px;
+  }
+
+  .drawer-check.on {
+    background: var(--accent);
+    border-color: var(--accent);
+  }
+
+  .drawer-check.on::after {
+    content: '';
+    position: absolute;
+    left: 5px;
+    top: 1px;
+    width: 5px;
+    height: 10px;
+    border: solid var(--panel);
+    border-width: 0 2px 2px 0;
+    transform: rotate(45deg);
+  }
+
+  .drawer-rule {
+    height: 1px;
+    margin: 6px 0;
+    background: var(--line);
+  }
+
+  .drawer-section {
+    padding: 6px 18px 4px;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+    color: var(--faint);
+  }
+
+  .drawer-links .hdr-links {
+    flex-wrap: wrap;
+    gap: 8px;
+    padding: 4px 18px 8px;
+  }
+
+  /* ---------- event rows: the name on top, countdown and buttons under it ----------
+     .txt dissolves so the name, the countdown and the buttons wrap as one line of items; ::after is the line
+     break and ::before takes over the severity dot from the lead buttons, which move to the second line. */
+  #events .cal-row {
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px 6px;
+    padding: 8px 0;
+    border-top: 1px solid var(--line);
+  }
+
+  #events .cal-row:first-child,
+  #events .cal-section + .cal-row {
+    border-top: 0;
+  }
+
+  #events .cal-row .txt {
+    display: contents;
+  }
+
+  #events .cal-row .txt .lbl {
+    font-size: 15px;
+    line-height: 1.3;
+  }
+
+  #events .cal-row::after {
+    content: '';
+    order: 1;
+    flex-basis: 100%;
+    height: 0;
+  }
+
+  #events .cal-row .txt .val {
+    order: 2;
+    margin: 0 auto 0 0;
+    font-size: 13px;
+  }
+
+  #events .cal-row .cal-lead {
+    order: 3;
+  }
+
+  #events .cal-row .cal-lead::before,
+  #events .cal-row.notice::before {
+    display: none;
+  }
+
+  #events .cal-row :is(.cal-revert, .cal-edit) {
+    order: 4;
+  }
+
+  #events .cal-row .icon {
+    min-width: 38px;
+    min-height: 32px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  #events .cal-row::before {
+    content: '';
+    width: 6px;
+    height: 6px;
+    flex: none;
+    border-radius: 50%;
+    background: var(--faint);
+  }
+
+  #events .cal-row.done::before {
+    background: var(--done);
+    box-shadow: inset 0 0 0 1.5px var(--panel);
+  }
+
+  #events .cal-row.warn::before {
+    background: var(--warn);
+    border-radius: 1px;
+  }
+
+  #events .cal-row.urgent::before {
+    background: var(--urgent);
+    border-radius: 1px;
+    transform: rotate(45deg);
+  }
+}

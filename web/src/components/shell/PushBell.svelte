@@ -6,6 +6,9 @@
   import { toast } from '../../lib/dialogs.svelte';
   import { bellTitle, currentSubscription, disablePush, enablePush, pushSupported } from '../../lib/push';
 
+  /** given, the bell renders as a phone drawer row: icon, this label, and an on / off box */
+  let { label = '' }: { label?: string } = $props();
+
   const supported = pushSupported();
   let subscribed = $state(false);
 
@@ -39,7 +42,7 @@
 
 {#if supported}
   <button
-    class="icon quiet bell"
+    class="{label ? 'drawer-row' : 'icon quiet'} bell"
     class:on={subscribed}
     title={bellTitle(subscribed)}
     aria-label={bellTitle(subscribed)}
@@ -50,11 +53,15 @@
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"
       ><path d="M18 8a6 6 0 0 0-12 0c0 7-3 8-3 8h18s-3-1-3-8" /><path d="M13.7 20a2 2 0 0 1-3.4 0" /></svg
     >
+    {#if label}
+      <span>{label}</span>
+      <span class="drawer-check" class:on={subscribed}></span>
+    {/if}
   </button>
 {/if}
 
 <style>
-  .bell.on {
+  .icon.bell.on {
     color: var(--accent);
   }
 </style>
