@@ -2,7 +2,7 @@
 step's preset stage, start the automaton's run, follow it until its end screen, then do the step's finish action.
 
 Anything but a clean finish ends the step with a reason. A failure halts the queue: it is something for the user to
-fix. A stall or the run time limit is a safeguard instead: the game and the automaton are closed and the engine
+fix. An end screen with status=error still gets the step's finish action. A stall or the run time limit is a safeguard instead: the game and the automaton are closed and the engine
 moves on. Ultra waited for the status.ini an automaton dropped at its end screen; here the
 automaton's remote `status` says when the run is over and how its end screen went.
 """
@@ -75,12 +75,23 @@ class StepRunner:
         if isinstance(started, StepResult):
             return started
         lastEnd, outcome = self._WaitForEnd(step, automaton, started)
+        if outcome == ERROR:
+            return self._FinishedWithError(step, automaton, lastEnd)
         if outcome != COMPLETED:
             return self._Failed(step, automaton, outcome)
         problem = GameActions.FinishGame(self.platform, automaton, step.onFinish, lastEnd, log.info)
         if problem:
             return StepResult(step, ERROR, problem)
         return StepResult(step, COMPLETED)
+
+    def _FinishedWithError(self, step: RunStep, automaton: LocalAutomaton, lastEnd: dict | None) -> StepResult:
+        # The automaton reached its end screen, only with an error: the finish action still runs, or a run nobody
+        # watches would leave the game (and the PC) up for hours. The queue halts all the same.
+        detail = self._FailureDetail(step, ERROR)
+        problem = GameActions.FinishGame(self.platform, automaton, step.onFinish, lastEnd, log.info)
+        if problem:
+            detail = f"{detail}; {problem}"
+        return StepResult(step, ERROR, detail)
 
     def _Start(self, step: RunStep, automaton: LocalAutomaton, runId: str) -> RunWatch | StepResult:
         """Starts the step's run: the watch that follows it, or why it could not start."""

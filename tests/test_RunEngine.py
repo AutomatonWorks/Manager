@@ -65,6 +65,26 @@ def test_TheFirstFailureHaltsTheQueueWithItsReason(rig):
     assert automaton.runs == ["abc-1"]
 
 
+def test_AnErrorEndScreenStillRunsTheFinishActionAndHalts(rig):
+    engine, platform = rig
+    automaton = ScriptedAutomaton(platform, ["error", "completed"])
+    _Start(engine, [_Step(onFinish="sleep"), _Step()])
+    state = _WaitIdle(engine)
+    assert state["outcome"] == "halted"
+    assert state["reason"] == "Fake-Automaton: the automaton reported an error (status=error)"
+    assert automaton.runs == ["abc-1"]
+    assert ("power", "sleep") in platform.calls
+
+
+def test_AnErrorWhoseFinishActionFailsReportsBoth(rig):
+    engine, platform = rig
+    platform.windows.clear()
+    ScriptedAutomaton(platform, ["error"])
+    _Start(engine, [_Step(onFinish="close")], queue=False)
+    assert _WaitIdle(engine)["reason"] == ("the automaton reported an error (status=error); "
+                                           f"reached EndScreen but found no window of {GAME} to close")
+
+
 def test_ARunOverWithoutAnEndScreenHalts(rig):
     engine, platform = rig
     ScriptedAutomaton(platform, ["silent"])
