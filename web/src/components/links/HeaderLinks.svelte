@@ -1,12 +1,13 @@
 <script lang="ts">
   /* The custom links strip in the header (Ultra's #hdrLinks): one icon per link, in Settings' order. A link with
      per-game URLs opens a menu (its general URL as "Home", then a row per game); the dashed "+" tile, always last,
-     adds a link straight away. */
+     adds a link straight away. `generalOnly` is the header's wide-screen form: only links with a general URL, each
+     opening it directly; their per-game pages are on the game notes cards. The phone drawer shows everything. */
   import { calendar } from '../../lib/calendar.svelte';
-  import { iconSrc, linkGameEntries } from '../../lib/linkDisplay';
+  import { generalLinks, iconSrc, linkGameEntries } from '../../lib/linkDisplay';
   import { headerLinks } from '../../lib/links.svelte';
 
-  let { onadd }: { onadd: () => void } = $props();
+  let { onadd, generalOnly = false }: { onadd: () => void; generalOnly?: boolean } = $props();
 
   // a second, so a diagonal move from the icon down into its menu arrives before the fade starts
   const CLOSE_DELAY_MS = 1000;
@@ -14,6 +15,7 @@
   let openId = $state<string | null>(null);
   let closeTimer: ReturnType<typeof setTimeout> | undefined;
   const games = $derived(calendar.payload?.games ?? []);
+  const shown = $derived(generalOnly ? generalLinks(headerLinks.links) : headerLinks.links);
 
   function gameLabel(key: string): string {
     return games.find((game) => game.key === key)?.label ?? key;
@@ -54,8 +56,8 @@
 <svelte:document onclick={onDocumentClick} />
 
 <div class="hdr-links" class:no-restyle={!headerLinks.style.restyle} style:--hdr-link-icon-size={`${headerLinks.style.size}px`} data-testid="header-links">
-  {#each headerLinks.links as link (link.id)}
-    {@const entries = linkGameEntries(link, games.map((game) => game.key))}
+  {#each shown as link (link.id)}
+    {@const entries = generalOnly ? [] : linkGameEntries(link, games.map((game) => game.key))}
     {#if !entries.length}
       <a class="hdr-link" href={link.url} target="_blank" rel="noopener" title={link.name} aria-label={link.name}
         ><img src={iconSrc(link)} alt="" referrerpolicy="no-referrer" /></a

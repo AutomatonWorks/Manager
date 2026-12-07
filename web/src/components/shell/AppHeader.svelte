@@ -35,7 +35,7 @@
       <span class="dot" class:on={live.reachable && live.booted}></span>
       <span>{live.booted ? (live.reachable ? 'Manager online' : 'Manager unreachable') : 'Connecting...'}</span>
     </span>
-    <HeaderLinks onadd={() => (addingLink = true)} />
+    <HeaderLinks generalOnly onadd={() => (addingLink = true)} />
     <div class="hdr-actions">
       <PushBell />
       <ThemeToggle />

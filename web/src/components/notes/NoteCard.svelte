@@ -1,9 +1,10 @@
 <script lang="ts">
   /* One account's card for one game in Game notes (Ultra's noteCard): the title with the account's tag and a
-     per-card "as of" marker, the in-game header, then the lines. An error replaces the lines; a snapshot too old to
+     per-card "as of" marker and the card's game links (NoteCardLinks), the in-game header, then the lines. An error replaces the lines; a snapshot too old to
      trust shows a spinner instead of numbers nobody should act on. The right edge is the width grip
      (lib/noteWidthDrag.ts), keyed by the card's key; the title drags the card to another place (lib/noteCardDrag.ts). */
   import GripDots from './GripDots.svelte';
+  import NoteCardLinks from './NoteCardLinks.svelte';
   import NoteLine from './NoteLine.svelte';
   import { startCardDrag } from '../../lib/noteCardDrag';
   import type { NoteCard } from '../../lib/notesTypes';
@@ -30,6 +31,7 @@
     <span class="note-title">{card.label || card.game}</span>
     <span class="note-account" data-testid="note-account">{card.accountName}</span>
     {#if card.stale}<span class="meta">as of {card.stale}</span>{/if}
+    <NoteCardLinks game={card.game} />
   </h3>
   {#if card.header}<div class="sub">{card.header}</div>{/if}
   <div class="note-body">

@@ -294,3 +294,47 @@
 #notes .card.drop-target {
   box-shadow: 0 0 0 3px var(--accent);
 }
+
+/* the card's own game links at the right end of its title, sized to the title text. Short of room they wrap to
+   their own line, still at the right, instead of cutting the game's name. */
+#notes .card h3:has(.note-links) {
+  flex-wrap: wrap;
+  row-gap: 4px;
+}
+
+#notes .card h3:has(.note-links) .note-title {
+  flex: none;
+  max-width: 100%;
+}
+
+#notes .note-links {
+  display: flex;
+  gap: 1px;
+  margin-left: auto;
+  cursor: default;
+}
+
+#notes .meta + .note-links {
+  margin-left: 4px;
+}
+
+#notes .note-link {
+  display: grid;
+  place-items: center;
+  width: 1.45em;
+  height: 1.45em;
+  border: 1px solid transparent;
+  border-radius: var(--radius);
+}
+
+#notes .note-link:hover {
+  background: var(--panel2);
+  border-color: var(--line2);
+}
+
+#notes .note-link img {
+  width: 1.1em;
+  height: 1.1em;
+  display: block;
+  border-radius: 3px;
+}

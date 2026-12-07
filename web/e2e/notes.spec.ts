@@ -160,6 +160,25 @@ test.afterEach(async ({ page }) => {
   await page.unrouteAll({ behavior: 'ignoreErrors' });
 });
 
+test('a link with game pages shows on those game cards, and only its general URL stays in the header', async ({ page, baseURL }) => {
+  const favicon = new URL('/icon-192.png', baseURL).href;
+  const created = await page.request.post('/api/links', {
+    data: { name: 'E2E Planner', url: 'https://planner.example/', favicon, type: '', gameLinks: { zzz: 'https://planner.example/zzz' } },
+  });
+  expect(created.ok()).toBeTruthy();
+  const { id } = (await created.json()) as { id: string };
+  try {
+    await open(page, mock);
+    const zzz = page.locator('[data-testid="note-card"][data-game="zzz"]');
+    await expect(zzz.getByTestId('note-links').getByRole('link', { name: 'E2E Planner' })).toHaveAttribute('href', 'https://planner.example/zzz');
+    await expect(page.locator('[data-testid="note-card"][data-game="genshin"]').getByTestId('note-links')).toHaveCount(0);
+    const header = page.getByTestId('header-links').getByRole('link', { name: 'E2E Planner' });
+    await expect(header).toHaveAttribute('href', 'https://planner.example/');
+  } finally {
+    await page.request.delete(`/api/links/${id}`);
+  }
+});
+
 test('one card per game with its account, header, lines, meters and the snapshot age', async ({ page }) => {
   mock.cards[1].stale = 'Tue 03:10';
   await open(page, mock);

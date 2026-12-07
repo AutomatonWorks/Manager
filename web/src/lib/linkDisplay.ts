@@ -47,3 +47,14 @@ export function pullTrackers(links: HeaderLink[], game: string): { name: string;
   }
   return found;
 }
+
+/** The header strip on a wide screen: only links with a general URL, which open it directly. Per-game pages go on
+    the game notes cards instead (gameLinksFor). */
+export function generalLinks(links: HeaderLink[]): HeaderLink[] {
+  return links.filter((link) => link.url !== '');
+}
+
+/** The links a game's notes card shows, in Settings' order: those with a page for that game, opening it. */
+export function gameLinksFor(links: HeaderLink[], game: string): { link: HeaderLink; url: string }[] {
+  return links.filter((link) => Boolean(link.gameLinks[game])).map((link) => ({ link, url: link.gameLinks[game] }));
+}

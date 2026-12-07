@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { buildLinkFields, formGames, hasGameUrls, linkForm, typeChoices } from './linkForm';
-import { clampIconSize, iconSrc, linkGameEntries, pullTrackers } from './linkDisplay';
+import { clampIconSize, gameLinksFor, generalLinks, iconSrc, linkGameEntries, pullTrackers } from './linkDisplay';
 import type { HeaderLink, LinkFields } from './linksApi';
 import { applyDraft, beginDraft, moveLink, putLink, removeLink, type LinksWriter } from './linksDraft';
 
@@ -114,6 +114,17 @@ describe('link display', () => {
       { name: 'WHOLE', url: 'https://whole.example/' },
     ]);
     expect(pullTrackers(links, 'hsr')).toEqual([{ name: 'WHOLE', url: 'https://whole.example/' }]);
+  });
+
+  it('keeps general links for the header and per-game pages for the game cards', () => {
+    const links = [
+      link('both', { gameLinks: { zzz: 'https://both.example/zzz' } }),
+      link('split', { url: '', gameLinks: { zzz: 'https://split.example/zzz', genshin: 'https://split.example/gi' } }),
+      link('whole', {}),
+    ];
+    expect(generalLinks(links).map((entry) => entry.id)).toEqual(['both', 'whole']);
+    expect(gameLinksFor(links, 'zzz').map((entry) => entry.url)).toEqual(['https://both.example/zzz', 'https://split.example/zzz']);
+    expect(gameLinksFor(links, 'hsr')).toEqual([]);
   });
 });
 
