@@ -99,26 +99,49 @@ test('the stats button shows the stats panel, and it stays on after a reload', a
   await expect(page.getByTestId('stream-stats')).toHaveCount(0);
 });
 
-test('the game mute button reads the PC mixer and mutes the game', async ({ page }) => {
+/** The mocked answer never connects: the stream's picture and sound tracks are made up in the page (a canvas, a
+    silent audio graph) and handed to the player as if the PC had sent them. */
+async function fakeTracks(page: Page): Promise<void> {
+  await page.addInitScript(() => {
+    RTCPeerConnection.prototype.setRemoteDescription = function fake(this: RTCPeerConnection): Promise<void> {
+      const video = document.createElement('canvas').captureStream(5).getVideoTracks()[0];
+      const audio = new AudioContext().createMediaStreamDestination().stream.getAudioTracks()[0];
+      setTimeout(() => {
+        for (const track of [video, audio]) {
+          this.ontrack?.({ track } as unknown as RTCTrackEvent);
+        }
+      }, 100);
+      return Promise.resolve();
+    };
+  });
+}
+
+test('the sound button unmutes the game on the PC to hear it, and mutes it again on the way out', async ({ page }) => {
   await mockVideo(page, ANSWER);
-  const mutes: unknown[] = [];
-  let muted = false;
+  await fakeTracks(page);
+  const mutes: boolean[] = [];
   await page.route('**/api/clients/*/command', (route) => {
     const body = route.request().postDataJSON() as { action: string; data: { mute?: boolean } };
     if (body.action !== 'game_audio') {
       return route.fallback();
     }
     if (body.data.mute !== undefined) {
-      mutes.push(body.data);
-      muted = body.data.mute;
+      mutes.push(body.data.mute);
     }
-    return route.fulfill({ json: { ok: true, woke: false, result: { ok: true, muted } } });
+    return route.fulfill({ json: { ok: true, woke: false, result: { ok: true, muted: body.data.mute ?? true } } });
   });
   await openPlayer(page);
-  const button = page.getByRole('button', { name: 'Mute the game on the PC' });
+  const button = page.getByRole('button', { name: 'Game sound' });
+  await expect(button).toHaveAttribute('aria-pressed', 'false');
   await button.click();
-  await expect(page.getByRole('button', { name: 'Unmute the game on the PC' })).toBeVisible();
-  expect(mutes).toEqual([{ automaton: 'Test-Automaton', mute: true }]);
+  await expect(button).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('#videoEl')).toHaveJSProperty('muted', false);
+  await button.click();
+  await expect(button).toHaveAttribute('aria-pressed', 'false');
+  await expect(page.locator('#videoEl')).toHaveJSProperty('muted', true);
+  await button.click();
+  await page.keyboard.press('Escape');
+  await expect.poll(() => mutes).toEqual([false, true, false, true]);
 });
 
 test('Escape closes the player and the stream is deleted', async ({ page }) => {

@@ -129,11 +129,6 @@
   margin-left: auto;
 }
 
-/* the game muted on the PC: the status bar's red speaker */
-.vbtn.muted {
-  color: #ff8a8a;
-}
-
 .vbtn:disabled {
   opacity: 0.5;
 }

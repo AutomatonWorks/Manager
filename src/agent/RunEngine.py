@@ -6,7 +6,8 @@ the last step's finish action is the queue's end.
 
 Two ways in, one engine, both from the manager: the dashboard's (or a schedule's) Run (a queue of one) and Run queue
 (the staged steps), each with the timeouts the manager keeps (shared.RunTimeouts). Stop halts at the step in progress:
-the engine stops following it and starts nothing after it, and the automaton itself is never killed.
+the engine stops following it and starts nothing after it, and the automaton itself is never killed. The run's games
+play muted (RunMute).
 """
 
 from __future__ import annotations
@@ -18,6 +19,7 @@ from collections.abc import Callable
 
 from automaton_manager.agent.LocalAutomatons import LocalAutomatons
 from automaton_manager.agent.RunLog import RunLog
+from automaton_manager.agent.RunMute import RunGameImages, RunMute
 from automaton_manager.agent.RunSteps import (
     ABORTED,
     COMPLETED,
@@ -53,6 +55,8 @@ class RunEngine:
         self.failures: list[str] = []
         self.results: list[StepResult] = []
         self.runLog = RunLog()
+        # set when a run ends: its games stop being muted as they show up (RunMute)
+        self._runDone = threading.Event()
 
     def IsRunning(self) -> bool:
         return (self._thread is not None) and self._thread.is_alive()
@@ -122,6 +126,8 @@ class RunEngine:
         self._SetState({"state": RUNNING, "automaton": steps[0].automaton, "step": 1, "total": len(steps)})
         runner = StepRunner(automatons, dataclasses.replace(settings, pollInterval=self._pollInterval),
                             self.stopEvent)
+        self._runDone = threading.Event()
+        RunMute(automatons.platform, RunGameImages(automatons, steps), self._runDone).Start()
         self._thread = threading.Thread(target=self._Work, args=(runner, steps, runId), name="run-engine",
                                         daemon=True)
         self._thread.start()
@@ -142,6 +148,7 @@ class RunEngine:
             reason = self.haltReason or ("aborted" if stopped else "; ".join(self.failures))
             self._SetState({"state": IDLE, "outcome": outcome, "reason": reason})
             self.runLog.Detach()
+            self._runDone.set()
 
     def _RunQueue(self, runner: StepRunner, steps: list[RunStep], runId: str) -> None:
         """A single Run is a queue of one. A failed step has its game closed and the queue goes on; the last step's

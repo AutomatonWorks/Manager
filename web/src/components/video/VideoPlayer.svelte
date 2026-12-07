@@ -4,7 +4,7 @@
      shell so the overlay comes with it. FPS and Bitrate are per-stream picks; changing either reconnects, and both
      are remembered per device. */
   import { onMount, untrack } from 'svelte';
-  import SoundButtons from './SoundButtons.svelte';
+  import SoundButton from './SoundButton.svelte';
   import StreamStats from './StreamStats.svelte';
   import { toast } from '../../lib/dialogs.svelte';
   import { focusFirst, restoreFocus, trapTab } from '../../lib/focusTrap';
@@ -35,7 +35,7 @@
 
   let shellEl: HTMLDivElement;
   let chromeEl: HTMLDivElement;
-  // state: SoundButtons gets it as a prop, and it is bound after that prop is first read
+  // state: SoundButton gets it as a prop, and it is bound after that prop is first read
   let videoEl = $state<HTMLVideoElement>() as HTMLVideoElement;
   let stateText = $state('');
   let idle = $state(false);
@@ -184,7 +184,7 @@
         <span class="spacer"></span>
         <!-- one group: on a narrow screen the buttons move under the picks together, never split across rows -->
         <span class="video-buttons">
-          <SoundButtons video={videoEl} {hasAudio} target={watched} />
+          <SoundButton video={videoEl} {hasAudio} target={watched} />
           <button
             class="vbtn"
             class:on={showStats}
