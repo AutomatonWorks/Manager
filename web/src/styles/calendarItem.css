@@ -1,8 +1,16 @@
 /* The calendar item modal (Ultra's #reminderModal): its tabs, the category switch, the icon + message row, the
    threshold fields and the JSON share / import popup. */
 
+/* min-width beats max-width: the dialog grows past 460px when the foot (a long source label plus "Unmark
+   duplicate") needs it, so the foot stays on one row */
 #reminderModal .modal {
   max-width: 460px;
+  min-width: min-content;
+}
+
+#reminderModal .modal-foot {
+  flex-wrap: nowrap;
+  white-space: nowrap;
 }
 
 /* fixed height so switching tabs never resizes the modal; sized for the tallest tab (Recurrence, expanded) */
@@ -185,6 +193,11 @@ button.danger:hover {
 
   #reminderModal .modal {
     height: min(650px, 90dvh);
+    min-width: 0;
+  }
+
+  #reminderModal .modal-foot {
+    flex-wrap: wrap;
   }
 
   #reminderModal .modal-body {
