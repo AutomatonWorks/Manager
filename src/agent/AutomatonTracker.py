@@ -2,7 +2,9 @@
 part of client/orchestrator.py), through the automaton's remote `status`: the run with this step's id, over when its
 endedAt is set, and its end screen (lastEnd) with the same id. A plain launch ("- don't change -") runs the launch
 mode the automaton's own .conf has, which is no run of the manager's: its end screen comes back without a run id,
-after the launch.
+after the launch, and the step is over once the automaton is idle too. The end screen comes before the rest of the
+run (its end report), and a finish action taken at once (sleep) cut that off; a run that never goes idle is let go
+after END_SETTLE_SECONDS.
 
 Started with the app closed, the automaton's pipe is not up yet: the process the agent started is followed meanwhile,
 across an elevated relaunch that swaps the pid for a new process with the same exe name.
@@ -10,9 +12,15 @@ across an elevated relaunch that swaps the pid for a new process with the same e
 
 from __future__ import annotations
 
+import logging
+import time
 from types import SimpleNamespace
 
 from automaton_manager.agent.RunSteps import COMPLETED, ERROR, EXITED
+
+END_SETTLE_SECONDS = 30
+
+log = logging.getLogger("automaton_manager.run")
 
 
 class AutomatonTracker:
@@ -54,13 +62,18 @@ class RunWatch:
         self.tracker = tracker
         self.since = since
         self.seen = False
+        # a plain launch's end screen, and until when the step waits for the automaton to go idle after it
+        self.end: dict | None = None
+        self.settleDeadline = 0.0
         # the pids of an earlier instance that may have turned this launch away, set when the step exits
         self.olderSurvivors: set[int] = set()
 
-    def Check(self, status: dict) -> tuple[dict | None, str] | None:
-        """(lastEnd, outcome) once the step is over, else None."""
+    def Check(self, status: dict | None) -> tuple[dict | None, str] | None:
+        """(lastEnd, outcome) once the step is over, else None. `status` is None when the automaton did not answer."""
         if self.runId is None:
             return self._CheckPlain(status)
+        if status is None:
+            return None
         run = status.get("run") or {}
         if (status.get("state") in ("idle", "running")) and (run.get("id") == self.runId):
             self.seen = True
@@ -75,11 +88,28 @@ class RunWatch:
             return None, EXITED
         return self._Exited()
 
-    def _CheckPlain(self, status: dict) -> tuple[dict | None, str] | None:
-        lastEnd = status.get("lastEnd") or {}
+    def _CheckPlain(self, status: dict | None) -> tuple[dict | None, str] | None:
+        lastEnd = (status or {}).get("lastEnd") or {}
         if ("runId" in lastEnd) and (lastEnd["runId"] is None) and (float(lastEnd.get("at") or 0) >= self.since):
-            return lastEnd, _Outcome(lastEnd)
-        return self._Exited()
+            if self.end is None:
+                self.settleDeadline = time.monotonic() + END_SETTLE_SECONDS
+            self.end = lastEnd
+        if self.end is None:
+            return None if (status is None) else self._Exited()
+        if self._Settled(status):
+            return self.end, _Outcome(self.end)
+        return None
+
+    def _Settled(self, status: dict | None) -> bool:
+        if (status is not None) and (status.get("state") == "idle"):
+            return True
+        if self.tracker.HasExited():
+            return True
+        if time.monotonic() >= self.settleDeadline:
+            log.warning("%s signalled EndScreen but is still busy after %ss; going on with the finish action.",
+                        self.tracker.image, END_SETTLE_SECONDS)
+            return True
+        return False
 
     def _Exited(self) -> tuple[dict | None, str] | None:
         if self.tracker.HasExited() and (not self.tracker.FollowRelaunch()):

@@ -166,7 +166,7 @@ class StepRunner:
             if watchdog.Poll():
                 return None, STALLED
             status = self._Status(automaton)
-            verdict = None if (status is None) else watch.Check(status)
+            verdict = watch.Check(status)
             if verdict is not None:
                 return self._Reached(verdict, watch)
             if time.monotonic() >= deadline:

@@ -214,6 +214,25 @@ def test_DontChangeStartsTheExeAsIsAndWaitsForItsOwnEndScreen(rig, tmp_path):
     assert not [call for call in _Calls(platform, "pipe") if call[2]["op"] == "launch"]
 
 
+def test_DontChangeWaitsForTheAutomatonToGoIdleAfterItsEndScreen(rig, tmp_path):
+    engine, platform = rig
+    _Conf(tmp_path, "dailies")
+    # the end screen is up, but the automaton is still writing its end report
+    reply = {"ok": True, "state": "running", "run": None, "lastEnd": None}
+    platform.running = True
+    platform.pipeReplies["status"] = lambda _request: dict(reply)
+    _Start(engine, [_Step("", onFinish="minimize")])
+    _WaitForCalls(platform, "plain", 1)
+    reply["lastEnd"] = {"runId": None, "status": "completed", "action": "", "at": time.time()}
+    statusCalls = len(_Calls(platform, "pipe"))
+    _WaitForCalls(platform, "pipe", statusCalls + 2)
+    assert engine.IsRunning()
+    assert ("minimize", GAME_HWND) not in platform.calls
+    reply["state"] = "idle"
+    assert _WaitIdle(engine) == {"state": "idle", "outcome": "completed", "reason": ""}
+    assert ("minimize", GAME_HWND) in platform.calls
+
+
 def test_ADontChangeRunThatExitsWithoutAnEndScreenHalts(rig, tmp_path):
     engine, platform = rig
     _Conf(tmp_path, "dailies")
