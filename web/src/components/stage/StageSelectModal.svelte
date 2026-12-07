@@ -168,11 +168,14 @@
     };
   });
 
-  // the locks of whichever account is picked; until they arrive (or when they can't be read) there is no lock info
+  // The locks of whichever account is picked; until they arrive (or when they can't be read) there is no lock info.
+  // Only the account may re-run this: the client poll hands the modal a new entry every few seconds, and refetching
+  // on that blanked the locks each time, so the coffee flipped between claimed and selectable.
   $effect(() => {
+    const picked = account;
     const seq = ++locksSeq;
     locks = null;
-    void fetchLocks(clientId, entry, account).then((found) => {
+    void untrack(() => fetchLocks(clientId, entry, picked)).then((found) => {
       if (seq === locksSeq) {
         locks = found;
       }

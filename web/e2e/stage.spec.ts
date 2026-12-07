@@ -24,6 +24,8 @@ const HSR_CATALOG = {
   types: [{ id: 1, name: 'Calyx', stages: [{ id: 1, name: 'Bud of Memories' }, { id: 2, name: 'Bud of Aether' }] }],
 };
 
+const REMOTE_OPS = ['accounts', 'schema', 'read', 'write', 'status', 'launch', 'macro'];
+
 function automaton(id: string, catalog: unknown, macros: unknown[]): Record<string, unknown> {
   return {
     id,
@@ -37,7 +39,7 @@ function automaton(id: string, catalog: unknown, macros: unknown[]): Record<stri
         { key: 'preset_dailies', label: 'Do dailies and battery', needsStage: true, endsInGame: false },
       ],
       macros,
-      remoteOps: ['accounts', 'schema', 'read', 'write', 'status', 'launch', 'macro'],
+      remoteOps: REMOTE_OPS,
       remoteSettings: {
         version: 1,
         groups: [
@@ -104,6 +106,10 @@ function agentReply(request: Command): Record<string, unknown> {
   }
   if (op === 'read') {
     return { ok: true, values: { max_cards_per_run: 5, PresetStage: { type: 2, stage: 1 } }, pending: false };
+  }
+  if (op === 'locks') {
+    const dailies = { id: 'Dailies', held: true, ignored: false, blocks: true, unlocksAt: null, count: 0, countMax: 0 };
+    return { ok: true, locks: [dailies], modes: [], macros: [] };
   }
   return { ok: true, applied: 'now' };
 }
@@ -224,6 +230,24 @@ test('interactive: the coffee rides in the pick, and Optimize saves the cards be
   const [cards, started] = writesAndRuns(seen);
   expect(cards).toEqual({ kind: 'write', data: { op: 'write', account: '0', values: { max_cards_per_run: 3 }, source: 'dashboard' } });
   expect(started.data.pick).toEqual({ typeId: 2, stageId: 1, amount: 160, espresso: 1 });
+});
+
+test('interactive: the Dailies lock keeps the coffee claimed while the client list keeps polling', async ({ page }) => {
+  const seen: Seen = { commands: [], previews: [] };
+  const withLocks = { ...ZZZ, manifest: { ...(ZZZ.manifest as Record<string, unknown>), remoteOps: [...REMOTE_OPS, 'locks'] } };
+  await page.clock.install();
+  const card = await openCard(page, seen, [withLocks]);
+  await run(card, 'Dailies and energy');
+
+  const modal = page.getByRole('dialog', { name: /^Dailies and energy:/ });
+  await modal.getByRole('option', { name: 'Basic Material' }).click();
+  await expect(modal.getByText('Coffee already claimed')).toBeVisible();
+
+  // every poll hands the modal a new automaton entry; that alone must not ask for the locks again
+  await page.clock.runFor(25_000);
+  await expect(modal.getByText('Coffee already claimed')).toBeVisible();
+  await expect(modal.getByText('Coffee selection')).toHaveCount(0);
+  expect(seen.commands.filter((command) => command.data.request?.op === 'locks')).toHaveLength(1);
 });
 
 test('preset: the stage is written to the account first, then the launch mode goes out with no pick', async ({ page }) => {
