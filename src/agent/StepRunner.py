@@ -1,10 +1,10 @@
 """One step of a run (Ultra's _run_one_inner, _wait_for_end and _failure_detail in client/orchestrator.py): write the
 step's preset stage, start the automaton's run, follow it until its end screen, then do the step's finish action.
 
-Anything but a clean finish ends the step with a reason. A failure halts the queue: it is something for the user to
-fix. An end screen with status=error still gets the step's finish action. A stall or the run time limit is a safeguard instead: the game and the automaton are closed and the engine
-moves on. Ultra waited for the status.ini an automaton dropped at its end screen; here the
-automaton's remote `status` says when the run is over and how its end screen went.
+Anything but a clean finish ends the step with a reason: an end screen with status=error, an automaton that exits
+without one, a stall or the run time limit. The failed step's game and automaton are closed and the engine moves on.
+Sleep is the queue's end action, only ever taken after the last step. Ultra waited for the status.ini an automaton
+dropped at its end screen; here the automaton's remote `status` says when the run is over and how its end screen went.
 """
 
 from __future__ import annotations
@@ -32,6 +32,9 @@ from automaton_manager.shared.WindowLog import SHOWN_IN_WINDOW
 
 MIN_POLL_SECONDS = 0.2
 PRESET_SOURCE = "queue"
+# how each failure starts its log lines while the game and the automaton are closed
+_FAILURE_LABELS = {ERROR: "Failed", EXITED: "Exited without an end screen", STALLED: "Stalled",
+                   TIMEOUT: "Run time limit reached"}
 
 log = logging.getLogger("automaton_manager.run")
 
@@ -50,6 +53,13 @@ def _Duration(seconds: int) -> str:
     return f"{seconds // 60} min" if ((seconds % 60) == 0) else f"{seconds}s"
 
 
+def EndAction(step: RunStep, isLast: bool) -> str:
+    """Sleep belongs to the end of the queue: on an earlier step the game is left as it is and the queue goes on."""
+    if (step.onFinish == "sleep") and (not isLast):
+        return "none"
+    return step.onFinish
+
+
 class StepRunner:
     def __init__(self, automatons: LocalAutomatons, settings: RunSettings, stopEvent: threading.Event) -> None:
         self.automatons = automatons
@@ -57,41 +67,39 @@ class StepRunner:
         self.settings = settings
         self.stopEvent = stopEvent
 
-    def Run(self, step: RunStep, runId: str) -> StepResult:
+    def Run(self, step: RunStep, runId: str, isLast: bool) -> StepResult:
         automaton = self.automatons.Lookup(step.automaton)
         if (automaton is None) or (not automaton.exe.is_file()):
             return StepResult(step, ERROR, f"executable not found: {step.automaton}")
         if not _IsPlain(step):
-            return self._RunInner(step, automaton, runId)
+            return self._RunInner(step, automaton, runId, isLast)
         previous = ReportMute.Mute(automaton)
         try:
-            return self._RunInner(step, automaton, runId)
+            return self._RunInner(step, automaton, runId, isLast)
         finally:
             ReportMute.RestoreLater(self.platform, automaton, previous)
 
-    def _RunInner(self, step: RunStep, automaton: LocalAutomaton, runId: str) -> StepResult:
+    def _RunInner(self, step: RunStep, automaton: LocalAutomaton, runId: str, isLast: bool) -> StepResult:
         self._WritePreset(step)
         started = self._Start(step, automaton, runId)
         if isinstance(started, StepResult):
             return started
         lastEnd, outcome = self._WaitForEnd(step, automaton, started)
-        if outcome == ERROR:
-            return self._FinishedWithError(step, automaton, lastEnd)
+        if outcome == ABORTED:
+            return StepResult(step, ABORTED)
         if outcome != COMPLETED:
             return self._Failed(step, automaton, outcome)
-        problem = GameActions.FinishGame(self.platform, automaton, step.onFinish, lastEnd, log.info)
+        problem = GameActions.FinishGame(self.platform, automaton, EndAction(step, isLast), lastEnd, log.info)
         if problem:
             return StepResult(step, ERROR, problem)
         return StepResult(step, COMPLETED)
 
-    def _FinishedWithError(self, step: RunStep, automaton: LocalAutomaton, lastEnd: dict | None) -> StepResult:
-        # The automaton reached its end screen, only with an error: the finish action still runs, or a run nobody
-        # watches would leave the game (and the PC) up for hours. The queue halts all the same.
-        detail = self._FailureDetail(step, ERROR)
-        problem = GameActions.FinishGame(self.platform, automaton, step.onFinish, lastEnd, log.info)
-        if problem:
-            detail = f"{detail}; {problem}"
-        return StepResult(step, ERROR, detail)
+    def EndQueueAfterFailure(self, last: StepResult) -> None:
+        """The queue's last step failed, so its finish action never ran: the PC still goes to sleep when that was the
+        queue's end. Minimize or close have nothing left to act on, the failed step's game is already closed."""
+        if last.step.onFinish == "sleep":
+            log.warning("The last step failed with on_finish=sleep: putting the PC to sleep.")
+            self.platform.PowerAction("sleep")
 
     def _Start(self, step: RunStep, automaton: LocalAutomaton, runId: str) -> RunWatch | StepResult:
         """Starts the step's run: the watch that follows it, or why it could not start."""
@@ -138,14 +146,10 @@ class StepRunner:
             log.warning("queue: could not write the preset stage for %s: %s", step.automaton, _RefusalText(reply))
 
     def _Failed(self, step: RunStep, automaton: LocalAutomaton, outcome: str) -> StepResult:
-        # Stalled or past the run time limit: a safeguard for runs nobody watches. The game and its automaton are
-        # killed so the queue can go on, and a step that ends in sleep still sleeps.
-        if outcome in (STALLED, TIMEOUT):
-            reason = "Stalled" if (outcome == STALLED) else "Run time limit reached"
-            GameActions.KillAbandonedRun(self.platform, automaton, reason, log.info, log.warning)
-            if step.onFinish == "sleep":
-                log.warning("%s with on_finish=sleep: putting the PC to sleep.", reason)
-                self.platform.PowerAction("sleep")
+        # Runs nobody watches: the failed step's game and its automaton are killed so the queue can go on with a
+        # clean PC. Its finish action is skipped; the queue's end action still runs after the last step.
+        reason = _FAILURE_LABELS.get(outcome, outcome)
+        GameActions.KillAbandonedRun(self.platform, automaton, reason, log.info, log.warning)
         return StepResult(step, outcome, self._FailureDetail(step, outcome))
 
     def _FailureDetail(self, step: RunStep, outcome: str) -> str:

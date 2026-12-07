@@ -28,10 +28,23 @@ export function finishWarning(value: string | undefined): string {
   return BY_VALUE.get(value ?? '')?.warn ?? '';
 }
 
+/** Sleeping the PC is the queue's end action: on an earlier step it means leaving the game alone (the agent reads it
+    the same way, StepRunner.EndAction). */
+export function effectiveFinish(value: string | undefined, last: boolean): string {
+  const action = value || 'none';
+  return ((action === 'sleep') && (!last)) ? 'none' : action;
+}
+
+/** What a step may pick: Sleep PC only on the last one. */
+export function finishOptions(last: boolean): FinishAction[] {
+  return last ? FINISH_ACTIONS : FINISH_ACTIONS.filter((action) => action.value !== 'sleep');
+}
+
 /** Only the finish actions that cannot be undone are worth a dialog: everything else about a run shows on the card
     a second later anyway. '' when nothing needs asking. */
 export function finishConfirmation(steps: { onFinish?: string }[], host: string): string {
-  const kinds = [...new Set(steps.map((step) => finishWarning(step.onFinish)).filter(Boolean))];
+  const actions = steps.map((step, index) => effectiveFinish(step.onFinish, index === (steps.length - 1)));
+  const kinds = [...new Set(actions.map((action) => finishWarning(action)).filter(Boolean))];
   if (kinds.length === 0) {
     return '';
   }

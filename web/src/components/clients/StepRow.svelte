@@ -6,13 +6,15 @@
   import type { AutomatonEntry } from '../../lib/api';
   import { shortAutomaton, type PickedStage, type StageOpen, type StageTarget } from '../../lib/clients';
   import type { QueueStep } from '../../lib/dashboardState.svelte';
-  import { FINISH_ACTIONS, finishShort } from '../../lib/finish';
+  import { effectiveFinish, finishOptions, finishShort } from '../../lib/finish';
   import { startDrag } from '../../lib/queueDrag';
   import { queueModeOptions, stepMode, stepStageTarget, withMode } from '../../lib/queueSteps';
 
   interface Props {
     step: QueueStep;
     index: number;
+    /** the queue's last step, the only one whose end action may sleep the PC */
+    last: boolean;
     entry: AutomatonEntry | undefined;
     onchange: (next: QueueStep) => void;
     /** absent in the schedule dialog, where the cell stays empty so both lists share columns */
@@ -21,7 +23,7 @@
     onstage: (automatonId: string, target: StageTarget, open: StageOpen) => void;
   }
 
-  let { step, index, entry, onchange, ondelete, onmove, onstage }: Props = $props();
+  let { step, index, last, entry, onchange, ondelete, onmove, onstage }: Props = $props();
 
   let editing = $state<'mode' | 'finish' | null>(null);
   let rowEl: HTMLDivElement;
@@ -32,7 +34,8 @@
   const modeText = $derived(stepMode(step, entry));
   const stageText = $derived(step.label || (target !== null ? 'Pick a stage...' : ''));
   const modeGroups = $derived(queueModeOptions(entry));
-  const finishText = $derived(finishShort(step.onFinish));
+  const finish = $derived(effectiveFinish(step.onFinish, last));
+  const finishText = $derived(finishShort(finish));
 
   function pickStage(next: QueueStep, initial: QueueStep | null): Promise<PickedStage | null> {
     const nextTarget = stepStageTarget(next, entry);
@@ -192,7 +195,7 @@
     onkeydown={(event) => cellKey(event, () => void edit('finish'))}
   >
     {#if editing === 'finish'}
-      {@render editor(step.onFinish || 'none', [{ label: 'When it finishes', options: FINISH_ACTIONS.map(({ value, short }) => ({ value, label: short })) }])}
+      {@render editor(finish, [{ label: 'When it finishes', options: finishOptions(last).map(({ value, short }) => ({ value, label: short })) }])}
     {:else}
       <span class="qs-txt">{finishText}</span>
     {/if}

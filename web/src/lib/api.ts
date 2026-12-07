@@ -82,7 +82,7 @@ export interface AutomatonEntry {
 /** The run engine of the PC: one step of how many while it runs, how the last run ended after. */
 export type RunState =
   | { state: 'running'; automaton: string; step: number; total: number }
-  | { state: 'idle'; outcome?: 'completed' | 'halted'; reason?: string };
+  | { state: 'idle'; outcome?: 'completed' | 'failed' | 'halted'; reason?: string };
 
 export interface ClientInfo {
   clientId: string;

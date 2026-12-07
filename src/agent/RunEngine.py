@@ -1,10 +1,11 @@
 """The agent's run engine (Ultra's client/orchestrator.py with the run plumbing of gui/mixins/run.py and
 manager_runs.py): runs the steps one after another on a thread of its own, and keeps the run state the dashboard
-shows (which step of how many, and how the last run ended). A failed step halts the queue; one the safeguards gave
-up on (stalled, or past the run time limit) has its game and automaton closed and the queue goes on.
+shows (which step of how many, and how the last run ended). Every run is a queue: a failed step (an error, an
+exit without an end screen, a stall, the run time limit) has its game and automaton closed and the queue goes on, and
+the last step's finish action is the queue's end.
 
-Two ways in, one engine, both from the manager: the dashboard's (or a schedule's) Run (one step) and Run queue (the
-staged steps), each with the timeouts the manager keeps (shared.RunTimeouts). Stop halts at the step in progress:
+Two ways in, one engine, both from the manager: the dashboard's (or a schedule's) Run (a queue of one) and Run queue
+(the staged steps), each with the timeouts the manager keeps (shared.RunTimeouts). Stop halts at the step in progress:
 the engine stops following it and starts nothing after it, and the automaton itself is never killed.
 """
 
@@ -20,8 +21,6 @@ from automaton_manager.agent.RunLog import RunLog
 from automaton_manager.agent.RunSteps import (
     ABORTED,
     COMPLETED,
-    STALLED,
-    TIMEOUT,
     Preflight,
     RunSettings,
     RunStep,
@@ -33,8 +32,9 @@ from automaton_manager.shared.WindowLog import SHOWN_IN_WINDOW
 RUNNING = "running"
 IDLE = "idle"
 DEFAULT_POLL_SECONDS = 1.0
-# the safeguards' outcomes: the step is written off and the queue goes on
-GAVE_UP = (STALLED, TIMEOUT)
+# how a run ended: every step went fine, some failed and the queue went on, or it stopped (Stop, preflight, crash)
+FAILED = "failed"
+HALTED = "halted"
 
 log = logging.getLogger("automaton_manager.run")
 
@@ -49,8 +49,8 @@ class RunEngine:
         self.stopEvent = threading.Event()
         self._state: dict = {"state": IDLE}
         self.haltReason = ""
-        # "<automaton>: <why>" for every step the safeguards gave up on
-        self.gaveUp: list[str] = []
+        # "<automaton>: <why>" for every step that failed
+        self.failures: list[str] = []
         self.results: list[StepResult] = []
         self.runLog = RunLog()
 
@@ -97,7 +97,7 @@ class RunEngine:
         else:
             log.info("Manager run: %s (%s %s, end %s)", known[0].automaton, known[0].kind, known[0].target,
                      known[0].onFinish, extra=SHOWN_IN_WINDOW)
-        self._Begin(automatons, known, runId, queue, settings)
+        self._Begin(automatons, known, runId, settings)
         return accepted
 
     def Stop(self) -> None:
@@ -110,74 +110,64 @@ class RunEngine:
         return {"ok": True, "running": self.IsRunning(), "lines": self.runLog.Lines()}
 
     def _Halted(self, reason: str) -> None:
-        self._SetState({"state": IDLE, "outcome": "halted", "reason": reason})
+        self._SetState({"state": IDLE, "outcome": HALTED, "reason": reason})
 
-    def _Begin(self, automatons: LocalAutomatons, steps: list[RunStep], runId: str, queue: bool,
-               settings: RunSettings) -> None:
+    def _Begin(self, automatons: LocalAutomatons, steps: list[RunStep], runId: str, settings: RunSettings) -> None:
         self.stopEvent = threading.Event()
         self.haltReason = ""
-        self.gaveUp = []
+        self.failures = []
         self.results = []
         self.runLog.Clear()
         self.runLog.Attach()
         self._SetState({"state": RUNNING, "automaton": steps[0].automaton, "step": 1, "total": len(steps)})
         runner = StepRunner(automatons, dataclasses.replace(settings, pollInterval=self._pollInterval),
                             self.stopEvent)
-        self._thread = threading.Thread(target=self._Work, args=(runner, steps, runId, queue), name="run-engine",
+        self._thread = threading.Thread(target=self._Work, args=(runner, steps, runId), name="run-engine",
                                         daemon=True)
         self._thread.start()
 
-    def _Work(self, runner: StepRunner, steps: list[RunStep], runId: str, queue: bool) -> None:
+    def _Work(self, runner: StepRunner, steps: list[RunStep], runId: str) -> None:
         try:
-            if queue:
-                self._RunQueue(runner, steps, runId)
-            else:
-                self._RunSingle(runner, steps[0], runId)
+            self._RunQueue(runner, steps, runId)
         except Exception as error:
             log.exception("run crashed")
             self.haltReason = f"Run crashed: {error}"
         finally:
-            # Stop makes the run return without a halt reason; steps given up on finish it as completed, with why
+            # Stop makes the run return without a halt reason; a queue with failed steps still ran to its end
             stopped = (not self.haltReason) and self.stopEvent.is_set()
-            outcome = "halted" if (self.haltReason or stopped) else "completed"
-            reason = self.haltReason or ("aborted" if stopped else "; ".join(self.gaveUp))
+            if self.haltReason or stopped:
+                outcome = HALTED
+            else:
+                outcome = FAILED if self.failures else COMPLETED
+            reason = self.haltReason or ("aborted" if stopped else "; ".join(self.failures))
             self._SetState({"state": IDLE, "outcome": outcome, "reason": reason})
             self.runLog.Detach()
 
-    def _RunSingle(self, runner: StepRunner, step: RunStep, runId: str) -> None:
-        result = runner.Run(step, runId)
-        self.results = [result]
-        if result.outcome in GAVE_UP:
-            self.gaveUp.append(result.detail)
-        elif result.outcome != COMPLETED:
-            self.haltReason = result.detail or result.outcome
-
     def _RunQueue(self, runner: StepRunner, steps: list[RunStep], runId: str) -> None:
+        """A single Run is a queue of one. A failed step has its game closed and the queue goes on; the last step's
+        finish action is the queue's end, taken even when that step failed."""
         total = len(steps)
         log.info("Starting run: %d automaton(s) queued.", total, extra=SHOWN_IN_WINDOW)
+        result = None
         for index, step in enumerate(steps, start=1):
             if self.stopEvent.is_set():
                 log.warning("Run aborted by user.")
                 return
             log.info("=== [%d/%d] %s ===", index, total, step.automaton, extra=SHOWN_IN_WINDOW)
             self._SetState({"state": RUNNING, "automaton": step.automaton, "step": index, "total": total})
-            result = runner.Run(step, f"{runId}-{index}")
+            result = runner.Run(step, f"{runId}-{index}", isLast=(index == total))
             self.results.append(result)
             if result.outcome == COMPLETED:
                 log.info("%s: done.", step.automaton, extra=SHOWN_IN_WINDOW)
                 continue
-            if result.outcome in GAVE_UP:
-                # the safeguards: the step's game and automaton are already closed, the queue goes on
-                self.gaveUp.append(f"{step.automaton}: {result.detail}")
-                log.warning("%s: given up (%s); moving on.", step.automaton, result.detail, extra=SHOWN_IN_WINDOW)
-                continue
             if result.outcome == ABORTED:
                 log.warning("Run aborted by user.")
                 return
-            self.haltReason = f"{step.automaton}: {result.detail or result.outcome}"
-            log.error("STOPPED on %s - %s", step.automaton, result.detail or result.outcome)
-            log.error("Fix it, then run again.")
-            return
+            self.failures.append(f"{step.automaton}: {result.detail or result.outcome}")
+            log.warning("%s: failed (%s); moving on.", step.automaton, result.detail or result.outcome,
+                        extra=SHOWN_IN_WINDOW)
+        if (result is not None) and (result.outcome != COMPLETED):
+            runner.EndQueueAfterFailure(result)
         # Stop pressed while the last automaton's game was being minimized or closed
         if self.stopEvent.is_set():
             log.warning("Run aborted by user.")

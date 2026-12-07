@@ -124,7 +124,7 @@ def test_AQueueRunsWithTheTimeoutsOfSettings(wired):
     assert server.http.put("/api/run_timeouts", json=timeouts).json() == timeouts
     queue = [{"automaton": "Fake-Automaton", "mode": "dailies", "onFinish": "none"}]
     _Command(server, {"action": "run_queue", "data": {"queue": queue}})
-    _WaitFor(lambda: _Run(server).get("outcome") == "completed")
+    _WaitFor(lambda: _Run(server).get("outcome") == "failed")
     assert _Run(server)["reason"] == "Fake-Automaton: still running after the run time limit of 1s"
     assert _Starts(platform)
 

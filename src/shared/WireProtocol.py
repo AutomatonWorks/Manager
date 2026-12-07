@@ -23,7 +23,7 @@ COMMAND_RESULT = "command_result"  # the reply to a COMMAND, with the same id
 # uids: {game: uid}, enabled?, nickname?}]}; each push replaces this PC's set
 ACCOUNTS = "accounts"
 # the run engine's state, sent on connect and whenever it changes: {state: "running", automaton, step, total} or
-# {state: "idle", outcome?: "completed" | "halted", reason?}
+# {state: "idle", outcome?: "completed" | "failed" | "halted", reason?}
 RUN_EVENT = "run_event"
 # the reply to a VIDEO_OFFER, with the same id: {sdp, type} or {error}
 VIDEO_ANSWER = "video_answer"

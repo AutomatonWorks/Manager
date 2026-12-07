@@ -79,6 +79,7 @@
           <StepRow
             {step}
             index={index + 1}
+            last={index === (steps.length - 1)}
             entry={entryOf(step, client.automatons)}
             onchange={(next) => (steps[index] = next)}
             onmove={move}

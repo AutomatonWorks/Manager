@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { AutomatonEntry } from './api';
 import type { QueueStep } from './dashboardState.svelte';
-import { finishConfirmation, finishShort, finishWarning } from './finish';
+import { effectiveFinish, finishConfirmation, finishOptions, finishShort, finishWarning } from './finish';
 import { moveStep, queueModeOptions, stepMode, stepStageTarget, withMode } from './queueSteps';
 
 const ENTRY: AutomatonEntry = {
@@ -37,9 +37,19 @@ describe('the end action', () => {
   it('asks only before what cannot be undone, once per kind', () => {
     expect(finishWarning('minimize')).toBe('');
     expect(finishConfirmation([{ onFinish: 'none' }, { onFinish: 'minimize' }], 'Desk')).toBe('');
-    expect(finishConfirmation([{ onFinish: 'close' }, { onFinish: 'sleep' }, { onFinish: 'close' }], 'Desk')).toBe(
+    expect(finishConfirmation([{ onFinish: 'close' }, { onFinish: 'close' }, { onFinish: 'sleep' }], 'Desk')).toBe(
       'When this finishes it will close the game and put the PC to sleep on Desk.',
     );
+  });
+
+  it('sleeps the PC only at the end of the queue', () => {
+    expect(effectiveFinish('sleep', true)).toBe('sleep');
+    expect(effectiveFinish('sleep', false)).toBe('none');
+    expect(effectiveFinish('close', false)).toBe('close');
+    expect(effectiveFinish(undefined, true)).toBe('none');
+    expect(finishOptions(false).map((action) => action.value)).toEqual(['none', 'minimize', 'close']);
+    expect(finishOptions(true).map((action) => action.value)).toContain('sleep');
+    expect(finishConfirmation([{ onFinish: 'sleep' }, { onFinish: 'none' }], 'Desk')).toBe('');
   });
 });
 
