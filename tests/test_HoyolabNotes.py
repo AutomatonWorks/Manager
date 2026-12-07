@@ -287,7 +287,7 @@ def test_DummyModeMarksRunOrders(api):
             "version": "0.0.1"}))
         socket.receive_text()
         replies = []
-        order = {"action": "run", "data": {"automaton": "Fake", "mode": "launch_menu"}, "timeout": 5}
+        order = {"action": "run", "data": {"steps": [{"automaton": "Fake", "mode": "launch_menu"}]}, "timeout": 5}
         poster = threading.Thread(
             target=lambda: replies.append(api.post(f"/api/clients/{FAKE_CLIENT_ID}/command", json=order)))
         poster.start()

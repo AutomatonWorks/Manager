@@ -43,52 +43,43 @@ def _Finish(data: dict) -> str:
     return value
 
 
-def _WithIgnoreLocks(order: dict, data: dict) -> dict:
-    if data.get("ignoreLocks") is True:
-        order["ignoreLocks"] = True
-    return order
+def _Pick(data: dict) -> dict:
+    try:
+        return StagePick.Check(data["pick"])
+    except StagePick.BadPick as error:
+        raise HTTPException(422, str(error)) from error
+
+
+def _RunStep(raw: object) -> dict:
+    """A dashboard step ({automaton, mode} or {automaton, macro, pick?}) as the agent's run step."""
+    if not isinstance(raw, dict):
+        raise HTTPException(422, "a run step is not an object")
+    step = {"automaton": _Text(raw, "automaton"), "onFinish": _Finish(raw)}
+    if "mode" in raw:
+        if "pick" in raw:
+            raise HTTPException(422, "only a macro takes a pick")
+        step.update({"kind": "launch", "target": _Text(raw, "mode")})
+        if isinstance(raw.get("preset"), dict):
+            step["preset"] = raw["preset"]
+    else:
+        step.update({"kind": "macro", "target": _Text(raw, "macro")})
+        if "pick" in raw:
+            step["pick"] = _Pick(raw)
+    if raw.get("ignoreLocks") is True:
+        step["ignoreLocks"] = True
+    return step
 
 
 def _RunOrder(data: dict) -> dict:
-    automaton = _Text(data, "automaton")
-    runId = uuid.uuid4().hex[:16]
-    if "mode" in data:
-        if "pick" in data:
-            raise HTTPException(422, "only a macro takes a pick")
-        order = {"order": "run", "automaton": automaton, "kind": "launch", "target": _Text(data, "mode"),
-                 "runId": runId, "onFinish": _Finish(data)}
-        return _WithIgnoreLocks(order, data)
-    order = {"order": "run", "automaton": automaton, "kind": "macro", "target": _Text(data, "macro"), "runId": runId,
-             "onFinish": _Finish(data)}
-    _WithIgnoreLocks(order, data)
-    if "pick" in data:
-        try:
-            order["pick"] = StagePick.Check(data["pick"])
-        except StagePick.BadPick as error:
-            raise HTTPException(422, str(error)) from error
-    return order
-
-
-def _QueueOrder(data: dict) -> dict:
-    queue = data.get("queue")
-    if not isinstance(queue, list):
-        raise HTTPException(422, "queue is missing")
-    steps = []
-    for raw in queue:
-        if not isinstance(raw, dict):
-            raise HTTPException(422, "a queue step is not an object")
-        step = {"automaton": _Text(raw, "automaton"), "mode": _Text(raw, "mode"), "onFinish": _Finish(raw)}
-        if isinstance(raw.get("preset"), dict):
-            step["preset"] = raw["preset"]
-        steps.append(_WithIgnoreLocks(step, raw))
-    return {"order": "runQueue", "queue": steps, "runId": uuid.uuid4().hex[:16]}
+    steps = data.get("steps")
+    if (not isinstance(steps, list)) or (not steps):
+        raise HTTPException(422, "steps is missing")
+    return {"order": "run", "steps": [_RunStep(raw) for raw in steps], "runId": uuid.uuid4().hex[:16]}
 
 
 def _Order(action: str, data: dict) -> dict:
     if action == "run":
         return _RunOrder(data)
-    if action == "run_queue":
-        return _QueueOrder(data)
     if action == "stop":
         return {"order": "stop"}
     if action == "close_game":
@@ -137,7 +128,7 @@ async def Dispatch(context: ServerContext, clientId: str, action: str, data: dic
                    wakeTimeout: float = DEFAULT_WAKE_TIMEOUT) -> dict:
     """{ok: true, woke, result: <the agent's reply>}."""
     order = _Order(action, data)
-    if order["order"] in ("run", "runQueue"):
+    if order["order"] == "run":
         order["timeouts"] = {"launchTimeout": context.config.launchTimeout,
                              "stallTimeout": context.config.stallTimeout}
         # Settings > Debug: proves the dispatch and status relay without touching a real game; the agent swaps in

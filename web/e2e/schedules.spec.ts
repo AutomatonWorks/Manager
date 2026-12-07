@@ -85,8 +85,8 @@ test('the current pick is scheduled from the Schedules tab, then disabled and de
   await expect(page.locator('.toast')).toHaveText('scheduled for 06:30');
 
   const stored = (await (await page.request.get('/api/schedules')).json()).schedules;
-  expect(stored).toMatchObject([{ action: 'run', at: '06:30', days: [0, 4], wake: true, enabled: true,
-    data: { automaton: 'Test-Automaton', mode: 'dailies', onFinish: 'none' } }]);
+  expect(stored).toMatchObject([{ at: '06:30', days: [0, 4], wake: true, enabled: true,
+    steps: [{ automaton: 'Test-Automaton', mode: 'dailies', onFinish: 'none' }] }]);
   const row = pane.getByTestId('schedule-row');
   await expect(row.locator('.when')).toHaveText('06:30');
   await expect(row.locator('.info')).toHaveText('Mon Fri - run Test-Automaton - wake first');
@@ -121,7 +121,7 @@ test('a macro is Run-only: Schedule run is greyed out and says why', async ({ pa
   await expect(scheduleRun).toHaveAttribute('title', 'Macros need the game already open, so they can only be run now');
 });
 
-test('the staged queue is scheduled as one run_queue, with no wake', async ({ page }) => {
+test('the staged queue is scheduled as one run, with no wake', async ({ page }) => {
   const card = await openCard(page, { online: false });
   await card.locator('select.sel-mode').selectOption({ label: 'Do dailies' });
   await card.getByRole('button', { name: '+ Queue' }).click();
@@ -138,8 +138,8 @@ test('the staged queue is scheduled as one run_queue, with no wake', async ({ pa
   await modal.getByRole('button', { name: 'Schedule', exact: true }).click();
   await expect(card.getByTestId('schedule-row').locator('.info')).toHaveText('every day - run 2 steps');
   const stored = (await (await page.request.get('/api/schedules')).json()).schedules;
-  expect(stored).toMatchObject([{ action: 'run_queue', at: '05:00', days: [], wake: false }]);
-  expect(stored[0].data.queue).toHaveLength(2);
+  expect(stored).toMatchObject([{ at: '05:00', days: [], wake: false }]);
+  expect(stored[0].steps).toHaveLength(2);
 });
 
 test('the MAC button sets the MAC, and Wake PC wakes an offline PC and watches it come back', async ({ page }) => {

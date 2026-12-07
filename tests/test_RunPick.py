@@ -28,10 +28,10 @@ def _Ask(automatons, target, pick=None, kind="macro"):
 
 
 def _Order(target, pick=None, kind="macro"):
-    order = {"order": "run", "automaton": "Fake-Automaton", "kind": kind, "target": target, "runId": "r1"}
+    step = {"automaton": "Fake-Automaton", "kind": kind, "target": target}
     if pick is not None:
-        order["pick"] = pick
-    return order
+        step["pick"] = pick
+    return {"order": "run", "runId": "r1", "steps": [step]}
 
 
 def test_AnOpenAppGetsThePickInItsMacroRequest(tmp_path):

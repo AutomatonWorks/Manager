@@ -124,7 +124,7 @@ test('a run carries its End action, and closing the game afterwards asks first',
   const dialog = page.getByRole('dialog', { name: 'Are you sure?' });
   await expect(dialog).toContainText('When this finishes it will close the game on');
   await dialog.getByRole('button', { name: 'Run anyway' }).click();
-  await expect.poll(() => commands).toEqual([{ action: 'run', data: { automaton: 'Test-Automaton', mode: 'dailies', onFinish: 'close' } }]);
+  await expect.poll(() => commands).toEqual([{ action: 'run', data: { steps: [{ automaton: 'Test-Automaton', mode: 'dailies', onFinish: 'close' }] } }]);
 });
 
 test('steps are staged with + Queue, kept on the manager, edited in place and run as one queue', async ({ page }) => {
@@ -154,9 +154,9 @@ test('steps are staged with + Queue, kept on the manager, edited in place and ru
   await expect(queue.getByTestId('queue-row').first().locator('.qs-mode')).toContainText('Open the game');
 
   await queue.getByRole('button', { name: 'Run queue (2)' }).click();
-  await expect.poll(() => commands.map((command) => command.action)).toEqual(['run_queue']);
+  await expect.poll(() => commands.map((command) => command.action)).toEqual(['run']);
   expect(commands[0].data).toEqual({
-    queue: [
+    steps: [
       { automaton: 'Test-Automaton', mode: 'open_game', onFinish: 'none' },
       { automaton: 'Test-Automaton', mode: 'dailies', onFinish: 'minimize' },
     ],

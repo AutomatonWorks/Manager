@@ -7,7 +7,7 @@
   import { queueOf, setQueue, type QueueStep } from '../../lib/dashboardState.svelte';
   import { finishConfirmation } from '../../lib/finish';
   import { entryOf, moveStep } from '../../lib/queueSteps';
-  import { sendCmd } from '../../lib/runCommand';
+  import { dispatchRun } from '../../lib/runCommand';
 
   interface Props {
     client: ClientInfo;
@@ -48,7 +48,7 @@
 
   function runQueue(): void {
     const live = queueOf(client.clientId);
-    void sendCmd(client.clientId, 'run_queue', { queue: $state.snapshot(live) }, finishConfirmation(live, host));
+    void dispatchRun(client.clientId, $state.snapshot(live), finishConfirmation(live, host));
   }
 </script>
 

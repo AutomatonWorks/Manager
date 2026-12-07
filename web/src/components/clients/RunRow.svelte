@@ -68,13 +68,13 @@
     sending = true;
     try {
       // a run its lock stops asks first; past that, only what cannot be taken back afterwards does
-      const target: RunTarget = data.macro !== undefined ? { kind: 'macro', id: data.macro } : { kind: 'mode', id: data.mode };
+      const target: RunTarget = 'macro' in data ? { kind: 'macro', id: data.macro } : { kind: 'mode', id: data.mode };
       const answer = entry !== undefined ? await runLockAnswer(client.clientId, entry, target) : 'run';
       if (answer === 'cancel') {
         return;
       }
       const lockOverride = answer === 'runAnyway' ? { ignoreLocks: true } : {};
-      await dispatchRun(client.clientId, { ...data, ...lockOverride, onFinish: finish }, finishConfirmation([{ onFinish: finish }], host));
+      await dispatchRun(client.clientId, [{ ...data, ...lockOverride, onFinish: finish }], finishConfirmation([{ onFinish: finish }], host));
     } finally {
       sending = false;
     }

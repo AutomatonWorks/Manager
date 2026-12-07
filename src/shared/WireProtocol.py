@@ -9,7 +9,7 @@ from __future__ import annotations
 import json
 from typing import Any, NamedTuple
 
-PROTOCOL_VERSION = 1
+PROTOCOL_VERSION = 2
 
 # what an agent can do beyond the base protocol, listed in HELLO's "features"
 FEATURE_VIDEO = "video"

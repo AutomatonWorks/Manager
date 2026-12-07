@@ -166,7 +166,7 @@ export function gameOpenOf(entry: AutomatonEntry | undefined): boolean | null {
 }
 
 /** The command data for a picker value: modes and macros go by key and id, never by position. */
-export function runData(automaton: string, value: string): Record<string, string> | null {
+export function runData(automaton: string, value: string): { automaton: string; mode: string } | { automaton: string; macro: string } | null {
   if (value.startsWith(MODE_PREFIX)) {
     return { automaton, mode: value.slice(MODE_PREFIX.length) };
   }

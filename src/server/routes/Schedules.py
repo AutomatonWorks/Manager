@@ -13,7 +13,6 @@ from __future__ import annotations
 
 import logging
 import secrets
-from typing import Literal
 
 from fastapi import APIRouter, HTTPException, Request
 from pydantic import BaseModel
@@ -29,9 +28,8 @@ router = APIRouter()
 
 class ScheduleBody(BaseModel):
     clientId: str
-    # only what the dashboard schedules
-    action: Literal["run", "run_queue"] = "run"
-    data: dict = {}
+    # the dashboard's run steps (routes.Commands), launch modes only
+    steps: list[dict]
     # "HH:MM" 24h, the manager's local time
     at: str
     # weekday numbers, 0 = Monday; [] = every day
@@ -70,19 +68,20 @@ def AddSchedule(body: ScheduleBody, request: Request) -> dict:
     context = ServerContext.FromRequest(request)
     if body.clientId not in {client["clientId"] for client in context.registry.List()}:
         raise HTTPException(422, f"unknown client '{body.clientId}'")
-    macros = ScheduleStore.MacroModes(body.data)
+    if not body.steps:
+        raise HTTPException(422, "a schedule needs at least one step")
+    macros = ScheduleStore.MacroModes(body.steps)
     if macros:
         raise HTTPException(400, f"{', '.join(macros)} needs the game already open, so it can only be run now - "
                                  "not scheduled")
-    schedule = {"id": secrets.token_hex(ID_BYTES), "clientId": body.clientId, "action": body.action,
-                "data": body.data, "at": _CheckedAt(body.at), "days": _CheckedDays(body.days), "wake": body.wake,
-                "enabled": True}
+    schedule = {"id": secrets.token_hex(ID_BYTES), "clientId": body.clientId, "steps": body.steps,
+                "at": _CheckedAt(body.at), "days": _CheckedDays(body.days), "wake": body.wake, "enabled": True}
     with ScheduleStore.LOCK:
         schedules = ScheduleStore.Load(context.dataDir)
         schedules.append(schedule)
         ScheduleStore.Save(context.dataDir, schedules)
-    log.info("schedule added: %s %s on %s at %s", schedule["id"], schedule["action"], schedule["clientId"],
-             schedule["at"])
+    log.info("schedule added: %s, %d step(s) on %s at %s", schedule["id"], len(schedule["steps"]),
+             schedule["clientId"], schedule["at"])
     return {"ok": True, "schedule": schedule}
 
 

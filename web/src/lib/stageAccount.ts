@@ -121,5 +121,5 @@ export async function runPreset(
   } finally {
     forgetValues(clientId, automaton, account);
   }
-  return dispatchRun(clientId, { automaton, mode, onFinish });
+  return dispatchRun(clientId, [{ automaton, mode, onFinish }]);
 }

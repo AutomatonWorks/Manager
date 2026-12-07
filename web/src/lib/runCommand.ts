@@ -34,11 +34,24 @@ export async function sendCmd(
   }
 }
 
-/** A run: accepted at once, and what became of it shows in the card's run facts. It may take or free a lock, so the
-    automaton's kept locks go. */
-export function dispatchRun(clientId: string, data: Record<string, unknown>, confirmMessage = ''): Promise<boolean> {
-  if (typeof data.automaton === 'string') {
-    forgetLocks(clientId, data.automaton);
+/** One step of a run as the manager's run command takes it (routes/Commands.py): a launch mode, or a macro. */
+export interface RunStepData {
+  automaton: string;
+  mode?: string;
+  macro?: string;
+  pick?: unknown;
+  preset?: unknown;
+  onFinish?: string;
+  ignoreLocks?: boolean;
+  /** the queue's own note of the stage it picked; the manager ignores it */
+  label?: string;
+}
+
+/** A run, one step or a whole queue: accepted at once, and what became of it shows in the card's run facts. It may
+    take or free a lock, so the automatons' kept locks go. */
+export function dispatchRun(clientId: string, steps: RunStepData[], confirmMessage = ''): Promise<boolean> {
+  for (const step of steps) {
+    forgetLocks(clientId, step.automaton);
   }
-  return sendCmd(clientId, 'run', data, confirmMessage);
+  return sendCmd(clientId, 'run', { steps }, confirmMessage);
 }

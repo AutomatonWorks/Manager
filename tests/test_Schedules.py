@@ -21,25 +21,34 @@ def seeded(client):
 
 
 def _Add(seeded, **fields):
-    return seeded.post("/api/schedules", json={"clientId": FAKE_CLIENT_ID, "at": "09:00", "data": RUN, **fields})
+    return seeded.post("/api/schedules", json={"clientId": FAKE_CLIENT_ID, "at": "09:00", "steps": [RUN], **fields})
 
 
 def _Stored(seeded):
     return seeded.get("/api/schedules").json()["schedules"]
 
 
-def test_OnlyRunAndRunQueueCanBeScheduled(seeded):
-    assert _Add(seeded, action="run").status_code == 200
-    assert _Add(seeded, action="run_queue", data={"queue": [RUN]}).status_code == 200
-    assert _Add(seeded, action="close_game").status_code == 422
-    assert [schedule["action"] for schedule in _Stored(seeded)] == ["run", "run_queue"]
+def test_AScheduleRunsOneOrMoreSteps(seeded):
+    assert _Add(seeded).status_code == 200
+    assert _Add(seeded, steps=[RUN, RUN]).status_code == 200
+    assert _Add(seeded, steps=[]).status_code == 422
+    assert [len(schedule["steps"]) for schedule in _Stored(seeded)] == [1, 2]
+
+
+def test_AScheduleStoredBeforeRunsWereFoldedRunsTheSameSteps(seeded, tmp_path):
+    ScheduleStore.Save(tmp_path / "data", [
+        {"id": "one", "clientId": FAKE_CLIENT_ID, "action": "run", "data": RUN, "at": "09:00"},
+        {"id": "queue", "clientId": FAKE_CLIENT_ID, "action": "run_queue", "data": {"queue": [RUN, RUN]}, "at": "10:00"},
+    ])
+    assert [(schedule["id"], schedule["steps"]) for schedule in _Stored(seeded)] == [
+        ("one", [RUN]), ("queue", [RUN, RUN])]
+    assert all(("action" not in schedule) and ("data" not in schedule) for schedule in _Stored(seeded))
 
 
 def test_AScheduleIsStoredEnabledWithAWakeByDefault(seeded):
     schedule = _Add(seeded, days=[0, 4]).json()["schedule"]
-    assert {key: schedule[key] for key in ("clientId", "action", "data", "at", "days", "wake", "enabled")} == {
-        "clientId": FAKE_CLIENT_ID, "action": "run", "data": RUN, "at": "09:00", "days": [0, 4], "wake": True,
-        "enabled": True}
+    assert {key: schedule[key] for key in ("clientId", "steps", "at", "days", "wake", "enabled")} == {
+        "clientId": FAKE_CLIENT_ID, "steps": [RUN], "at": "09:00", "days": [0, 4], "wake": True, "enabled": True}
     assert _Stored(seeded) == [schedule]
 
 
@@ -65,8 +74,8 @@ def test_DaysOutsideTheWeekAreRefused(seeded):
 
 
 def test_AMacroIsRunOnlyAndCannotBeScheduled(seeded):
-    single = _Add(seeded, data={"automaton": "Test-Automaton", "macro": "claim_mail"})
-    queued = _Add(seeded, action="run_queue", data={"queue": [RUN, {"automaton": "Test-Automaton", "macro": "farm"}]})
+    single = _Add(seeded, steps=[{"automaton": "Test-Automaton", "macro": "claim_mail"}])
+    queued = _Add(seeded, steps=[RUN, {"automaton": "Test-Automaton", "macro": "farm"}])
     assert (single.status_code, queued.status_code) == (400, 400)
     assert "macro:claim_mail needs the game already open" in single.json()["detail"]
     assert _Stored(seeded) == []
@@ -148,8 +157,8 @@ def test_TheFiredStateForgetsASchedulethatWasRemoved(tmp_path):
 
 
 def test_TheSchedulerDispatchesWhatIsDueWithItsWake(tmp_path, monkeypatch):
-    ScheduleStore.Save(tmp_path, [{"id": "a", "clientId": FAKE_CLIENT_ID, "action": "run_queue",
-                                   "data": {"queue": [RUN]}, "at": datetime.now().strftime("%H:%M"), "wake": False}])
+    ScheduleStore.Save(tmp_path, [{"id": "a", "clientId": FAKE_CLIENT_ID, "steps": [RUN],
+                                   "at": datetime.now().strftime("%H:%M"), "wake": False}])
     monkeypatch.setattr(Scheduler, "TICK_SECONDS", 0)
     sent = []
 
@@ -164,7 +173,7 @@ def test_TheSchedulerDispatchesWhatIsDueWithItsWake(tmp_path, monkeypatch):
         task.cancel()
 
     asyncio.run(asyncio.wait_for(Scenario(), 5))
-    assert sent == [(FAKE_CLIENT_ID, "run_queue", {"queue": [RUN]}, False)]
+    assert sent == [(FAKE_CLIENT_ID, "run", {"steps": [RUN]}, False)]
 
 
 def _Restore(seeded, schedules, dryRun=False):
@@ -181,19 +190,21 @@ def test_ABackupCarriesTheSchedules(seeded):
 
 def test_ARestoreNormalizesAndSkipsWhatTheRoutesWouldRefuse(seeded):
     result = _Restore(seeded, [
-        {"id": "ok", "clientId": FAKE_CLIENT_ID, "at": "9:00", "days": [0, 9, 6]},
-        {"id": "never", "clientId": FAKE_CLIENT_ID, "at": "later"},
+        {"id": "ok", "clientId": FAKE_CLIENT_ID, "at": "9:00", "days": [0, 9, 6], "steps": [RUN]},
+        {"id": "never", "clientId": FAKE_CLIENT_ID, "at": "later", "steps": [RUN]},
         {"id": "macro", "clientId": FAKE_CLIENT_ID, "at": "10:00", "data": {"automaton": "Test", "macro": "farm"}},
-        {"id": "stranger", "clientId": OTHER_CLIENT, "at": "11:00"},
+        {"id": "stranger", "clientId": OTHER_CLIENT, "at": "11:00", "steps": [RUN]},
+        {"id": "empty", "clientId": FAKE_CLIENT_ID, "at": "12:00"},
     ]).json()
     assert result["counts"] == {"schedules": {"set": 2}}
     assert [(schedule["id"], schedule["at"], schedule["days"]) for schedule in _Stored(seeded)] == [
         ("ok", "09:00", [0, 6]), ("stranger", "11:00", [])]
     warnings = result["warnings"]
-    assert len(warnings) == 3
+    assert len(warnings) == 4
     assert any("'never'" in warning for warning in warnings)
     assert any(("'macro'" in warning) and ("macro:farm" in warning) for warning in warnings)
     assert any(("'stranger'" in warning) and ("isn't currently known" in warning) for warning in warnings)
+    assert any(("'empty'" in warning) and ("nothing to run" in warning) for warning in warnings)
 
 
 def test_ClearEmptiesTheSchedules(seeded):

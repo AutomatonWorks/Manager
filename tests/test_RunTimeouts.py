@@ -79,7 +79,8 @@ def test_AServerJsonWithABadTimeoutIsNotOverwritten(tmp_path):
 
 def test_TheAgentRefusesARunWithBadTimeouts(tmp_path):
     automatons = LocalAutomatons([{"exe": str(InstallFake(tmp_path / "fake"))}], FakePlatform())
-    order = {"order": "runQueue", "runId": "abc", "queue": [{"automaton": "Fake-Automaton", "mode": "dailies"}],
+    order = {"order": "run", "runId": "abc",
+             "steps": [{"automaton": "Fake-Automaton", "kind": "launch", "target": "dailies"}],
              "timeouts": {"launchTimeout": "soon"}}
     reply = AgentOrders.Handle(automatons, RunEngine(lambda: automatons), order)
     assert reply == {"ok": False, "error": "refused",

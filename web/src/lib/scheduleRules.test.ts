@@ -1,12 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { macTyped } from './dialogs.svelte';
-import { nextOccurrence, nextRunFor, scheduleBody, scheduleSummary, stepsOf, type Schedule } from './scheduleRules';
+import { nextOccurrence, nextRunFor, scheduleBody, scheduleSummary, type Schedule } from './scheduleRules';
 import { elapsed } from './wake';
 
 const STEP = { automaton: 'Test-Automaton', mode: 'dailies', onFinish: 'none' };
 
 function schedule(overrides: Partial<Schedule> = {}): Schedule {
-  return { id: 'a1', clientId: 'c1', action: 'run', data: STEP, at: '09:00', days: [], wake: true, enabled: true, ...overrides };
+  return { id: 'a1', clientId: 'c1', steps: [STEP], at: '09:00', days: [], wake: true, enabled: true, ...overrides };
 }
 
 // Friday 2026-05-01, 08:00 local
@@ -39,8 +39,8 @@ describe('nextRunFor', () => {
     const list = [
       schedule({ id: 'late', at: '20:00' }),
       schedule({ id: 'off', at: '08:30', enabled: false }),
-      schedule({ id: 'queue', action: 'run_queue', at: '10:00', data: { queue: [STEP] } }),
-      schedule({ id: 'other', at: '08:15', data: { ...STEP, automaton: 'Other' } }),
+      schedule({ id: 'queue', at: '10:00', steps: [{ ...STEP, automaton: 'Other' }, STEP] }),
+      schedule({ id: 'other', at: '08:15', steps: [{ ...STEP, automaton: 'Other' }] }),
     ];
     expect(nextRunFor(list, 'Test-Automaton', FRIDAY_MORNING)).toEqual(new Date(2026, 4, 1, 10, 0));
     expect(nextRunFor(list, 'Nobody', FRIDAY_MORNING)).toBeNull();
@@ -51,27 +51,16 @@ describe('scheduleSummary', () => {
   it('says the days, what runs and whether it wakes the PC', () => {
     expect(scheduleSummary(schedule())).toBe('every day - run Test-Automaton - wake first');
     expect(scheduleSummary(schedule({ days: [0, 6], wake: false }))).toBe('Mon Sun - run Test-Automaton');
-    expect(scheduleSummary(schedule({ action: 'run_queue', data: { queue: [STEP, STEP] } }))).toBe('every day - run 2 steps - wake first');
-    expect(scheduleSummary(schedule({ action: 'run_queue', data: { queue: [STEP] }, wake: false }))).toBe('every day - run 1 step');
-  });
-
-  it('lists the steps of a single run or a queue', () => {
-    expect(stepsOf(schedule())).toEqual([STEP]);
-    expect(stepsOf(schedule({ data: {} }))).toEqual([]);
+    expect(scheduleSummary(schedule({ steps: [STEP, STEP] }))).toBe('every day - run 2 steps - wake first');
   });
 });
 
 describe('scheduleBody', () => {
-  it('sends one step as a run and several as a queue, days in order', () => {
-    expect(scheduleBody('c1', [STEP], '05:00', new Set([4, 0]), true)).toEqual({
-      clientId: 'c1', action: 'run', data: STEP, at: '05:00', days: [0, 4], wake: true,
-    });
-    expect(scheduleBody('c1', [STEP, STEP], '05:00', new Set(), false).data).toEqual({ queue: [STEP, STEP] });
-  });
-
-  it('sends a single step with a preset stage as a queue, the only order that carries one', () => {
+  it('carries the steps as they are, days in order', () => {
     const preset = { ...STEP, label: 'Stage 3', preset: { account: 'acc1', values: { Stage: 3 } } };
-    expect(scheduleBody('c1', [preset], '05:00', new Set(), true)).toMatchObject({ action: 'run_queue', data: { queue: [preset] } });
+    expect(scheduleBody('c1', [preset, STEP], '05:00', new Set([4, 0]), true)).toEqual({
+      clientId: 'c1', steps: [preset, STEP], at: '05:00', days: [0, 4], wake: true,
+    });
   });
 });
 

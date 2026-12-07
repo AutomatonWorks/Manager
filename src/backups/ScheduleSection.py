@@ -17,12 +17,13 @@ def Collect(context: ServerContext) -> dict:
 
 
 def _Sanitized(raw: object) -> dict | None:
+    raw = ScheduleStore.Upgraded(raw)
     if (not isinstance(raw, dict)) or (not isinstance(raw.get("id"), str)) or (raw["id"] == ""):
         return None
-    data = raw.get("data") if isinstance(raw.get("data"), dict) else {}
+    steps = raw.get("steps") if isinstance(raw.get("steps"), list) else []
     days = raw.get("days") if isinstance(raw.get("days"), list) else []
     return {"id": raw["id"], "clientId": raw["clientId"] if isinstance(raw.get("clientId"), str) else "",
-            "action": raw["action"] if isinstance(raw.get("action"), str) else "run", "data": data,
+            "steps": [step for step in steps if isinstance(step, dict)],
             "at": ScheduleStore.NormalizeAt(raw.get("at")) or "",
             "days": [day for day in days if IsInt(day) and (0 <= day <= ScheduleStore.LAST_DAY)],
             "wake": bool(raw.get("wake", True)), "enabled": bool(raw.get("enabled", True))}
@@ -32,7 +33,9 @@ def _Rejection(schedule: dict) -> str | None:
     """Why the schedule routes would refuse this one, or None."""
     if not schedule["at"]:
         return "has no valid HH:MM time, so it could never fire"
-    macros = ScheduleStore.MacroModes(schedule["data"])
+    if not schedule["steps"]:
+        return "has nothing to run"
+    macros = ScheduleStore.MacroModes(schedule["steps"])
     if macros:
         return f"runs {', '.join(macros)}, which needs the game already open and can't be scheduled"
     return None

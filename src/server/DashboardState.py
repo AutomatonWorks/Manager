@@ -46,7 +46,7 @@ def _Preset(raw: object) -> dict | None:
 
 
 def _CleanStep(raw: object) -> dict | None:
-    """A queue step is what the agent's runQueue order takes; only the fields it reads survive a round trip."""
+    """A queue step is a step of the dashboard's run command; only the fields it reads survive a round trip."""
     if (not isinstance(raw, dict)) or (not raw.get("automaton")):
         return None
     step = {"automaton": str(raw["automaton"])[:MAX_TEXT], "onFinish": str(raw.get("onFinish") or "none")[:MAX_FINISH]}

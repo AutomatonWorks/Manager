@@ -69,7 +69,7 @@ const HSR = automaton('Rail-Automaton', HSR_CATALOG, [
 
 interface Command {
   action: string;
-  data: { request?: { op?: string }; pick?: { amount: number }; [key: string]: unknown };
+  data: { request?: { op?: string }; steps?: Record<string, unknown>[]; [key: string]: unknown };
 }
 
 interface StageBody {
@@ -138,7 +138,7 @@ async function withAutomatons(page: Page, seen: Seen, automatons: Record<string,
 function writesAndRuns(seen: Seen): { kind: string; data: Record<string, unknown> }[] {
   return seen.commands
     .filter((command) => (command.action === 'run') || (command.data.request?.op === 'write'))
-    .map((command) => (command.action === 'run' ? { kind: 'run', data: command.data } : { kind: 'write', data: { ...command.data.request } }));
+    .map((command) => (command.action === 'run' ? { kind: 'run', data: command.data.steps?.[0] ?? {} } : { kind: 'write', data: { ...command.data.request } }));
 }
 
 // The dashboard keeps polling /api/clients, so a route.fetch can still be in flight when the test ends and

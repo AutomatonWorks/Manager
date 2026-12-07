@@ -60,13 +60,17 @@ def _Starts(platform):
     return [call for call in platform.calls if call[0] == "start"]
 
 
+def _RunOf(*steps: dict) -> dict:
+    return {"action": "run", "data": {"steps": list(steps)}}
+
+
 def _Run(server):
     return server.Clients()[0]["run"] or {}
 
 
 def test_ARunFromTheDashboardStartsTheClosedAutomatonAndShowsAsRunning(wired):
     server, platform = wired
-    response = _Command(server, {"action": "run", "data": {"automaton": "Fake-Automaton", "mode": "dailies"}})
+    response = _Command(server, _RunOf({"automaton": "Fake-Automaton", "mode": "dailies"}))
     assert response.json() == {"ok": True, "woke": False, "result": {"ok": True, "accepted": "run"}}
     _WaitFor(lambda: _Starts(platform))
     assert _Starts(platform)[0][2:4] == ("launch", "dailies")
@@ -83,7 +87,7 @@ def test_ARunFromTheDashboardStartsTheClosedAutomatonAndShowsAsRunning(wired):
 def test_ARunWithAPickReachesTheAutomatonsCommandLine(wired):
     server, platform = wired
     pick = {"typeId": 3, "stageId": 12, "amount": 160, "espresso": 0}
-    _Command(server, {"action": "run", "data": {"automaton": "Fake-Automaton", "macro": "farm", "pick": pick}})
+    _Command(server, _RunOf({"automaton": "Fake-Automaton", "macro": "farm", "pick": pick}))
     _WaitFor(lambda: _Starts(platform))
     [start] = _Starts(platform)
     assert (start[2], start[3], start[5]) == ("macro", "farm", pick)
@@ -92,8 +96,7 @@ def test_ARunWithAPickReachesTheAutomatonsCommandLine(wired):
 
 def test_RunAnywayReachesTheAutomatonsCommandLine(wired):
     server, platform = wired
-    _Command(server, {"action": "run", "data": {"automaton": "Fake-Automaton", "macro": "claim",
-                                                "ignoreLocks": True}})
+    _Command(server, _RunOf({"automaton": "Fake-Automaton", "macro": "claim", "ignoreLocks": True}))
     _WaitFor(lambda: _Starts(platform))
     [start] = _Starts(platform)
     assert (start[3], start[-1]) == ("claim", "ignoreLocks")
@@ -108,33 +111,31 @@ def test_TheLocksOfAnAccountComeThroughTheSettingsAction(wired):
     assert platform.calls[-1][2] == {"v": 1, "op": "locks", "account": "0"}
 
 
-def test_AQueueThatCannotStartSaysWhyInTheRunState(wired):
+def test_ARunThatCannotStartSaysWhyInTheRunState(wired):
     server, platform = wired
-    queue = [{"automaton": "Fake-Automaton", "mode": "launch_menu", "onFinish": "none"}]
-    response = _Command(server, {"action": "run_queue", "data": {"queue": queue}})
-    assert response.json()["result"] == {"ok": True, "accepted": "run_queue"}
+    response = _Command(server, _RunOf({"automaton": "Fake-Automaton", "mode": "launch_menu", "onFinish": "none"}))
+    assert response.json()["result"] == {"ok": True, "accepted": "run"}
     _WaitFor(lambda: _Run(server).get("outcome") == "halted")
     assert "no launch mode chosen" in _Run(server)["reason"]
     assert not _Starts(platform)
 
 
-def test_AQueueRunsWithTheTimeoutsOfSettings(wired):
+def test_ARunRunsWithTheTimeoutsOfSettings(wired):
     server, platform = wired
     timeouts = {"launchTimeout": 1, "stallTimeout": 0}
     assert server.http.put("/api/run_timeouts", json=timeouts).json() == timeouts
-    queue = [{"automaton": "Fake-Automaton", "mode": "dailies", "onFinish": "none"}]
-    _Command(server, {"action": "run_queue", "data": {"queue": queue}})
+    _Command(server, _RunOf({"automaton": "Fake-Automaton", "mode": "dailies", "onFinish": "none"}))
     _WaitFor(lambda: _Run(server).get("outcome") == "failed")
     assert _Run(server)["reason"] == "Fake-Automaton: still running after the run time limit of 1s"
     assert _Starts(platform)
 
 
-@pytest.mark.parametrize("data", [{"automaton": "Fake-Automaton", "mode": "dailies", "onFinish": "explode"},
-                                  {"queue": [{"automaton": "Fake-Automaton"}]}, {"queue": "all"}])
-def test_ABadRunOrQueueIsA422(wired, data):
+@pytest.mark.parametrize("data", [{"steps": [{"automaton": "Fake-Automaton", "mode": "dailies", "onFinish": "explode"}]},
+                                  {"steps": [{"automaton": "Fake-Automaton"}]}, {"steps": "all"}, {"steps": []},
+                                  {"automaton": "Fake-Automaton", "mode": "dailies"}])
+def test_ABadRunIsA422(wired, data):
     server, platform = wired
-    action = "run_queue" if ("queue" in data) else "run"
-    assert _Command(server, {"action": action, "data": data}).status_code == 422
+    assert _Command(server, {"action": "run", "data": data}).status_code == 422
     assert not _Starts(platform)
 
 
@@ -150,16 +151,14 @@ def test_CloseGameAndStartAutomatonAnswerWithTheAgentsResult(wired):
                                   {"1a": 1}, {f"key{index}": 1 for index in range(9)}])
 def test_ABadPickIsA422AndNothingStarts(wired, pick):
     server, platform = wired
-    response = _Command(server, {"action": "run", "data": {"automaton": "Fake-Automaton", "macro": "farm",
-                                                            "pick": pick}})
+    response = _Command(server, _RunOf({"automaton": "Fake-Automaton", "macro": "farm", "pick": pick}))
     assert response.status_code == 422
     assert not [call for call in platform.calls if call[0] == "start"]
 
 
 def test_ALaunchModeTakesNoPick(wired):
     server, _platform = wired
-    response = _Command(server, {"action": "run", "data": {"automaton": "Fake-Automaton", "mode": "dailies",
-                                                            "pick": {"typeId": 3}}})
+    response = _Command(server, _RunOf({"automaton": "Fake-Automaton", "mode": "dailies", "pick": {"typeId": 3}}))
     assert response.status_code == 422
 
 

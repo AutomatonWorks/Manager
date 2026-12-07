@@ -62,10 +62,10 @@ class Scheduler:
 
 
 async def _Fire(schedule: dict, dispatch: Dispatch) -> None:
-    log.info("scheduler firing '%s': %s on %s", schedule.get("id"), schedule.get("action"), schedule.get("clientId"))
+    steps = schedule.get("steps") or []
+    log.info("scheduler firing '%s': %d step(s) on %s", schedule.get("id"), len(steps), schedule.get("clientId"))
     try:
-        result = await dispatch(schedule["clientId"], schedule.get("action", "run"), schedule.get("data", {}),
-                                schedule.get("wake", True))
+        result = await dispatch(schedule["clientId"], "run", {"steps": steps}, schedule.get("wake", True))
     except Exception as error:
         log.warning("scheduled '%s' failed: %s", schedule.get("id"), getattr(error, "detail", error))
         return

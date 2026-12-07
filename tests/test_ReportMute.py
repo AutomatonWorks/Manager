@@ -55,7 +55,7 @@ class Rig:
         return "(none)"
 
     def RunPlain(self, steps: int = 1) -> None:
-        self.engine.StartRemote([RunStep("Fake-Automaton", "launch", "")] * steps, "abc", True, RunSettings())
+        self.engine.StartRemote([RunStep("Fake-Automaton", "launch", "")] * steps, "abc", RunSettings())
         _WaitUntil(lambda: not self.engine.IsRunning())
         assert self.engine.State()["outcome"] == "completed"
 
@@ -126,7 +126,7 @@ def test_ARunStartedByModeLeavesTheConfAlone(tmp_path):
     rig = Rig(tmp_path / "fake", "1")
     before = rig.conf.read_bytes()
     ScriptedAutomaton(rig.platform, ["completed"])
-    rig.engine.StartRemote([RunStep("Fake-Automaton", "launch", "dailies")], "abc", True, RunSettings())
+    rig.engine.StartRemote([RunStep("Fake-Automaton", "launch", "dailies")], "abc", RunSettings())
     _WaitUntil(lambda: not rig.engine.IsRunning())
     assert rig.conf.read_bytes() == before
 

@@ -2,8 +2,8 @@
 them): the steps, the timeouts the manager sends with the run, each step's result, and the preflight that refuses a
 run before anything starts.
 
-A step is an automaton and a launch mode key. Macros run only from the dashboard's Run tab, one at a time: the
-automaton does not open the game for a macro, so a queue cannot promise one.
+A step is an automaton and a launch mode key, or a macro. A macro runs only on its own, from the dashboard's Run
+tab: the automaton does not open the game for a macro, so a queue cannot promise one.
 """
 
 from __future__ import annotations
@@ -87,4 +87,8 @@ def _StepProblem(step: RunStep, automatons: LocalAutomatons) -> str:
 
 def Preflight(steps: list[RunStep], automatons: LocalAutomatons) -> list[str]:
     """The problems to fix before the run can start; none means it may."""
-    return [problem for step in steps if (problem := _StepProblem(step, automatons))]
+    problems = [problem for step in steps if (problem := _StepProblem(step, automatons))]
+    # the automaton does not open the game for a macro, so nothing before or after it can be promised
+    if (len(steps) > 1) and any(step.kind == "macro" for step in steps):
+        problems.append("a macro runs on its own, never in a queue")
+    return problems

@@ -4,8 +4,8 @@ shows (which step of how many, and how the last run ended). Every run is a queue
 exit without an end screen, a stall, the run time limit) has its game and automaton closed and the queue goes on, and
 the last step's finish action is the queue's end.
 
-Two ways in, one engine, both from the manager: the dashboard's (or a schedule's) Run (a queue of one) and Run queue
-(the staged steps), each with the timeouts the manager keeps (shared.RunTimeouts). Stop halts at the step in progress:
+Two ways in, one engine, both from the manager: the dashboard's Run and a schedule, each with the timeouts the manager
+keeps (shared.RunTimeouts). Stop halts at the step in progress:
 the engine stops following it and starts nothing after it, and the automaton itself is never killed. The run's games
 play muted (RunMute).
 """
@@ -75,32 +75,28 @@ class RunEngine:
         automatons.EnsureLoaded()
         return automatons
 
-    def StartRemote(self, steps: list[RunStep], runId: str, queue: bool, settings: RunSettings) -> dict:
-        """The dashboard's Run (queue False) or Run queue, with the PC's run options. Accepted at once: what happens
-        to it shows in the run state, including a run that never started and why."""
-        what = "queue" if queue else "run"
-        accepted = {"ok": True, "accepted": "run_queue" if queue else "run"}
+    def StartRemote(self, steps: list[RunStep], runId: str, settings: RunSettings) -> dict:
+        """The dashboard's (or a schedule's) Run, with the PC's run options. Accepted at once: what happens to it
+        shows in the run state, including a run that never started and why."""
+        accepted = {"ok": True, "accepted": "run"}
         if self.IsRunning():
-            log.warning("Manager %s ignored: a run is already active.", what)
+            log.warning("Manager run ignored: a run is already active.")
             return accepted
         automatons = self._LoadedAutomatons()
         known = [step for step in steps if automatons.Lookup(step.automaton) is not None]
         unknown = [step.automaton or "?" for step in steps if step not in known]
         if unknown:
-            log.warning("Manager %s: unknown automaton(s) %s.", what, ", ".join(unknown))
+            log.warning("Manager run: unknown automaton(s) %s.", ", ".join(unknown))
         if not known:
-            self._Halted("no known automatons in the queue" if queue else "unknown automaton")
+            self._Halted("no known automatons in the run")
             return accepted
         problems = Preflight(known, automatons)
         if problems:
-            log.warning("Manager %s preflight failed: %s", what, "; ".join(problems))
+            log.warning("Manager run preflight failed: %s", "; ".join(problems))
             self._Halted("; ".join(problems))
             return accepted
-        if queue:
-            log.info("Manager queue: %s", " -> ".join(step.automaton for step in known), extra=SHOWN_IN_WINDOW)
-        else:
-            log.info("Manager run: %s (%s %s, end %s)", known[0].automaton, known[0].kind, known[0].target,
-                     known[0].onFinish, extra=SHOWN_IN_WINDOW)
+        log.info("Manager run: %s", " -> ".join(f"{step.automaton} ({step.kind} {step.target})" for step in known),
+                 extra=SHOWN_IN_WINDOW)
         self._Begin(automatons, known, runId, settings)
         return accepted
 

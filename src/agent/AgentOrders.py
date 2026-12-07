@@ -1,15 +1,14 @@
 """The orders the manager sends this PC's agent (WireProtocol.COMMAND) and their replies.
 
-  {"order": "run", "automaton": <app>, "kind": "launch" | "macro", "target": <key or id>, "runId": <id>,
-   "onFinish": "none" | "minimize" | "close" | "sleep", "pick": {"typeId": 3, ...}, "ignoreLocks": true}
-                                               pick: optional, macros only (a stage pick, see StagePick)
-                                               ignoreLocks: optional, every lock open for this run only
-  {"order": "runQueue", "runId": <id>, "queue": [{"automaton": <app>, "mode": <key>, "onFinish": ...,
+  {"order": "run", "runId": <id>, "steps": [{"automaton": <app>, "kind": "launch" | "macro", "target": <key or id>,
+   "onFinish": "none" | "minimize" | "close" | "sleep", "pick": {"typeId": 3, ...},
    "preset": {"account": <id>, "values": {...}}, "ignoreLocks": true}]}
-                                               preset: optional, written to the account before the step
-                                               ignoreLocks: optional, as in run, for that step only
-  timeouts (run and runQueue): {"launchTimeout": <s>, "stallTimeout": <s>} (shared.RunTimeouts); the defaults when
-  absent
+                                               one run is a queue of steps; a single Run is a queue of one
+                                               pick: optional, macros only (a stage pick, see StagePick)
+                                               preset: optional, launch modes only, written to the account before
+                                               the step
+                                               ignoreLocks: optional, every lock open for that step only
+  timeouts: {"launchTimeout": <s>, "stallTimeout": <s>} (shared.RunTimeouts); the defaults when absent
   {"order": "stop"}                            halts the run at the step it is on
   {"order": "closeGame", "automaton": <app>}   force-closes that automaton's game (no automaton: every game)
   {"order": "startAutomaton", "automaton": <app>}   starts the automaton beside its open game
@@ -23,7 +22,7 @@
   {"order": "gameAudio", "automaton": <app>, "mute": true | false}   the game's mute in the volume mixer (GameMute);
                                                mute absent only reads it: {"ok", "muted": true | false | null}
 
-A run or a queue is accepted at once and goes on in the run engine; how it went comes back as the run state
+A run is accepted at once and goes on in the run engine; how it went comes back as the run state
 (WireProtocol.RUN_EVENT). The other replies are the automaton's or the agent's own, or {"ok": false, "error":
 "refused" | "failed", "detail": "..."} when the agent would not or could not pass the order on.
 """
@@ -68,29 +67,27 @@ def _Finish(order: dict) -> str:
     return str(order.get("onFinish") or "none")
 
 
-def _RunStep(order: dict) -> RunStep:
-    kind = _Text(order, "kind")
+def _RunStep(raw: object) -> RunStep:
+    if not isinstance(raw, dict):
+        raise OrderRefused("a run step is not an object")
+    kind = _Text(raw, "kind")
     if kind not in RUN_KINDS:
         raise OrderRefused(f"unknown run kind {kind}")
-    pick = _Pick(order)
+    pick = _Pick(raw)
     if (pick is not None) and (kind != "macro"):
         raise OrderRefused("only a macro takes a stage pick")
-    return RunStep(_Text(order, "automaton"), kind, _Text(order, "target"), _Finish(order), pick=pick,
-                   ignoreLocks=_IgnoreLocks(order))
+    preset = raw.get("preset") if isinstance(raw.get("preset"), dict) else None
+    if (preset is not None) and (kind != "launch"):
+        raise OrderRefused("only a launch mode takes a preset")
+    return RunStep(_Text(raw, "automaton"), kind, _Text(raw, "target"), _Finish(raw), pick=pick, preset=preset,
+                   ignoreLocks=_IgnoreLocks(raw))
 
 
-def _QueueSteps(order: dict) -> list[RunStep]:
-    queue = order.get("queue")
-    if not isinstance(queue, list):
-        raise OrderRefused("queue is missing")
-    steps = []
-    for raw in queue:
-        if not isinstance(raw, dict):
-            raise OrderRefused("a queue step is not an object")
-        preset = raw.get("preset") if isinstance(raw.get("preset"), dict) else None
-        steps.append(RunStep(_Text(raw, "automaton"), "launch", str(raw.get("mode") or ""), _Finish(raw),
-                             preset=preset, ignoreLocks=_IgnoreLocks(raw)))
-    return steps
+def _RunSteps(order: dict) -> list[RunStep]:
+    steps = order.get("steps")
+    if (not isinstance(steps, list)) or (not steps):
+        raise OrderRefused("steps is missing")
+    return [_RunStep(raw) for raw in steps]
 
 
 def _StartAutomaton(automatons: LocalAutomatons, name: str) -> dict:
@@ -113,17 +110,14 @@ def _Settings(order: dict) -> RunSettings:
     return RunSettings(launchTimeout=timeouts["launchTimeout"], stallTimeout=timeouts["stallTimeout"])
 
 
-def _RunOrder(engine: RunEngine, kind: str, order: dict) -> dict:
-    settings = _Settings(order)
-    if kind == "run":
-        return engine.StartRemote([_RunStep(order)], _Text(order, "runId"), queue=False, settings=settings)
-    return engine.StartRemote(_QueueSteps(order), _Text(order, "runId"), queue=True, settings=settings)
+def _RunOrder(engine: RunEngine, order: dict) -> dict:
+    return engine.StartRemote(_RunSteps(order), _Text(order, "runId"), settings=_Settings(order))
 
 
 def _Dispatch(automatons: LocalAutomatons, engine: RunEngine, order: dict) -> dict:
     kind = order.get("order")
-    if kind in ("run", "runQueue"):
-        return _RunOrder(engine, kind, order)
+    if kind == "run":
+        return _RunOrder(engine, order)
     if kind == "stop":
         engine.Stop()
         return {"ok": True, "accepted": "stop"}

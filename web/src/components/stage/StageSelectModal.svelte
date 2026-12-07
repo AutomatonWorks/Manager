@@ -321,7 +321,7 @@
     }
     const pick = macroPick({ typeId: pickedType, stageId: pickedStage, amount, espresso }, amountFlow);
     const lockOverride = answer === 'runAnyway' ? { ignoreLocks: true } : {};
-    return dispatchRun(clientId, { automaton, macro: target.key, pick, ...lockOverride, onFinish });
+    return dispatchRun(clientId, [{ automaton, macro: target.key, pick, ...lockOverride, onFinish }]);
   }
 </script>
 
