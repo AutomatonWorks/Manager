@@ -144,6 +144,8 @@ test('the settings editor writes only the changed values', async ({ page }) => {
   await cog.click();
   const modal = page.getByRole('dialog', { name: 'Test-Automaton settings' });
   await expect(modal).toContainText('v1.2.3 - commons 4.5.6');
+  // a single group stays in one column, so the dialog keeps its narrow width
+  expect((await modal.boundingBox())?.width).toBeLessThanOrEqual(620);
   await expect(modal.getByLabel('Area')).toBeVisible();
   await expect(modal.getByText('Temple')).toHaveCount(0);
 

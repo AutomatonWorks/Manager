@@ -29,6 +29,8 @@
   let tabKey = $state('');
   const shownTab = $derived(tabs.find((tab) => tab.key === tabKey) ?? tabs[0]);
   const columns = $derived(shownTab ? settingsColumns(shownTab.groups.filter((group) => group.title)) : []);
+  // wide when any tab splits into two columns, so switching tabs never resizes the dialog
+  const wide = $derived(tabs.some((tab) => settingsColumns(tab.groups.filter((group) => group.title)).length > 1));
 
   let message = $state('');
   let accounts = $state<Account[]>([]);
@@ -124,7 +126,7 @@
     <span class="spacer"></span>
     <button class="icon quiet" aria-label="Close" onclick={onclose}>&times;</button>
   {/snippet}
-  <div class="modal-body">
+  <div class="modal-body" class:settings-wide={wide}>
     {#if !online}
       <p class="settings-notice" role="status">
         {hostname} is offline: its settings can only be read and changed while it is on.
@@ -223,7 +225,7 @@
     color: var(--dim);
   }
 
-  :global(#automatonSettingsModal .modal) {
+  :global(#automatonSettingsModal .modal:has(.settings-wide)) {
     max-width: 980px;
   }
 

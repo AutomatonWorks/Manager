@@ -123,6 +123,8 @@ test('the teams sit on their own tab, each with its switch in the header', async
   const modal = page.getByRole('dialog', { name: 'Zed-Automaton settings' });
 
   await expect(modal.getByRole('tab', { name: 'General' })).toHaveAttribute('aria-selected', 'true');
+  // two columns: the dialog grows past the 620px of a one-column form
+  expect((await modal.boundingBox())?.width).toBeGreaterThan(900);
   await expect(modal.getByText('Dailies area')).toBeVisible();
   await expect(modal.getByText('Default team used')).toHaveCount(0);
 
