@@ -21,6 +21,18 @@ def test_EnneadItemsKeepUltrasKeysAndSkipUndatedOnes():
         ("hsr:challenges:3:Abyssal Moon Spire", "challenge", "Spiral Abyss")]
 
 
+def test_HsrEndgameChallengesNameTheirModeAndKeepEnneadsKey():
+    payload = {"challenges": [_Raw(1, "Invented Fiction", type_name="ChallengeTypeStory"),
+                              _Raw(2, "Invented Shadow", type_name="ChallengeTypeBoss"),
+                              _Raw(3, "Invented Chaos", type_name="ChallengeTypeChasm"),
+                              _Raw(4, "Hidden Stage", type_name="ChallengeTypePeak")]}
+    assert [(item["key"], item["name"]) for item in Ennead.ParseItems("hsr", payload)] == [
+        ("hsr:challenges:1:Invented Fiction", "Pure Fiction: Invented Fiction"),
+        ("hsr:challenges:2:Invented Shadow", "Apocalyptic Shadow: Invented Shadow"),
+        ("hsr:challenges:3:Invented Chaos", "Memory of Chaos: Invented Chaos"),
+        ("hsr:challenges:4:Hidden Stage", "Hidden Stage")]
+
+
 def test_GenshinDropsLuckyCoinFillerAndSplitsStygian():
     payload = {"events": [_Raw(1, "Coin Shop", special_reward={"name": "Lucky Coin"}),
                           _Raw(2, "Stygian Onslaught", end=NOW + (30 * DAY)),

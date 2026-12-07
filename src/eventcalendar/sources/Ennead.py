@@ -24,6 +24,9 @@ HARD_CHALLENGE_TYPE = "ActTypeHardChallenge"
 # "Disturbance Outbreak" is the first 10 days of Stygian Onslaught, shown as its own challenge
 STYGIAN_OUTBREAK = "Stygian Onslaught Disturbance Outbreak"
 STYGIAN_OUTBREAK_DAYS = 10
+# HSR: Ennead names an endgame challenge without its mode ("Fiction Made Truth"); the mode goes in front
+HSR_CHALLENGE_MODES = {"ChallengeTypeStory": "Pure Fiction", "ChallengeTypeBoss": "Apocalyptic Shadow",
+                       "ChallengeTypeChasm": "Memory of Chaos"}
 
 
 def _SpecialRewardName(raw: dict) -> str | None:
@@ -42,11 +45,19 @@ def _Section(game: str, section: str, raw: dict) -> str | None:
     return section
 
 
-def _Item(game: str, section: str, itemId: object, rawName: str, start: int, end: int) -> dict:
+def _DisplayName(game: str, rawName: str, typeName: str | None) -> str:
+    mode = HSR_CHALLENGE_MODES.get(typeName) if (game == "hsr") else None
+    if mode:
+        return f"{mode}: {rawName}"
+    return RENAMES.get(rawName, rawName)
+
+
+def _Item(game: str, section: str, itemId: object, rawName: str, start: int, end: int,
+          typeName: str | None = None) -> dict:
     return {
         "key": f"{game}:{section}:{itemId}:{rawName}",
         "category": "challenge" if (section == "challenges") else "event",
-        "name": RENAMES.get(rawName, rawName),
+        "name": _DisplayName(game, rawName, typeName),
         "start_time": start,
         "end_time": end,
     }
@@ -64,7 +75,7 @@ def ParseItems(game: str, payload: dict) -> list[dict]:
             if itemSection is None:
                 continue
             rawName = raw.get("name", "")
-            items.append(_Item(game, itemSection, raw.get("id"), rawName, start, end))
+            items.append(_Item(game, itemSection, raw.get("id"), rawName, start, end, raw.get("type_name")))
             if (game == "genshin") and (rawName == STYGIAN) and start:
                 items.append(_Item(game, "challenges", raw.get("id"), STYGIAN_OUTBREAK, start,
                                    start + (STYGIAN_OUTBREAK_DAYS * DAY)))
