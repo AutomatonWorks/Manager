@@ -34,7 +34,7 @@ test('the login screen refuses a wrong password, lets the right one in and logs 
   await expect(page.locator('.login-help')).toContainText('automaton-manager reset-password');
 
   await logIn(page, PASSWORD);
-  await expect(page.getByText('manager online')).toBeVisible({ timeout: 15_000 });
+  await expect(page.getByText('Manager online')).toBeVisible({ timeout: 15_000 });
   await expect(page.locator('#loginScreen')).toHaveCount(0);
 
   await openAccessTab(page);
@@ -47,7 +47,7 @@ test('the login screen refuses a wrong password, lets the right one in and logs 
 test('Settings > Access changes the password and this browser stays in', async ({ page, baseURL }) => {
   await openLoginScreen(page);
   await logIn(page, PASSWORD);
-  await expect(page.getByText('manager online')).toBeVisible({ timeout: 15_000 });
+  await expect(page.getByText('Manager online')).toBeVisible({ timeout: 15_000 });
   // The change ends every session, the shared one the other specs use too. Whatever happens here, the finally puts
   // the setup password back and logs the shared state in again, so the specs after this one still run logged in.
   try {
@@ -62,7 +62,7 @@ test('Settings > Access changes the password and this browser stays in', async (
     await expect(page.getByRole('status').filter({ hasText: 'password changed' })).toBeVisible();
 
     await page.reload();
-    await expect(page.getByText('manager online')).toBeVisible({ timeout: 15_000 });
+    await expect(page.getByText('Manager online')).toBeVisible({ timeout: 15_000 });
     await expect(page.locator('#loginScreen')).toHaveCount(0);
   } finally {
     // a 401 here means the change never landed: the setup password is still the one

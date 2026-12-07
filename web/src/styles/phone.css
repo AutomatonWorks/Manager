@@ -55,18 +55,23 @@
     display: none;
   }
 
+  /* "Automaton Manager v0.66.x" on one line, the current view under it */
   .brand {
-    flex-direction: column;
-    align-items: flex-start;
-    gap: 0;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0 6px;
   }
 
-  .brand img,
-  .brand .ver {
+  .brand img {
     display: none;
   }
 
+  .brand .ver {
+    display: inline;
+  }
+
   .brand h1 {
+    flex: 0 1 auto;
     font-size: 11px;
     font-weight: 600;
     color: var(--faint);
@@ -75,6 +80,7 @@
 
   .hdr-view {
     display: block;
+    flex-basis: 100%;
     font-size: 17px;
     font-weight: 700;
   }

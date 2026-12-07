@@ -42,7 +42,7 @@
   <div class="drawer-head">
     <span class="dot" class:on={live.reachable && live.booted}></span>
     <div>
-      <div class="drawer-status">{live.booted ? (live.reachable ? 'manager online' : 'manager unreachable') : 'connecting...'}</div>
+      <div class="drawer-status">{live.booted ? (live.reachable ? 'Manager online' : 'Manager unreachable') : 'Connecting...'}</div>
       <div class="drawer-ver">v{live.version}</div>
     </div>
   </div>
