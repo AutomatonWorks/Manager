@@ -10,6 +10,7 @@
   import { clock } from '../../lib/live.svelte';
   import { registerDialog } from '../../lib/modalStack';
   import { closeSnoozePicker } from '../../lib/snoozePicker.svelte';
+  import { PHONE } from '../../lib/phoneNav.svelte';
 
   interface Props {
     row: CalendarRow;
@@ -30,9 +31,17 @@
   let top = $state(0);
   let left = $state(0);
 
+  /** Beside the button on a wide screen, centred on it; under it (or over it, short of room) on a phone, or when
+      the right side has no room. */
   function place(): void {
     const at = anchor.getBoundingClientRect();
     const size = pop.getBoundingClientRect();
+    const besideLeft = at.right + GAP;
+    if (!window.matchMedia(PHONE).matches && ((besideLeft + size.width) <= (window.innerWidth - EDGE))) {
+      left = besideLeft;
+      top = Math.max(EDGE, Math.min(at.top + ((at.height - size.height) / 2), window.innerHeight - size.height - EDGE));
+      return;
+    }
     const below = (window.innerHeight - at.bottom) >= (size.height + EDGE);
     top = Math.max(EDGE, below ? (at.bottom + GAP) : (at.top - size.height - GAP));
     left = Math.max(EDGE, Math.min(at.left, window.innerWidth - size.width - EDGE));
