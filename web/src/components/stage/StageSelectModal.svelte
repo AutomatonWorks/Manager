@@ -313,7 +313,7 @@
       const extra = coffeeKey === undefined ? {} : { [coffeeKey]: coffeeValue(espresso) };
       return (stageKey !== undefined) && (await runPreset(clientId, automaton, account, stageKey, { type: pickedType, stage: pickedStage }, target.key, extra, onFinish));
     }
-    const answer = await askPastLock(locks, entry, target.key);
+    const answer = await askPastLock(locks, entry, { kind: 'macro', id: target.key });
     if (answer === 'cancel') {
       return false;
     }

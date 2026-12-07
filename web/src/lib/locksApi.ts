@@ -1,10 +1,10 @@
-/* The locks of an account, fetched through the "settings" command, and the warning before a macro its lock stops:
-   the user may run it anyway, and the run then carries ignoreLocks. Lock info is a nicety: when it cannot be read,
-   nothing is asked and the run goes as it always did. */
+/* The locks of an account, fetched through the "settings" command, and the warning before a launch mode or macro its
+   lock stops: the user may run it anyway, and the run then carries ignoreLocks. Lock info is a nicety: when it
+   cannot be read, nothing is asked and the run goes as it always did. */
 
 import { sendCommand, type AutomatonEntry } from './api';
 import { askConfirm } from './dialogs.svelte';
-import { blockingLock, lockedRunText, offersLocks, type AccountLocks } from './locks';
+import { blockingLock, lockedRunText, offersLocks, targetLabel, type AccountLocks, type RunTarget } from './locks';
 import { loadAccounts } from './settingsSession';
 
 /** run: nothing stops it; runAnyway: past its lock; cancel: the user kept the lock */
@@ -20,26 +20,26 @@ export async function fetchLocks(clientId: string, entry: AutomatonEntry, accoun
     if ((!result.ok) || (!Array.isArray(result.locks)) || (!Array.isArray(result.macros))) {
       return null;
     }
-    return { locks: result.locks as AccountLocks['locks'], macros: result.macros as AccountLocks['macros'] };
+    const modes = Array.isArray(result.modes) ? (result.modes as AccountLocks['modes']) : [];
+    return { locks: result.locks as AccountLocks['locks'], modes, macros: result.macros as AccountLocks['macros'] };
   } catch {
     return null;
   }
 }
 
-/** Asks before a macro its lock stops; anything else runs without a question. */
-export async function askPastLock(locks: AccountLocks | null, entry: AutomatonEntry, macroId: string): Promise<LockAnswer> {
-  const lock = blockingLock(locks, macroId);
+/** Asks before a run its lock stops; anything else runs without a question. */
+export async function askPastLock(locks: AccountLocks | null, entry: AutomatonEntry, target: RunTarget): Promise<LockAnswer> {
+  const lock = blockingLock(locks, target);
   if (lock === null) {
     return 'run';
   }
-  const label = entry.manifest?.macros.find((macro) => macro.id === macroId)?.label ?? macroId;
   const reset = entry.manifest?.locks.find((definition) => definition.id === lock.id)?.reset;
-  const anyway = await askConfirm('Already done', lockedRunText(label, reset, lock.unlocksAt), 'Run anyway', 'Cancel');
+  const anyway = await askConfirm('Already done', lockedRunText(targetLabel(entry, target), reset, lock.unlocksAt), 'Run anyway', 'Cancel');
   return anyway ? 'runAnyway' : 'cancel';
 }
 
-/** A plain macro run from the Run tab: it runs on the automaton's active account, so that account's locks count. */
-export async function macroLockAnswer(clientId: string, entry: AutomatonEntry, macroId: string): Promise<LockAnswer> {
+/** A plain run from the Run tab: it runs on the automaton's active account, so that account's locks count. */
+export async function runLockAnswer(clientId: string, entry: AutomatonEntry, target: RunTarget): Promise<LockAnswer> {
   if (!offersLocks(entry)) {
     return 'run';
   }
@@ -49,5 +49,5 @@ export async function macroLockAnswer(clientId: string, entry: AutomatonEntry, m
   } catch {
     return 'run';
   }
-  return askPastLock(await fetchLocks(clientId, entry, account), entry, macroId);
+  return askPastLock(await fetchLocks(clientId, entry, account), entry, target);
 }
