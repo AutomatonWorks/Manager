@@ -3,11 +3,16 @@
 WebRTC receives the viewer's UDP in this process, and the local server listens here too. Without a rule, Windows
 stops the first such socket with its "allow access" alert, which nobody watching from a phone can click. The app
 already runs elevated, so it adds the rule itself.
+
+The rule only covers private and domain networks. On a network Windows calls public it does not apply, so startup
+also listens once on every interface: any alert still pending shows up then, while someone is at the PC to accept it,
+instead of on the first remote watch.
 """
 
 from __future__ import annotations
 
 import logging
+import socket
 import subprocess
 import sys
 import threading
@@ -40,7 +45,20 @@ def EnsureInboundRule() -> None:
     log.debug("firewall rule %r added for %s", RULE_NAME, program)
 
 
+def RaisePendingAlert() -> None:
+    """Windows decides on its alert when a program listens; once answered (or covered by a rule) it never shows again."""
+    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as probe:
+        probe.bind(("0.0.0.0", 0))
+        probe.listen()
+
+
+def _EnsureAccess() -> None:
+    EnsureInboundRule()
+    RaisePendingAlert()
+
+
 def EnsureInBackground() -> None:
-    """For the modes that run an agent: on Windows, the rule is checked (and added) off the caller's thread."""
+    """For the modes that run an agent: on Windows, the rule is checked (and added) off the caller's thread, then any
+    alert the rule does not cover is raised at startup."""
     if sys.platform == "win32":
-        threading.Thread(target=EnsureInboundRule, daemon=True, name="firewall-rule").start()
+        threading.Thread(target=_EnsureAccess, daemon=True, name="firewall-rule").start()
