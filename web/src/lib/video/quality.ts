@@ -24,6 +24,8 @@ export const BITRATE_CHOICES: QualityChoice[] = [
 
 export const DEFAULT_FPS = '30';
 export const DEFAULT_BITRATE = 'normal';
+// the stats panel's toggle, remembered the same way: '1' when it is on
+export const STATS_KEY = 'ua_video_stats';
 
 export const FPS_KEY = 'ua_video_fps';
 export const BITRATE_KEY = 'ua_video_bitrate';

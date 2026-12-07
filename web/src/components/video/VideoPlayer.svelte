@@ -4,10 +4,12 @@
      shell so the overlay comes with it. FPS and Bitrate are per-stream picks; changing either reconnects, and both
      are remembered per device. */
   import { onMount, untrack } from 'svelte';
+  import StreamStats from './StreamStats.svelte';
   import { toast } from '../../lib/dialogs.svelte';
   import { focusFirst, restoreFocus, trapTab } from '../../lib/focusTrap';
   import { live } from '../../lib/live.svelte';
   import { registerDialog } from '../../lib/modalStack';
+  import { storageGet, storageSet } from '../../lib/storage';
   import { videoApi } from '../../lib/videoApi';
   import { createChromeIdle } from '../../lib/video/chromeIdle';
   import { closePlayer, toggleFullscreen } from '../../lib/video/player.svelte';
@@ -18,8 +20,11 @@
     DEFAULT_FPS,
     FPS_CHOICES,
     FPS_KEY,
+    fpsFor,
+    qualityFor,
     savedPick,
     savePick,
+    STATS_KEY,
   } from '../../lib/video/quality';
   import { VideoSession, type VideoTarget } from '../../lib/video/session';
 
@@ -34,6 +39,7 @@
   let idle = $state(false);
   let fps = $state(savedPick(FPS_KEY, FPS_CHOICES, DEFAULT_FPS));
   let bitrate = $state(savedPick(BITRATE_KEY, BITRATE_CHOICES, DEFAULT_BITRATE));
+  let showStats = $state(storageGet(STATS_KEY) === '1');
 
   const watched = untrack(() => target);
   const chrome = createChromeIdle(
@@ -72,6 +78,11 @@
     bitrate = value;
     savePick(BITRATE_KEY, value);
     void connect();
+  }
+
+  function toggleStats(): void {
+    showStats = !showStats;
+    storageSet(STATS_KEY, showStats ? '1' : '0');
   }
 
   // "f" toggles fullscreen while watching, like every other video player
@@ -132,6 +143,9 @@
     <div class="video-stage" role="presentation" ondblclick={() => toggleFullscreen(shellEl)}>
       <video id="videoEl" playsinline muted autoplay bind:this={videoEl}></video>
     </div>
+    {#if showStats}
+      <StreamStats read={() => session.stats()} fps={fpsFor(fps)} ceiling={qualityFor(bitrate).maxBitrate} />
+    {/if}
     <div class="video-chrome" class:idle id="videoChrome" bind:this={chromeEl}>
       <div class="video-top">
         <strong id="videoTitle">{title}</strong>
@@ -157,6 +171,19 @@
           </select>
         </label>
         <span class="spacer"></span>
+        <button
+          class="vbtn"
+          class:on={showStats}
+          id="videoStats"
+          title="Stream stats"
+          aria-label="Stream stats"
+          aria-pressed={showStats}
+          onclick={toggleStats}
+        >
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"
+            ><path d="M3 3v18h18" /><path d="M7 15l4-5 3 3 5-7" /></svg
+          >
+        </button>
         <button class="vbtn" id="videoFull" title="Fullscreen (f)" onclick={() => toggleFullscreen(shellEl)}>
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"
             ><path d="M8 3H5a2 2 0 0 0-2 2v3M16 3h3a2 2 0 0 1 2 2v3M8 21H5a2 2 0 0 1-2-2v-3M16 21h3a2 2 0 0 0 2-2v-3" /></svg

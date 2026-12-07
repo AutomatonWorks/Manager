@@ -103,6 +103,11 @@ export class VideoSession {
     this.hooks.onToast(`${this.target.label} went offline - stream ended`);
   }
 
+  /** The browser's stats for the current connection, null between connections. */
+  stats(): Promise<RTCStatsReport | null> {
+    return (this.pc === null) ? Promise.resolve(null) : this.pc.getStats();
+  }
+
   private async iceServers(): Promise<RTCIceServer[]> {
     try {
       return await this.deps.api.fetchIceServers();

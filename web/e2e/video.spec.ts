@@ -83,6 +83,22 @@ test('the picks are remembered after a reload', async ({ page }) => {
   await page.locator('#videoStreamQuality').selectOption('normal');
 });
 
+test('the stats button shows the stats panel, and it stays on after a reload', async ({ page }) => {
+  await mockVideo(page, ANSWER);
+  await openPlayer(page);
+  const button = page.getByRole('button', { name: 'Stream stats' });
+  await expect(page.getByTestId('stream-stats')).toHaveCount(0);
+  await button.click();
+  await expect(button).toHaveAttribute('aria-pressed', 'true');
+  // the mocked answer never connects, so the panel has its graphs and no numbers yet
+  await expect(page.getByTestId('stream-stats')).toContainText('Bitrate');
+  await page.reload();
+  await openPlayer(page);
+  await expect(page.getByTestId('stream-stats')).toBeVisible();
+  await button.click();
+  await expect(page.getByTestId('stream-stats')).toHaveCount(0);
+});
+
 test('Escape closes the player and the stream is deleted', async ({ page }) => {
   const calls = await mockVideo(page, ANSWER);
   await openPlayer(page);
