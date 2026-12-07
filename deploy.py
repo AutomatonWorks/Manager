@@ -1,8 +1,8 @@
-"""Deploys this checkout's commits to the server: python deploy.py [--ssh HOST] (the VS Code extension's Deploy).
+"""Deploys this checkout to the server: python deploy.py [--ssh HOST] (the VS Code extension's Deploy).
 
-What goes is HEAD, every local commit whether pushed or not; uncommitted changes stay behind. The source travels as
-`git archive HEAD` over ssh, the server builds the image from it under the tag its compose file runs, recreates the
-container and is waited on until /api/health answers with this checkout's src/VERSION.
+What goes is the working tree as it is on disk, committed or not: every tracked file plus the untracked ones git does
+not ignore. The source travels as a tar over ssh, the server builds the image from it under the tag its compose file
+runs, recreates the container and is waited on until /api/health answers with this checkout's src/VERSION.
 
 The server side is a compose stack running the image with podman, as the podman user through `sudo asp` (the README's
 Docker section). Edit the constants below for another server. Needs ssh and git on PATH and a key for the host: ssh
@@ -16,6 +16,8 @@ import shlex
 import shutil
 import subprocess
 import sys
+import tarfile
+import tempfile
 import time
 from pathlib import Path
 
@@ -65,11 +67,25 @@ def _AsPodman(command: str) -> str:
     return f"sudo asp {shlex.quote(command)}"
 
 
+def _WorkingTreeFiles() -> list[str]:
+    listed = _Git("ls-files", "-z", "--cached", "--others", "--exclude-standard").split("\0")
+    # a tracked file deleted on disk is still listed by --cached
+    return [path for path in listed if path and (ROOT / path).is_file()]
+
+
+def _WriteWorkingTreeTar(destination: Path) -> None:
+    with tarfile.open(destination, "w") as archive:
+        for path in _WorkingTreeFiles():
+            archive.add(ROOT / path, arcname=path)
+
+
 def _Upload(host: str) -> None:
-    archive = subprocess.Popen([_Tool("git"), "archive", "--format=tar", "HEAD"], cwd=ROOT, stdout=subprocess.PIPE)
-    uploadExit = RunQuiet(_SshCommand(host, f"cat > {REMOTE_TAR}"), stdin=archive.stdout)
-    archive.stdout.close()
-    if (archive.wait() != 0) or (uploadExit != 0):
+    with tempfile.TemporaryDirectory() as folder:
+        source = Path(folder) / "source.tar"
+        _WriteWorkingTreeTar(source)
+        with source.open("rb") as tar:
+            uploadExit = RunQuiet(_SshCommand(host, f"cat > {REMOTE_TAR}"), stdin=tar)
+    if uploadExit != 0:
         raise SystemExit(f"sending the source to {host} failed")
 
 
@@ -116,12 +132,12 @@ def Main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--ssh", default=DEFAULT_SSH, help=f"ssh destination (default {DEFAULT_SSH})")
     host = parser.parse_args().ssh
-    version = _Git("show", "HEAD:src/VERSION")
+    version = (ROOT / "src" / "VERSION").read_text(encoding="utf-8").strip()
     commit = _Git("log", "-1", "--format=%h %s")
     timer = BuildTimer()
-    print(Colored(f"Deploying {version} ({commit}) to {host}...", CYAN), flush=True)
-    if _Git("status", "--porcelain", "--untracked-files=no"):
-        print(Colored("Uncommitted changes are not deployed: only commits go.", YELLOW), flush=True)
+    print(Colored(f"Deploying {version} (on top of {commit}) to {host}...", CYAN), flush=True)
+    if _Git("status", "--porcelain"):
+        print(Colored("Uncommitted changes included.", YELLOW), flush=True)
     try:
         _Deploy(host, version, StepProgress(DEPLOY_STEPS, timer))
     except SystemExit as failure:

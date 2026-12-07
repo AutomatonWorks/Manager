@@ -603,13 +603,49 @@
     padding: 15px 16px;
   }
 
-  .card h3 {
+  /* Two rows: hostname ... state pill, then Wake PC and the badges reading left to right. Beside the hostname,
+     two badges already pushed the pill onto a line by itself, and each automaton enabled pushed further. The
+     ::after is the line break (order 1, full width); row-gap stays 0 because the break is a zero-height line
+     that would get a gap on both sides, so the second row carries its own margin. */
+  #clients .card h3 {
     flex-wrap: wrap;
-    row-gap: 8px;
+    row-gap: 0;
   }
 
-  .card h3 .meta {
-    flex: none;
+  #clients .card h3::after {
+    content: '';
+    order: 1;
+    flex-basis: 100%;
+  }
+
+  /* a zero basis so the first row never wraps on the name's account: it grows back to its own width and,
+     on a narrow phone, ellipsizes instead of pushing the pill down */
+  #clients .card h3 .hostname {
+    flex: 1 1 0;
+    max-width: max-content;
+  }
+
+  #clients .card h3 .meta {
+    display: contents;
+  }
+
+  #clients .card h3 .state-pill {
+    margin-left: auto;
+    font-size: 12.5px;
+    padding: 5px 10px;
+    white-space: nowrap;
+  }
+
+  #clients .card h3 .wake-btn,
+  #clients .card h3 .auto-badges {
+    order: 2;
+    margin-top: 10px;
+  }
+
+  /* under the pill it answers, at the row's right end */
+  #clients .card h3 .wake-btn {
+    order: 3;
+    margin-left: auto;
   }
 
   /* the pickers stack full width, each with its label above it, and Run has to stay above the fold */

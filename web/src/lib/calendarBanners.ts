@@ -12,6 +12,13 @@ export interface BannerTimer {
 
 const HOUR = 3600;
 
+/** What each game calls its limited banners, the heading of the card's main countdown. */
+export const LIMITED_BANNER_NAME: Record<string, string> = {
+  genshin: 'Event Wish',
+  zzz: 'Exclusive Channel',
+  hsr: 'Event Warp',
+};
+
 /** "18:00", or "12/12 18:00" when that is not today. */
 export function localEndLabel(endTime: number, now: number): string {
   const end = new Date(endTime * 1000);

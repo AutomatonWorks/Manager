@@ -4,7 +4,7 @@
      countdown. One ball per line (gold 5-star, purple 4-star), names split by "|". A game between versions keeps
      its card, with a placeholder, so the row does not go lopsided. "Export pull history" runs on the PC that plays
      the game (lib/gachaExport). */
-  import { bannerTimer } from '../../lib/calendarBanners';
+  import { bannerTimer, LIMITED_BANNER_NAME } from '../../lib/calendarBanners';
   import type { BannerCharacter, GameBanners } from '../../lib/calendarTypes';
   import { GACHA_TERM, exportGacha } from '../../lib/gachaExport.svelte';
   import { clock } from '../../lib/live.svelte';
@@ -48,14 +48,17 @@
         onclick={() => void exportGacha(game, label)}>Export pull history</button
       >
     {/if}
-    {#if timer !== null}
-      <span class="meta"><span class="banner-timer {timer.level}">{timer.text}</span></span>
-    {/if}
   </h3>
   {#if banners === null}
     <div class="banner-empty">No limited banners available</div>
   {:else}
     <div class="note-body">
+      {#if timer !== null}
+        <div class="cal-section">
+          {LIMITED_BANNER_NAME[game] ?? 'Limited banners'}
+          <span class="banner-timer {timer.level}">{timer.text}</span>
+        </div>
+      {/if}
       {#if (banners.characters.five.length > 0) || (banners.characters.four.length > 0)}
         <div class="cal-section">Characters</div>
         {#if banners.characters.five.length > 0}{@render bannerRow(banners.characters.five, 5)}{/if}

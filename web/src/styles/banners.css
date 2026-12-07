@@ -33,7 +33,7 @@
   white-space: nowrap;
 }
 
-/* with the export button the header no longer fits one line in a three-across card: the countdown drops below */
+/* with the export button the header no longer fits one line in a three-across card */
 .banner-card h3 {
   flex-wrap: wrap;
   row-gap: 8px;
@@ -121,7 +121,7 @@ button.banner-export:hover {
   font-variant-numeric: tabular-nums;
 }
 
-/* the special banner's own countdown, right of its heading */
+/* each countdown sits right of its banner's heading: the limited banners', then the special one's */
 .cal-section .banner-timer {
   margin-left: auto;
 }
