@@ -102,6 +102,22 @@ def test_AnUnknownOrMalformedDocumentIsRefused(game, document):
         AutomatonWorksApi.ParseDocument(game, document, 1)
 
 
+def test_ApiStygianIsAChallengeAndPairsWithEnneads():
+    window = {"start": {"utc": NOW}, "end": {"utc": NOW + (10 * DAY)}}
+    document = AwDocument(game="gi", events=[
+        {"id": "stygian-onslaught", "title": "Stygian Onslaught", **window},
+        {"id": "stygian-onslaught-disturbance-outbreak", "title": "Stygian Onslaught: Disturbance Outbreak",
+         **window}])
+    apiItems = [item for item in AutomatonWorksApi.ParseDocument("genshin", document, 1)
+                if item["key"].startswith("genshin:aw:events:")]
+    assert {item["category"] for item in apiItems} == {"challenge"}
+    enneadItems = Ennead.ParseItems("genshin", {"events": [_Raw(2, "Stygian Onslaught", end=NOW + (30 * DAY))]})
+    pairs = MatchItems(enneadItems, apiItems)
+    assert {(ennead["name"], api["name"]) for ennead, api in pairs} == {
+        ("Stygian Onslaught", "Stygian Onslaught"),
+        ("Stygian Onslaught Disturbance Outbreak", "Stygian Onslaught: Disturbance Outbreak")}
+
+
 def test_GenshinsFileIsCalledGi():
     assert AutomatonWorksApi.ParseDocument("genshin", AwDocument(game="gi"), 1)
     assert AutomatonWorksApi.UrlFor("genshin").endswith("/gi-calendar.json")

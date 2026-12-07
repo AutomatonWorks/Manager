@@ -14,6 +14,8 @@ from __future__ import annotations
 import re
 from datetime import UTC, datetime
 
+from automaton_manager.eventcalendar.sources.Ennead import STYGIAN
+
 URL_TEMPLATE = "https://raw.githubusercontent.com/AutomatonWorks/API/refs/heads/main/{file}-calendar.json"
 FILE_KEYS = {"genshin": "gi", "zzz": "zzz", "hsr": "hsr"}
 SUPPORTED_SCHEMA = 2
@@ -61,12 +63,17 @@ def _Timed(key: str, category: str, name: str, start: object, end: object, offse
             "server_fields": serverFields}
 
 
+def _Category(title: str) -> str:
+    # the patch notes list Stygian Onslaught (and its Disturbance Outbreak) as events; Ennead files it as a challenge
+    return "challenge" if title.startswith(STYGIAN) else "event"
+
+
 def _EventItems(game: str, document: dict, offsetHours: int) -> list[dict]:
     items = []
     for listName in EVENT_LISTS:
         for raw in document.get(listName) or []:
-            item = _Timed(f"{game}:aw:{listName}:{raw['id']}", "event", raw["title"], raw["start"], raw["end"],
-                          offsetHours)
+            item = _Timed(f"{game}:aw:{listName}:{raw['id']}", _Category(raw["title"]), raw["title"], raw["start"],
+                          raw["end"], offsetHours)
             if listName == "bounties":
                 item["multiplier"] = raw.get("multiplier") or 0
             items.append(item)
