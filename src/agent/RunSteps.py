@@ -49,6 +49,8 @@ class RunSettings:
     stallTimeout: int = RunTimeouts.DEFAULT_STALL_TIMEOUT
     # how often the automaton is asked how the run goes
     pollInterval: float = 1.0
+    # Dummy mode (Settings > Debug): every step goes to the dummy automaton (DummyRun)
+    dummy: bool = False
 
 
 @dataclass(frozen=True)

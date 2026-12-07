@@ -7,7 +7,7 @@ the last step's finish action is the queue's end.
 Two ways in, one engine, both from the manager: the dashboard's Run and a schedule, each with the timeouts the manager
 keeps (shared.RunTimeouts). Stop halts at the step in progress:
 the engine stops following it and starts nothing after it, and the automaton itself is never killed. The run's games
-play muted (RunMute).
+play muted (RunMute). In Dummy mode every step runs on the dummy automaton instead (DummyRun).
 """
 
 from __future__ import annotations
@@ -17,6 +17,7 @@ import logging
 import threading
 from collections.abc import Callable
 
+from automaton_manager.agent import DummyRun
 from automaton_manager.agent.LocalAutomatons import LocalAutomatons
 from automaton_manager.agent.RunLog import RunLog
 from automaton_manager.agent.RunMute import RunGameImages, RunMute
@@ -90,6 +91,9 @@ class RunEngine:
         if not known:
             self._Halted("no known automatons in the run")
             return accepted
+        if settings.dummy:
+            self._StartDummy(automatons, known, runId, settings)
+            return accepted
         problems = Preflight(known, automatons)
         if problems:
             log.warning("Manager run preflight failed: %s", "; ".join(problems))
@@ -99,6 +103,23 @@ class RunEngine:
                  extra=SHOWN_IN_WINDOW)
         self._Begin(automatons, known, runId, settings)
         return accepted
+
+    def _StartDummy(self, automatons: LocalAutomatons, steps: list[RunStep], runId: str, settings: RunSettings) -> None:
+        """Dummy mode: the steps that were asked for, each run on the dummy automaton (DummyRun)."""
+        dummies = DummyRun.Automatons(automatons.platform)
+        if dummies is None:
+            log.warning(DummyRun.NOT_BUILT)
+            self._Halted(DummyRun.NOT_BUILT)
+            return
+        dummyId = dummies.automatons[0].automatonId
+        problems = Preflight([DummyRun.Step(step, dummyId) for step in steps], dummies)
+        if problems:
+            log.warning("Manager run (DUMMY MODE) preflight failed: %s", "; ".join(problems))
+            self._Halted("; ".join(problems))
+            return
+        log.info("Manager run (DUMMY MODE): %s", " -> ".join(f"{step.automaton} ({step.kind} {step.target})"
+                                                            for step in steps), extra=SHOWN_IN_WINDOW)
+        self._Begin(dummies, steps, runId, settings)
 
     def Stop(self) -> None:
         """The run halts at the step it is on instead of the automaton being killed."""
@@ -122,6 +143,8 @@ class RunEngine:
         self._SetState({"state": RUNNING, "automaton": steps[0].automaton, "step": 1, "total": len(steps)})
         runner = StepRunner(automatons, dataclasses.replace(settings, pollInterval=self._pollInterval),
                             self.stopEvent)
+        if settings.dummy:
+            runner = DummyRun.DummyStepRunner(runner, automatons.automatons[0].automatonId)
         self._runDone = threading.Event()
         RunMute(automatons.platform, RunGameImages(automatons, steps), self._runDone).Start()
         self._thread = threading.Thread(target=self._Work, args=(runner, steps, runId), name="run-engine",

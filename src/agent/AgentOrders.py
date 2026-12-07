@@ -9,6 +9,7 @@
                                                the step
                                                ignoreLocks: optional, every lock open for that step only
   timeouts: {"launchTimeout": <s>, "stallTimeout": <s>} (shared.RunTimeouts); the defaults when absent
+  dummy: true                                  Dummy mode: every step runs on the dummy automaton (DummyRun)
   {"order": "stop"}                            halts the run at the step it is on
   {"order": "closeGame", "automaton": <app>}   force-closes that automaton's game (no automaton: every game)
   {"order": "startAutomaton", "automaton": <app>}   starts the automaton beside its open game
@@ -107,7 +108,8 @@ def _Settings(order: dict) -> RunSettings:
         timeouts = RunTimeouts.Check(order.get("timeouts") or {}, RunTimeouts.Defaults())
     except RunTimeouts.BadTimeouts as error:
         raise OrderRefused(str(error)) from error
-    return RunSettings(launchTimeout=timeouts["launchTimeout"], stallTimeout=timeouts["stallTimeout"])
+    return RunSettings(launchTimeout=timeouts["launchTimeout"], stallTimeout=timeouts["stallTimeout"],
+                       dummy=(order.get("dummy") is True))
 
 
 def _RunOrder(engine: RunEngine, order: dict) -> dict:
