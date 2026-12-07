@@ -1,10 +1,12 @@
 """The AutomatonWorks API (schema 2): one JSON per game scraped from the patch notes, published on GitHub.
 
 Mapping into calendar items:
-  - events, store and battlepass are events; bounties are events with their drop multiplier;
-  - banners are left out: Ennead's banner cards already cover them;
-  - patch, pre-download and maintenance (of the current version and of the upcoming one), new_stages and burnout
-    are notices.
+  - events are events, bar the top-up gift (a reminder); bounties are events with their drop multiplier;
+  - banners are left out: Ennead's banner cards already cover them; so are the store, the battle pass, burnout and
+    every new stage but a Notorious Hunt boss, which are not dated things to do;
+  - patch, pre-download and maintenance (of the current version and of the upcoming one) are notices;
+  - a new Notorious Hunt boss is a notice from the pre-download until a few days into its patch: it warns against
+    spending the last runs on the old bosses, and once those days are over it is no longer news.
 Each time is {"utc": unix} or {"server": "YYYY-MM-DDTHH:MM"} in the player's server time; the second is converted
 with the region's offset and remembered in the item's server_fields, so a later region change can move it.
 """
@@ -22,9 +24,13 @@ SUPPORTED_SCHEMA = 2
 SERVER_TIME_FORMAT = "%Y-%m-%dT%H:%M"
 HOUR = 3600
 
-EVENT_LISTS = ("events", "store", "battlepass", "bounties")
-STAGE_TYPE_LABELS = {"notorious_hunt": "Notorious Hunt", "expert_challenge": "Expert Challenge",
-                     "area_patrol": "Area Patrol"}
+EVENT_LISTS = ("events", "bounties")
+# ZZZ's cumulative top-up event keeps this name every time it runs
+TOP_UP_GIFT = "Filmgoer Thank-You Gift"
+NEW_BOSS_STAGE_TYPE = "notorious_hunt"
+# where the patch has no pre-download dates: ZZZ opens it about two days before the update
+NEW_BOSS_LEAD = 2 * 24 * HOUR
+NEW_BOSS_AFTER = 4 * 24 * HOUR
 
 
 class UnsupportedDocument(ValueError):
@@ -65,7 +71,11 @@ def _Timed(key: str, category: str, name: str, start: object, end: object, offse
 
 def _Category(title: str) -> str:
     # the patch notes list Stygian Onslaught (and its Disturbance Outbreak) as events; Ennead files it as a challenge
-    return "challenge" if title.startswith(STYGIAN) else "event"
+    if title.startswith(STYGIAN):
+        return "challenge"
+    if title == TOP_UP_GIFT:
+        return "reminder"
+    return "event"
 
 
 def _EventItems(game: str, document: dict, offsetHours: int) -> list[dict]:
@@ -103,18 +113,23 @@ def _PatchNotices(game: str, document: dict, offsetHours: int) -> list[dict]:
     upcoming = document.get("upcoming")
     if upcoming:
         notices += _VersionNotices(game, str(upcoming["version"]), upcoming, offsetHours)
-    for stage in document.get("new_stages") or []:
-        label = STAGE_TYPE_LABELS.get(stage["type"], stage["type"])
-        notices.append(_Timed(f"{game}:aw:new_stages:{stage['type']}:{_Slug(stage['name'])}", "notice",
-                              f"New {label}: {stage['name']}", patch["start"], patch["end"], offsetHours))
-    for phase in document.get("burnout") or []:
-        notices.append(_Timed(f"{game}:aw:burnout:{phase['stage']}", "notice",
-                              f"Burnout: Expert Challenge {phase['stage']}", phase["start"], phase["end"],
-                              offsetHours))
     return notices
 
 
-def ParseDocument(game: str, document: object, offsetHours: int) -> list[dict]:
+def _NewBossWarnings(game: str, document: dict, offsetHours: int, now: float) -> list[dict]:
+    patch = document["patch"]
+    patchStart, _ = ToUtc(patch["start"], offsetHours)
+    end = patchStart + NEW_BOSS_AFTER
+    if end <= now:
+        return []
+    predownload = patch.get("predownload")
+    start = predownload["start"] if predownload else (patchStart - NEW_BOSS_LEAD)
+    return [_Timed(f"{game}:aw:new_stages:{stage['type']}:{_Slug(stage['name'])}", "notice",
+                   f"New Notorious Hunt: {stage['name']}", start, end, offsetHours)
+            for stage in (document.get("new_stages") or []) if (stage["type"] == NEW_BOSS_STAGE_TYPE)]
+
+
+def ParseDocument(game: str, document: object, offsetHours: int, now: float) -> list[dict]:
     """The document's calendar items. Raises UnsupportedDocument for an unknown schema, another game's file or a
     malformed entry."""
     if not isinstance(document, dict):
@@ -124,6 +139,7 @@ def ParseDocument(game: str, document: object, offsetHours: int) -> list[dict]:
     if document.get("game") != FILE_KEYS[game]:
         raise UnsupportedDocument(f"a {document.get('game')!r} file, not {FILE_KEYS[game]!r}")
     try:
-        return _EventItems(game, document, offsetHours) + _PatchNotices(game, document, offsetHours)
+        return (_EventItems(game, document, offsetHours) + _PatchNotices(game, document, offsetHours)
+                + _NewBossWarnings(game, document, offsetHours, now))
     except (KeyError, TypeError) as error:
         raise UnsupportedDocument(f"malformed document: {error!r}") from error

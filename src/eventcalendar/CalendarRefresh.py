@@ -104,7 +104,7 @@ def _MergeAutomatonWorks(data: dict, game: str, document: object, settings: dict
     entry = GameEntry(data, game)
     offset = Games.RegionOffsetHours(settings, game)
     try:
-        items = AutomatonWorksApi.ParseDocument(game, document, offset)
+        items = AutomatonWorksApi.ParseDocument(game, document, offset, now)
     except AutomatonWorksApi.UnsupportedDocument as error:
         log.warning("AutomatonWorks API document for %s refused: %s", game, error)
         entry["aw_document"] = {"error": str(error)}

@@ -75,18 +75,54 @@ def test_TheDocumentMapsToEventsAndNotices():
                   "predownload": {"start": NOW + (38 * DAY), "end": NOW + (40 * DAY)}},
         new_stages=[{"type": "notorious_hunt", "name": "Invented Boss", "text": "..."}],
         burnout=[{"stage": 17, "agents": [1], "start": {"utc": NOW}, "end": {"server": "2026-12-01T12:00"}}],
-        store=[{"id": "outfit", "title": "Invented Outfit", "start": {"utc": NOW}, "end": {"utc": NOW + DAY}}])
-    items = {item["key"]: item for item in AutomatonWorksApi.ParseDocument("zzz", document, 1)}
+        battlepass=[{"id": "fund", "title": "Invented Fund", "start": {"utc": NOW}, "end": {"utc": NOW + DAY}}],
+        store=[{"id": "outfit", "title": "Invented Outfit", "start": {"utc": NOW}, "end": {"utc": NOW + DAY}}],
+        events=[{"id": "gift", "title": "Filmgoer Thank-You Gift", "start": {"utc": NOW}, "end": {"utc": NOW + DAY}}])
+    items = {item["key"]: item for item in AutomatonWorksApi.ParseDocument("zzz", document, 1, NOW)}
     assert {key: item["category"] for key, item in items.items()} == {
-        "zzz:aw:events:test-festival": "event", "zzz:aw:store:outfit": "event",
+        "zzz:aw:events:gift": "reminder",
         "zzz:aw:bounties:DataBounty": "event", "zzz:aw:patch:9.9": "notice",
         "zzz:aw:predownload:9.9": "notice", "zzz:aw:maintenance:9.9": "notice",
         "zzz:aw:predownload:10.0": "notice", "zzz:aw:maintenance:10.0": "notice",
-        "zzz:aw:new_stages:notorious_hunt:invented-boss": "notice", "zzz:aw:burnout:17": "notice"}
+        "zzz:aw:new_stages:notorious_hunt:invented-boss": "notice"}
     bounty = items["zzz:aw:bounties:DataBounty"]
     assert (bounty["multiplier"], bounty["server_fields"]) == (2, ["start_time", "end_time"])
     maintenance = items["zzz:aw:maintenance:10.0"]
     assert maintenance["end_time"] - maintenance["start_time"] == 5 * HOUR
+
+
+NEW_STAGES = [{"type": "notorious_hunt", "name": "Invented Boss", "text": "..."},
+              {"type": "expert_challenge", "name": "Invented Stage", "text": "..."},
+              {"type": "area_patrol", "name": "Invented Patrol", "text": "..."}]
+
+
+def _NewStageNotices(document: dict) -> list[dict]:
+    return [item for item in AutomatonWorksApi.ParseDocument("zzz", document, 1, NOW)
+            if item["key"].startswith("zzz:aw:new_stages:")]
+
+
+def test_ANewBossWarnsFromThePreDownloadUntilFourDaysIntoItsPatch():
+    patch = {"start": NOW + DAY, "end": NOW + (43 * DAY), "days": 42, "maintenance_hours": 5,
+             "predownload": {"start": NOW - DAY, "end": NOW + DAY}}
+    notices = _NewStageNotices(AwDocument(patch=patch, new_stages=NEW_STAGES))
+    assert [(item["key"], item["name"], item["start_time"], item["end_time"]) for item in notices] == [
+        ("zzz:aw:new_stages:notorious_hunt:invented-boss", "New Notorious Hunt: Invented Boss", NOW - DAY,
+         NOW + (5 * DAY))]
+
+
+def test_ANewBossWithoutPreDownloadDatesWarnsTwoDaysAhead():
+    patch = {"start": NOW + (5 * DAY), "end": NOW + (47 * DAY), "days": 42, "maintenance_hours": 5,
+             "predownload": None}
+    [notice] = _NewStageNotices(AwDocument(patch=patch, new_stages=NEW_STAGES))
+    assert (notice["start_time"], notice["end_time"]) == (NOW + (3 * DAY), NOW + (9 * DAY))
+
+
+@pytest.mark.parametrize(("daysIn", "shown"), [(3, True), (4, False)])
+def test_ANewBossIsNoLongerNewsFourDaysIntoItsPatch(daysIn, shown):
+    patch = {"start": NOW - (daysIn * DAY), "end": NOW + (40 * DAY), "days": 42, "maintenance_hours": 5,
+             "predownload": None}
+    assert bool(_NewStageNotices(AwDocument(patch=patch, new_stages=NEW_STAGES))) == shown
+
 
 
 @pytest.mark.parametrize(("game", "document"), [
@@ -99,7 +135,7 @@ def test_TheDocumentMapsToEventsAndNotices():
 ])
 def test_AnUnknownOrMalformedDocumentIsRefused(game, document):
     with pytest.raises(AutomatonWorksApi.UnsupportedDocument):
-        AutomatonWorksApi.ParseDocument(game, document, 1)
+        AutomatonWorksApi.ParseDocument(game, document, 1, NOW)
 
 
 def test_ApiStygianIsAChallengeAndPairsWithEnneads():
@@ -108,7 +144,7 @@ def test_ApiStygianIsAChallengeAndPairsWithEnneads():
         {"id": "stygian-onslaught", "title": "Stygian Onslaught", **window},
         {"id": "stygian-onslaught-disturbance-outbreak", "title": "Stygian Onslaught: Disturbance Outbreak",
          **window}])
-    apiItems = [item for item in AutomatonWorksApi.ParseDocument("genshin", document, 1)
+    apiItems = [item for item in AutomatonWorksApi.ParseDocument("genshin", document, 1, NOW)
                 if item["key"].startswith("genshin:aw:events:")]
     assert {item["category"] for item in apiItems} == {"challenge"}
     enneadItems = Ennead.ParseItems("genshin", {"events": [_Raw(2, "Stygian Onslaught", end=NOW + (30 * DAY))]})
@@ -119,7 +155,7 @@ def test_ApiStygianIsAChallengeAndPairsWithEnneads():
 
 
 def test_GenshinsFileIsCalledGi():
-    assert AutomatonWorksApi.ParseDocument("genshin", AwDocument(game="gi"), 1)
+    assert AutomatonWorksApi.ParseDocument("genshin", AwDocument(game="gi"), 1, NOW)
     assert AutomatonWorksApi.UrlFor("genshin").endswith("/gi-calendar.json")
 
 
