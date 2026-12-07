@@ -2,6 +2,7 @@
    the client took it, its own reason when it refused, and a dialog when the command itself failed. */
 
 import { errorText, refusalText, sendCommand } from './api';
+import { forgetLocks } from './automatonCache';
 import { askConfirm, showMessage, toast } from './dialogs.svelte';
 import { refreshAfterAction } from './live.svelte';
 
@@ -33,7 +34,11 @@ export async function sendCmd(
   }
 }
 
-/** A run: accepted at once, and what became of it shows in the card's run facts. */
+/** A run: accepted at once, and what became of it shows in the card's run facts. It may take or free a lock, so the
+    automaton's kept locks go. */
 export function dispatchRun(clientId: string, data: Record<string, unknown>, confirmMessage = ''): Promise<boolean> {
+  if (typeof data.automaton === 'string') {
+    forgetLocks(clientId, data.automaton);
+  }
   return sendCmd(clientId, 'run', data, confirmMessage);
 }

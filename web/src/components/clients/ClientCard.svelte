@@ -10,11 +10,13 @@
   import RunRow from './RunRow.svelte';
   import SchedulesPane from './SchedulesPane.svelte';
   import { errorText, forgetClient, saveWolMac, type ClientInfo } from '../../lib/api';
+  import { warmAutomaton } from '../../lib/automatonCache';
   import { pcOn, statePill, type StageOpen, type StageTarget } from '../../lib/clients';
-  import { queueOf, type QueueStep } from '../../lib/dashboardState.svelte';
+  import { board, queueOf, type QueueStep } from '../../lib/dashboardState.svelte';
   import { askConfirm, askInput, showMessage, toast } from '../../lib/dialogs.svelte';
   import { clock, live, refreshAfterAction, refreshAll } from '../../lib/live.svelte';
   import { runFacts } from '../../lib/runFacts';
+  import { currentPick } from '../../lib/runPick';
   import { schedulesFor } from '../../lib/schedules.svelte';
   import { wakeAndWatch } from '../../lib/wake';
 
@@ -58,6 +60,21 @@
   const counts = $derived<Record<CardTab, number>>({ run: 0, queue: queued, sched: scheduled });
   // a MAC set here wins over the one the agent reports
   const effectiveMac = $derived(live.wolMacs[shown.clientId] || shown.mac || '');
+
+  // The pointer reaching the card is the cue the user is about to run something: what the Run click on the picked
+  // automaton will read starts loading while the pointer is on its way there. A listener, not a template handler:
+  // hovering is no interaction, so the card keeps no ARIA role for it.
+  function warm(): void {
+    if (shown.online) {
+      warmAutomaton(shown.clientId, currentPick(shown, board.selection[shown.clientId] ?? {}).entry);
+    }
+  }
+
+  $effect(() => {
+    const element = cardEl;
+    element?.addEventListener('pointerenter', warm);
+    return () => element?.removeEventListener('pointerenter', warm);
+  });
 
   async function editMac(): Promise<void> {
     const value = await askInput(

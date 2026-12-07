@@ -1,0 +1,106 @@
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import type { AutomatonEntry } from './api';
+import { CACHE_TTL_MS, cachedAccounts, cachedLocks, cachedValues, forgetAll, forgetLocks, forgetValues, warmAutomaton } from './automatonCache';
+
+const ENTRY: AutomatonEntry = {
+  id: 'ZZZ-Automaton',
+  status: { state: 'closed' },
+  manifest: {
+    app: 'ZZZ-Automaton',
+    appVersion: '3.4.32',
+    commonsVersion: '2.58.0',
+    launchModes: [],
+    macros: [{ id: 'farm_mats', label: 'Farm Mats', section: 'Individual macros', needsGui: true, stagePicker: 'combat' }],
+    remoteOps: ['accounts', 'read', 'locks'],
+    remoteSettings: {},
+    locks: [{ id: 'Dailies', reset: 'daily' }],
+  },
+};
+
+const LOCKS = { ok: true, locks: [], modes: [], macros: [] };
+
+/** The manager's routes: the settings command answers by op, the stage routes with an empty catalog. */
+function serve(answers: Record<string, Record<string, unknown>>) {
+  const asked: string[] = [];
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (path: string, init?: RequestInit) => {
+      if (init?.body === undefined) {
+        asked.push(path);
+        return new Response(JSON.stringify(path.endsWith('/stages') ? { types: [] } : { available: false }));
+      }
+      const op = String((JSON.parse(String(init.body)) as { data: { request: { op: string } } }).data.request.op);
+      asked.push(op);
+      const result = answers[op];
+      return result === undefined ? new Response('{}', { status: 502 }) : new Response(JSON.stringify({ ok: true, result }));
+    }),
+  );
+  return asked;
+}
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.useRealTimers();
+  forgetAll();
+});
+
+describe('the automaton cache', () => {
+  it('asks once within five minutes and again after', async () => {
+    vi.useFakeTimers();
+    const asked = serve({ accounts: { ok: true, accounts: [{ id: '0', name: 'Main' }], active: '0' } });
+    await cachedAccounts('pc', 'ZZZ-Automaton');
+    await cachedAccounts('pc', 'ZZZ-Automaton');
+    expect(asked).toEqual(['accounts']);
+    vi.advanceTimersByTime(CACHE_TTL_MS);
+    await cachedAccounts('pc', 'ZZZ-Automaton');
+    expect(asked).toEqual(['accounts', 'accounts']);
+  });
+
+  it('keeps each client, automaton and account apart', async () => {
+    const asked = serve({ read: { ok: true, values: {}, pending: false } });
+    await cachedValues('pc', 'ZZZ-Automaton', '0');
+    await cachedValues('pc', 'ZZZ-Automaton', '1');
+    await cachedValues('other', 'ZZZ-Automaton', '0');
+    expect(asked).toEqual(['read', 'read', 'read']);
+  });
+
+  it('never keeps a failure', async () => {
+    const asked = serve({});
+    await expect(cachedAccounts('pc', 'ZZZ-Automaton')).rejects.toThrow();
+    await expect(cachedAccounts('pc', 'ZZZ-Automaton')).rejects.toThrow();
+    expect(asked).toEqual(['accounts', 'accounts']);
+  });
+
+  it('never keeps a missing lock list', async () => {
+    const asked = serve({});
+    expect(await cachedLocks('pc', ENTRY, '0')).toBeNull();
+    expect(await cachedLocks('pc', ENTRY, '0')).toBeNull();
+    expect(asked).toEqual(['locks', 'locks']);
+  });
+
+  it('reads an account again after a write to it, and the locks again after a run', async () => {
+    const asked = serve({ read: { ok: true, values: {}, pending: false }, locks: LOCKS });
+    await cachedValues('pc', 'ZZZ-Automaton', '0');
+    await cachedLocks('pc', ENTRY, '0');
+    forgetValues('pc', 'ZZZ-Automaton', '0');
+    forgetLocks('pc', 'ZZZ-Automaton');
+    await cachedValues('pc', 'ZZZ-Automaton', '0');
+    await cachedLocks('pc', ENTRY, '0');
+    expect(asked).toEqual(['read', 'locks', 'read', 'locks']);
+  });
+
+  it('warms the accounts, the active account and the stage picker before the Run click', async () => {
+    const asked = serve({
+      accounts: { ok: true, accounts: [{ id: '0', name: 'Main' }, { id: '1', name: 'Alt' }], active: '1' },
+      read: { ok: true, values: {}, pending: false },
+      locks: LOCKS,
+    });
+    warmAutomaton('pc', ENTRY);
+    await vi.waitFor(() => expect(asked).toHaveLength(5));
+    expect(asked).toEqual(expect.arrayContaining(['accounts', 'read', 'locks', '/api/clients/pc/zzz/stages?automaton=ZZZ-Automaton', '/api/zzz/prefill']));
+    await cachedAccounts('pc', 'ZZZ-Automaton');
+    await cachedValues('pc', 'ZZZ-Automaton', '1');
+    await cachedLocks('pc', ENTRY, '1');
+    expect(asked).toHaveLength(5);
+  });
+});

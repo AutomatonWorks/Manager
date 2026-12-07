@@ -49,7 +49,10 @@ async function withScene(page: Page, scene: Scene, commands: Command[]): Promise
   });
   await page.route('**/api/clients/*/command', async (route: Route) => {
     const request = route.request().postDataJSON() as Command;
-    commands.push(request);
+    // hovering the card reads the automaton's accounts ahead of the Run click; only what the card sends is recorded
+    if (request.action !== 'settings') {
+      commands.push(request);
+    }
     await route.fulfill({ json: { ok: true, result: { ok: true, accepted: request.action } } });
   });
 }

@@ -1,10 +1,11 @@
 /* The account side of the stage modals: which account's settings they read and write, the preset stage and the
    max cards per run in them, and the preset flow's two steps (write the stage, then launch).
 
-   An account is the automaton's own idea, and the manager is not told which one a run will use: the modals
-   take the first, and the preset modal offers a choice when there are several. */
+   An account is the automaton's own idea: the modals start on the one the automaton names active (the one its runs
+   use), and offer a choice when there are several. The reads go through automatonCache. */
 
 import { errorText, type AutomatonEntry } from './api';
+import { cachedAccounts, cachedValues, forgetValues } from './automatonCache';
 import { dispatchRun } from './runCommand';
 import { showMessage } from './dialogs.svelte';
 import {
@@ -16,7 +17,7 @@ import {
   type StageCatalog,
   type StagePick,
 } from './settingsSchema';
-import { loadAccounts, readAccount, writeAccount, type Account } from './settingsSession';
+import { writeAccount, type Account } from './settingsSession';
 
 const MAX_CARDS_KEY = 'max_cards_per_run';
 const CARDS_MIN = 1;
@@ -80,11 +81,11 @@ export interface StageAccounts {
 
 /** The accounts and the one the modal starts on: the automaton's active account, the one its macros run on. */
 export async function loadStageAccounts(clientId: string, automaton: string): Promise<StageAccounts> {
-  const { accounts, active } = await loadAccounts(clientId, automaton);
+  const { accounts, active } = await cachedAccounts(clientId, automaton);
   if (accounts.length === 0) {
     return { accounts, account: '', values: {} };
   }
-  const read = await readAccount(clientId, automaton, active);
+  const read = await cachedValues(clientId, automaton, active);
   return { accounts, account: active, values: read.values };
 }
 
@@ -95,6 +96,8 @@ export async function saveCards(clientId: string, automaton: string, account: st
     return '';
   } catch (error) {
     return errorText(error);
+  } finally {
+    forgetValues(clientId, automaton, account);
   }
 }
 
@@ -115,6 +118,8 @@ export async function runPreset(
   } catch (error) {
     await showMessage("Couldn't save the preset stage", errorText(error));
     return false;
+  } finally {
+    forgetValues(clientId, automaton, account);
   }
   return dispatchRun(clientId, { automaton, mode, onFinish });
 }

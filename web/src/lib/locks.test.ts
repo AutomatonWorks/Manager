@@ -1,8 +1,10 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { AutomatonEntry } from './api';
+import { forgetAll } from './automatonCache';
 import { closeDialog, dialog } from './dialogs.svelte';
 import { blockingLock, dailiesLocked, lockedRunText, offersLocks, type AccountLocks, type LockState, type RunTarget } from './locks';
-import { askPastLock, fetchLocks, runLockAnswer } from './locksApi';
+import { askPastLock, fetchLocks } from './locksApi';
+import { runLockAnswer } from './runLockCheck';
 
 function entry(ops: string[]): AutomatonEntry {
   return {
@@ -68,6 +70,7 @@ function serve(results: Record<string, unknown>[], status = 200) {
 afterEach(() => {
   vi.unstubAllGlobals();
   closeDialog(false);
+  forgetAll();
 });
 
 describe('the lock info', () => {

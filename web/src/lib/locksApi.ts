@@ -5,7 +5,6 @@
 import { sendCommand, type AutomatonEntry } from './api';
 import { askConfirm } from './dialogs.svelte';
 import { blockingLock, lockedRunText, offersLocks, targetLabel, type AccountLocks, type RunTarget } from './locks';
-import { loadAccounts } from './settingsSession';
 
 /** run: nothing stops it; runAnyway: past its lock; cancel: the user kept the lock */
 export type LockAnswer = 'run' | 'runAnyway' | 'cancel';
@@ -36,18 +35,4 @@ export async function askPastLock(locks: AccountLocks | null, entry: AutomatonEn
   const reset = entry.manifest?.locks.find((definition) => definition.id === lock.id)?.reset;
   const anyway = await askConfirm('Already done', lockedRunText(targetLabel(entry, target), reset, lock.unlocksAt), 'Run anyway', 'Cancel');
   return anyway ? 'runAnyway' : 'cancel';
-}
-
-/** A plain run from the Run tab: it runs on the automaton's active account, so that account's locks count. */
-export async function runLockAnswer(clientId: string, entry: AutomatonEntry, target: RunTarget): Promise<LockAnswer> {
-  if (!offersLocks(entry)) {
-    return 'run';
-  }
-  let account: string;
-  try {
-    account = (await loadAccounts(clientId, entry.id)).active;
-  } catch {
-    return 'run';
-  }
-  return askPastLock(await fetchLocks(clientId, entry, account), entry, target);
 }

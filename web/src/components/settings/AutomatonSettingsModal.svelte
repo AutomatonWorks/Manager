@@ -9,6 +9,7 @@
   import { showMessage, toast } from '../../lib/dialogs.svelte';
   import { appliedNotice, changedValues, readSchema, settingsColumns, settingsTabs, type SettingValues } from '../../lib/settingsSchema';
   import { loadAccounts, readAccount, writeAccount, type Account } from '../../lib/settingsSession';
+  import { forgetLocks, forgetValues } from '../../lib/automatonCache';
 
   interface Props {
     clientId: string;
@@ -103,6 +104,9 @@
     saving = true;
     try {
       const applied = await writeAccount(clientId, automatonId, account, changes);
+      // a setting can turn a lock check on or off (OutpostLockWeekly), so the kept locks go with the kept values
+      forgetValues(clientId, automatonId, account);
+      forgetLocks(clientId, automatonId);
       onclose();
       const notice = appliedNotice(applied);
       if (notice) {

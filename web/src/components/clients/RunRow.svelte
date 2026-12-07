@@ -10,7 +10,7 @@
   import { FINISH_ACTIONS, finishConfirmation } from '../../lib/finish';
   import { MACRO_ONLY_NOW, QUEUE_TITLE } from '../../lib/queueSteps';
   import { type RunTarget } from '../../lib/locks';
-  import { runLockAnswer } from '../../lib/locksApi';
+  import { runLockAnswer } from '../../lib/runLockCheck';
   import { dispatchRun } from '../../lib/runCommand';
   import { currentPick } from '../../lib/runPick';
 

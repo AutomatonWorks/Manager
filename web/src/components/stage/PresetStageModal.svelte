@@ -8,10 +8,10 @@
   import Modal from '../modal/Modal.svelte';
   import StageSelect from '../settings/StageSelect.svelte';
   import { errorText, type AutomatonEntry } from '../../lib/api';
+  import { cachedHsrPrefill, cachedValues } from '../../lib/automatonCache';
   import type { PickedStage, StageQueue, StageTarget } from '../../lib/clients';
   import { showMessage } from '../../lib/dialogs.svelte';
   import {
-    fetchHsrPrefill,
     fetchHsrPreview,
     hsrPreviewView,
     isHsr,
@@ -19,7 +19,7 @@
     type HsrPrefill,
     type HsrPreview,
   } from '../../lib/hsrPower';
-  import { readAccount, type Account } from '../../lib/settingsSession';
+  import { type Account } from '../../lib/settingsSession';
   import { stageType, type SettingValues, type StagePick } from '../../lib/settingsSchema';
   import { entrySchema, loadStageAccounts, presetStageField, runPreset, savedStage } from '../../lib/stageAccount';
 
@@ -76,7 +76,7 @@
       return;
     }
     if (hsr) {
-      void fetchHsrPrefill().then((reading) => (prefill = reading));
+      void cachedHsrPrefill().then((reading) => (prefill = reading));
     }
     loadStageAccounts(clientId, automaton)
       .then((found) => {
@@ -104,7 +104,7 @@
     const seq = ++readSeq;
     account = id;
     try {
-      const read = await readAccount(clientId, automaton, id);
+      const read = await cachedValues(clientId, automaton, id);
       if ((seq === readSeq) && (stageKey !== undefined)) {
         values = read.values;
         value = savedStage(read.values, stageKey, schema?.stages);

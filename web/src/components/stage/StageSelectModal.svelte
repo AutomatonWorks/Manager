@@ -13,12 +13,13 @@
   import StageAmountPanel from './StageAmountPanel.svelte';
   import StageLists from './StageLists.svelte';
   import { errorText, type AutomatonEntry } from '../../lib/api';
+  import { cachedLocks, cachedPrefill, cachedStages, cachedValues } from '../../lib/automatonCache';
   import type { PickedStage, StageQueue, StageTarget } from '../../lib/clients';
   import { showMessage, toast } from '../../lib/dialogs.svelte';
   import { dailiesLocked, type AccountLocks } from '../../lib/locks';
-  import { askPastLock, fetchLocks } from '../../lib/locksApi';
+  import { askPastLock } from '../../lib/locksApi';
   import { dispatchRun } from '../../lib/runCommand';
-  import { readAccount, type Account } from '../../lib/settingsSession';
+  import { type Account } from '../../lib/settingsSession';
   import type { SettingValues } from '../../lib/settingsSchema';
   import {
     coffeeValue,
@@ -35,9 +36,7 @@
   } from '../../lib/stageAccount';
   import {
     fetchOptimize,
-    fetchPrefill,
     fetchPreview,
-    fetchStages,
     NO_PREFILL,
     type AmountFlow,
     type PickQuery,
@@ -143,7 +142,7 @@
 
   onMount(() => {
     let closed = false;
-    Promise.all([fetchStages(clientId, automaton), loadAccount(), fetchPrefill()])
+    Promise.all([cachedStages(clientId, automaton), loadAccount(), cachedPrefill()])
       .then(([found, values, reading]) => {
         if (closed) {
           return;
@@ -175,7 +174,7 @@
     const picked = account;
     const seq = ++locksSeq;
     locks = null;
-    void untrack(() => fetchLocks(clientId, entry, picked)).then((found) => {
+    void untrack(() => cachedLocks(clientId, entry, picked)).then((found) => {
       if (seq === locksSeq) {
         locks = found;
       }
@@ -278,7 +277,7 @@
   async function chooseAccount(id: string): Promise<void> {
     account = id;
     try {
-      const read = await readAccount(clientId, automaton, id);
+      const read = await cachedValues(clientId, automaton, id);
       placeStage(stageKey === undefined ? null : savedStage(read.values, stageKey));
       espresso = savedEspresso(read.values, coffeeKey);
     } catch (error) {
