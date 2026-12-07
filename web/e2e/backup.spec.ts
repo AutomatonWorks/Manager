@@ -29,6 +29,8 @@ test('General saves its fields, and a backup restores a link deleted after it', 
   const linkId = ((await added.json()) as { id: string }).id;
   await page.getByRole('button', { name: 'Settings', exact: true }).click();
   await settings.getByRole('button', { name: 'Back up now' }).click();
+  // the list is read when it opens: opened before the backup lands, it would not hold it
+  await expect(page.locator('.toast')).toContainText('backed up:');
   await settings.getByRole('button', { name: 'Restore', exact: true }).click();
   const list = page.locator('#backupsModal');
   // turning automatic backups on makes one at once, in the same second as this one: pick the manual row by name

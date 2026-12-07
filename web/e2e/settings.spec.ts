@@ -41,7 +41,8 @@ test('Alert thresholds saves a changed field and a blank item field shows it', a
   await page.getByRole('button', { name: 'Settings', exact: true }).click();
   const dialog = page.locator('#settingsModal');
   await dialog.getByRole('tab', { name: 'Alert thresholds' }).click();
-  await dialog.getByRole('tab', { name: 'General' }).click();
+  // the game picker's General, not the Settings tab of the same name
+  await dialog.getByLabel('Game', { exact: true }).getByRole('tab', { name: 'General' }).click();
   await dialog.locator('#th-general-events-lead_h').fill('48');
   await dialog.getByRole('button', { name: 'Save' }).click();
   await expect(dialog).toHaveCount(0);
