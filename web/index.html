@@ -164,6 +164,10 @@
           'error',
           function (e) {
             var t = e.target;
+            // an image that fails (a link's favicon, a banner picture) is cosmetic: the page still works
+            if (t && t.tagName === 'IMG') {
+              return;
+            }
             if (t && t !== window && (t.src || t.href)) {
               show('FAILED TO LOAD: ' + (t.src || t.href) + '\n(blocked by an extension/adblocker, 404, or wrong MIME type)');
               return;

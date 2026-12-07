@@ -60,12 +60,12 @@
     {@const entries = generalOnly ? [] : linkGameEntries(link, games.map((game) => game.key))}
     {#if !entries.length}
       <a class="hdr-link" href={link.url} target="_blank" rel="noopener" title={link.name} aria-label={link.name}
-        ><img src={iconSrc(link)} alt="" referrerpolicy="no-referrer" /></a
+        ><img src={iconSrc(link) || undefined} alt="" referrerpolicy="no-referrer" /></a
       >
     {:else}
       <div class="hdr-link-group" class:open={openId === link.id} role="group" onmouseenter={() => openMenu(link.id)} onmouseleave={() => scheduleClose(link.id)}>
         <button class="hdr-link" title={link.name} aria-label={link.name} aria-expanded={openId === link.id} onclick={(event) => toggleMenu(event, link.id)}
-          ><img src={iconSrc(link)} alt="" referrerpolicy="no-referrer" /></button
+          ><img src={iconSrc(link) || undefined} alt="" referrerpolicy="no-referrer" /></button
         >
         <div class="hdr-link-menu">
           <div class="hdr-link-menu-title">{link.name}</div>

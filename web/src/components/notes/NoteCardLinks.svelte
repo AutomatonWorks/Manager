@@ -17,7 +17,7 @@
   <span class="note-links" data-testid="note-links" role="presentation" onpointerdown={(event) => event.stopPropagation()}>
     {#each entries as { link, url } (link.id)}
       <a class="note-link" href={url} target="_blank" rel="noopener" title={link.name} aria-label={link.name}
-        ><img src={iconSrc(link)} alt="" referrerpolicy="no-referrer" /></a
+        ><img src={iconSrc(link) || undefined} alt="" referrerpolicy="no-referrer" /></a
       >
     {/each}
   </span>

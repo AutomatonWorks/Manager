@@ -83,7 +83,7 @@
 <div class="links-list">
   {#each draft.links as link, index (link.id)}
     <div class="sched-row" data-link={link.name}>
-      <span class="when"><img src={iconSrc(link)} alt="" referrerpolicy="no-referrer" /></span>
+      <span class="when"><img src={iconSrc(link) || undefined} alt="" referrerpolicy="no-referrer" /></span>
       <span class="info">
         <div class="link-name">{link.name}</div>
         {#if Object.keys(link.gameLinks).length}
