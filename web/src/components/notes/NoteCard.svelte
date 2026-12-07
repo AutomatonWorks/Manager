@@ -1,6 +1,6 @@
 <script lang="ts">
   /* One account's card for one game in Game notes (Ultra's noteCard): the title with the account's tag and a
-     per-card "as of" marker and the card's game links (NoteCardLinks), the in-game header, then the lines. An error replaces the lines; a snapshot too old to
+     per-card "as of" marker, the in-game header, and beside both the card's game links (NoteCardLinks), then the lines. An error replaces the lines; a snapshot too old to
      trust shows a spinner instead of numbers nobody should act on. The right edge is the width grip
      (lib/noteWidthDrag.ts), keyed by the card's key; the title drags the card to another place (lib/noteCardDrag.ts). */
   import GripDots from './GripDots.svelte';
@@ -27,13 +27,17 @@
 </script>
 
 <div class="card" data-testid="note-card" data-key={card.key} data-game={card.game} style:--note-share={share} bind:this={cardEl}>
-  <h3 class="note-drag" title="Drag to reorder" onpointerdown={(event) => startCardDrag(event, event.currentTarget, cardEl, ondrop)}>
-    <span class="note-title">{card.label || card.game}</span>
-    <span class="note-account" data-testid="note-account">{card.accountName}</span>
-    {#if card.stale}<span class="meta">as of {card.stale}</span>{/if}
+  <div class="note-head">
+    <div class="note-head-text">
+      <h3 class="note-drag" title="Drag to reorder" onpointerdown={(event) => startCardDrag(event, event.currentTarget, cardEl, ondrop)}>
+        <span class="note-title">{card.label || card.game}</span>
+        <span class="note-account" data-testid="note-account">{card.accountName}</span>
+        {#if card.stale}<span class="meta">as of {card.stale}</span>{/if}
+      </h3>
+      {#if card.header}<div class="sub">{card.header}</div>{/if}
+    </div>
     <NoteCardLinks game={card.game} />
-  </h3>
-  {#if card.header}<div class="sub">{card.header}</div>{/if}
+  </div>
   <div class="note-body">
     {#if card.error}
       <NoteLine text={`unavailable: ${card.error}`} level="error" />

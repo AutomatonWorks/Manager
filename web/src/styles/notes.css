@@ -295,34 +295,34 @@
   box-shadow: 0 0 0 3px var(--accent);
 }
 
-/* the card's own game links at the right end of its title, sized to the title text. Short of room they wrap to
-   their own line, still at the right, instead of cutting the game's name. */
-#notes .card h3:has(.note-links) {
+/* the title and the in-game header as one block, the card's game links beside it as tall as both lines. Short of
+   room the links wrap to their own line, still at the right, instead of squeezing the game's name. */
+#notes .note-head {
+  display: flex;
   flex-wrap: wrap;
-  row-gap: 4px;
+  align-items: center;
+  gap: 6px 10px;
 }
 
-#notes .card h3:has(.note-links) .note-title {
-  flex: none;
-  max-width: 100%;
+#notes .note-head-text {
+  flex: 1 1 13em;
+  min-width: 0;
 }
 
 #notes .note-links {
   display: flex;
-  gap: 1px;
+  align-items: center;
+  gap: 2px;
   margin-left: auto;
   cursor: default;
 }
 
-#notes .meta + .note-links {
-  margin-left: 4px;
-}
-
+/* the height of the title plus the in-game header under it */
 #notes .note-link {
   display: grid;
   place-items: center;
-  width: 1.45em;
-  height: 1.45em;
+  width: 40px;
+  height: 40px;
   border: 1px solid transparent;
   border-radius: var(--radius);
 }
@@ -333,8 +333,8 @@
 }
 
 #notes .note-link img {
-  width: 1.1em;
-  height: 1.1em;
+  width: 32px;
+  height: 32px;
   display: block;
-  border-radius: 3px;
+  border-radius: 4px;
 }
