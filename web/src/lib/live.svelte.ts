@@ -12,6 +12,16 @@ const POLL_MS = 8000;
 // in ~25 ms, and dimming the page for that is a flicker, not information.
 const RESUME_STALE_MS = 12000;
 const TELL_AFTER_MS = 250;
+// A phone that locks or hops Wi-Fi mid-request can leave the fetch hanging forever with no error, and the
+// one-pass-at-a-time rule then parks every later poll behind it until the page is reloaded.
+const PASS_TIMEOUT_MS = 10000;
+
+function withDeadline<T>(work: Promise<T>): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    const timer = setTimeout(() => reject(new Error('poll timed out')), PASS_TIMEOUT_MS);
+    work.then(resolve, reject).finally(() => clearTimeout(timer));
+  });
+}
 
 export const live = $state({
   clients: [] as ClientInfo[],
@@ -57,13 +67,13 @@ function markReachable(ok: boolean): void {
 
 async function pass(): Promise<void> {
   try {
-    const [clients, pairs, dashboard, wolMacs, schedules] = await Promise.all([
+    const [clients, pairs, dashboard, wolMacs, schedules] = await withDeadline(Promise.all([
       fetchClients(),
       fetchPendingPairs(),
       fetchDashboardState(),
       fetchWolMacs(),
       fetchSchedules(),
-    ]);
+    ]));
     applyDashboardState(dashboard, clients.map((client) => client.clientId));
     live.clients = clients;
     live.pairs = pairs;
