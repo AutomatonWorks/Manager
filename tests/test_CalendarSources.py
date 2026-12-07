@@ -154,6 +154,27 @@ def test_ApiStygianIsAChallengeAndPairsWithEnneads():
         ("Stygian Onslaught Disturbance Outbreak", "Stygian Onslaught: Disturbance Outbreak")}
 
 
+def test_ApiHsrEndgameModesAreChallengesAndPairByTheirOwnName():
+    window = {"start": {"utc": NOW}, "end": {"utc": NOW + (10 * DAY)}}
+    document = AwDocument(game="hsr", events=[
+        {"id": "pure-fiction-x", "title": "Pure Fiction: Invented Fiction", **window},
+        {"id": "apocalyptic-shadow-y", "title": "Apocalyptic Shadow: Invented Shadow", **window},
+        {"id": "memory-of-chaos-z", "title": "Memory of Chaos: Invented Chaos", **window},
+        {"id": "plain-event", "title": "Interastral Invented Fiction", **window}])
+    apiItems = [item for item in AutomatonWorksApi.ParseDocument("hsr", document, 1, NOW)
+                if item["key"].startswith("hsr:aw:events:")]
+    assert {item["name"]: item["category"] for item in apiItems} == {
+        "Pure Fiction: Invented Fiction": "challenge", "Apocalyptic Shadow: Invented Shadow": "challenge",
+        "Memory of Chaos: Invented Chaos": "challenge", "Interastral Invented Fiction": "event"}
+    enneadItems = Ennead.ParseItems("hsr", {"challenges": [_Raw(1, "Invented Fiction"), _Raw(2, "Invented Shadow"),
+                                                           _Raw(3, "Invented Chaos")]})
+    pairs = MatchItems(enneadItems, apiItems)
+    assert {(ennead["name"], api["name"]) for ennead, api in pairs} == {
+        ("Invented Fiction", "Pure Fiction: Invented Fiction"),
+        ("Invented Shadow", "Apocalyptic Shadow: Invented Shadow"),
+        ("Invented Chaos", "Memory of Chaos: Invented Chaos")}
+
+
 def test_GenshinsFileIsCalledGi():
     assert AutomatonWorksApi.ParseDocument("genshin", AwDocument(game="gi"), 1, NOW)
     assert AutomatonWorksApi.UrlFor("genshin").endswith("/gi-calendar.json")

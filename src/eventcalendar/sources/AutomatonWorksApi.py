@@ -25,6 +25,7 @@ SERVER_TIME_FORMAT = "%Y-%m-%dT%H:%M"
 HOUR = 3600
 
 EVENT_LISTS = ("events", "bounties")
+CHALLENGE_TITLES = (STYGIAN, "Pure Fiction", "Apocalyptic Shadow", "Memory of Chaos")
 # ZZZ's cumulative top-up event keeps this name every time it runs
 TOP_UP_GIFT = "Filmgoer Thank-You Gift"
 NEW_BOSS_STAGE_TYPE = "notorious_hunt"
@@ -70,8 +71,9 @@ def _Timed(key: str, category: str, name: str, start: object, end: object, offse
 
 
 def _Category(title: str) -> str:
-    # the patch notes list Stygian Onslaught (and its Disturbance Outbreak) as events; Ennead files it as a challenge
-    if title.startswith(STYGIAN):
+    # the patch notes list these endgame modes as events (Stygian Onslaught with its Disturbance Outbreak, HSR's
+    # "Pure Fiction: <name>" and the like); Ennead files them as challenges
+    if title.startswith(CHALLENGE_TITLES):
         return "challenge"
     if title == TOP_UP_GIFT:
         return "reminder"

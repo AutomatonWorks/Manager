@@ -1,7 +1,8 @@
 """Pairs Ennead's items with the AutomatonWorks API's.
 
-Two items are the same when they are for the same game, have the same category, the same normalized title and
-overlapping windows (Ennead's ids are numbers, the API's are slugs, so ids never match).
+Two items are the same when they are for the same game, have the same category, the same normalized title (or, for
+a challenge, the API's title ends with Ennead's) and overlapping windows (Ennead's ids are numbers, the API's are
+slugs, so ids never match).
 
 Which source wins for a matched pair: Ennead. It is the principal source for events, challenges and banners, and
 its items carry Ultra's keys, which keeps imported done/snooze/reminder state attached. The API's twin is kept in
@@ -23,9 +24,18 @@ def _Overlaps(first: dict, second: dict) -> bool:
     return (first["start_time"] < second["end_time"]) and (second["start_time"] < first["end_time"])
 
 
+def _SameTitle(enneadItem: dict, apiItem: dict) -> bool:
+    enneadTitle = NormalizedTitle(enneadItem["name"])
+    apiTitle = NormalizedTitle(apiItem["name"])
+    if apiTitle == enneadTitle:
+        return True
+    # Ennead names a challenge alone ("Fiction Made Truth"), the patch notes after its mode ("Pure Fiction: ...")
+    return (apiItem["category"] == "challenge") and apiTitle.endswith(f" {enneadTitle}")
+
+
 def _SameItem(enneadItem: dict, apiItem: dict) -> bool:
     return ((enneadItem["category"] == apiItem["category"])
-            and (NormalizedTitle(enneadItem["name"]) == NormalizedTitle(apiItem["name"]))
+            and _SameTitle(enneadItem, apiItem)
             and _Overlaps(enneadItem, apiItem))
 
 
