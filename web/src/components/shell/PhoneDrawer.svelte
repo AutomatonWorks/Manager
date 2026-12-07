@@ -58,7 +58,7 @@
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
         {#if view.key === 'overview'}
           <path d="M6 3h9l4 4v14H6z" /><path d="M9 12h6M9 16h6" />
-        {:else if view.key === 'clients'}
+        {:else if view.key === 'control'}
           <rect x="3" y="4" width="18" height="12" rx="1" /><path d="M8 20h8" />
         {:else}
           <path d="M5 3h14v18l-7-5-7 5z" />

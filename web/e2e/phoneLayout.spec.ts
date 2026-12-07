@@ -42,7 +42,7 @@ test('the overview holds the notes and the events, and the drawer switches to th
   await expect(page.locator('#clientsSection')).toBeHidden();
   await expect(page.locator('#bannersSection')).toBeHidden();
 
-  await pickView(page, 'Clients');
+  await pickView(page, 'Control');
   await expect(page.locator('#clientsSection')).toBeVisible();
   await expect(page.locator('#eventsSection')).toBeHidden();
   await expect(page.locator('#clientsSection').getByRole('button', { name: 'Run', exact: true })).toBeInViewport();

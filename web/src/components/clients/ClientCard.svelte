@@ -79,7 +79,7 @@
   async function editMac(): Promise<void> {
     const value = await askInput(
       `WoL MAC for ${name}`,
-      `MAC address Wake-on-LAN should target.\nClient reports: ${shown.mac || '(none yet)'}\nLeave blank to use that.`,
+      `Current MAC address used: ${effectiveMac || '(none yet)'}`,
       live.wolMacs[shown.clientId] ?? '',
       { mac: true },
     );
@@ -112,9 +112,19 @@
 <div class="card" bind:this={cardEl} data-testid="client-card">
   <h3>
     <span class="avatar">{name[0]?.toUpperCase() ?? '?'}</span>
-    <button class="hostname-btn" title="Set the MAC WoL should target (overrides the client's own, useful when it reports a virtual adapter)" onclick={() => void editMac()}
-      >{name}</button
+    <span class="hostname">{name}</span>
+    <button
+      class="icon quiet mac-btn"
+      title="Wake-on-LAN MAC: overrides the one the client reports, useful when it reports a virtual adapter"
+      aria-label="Wake-on-LAN MAC"
+      onclick={() => void editMac()}
     >
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"
+        ><rect x="9" y="2" width="6" height="6" rx="1" /><rect x="2" y="16" width="6" height="6" rx="1" /><rect x="16" y="16" width="6" height="6" rx="1" /><path
+          d="M12 8v4M5 16v-2h14v2"
+        /></svg
+      >
+    </button>
     <button class="card-x" title="Force-remove from registry" aria-label="Force-remove from registry" onclick={remove}>&times;</button>
     <AutomatonBadges client={shown} />
     <span class="meta">

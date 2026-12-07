@@ -108,7 +108,7 @@
     grid-template-areas: 'notes' 'events';
   }
 
-  main[data-view='clients'] {
+  main[data-view='control'] {
     grid-template-areas: 'clients';
   }
 
@@ -117,17 +117,17 @@
   }
 
   main[data-view='overview'] :is(#clientsSection, #bannersSection),
-  main[data-view='clients'] :is(#notesSection, #eventsSection, #bannersSection),
+  main[data-view='control'] :is(#notesSection, #eventsSection, #bannersSection),
   main[data-view='banners'] :is(#notesSection, #eventsSection, #clientsSection) {
     display: none;
   }
 
   /* alone on the page, a client card grows to its content: the fixed-height scrolling pane hid Run under the fold */
-  main[data-view='clients'] .client-panes {
+  main[data-view='control'] .client-panes {
     min-height: 0;
   }
 
-  main[data-view='clients'] .client-pane {
+  main[data-view='control'] .client-pane {
     position: static;
     overflow: visible;
   }

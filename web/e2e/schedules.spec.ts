@@ -142,11 +142,11 @@ test('the staged queue is scheduled as one run_queue, with no wake', async ({ pa
   expect(stored[0].data.queue).toHaveLength(2);
 });
 
-test('the hostname sets the MAC, and Wake PC wakes an offline PC and watches it come back', async ({ page }) => {
+test('the MAC button sets the MAC, and Wake PC wakes an offline PC and watches it come back', async ({ page }) => {
   const scene: Scene = { online: false };
   const card = await openCard(page, scene);
   // the standalone agent reports a MAC of its own, so Wake PC is there before one is set
-  await card.locator('.hostname-btn').click();
+  await card.getByRole('button', { name: 'Wake-on-LAN MAC' }).click();
   const input = page.locator('#inputModal');
   await expect(input.getByRole('heading')).toHaveText(/^WoL MAC for /);
   await input.locator('input').fill('aa-bb-cc-00-11-22');

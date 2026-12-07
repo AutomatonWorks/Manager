@@ -5,11 +5,11 @@ import { storageGet, storageSet } from './storage';
 
 export const PHONE = '(max-width: 640px)';
 
-export type PhoneView = 'overview' | 'clients' | 'banners';
+export type PhoneView = 'overview' | 'control' | 'banners';
 
 export const PHONE_VIEWS: { key: PhoneView; label: string }[] = [
   { key: 'overview', label: 'Overview' },
-  { key: 'clients', label: 'Clients' },
+  { key: 'control', label: 'Control' },
   { key: 'banners', label: 'Banners' },
 ];
 
