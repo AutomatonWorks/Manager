@@ -16,6 +16,12 @@ export interface MacroDef {
   stagePicker: string | null;
 }
 
+export interface LockDef {
+  id: string;
+  /** when the lock opens again */
+  reset: 'daily' | 'weekly' | 'cooldown';
+}
+
 export interface Manifest {
   app: string;
   appVersion: string;
@@ -24,6 +30,7 @@ export interface Manifest {
   macros: MacroDef[];
   remoteOps: string[];
   remoteSettings: Record<string, unknown>;
+  locks: LockDef[];
 }
 
 export interface RunInfo {

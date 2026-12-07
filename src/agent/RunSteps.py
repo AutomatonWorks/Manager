@@ -37,6 +37,8 @@ class RunStep:
     pick: dict | None = None
     # a preset stage for the account, written through the settings API right before the step: {account, values}
     preset: dict | None = None
+    # the automaton treats every lock as open for this step (the user chose "Run anyway")
+    ignoreLocks: bool = False
 
 
 @dataclass(frozen=True)

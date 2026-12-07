@@ -1,14 +1,16 @@
 """POST /api/clients/{clientId}/command: the dashboard's orders for one PC, the same route and reply shape as Ultra.
 
-  {"action": "run", "data": {"automaton": <app>, "mode": <key>, "onFinish": ...}
-                            | {"automaton": <app>, "macro": <id>, "pick": {...}, "onFinish": ...}}
+  {"action": "run", "data": {"automaton": <app>, "mode": <key>, "onFinish": ..., "ignoreLocks"?: true}
+                            | {"automaton": <app>, "macro": <id>, "pick": {...}, "onFinish": ..., "ignoreLocks"?: true}}
   pick (macros only, optional): a flat object of up to 8 named whole numbers, ZZZ: typeId, stageId, amount, espresso
   onFinish (optional, "none" when absent): none | minimize | close | sleep, what happens to the game afterwards
-  {"action": "run_queue", "data": {"queue": [{"automaton": <app>, "mode": <key>, "onFinish": ..., "preset"?: ...}]}}
+  ignoreLocks (optional): the automaton treats every lock as open for this run only ("Run anyway")
+  {"action": "run_queue", "data": {"queue": [{"automaton": <app>, "mode": <key>, "onFinish": ..., "preset"?: ...,
+                                              "ignoreLocks"?: true}]}}
   {"action": "stop"}                                    halts the run at the step it is on
   {"action": "close_game", "data": {"automaton": <app>}}
   {"action": "start_automaton", "data": {"automaton": <app>}}   beside its game, opened without it
-  {"action": "settings", "data": {"automaton": <app>, "request": {"op": ..., ...}}}
+  {"action": "settings", "data": {"automaton": <app>, "request": {"op": ..., ...}}}   op "locks": an account's locks
   {"action": "refresh"}
   {"action": "get_log"}                                 the client's run log so far (the Log button)
   {"action": "export_gacha", "data": {"game": <game key>}}   the banner card's Export pull history, run on that PC

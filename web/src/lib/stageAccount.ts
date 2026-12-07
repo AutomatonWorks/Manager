@@ -78,13 +78,14 @@ export interface StageAccounts {
   values: SettingValues;
 }
 
+/** The accounts and the one the modal starts on: the automaton's active account, the one its macros run on. */
 export async function loadStageAccounts(clientId: string, automaton: string): Promise<StageAccounts> {
-  const accounts = await loadAccounts(clientId, automaton);
+  const { accounts, active } = await loadAccounts(clientId, automaton);
   if (accounts.length === 0) {
     return { accounts, account: '', values: {} };
   }
-  const read = await readAccount(clientId, automaton, accounts[0].id);
-  return { accounts, account: accounts[0].id, values: read.values };
+  const read = await readAccount(clientId, automaton, active);
+  return { accounts, account: active, values: read.values };
 }
 
 /** Writes the account's max cards per run. Optimize can change it, and a macro reads it from the account. */

@@ -1,5 +1,5 @@
 """The automatons of this PC as the agent sees them: their manifests, whether they are open, and the orders the
-manager may give them (start a mode or a macro, read or write account settings).
+manager may give them (start a mode or a macro, read or write account settings, read an account's locks).
 
 The agent only ever reaches an automaton through its manifest's remote API: its pipe while it runs, its
 command line while it is closed. Nothing here reads or writes an automaton's conf, accounts or save files; the one
@@ -18,7 +18,7 @@ from types import SimpleNamespace
 from automaton_manager.agent import AutomatonManifest, GamePresence
 from automaton_manager.agent.AutomatonManifest import OUTDATED, Manifest, ManifestError, ManifestMissing
 
-SETTINGS_OPS = ("accounts", "schema", "read", "write")
+SETTINGS_OPS = ("accounts", "schema", "read", "write", "locks")
 RUN_KINDS = ("launch", "macro")
 
 log = logging.getLogger("automaton_manager.agent")
@@ -151,7 +151,9 @@ class LocalAutomatons:
             snapshot.append(entry)
         return snapshot
 
-    def Run(self, automatonId: str, kind: str, target: str, runId: str, pick: dict[str, int] | None = None) -> dict:
+    def Run(self, automatonId: str, kind: str, target: str, runId: str, pick: dict[str, int] | None = None,
+            ignoreLocks: bool = False) -> dict:
+        """ignoreLocks: the automaton treats every lock as open for this run only."""
         if kind not in RUN_KINDS:
             raise OrderRefused(f"unknown run kind {kind}")
         if (pick is not None) and (kind != "macro"):
@@ -161,11 +163,13 @@ class LocalAutomatons:
         request = {"op": kind, field: target, "runId": runId}
         if pick is not None:
             request["pick"] = pick
+        if ignoreLocks:
+            request["ignoreLocks"] = True
         reply = self._Ask(automaton, request)
         if reply is not None:
             return reply
         self._CheckClosedRun(automaton.manifest, kind, target, pick)
-        pid = self.platform.StartRun(str(automaton.exe), kind, target, runId, pick)
+        pid = self.platform.StartRun(str(automaton.exe), kind, target, runId, pick, ignoreLocks)
         log.info("started %s for run %s (%s %s), pid %d", automaton.automatonId, runId, kind, target, pid)
         return {"ok": True, "runId": runId, "started": True, "pid": pid}
 
@@ -192,6 +196,7 @@ class LocalAutomatons:
             raise OrderRefused(f"Pick a stage for {macro.label} first.")
 
     def Settings(self, automatonId: str, request: dict) -> dict:
+        """A settings or locks request (SETTINGS_OPS), answered by the open app's pipe or by the closed app's CLI."""
         if (not isinstance(request, dict)) or (request.get("op") not in SETTINGS_OPS):
             raise OrderRefused("only settings requests go this way")
         automaton = self.Find(automatonId)

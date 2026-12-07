@@ -25,6 +25,14 @@ def test_TheManifestIsReadByKey():
                                              "needsGui": True, "stagePicker": None}
 
 
+def test_TheLockCatalogReachesTheDashboardWithEachResetKind():
+    raw = ManifestJson()
+    raw["locks"] = [{"id": "HollowZero", "reset": "weekly", "cooldown_hours": 0, "quota": None},
+                    {"id": "Dailies", "reset": "daily"}]
+    assert AutomatonManifest.Parse(raw).ToJson()["locks"] == [{"id": "HollowZero", "reset": "weekly"},
+                                                              {"id": "Dailies", "reset": "daily"}]
+
+
 @pytest.mark.parametrize(("version", "message"), [
     (4, "Fake-Automaton is outdated. Update it to the latest version."),
     (None, "Fake-Automaton is outdated. Update it to the latest version."),

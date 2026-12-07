@@ -1,16 +1,20 @@
 """The orders the manager sends this PC's agent (WireProtocol.COMMAND) and their replies.
 
   {"order": "run", "automaton": <app>, "kind": "launch" | "macro", "target": <key or id>, "runId": <id>,
-   "onFinish": "none" | "minimize" | "close" | "sleep", "pick": {"typeId": 3, ...}}
+   "onFinish": "none" | "minimize" | "close" | "sleep", "pick": {"typeId": 3, ...}, "ignoreLocks": true}
                                                pick: optional, macros only (a stage pick, see StagePick)
+                                               ignoreLocks: optional, every lock open for this run only
   {"order": "runQueue", "runId": <id>, "queue": [{"automaton": <app>, "mode": <key>, "onFinish": ...,
-   "preset": {"account": <id>, "values": {...}}}]}     preset: optional, written to the account before the step
+   "preset": {"account": <id>, "values": {...}}, "ignoreLocks": true}]}
+                                               preset: optional, written to the account before the step
+                                               ignoreLocks: optional, as in run, for that step only
   timeouts (run and runQueue): {"launchTimeout": <s>, "stallTimeout": <s>} (shared.RunTimeouts); the defaults when
   absent
   {"order": "stop"}                            halts the run at the step it is on
   {"order": "closeGame", "automaton": <app>}   force-closes that automaton's game (no automaton: every game)
   {"order": "startAutomaton", "automaton": <app>}   starts the automaton beside its open game
-  {"order": "settings", "automaton": <app>, "request": {"op": "accounts" | "schema" | "read" | "write", ...}}
+  {"order": "settings", "automaton": <app>, "request": {"op": "accounts" | "schema" | "read" | "write" | "locks", ...}}
+                                               locks: {"op": "locks", "account": <id>} -> {"ok", "locks", "macros"}
   {"order": "refresh"}                         re-reads the manifests (an automaton was updated)
   {"order": "getLog"}                          what the run has logged so far: {"ok", "running", "lines": [{t, level,
                                                msg}]}
@@ -53,6 +57,10 @@ def _Pick(order: dict) -> dict[str, int] | None:
         raise OrderRefused(str(error)) from error
 
 
+def _IgnoreLocks(order: dict) -> bool:
+    return order.get("ignoreLocks") is True
+
+
 def _Finish(order: dict) -> str:
     # a step that names no finish action means "do nothing", never something stored elsewhere
     return str(order.get("onFinish") or "none")
@@ -65,7 +73,8 @@ def _RunStep(order: dict) -> RunStep:
     pick = _Pick(order)
     if (pick is not None) and (kind != "macro"):
         raise OrderRefused("only a macro takes a stage pick")
-    return RunStep(_Text(order, "automaton"), kind, _Text(order, "target"), _Finish(order), pick=pick)
+    return RunStep(_Text(order, "automaton"), kind, _Text(order, "target"), _Finish(order), pick=pick,
+                   ignoreLocks=_IgnoreLocks(order))
 
 
 def _QueueSteps(order: dict) -> list[RunStep]:
@@ -78,7 +87,7 @@ def _QueueSteps(order: dict) -> list[RunStep]:
             raise OrderRefused("a queue step is not an object")
         preset = raw.get("preset") if isinstance(raw.get("preset"), dict) else None
         steps.append(RunStep(_Text(raw, "automaton"), "launch", str(raw.get("mode") or ""), _Finish(raw),
-                             preset=preset))
+                             preset=preset, ignoreLocks=_IgnoreLocks(raw)))
     return steps
 
 

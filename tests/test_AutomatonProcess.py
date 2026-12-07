@@ -119,6 +119,23 @@ def test_StartRunAppendsThePickAfterTheRunId(monkeypatch) -> None:
                         "typeId=3,stageId=12,amount=160,espresso=0"]]
 
 
+def test_StartRunAppendsIgnoreLocksLast(monkeypatch) -> None:
+    started: list[list[str]] = []
+
+    class FakePopen:
+        pid = 7
+
+        def __init__(self, args: list[str], **_options) -> None:
+            started.append(args)
+
+    monkeypatch.setattr(subprocess, "Popen", FakePopen)
+    AutomatonProcess.StartRun(FAKE_EXE, "macro", "farm", "run-1", {"typeId": 3}, ignoreLocks=True)
+    AutomatonProcess.StartRun(FAKE_EXE, "launch", "dailies", "run-2", ignoreLocks=True)
+    assert started == [[FAKE_EXE, "--remote-macro", "farm", "run-1", "--remote-pick", "typeId=3",
+                        "--remote-ignore-locks"],
+                       [FAKE_EXE, "--remote-launch", "dailies", "run-2", "--remote-ignore-locks"]]
+
+
 @pytest.mark.parametrize(("kind", "pick"), [
     ("launch", {"typeId": 3}),
     ("macro", {}),

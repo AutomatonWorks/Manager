@@ -46,6 +46,13 @@ class Macro:
 
 
 @dataclass(frozen=True)
+class LockDef:
+    lockId: str
+    # "daily" | "weekly" | "cooldown": when the lock opens again, which the dashboard's warnings put in words
+    reset: str
+
+
+@dataclass(frozen=True)
 class RemoteApi:
     protocol: int
     pipe: str
@@ -62,6 +69,7 @@ class Manifest:
     remoteApi: RemoteApi
     # the settings schema as the automaton wrote it; the web form is generated from it
     remoteSettings: dict = field(default_factory=dict)
+    locks: tuple[LockDef, ...] = ()
 
     def ToJson(self) -> dict:
         return {
@@ -72,6 +80,7 @@ class Manifest:
                         "needsGui": macro.needsGui, "stagePicker": macro.stagePicker} for macro in self.macros],
             "remoteOps": list(self.remoteApi.ops),
             "remoteSettings": self.remoteSettings,
+            "locks": [{"id": lock.lockId, "reset": lock.reset} for lock in self.locks],
         }
 
 
@@ -102,6 +111,12 @@ def _Macro(raw) -> Macro:
     stagePicker = raw.get("stage_picker")
     return Macro(_Text(raw, "id"), str(raw.get("label") or raw["id"]), str(raw.get("section") or ""),
                  bool(raw.get("needs_gui")), stagePicker if isinstance(stagePicker, str) else None)
+
+
+def _Lock(raw) -> LockDef:
+    if not isinstance(raw, dict):
+        raise ManifestError("a lock is not an object")
+    return LockDef(_Text(raw, "id"), _Text(raw, "reset"))
 
 
 def _RemoteApi(raw) -> RemoteApi:
@@ -138,6 +153,7 @@ def _Manifest(raw: dict) -> Manifest:
         macros=tuple(_Macro(macro) for macro in _List(raw, "macros")),
         remoteApi=_RemoteApi(raw.get("remote_api")),
         remoteSettings=settings if isinstance(settings, dict) else {},
+        locks=tuple(_Lock(lock) for lock in _List(raw, "locks")),
     )
 
 

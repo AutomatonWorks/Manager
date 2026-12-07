@@ -22,6 +22,7 @@ function manifest(overrides: Partial<Manifest> = {}): Manifest {
     ],
     remoteOps: ['accounts', 'schema', 'read', 'write', 'status', 'launch', 'macro'],
     remoteSettings: {},
+    locks: [],
     ...overrides,
   };
 }

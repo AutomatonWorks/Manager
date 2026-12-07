@@ -26,9 +26,17 @@ async function ask(clientId: string, automaton: string, request: Record<string, 
   return result;
 }
 
-export async function loadAccounts(clientId: string, automaton: string): Promise<Account[]> {
+export interface AccountList {
+  accounts: Account[];
+  /** the account the automaton runs its macros on; the first one when an older automaton does not say */
+  active: string;
+}
+
+export async function loadAccounts(clientId: string, automaton: string): Promise<AccountList> {
   const result = await ask(clientId, automaton, { op: 'accounts' });
-  return (result.accounts as Account[] | undefined) ?? [];
+  const accounts = (result.accounts as Account[] | undefined) ?? [];
+  const named = accounts.find((account) => account.id === result.active);
+  return { accounts, active: named?.id ?? accounts[0]?.id ?? '' };
 }
 
 export async function readAccount(clientId: string, automaton: string, account: string): Promise<AccountValues> {

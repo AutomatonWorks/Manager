@@ -15,6 +15,8 @@
   import { errorText, type AutomatonEntry } from '../../lib/api';
   import type { PickedStage, StageQueue, StageTarget } from '../../lib/clients';
   import { showMessage, toast } from '../../lib/dialogs.svelte';
+  import { dailiesLocked, type AccountLocks } from '../../lib/locks';
+  import { askPastLock, fetchLocks } from '../../lib/locksApi';
   import { dispatchRun } from '../../lib/runCommand';
   import { readAccount, type Account } from '../../lib/settingsSession';
   import type { SettingValues } from '../../lib/settingsSchema';
@@ -86,12 +88,15 @@
   let previewError = $state('');
   let working = $state(false);
   let prefill = $state<Prefill>(NO_PREFILL);
+  let locks = $state<AccountLocks | null>(null);
   let previewSeq = 0;
+  let locksSeq = 0;
 
   const types = $derived(amountFlow === null ? allTypes.filter((type) => type.presetAllowed) : allTypes);
   const type = $derived(types.find((candidate) => candidate.id === typeId));
   const amount = $derived(type?.unit === 'runs' ? runs : battery);
-  const dailiesDone = $derived(prefill.available && prefill.dailiesDone);
+  // HoYoLAB lags behind the game, so the automaton's own Dailies lock counts too
+  const dailiesDone = $derived((prefill.available && prefill.dailiesDone) || dailiesLocked(locks));
   const view = $derived(previewView(preview));
   let settled = false;
 
@@ -161,6 +166,17 @@
     return () => {
       closed = true;
     };
+  });
+
+  // the locks of whichever account is picked; until they arrive (or when they can't be read) there is no lock info
+  $effect(() => {
+    const seq = ++locksSeq;
+    locks = null;
+    void fetchLocks(clientId, entry, account).then((found) => {
+      if (seq === locksSeq) {
+        locks = found;
+      }
+    });
   });
 
   function selectType(id: number): void {
@@ -297,8 +313,13 @@
       const extra = coffeeKey === undefined ? {} : { [coffeeKey]: coffeeValue(espresso) };
       return (stageKey !== undefined) && (await runPreset(clientId, automaton, account, stageKey, { type: pickedType, stage: pickedStage }, target.key, extra, onFinish));
     }
+    const answer = await askPastLock(locks, entry, target.key);
+    if (answer === 'cancel') {
+      return false;
+    }
     const pick = macroPick({ typeId: pickedType, stageId: pickedStage, amount, espresso }, amountFlow);
-    return dispatchRun(clientId, { automaton, macro: target.key, pick, onFinish });
+    const lockOverride = answer === 'runAnyway' ? { ignoreLocks: true } : {};
+    return dispatchRun(clientId, { automaton, macro: target.key, pick, ...lockOverride, onFinish });
   }
 </script>
 

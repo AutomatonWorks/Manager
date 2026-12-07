@@ -9,6 +9,7 @@
   import { board, queueOf, setQueue, setSelection, type QueueStep } from '../../lib/dashboardState.svelte';
   import { FINISH_ACTIONS, finishConfirmation } from '../../lib/finish';
   import { MACRO_ONLY_NOW, QUEUE_TITLE } from '../../lib/queueSteps';
+  import { macroLockAnswer } from '../../lib/locksApi';
   import { dispatchRun } from '../../lib/runCommand';
   import { currentPick } from '../../lib/runPick';
 
@@ -65,8 +66,13 @@
     }
     sending = true;
     try {
-      // running asks nothing; only what cannot be taken back afterwards does
-      await dispatchRun(client.clientId, { ...data, onFinish: finish }, finishConfirmation([{ onFinish: finish }], host));
+      // a macro its lock stops asks first; past that, only what cannot be taken back afterwards does
+      const answer = (entry !== undefined) && (data.macro !== undefined) ? await macroLockAnswer(client.clientId, entry, data.macro) : 'run';
+      if (answer === 'cancel') {
+        return;
+      }
+      const lockOverride = answer === 'runAnyway' ? { ignoreLocks: true } : {};
+      await dispatchRun(client.clientId, { ...data, ...lockOverride, onFinish: finish }, finishConfirmation([{ onFinish: finish }], host));
     } finally {
       sending = false;
     }

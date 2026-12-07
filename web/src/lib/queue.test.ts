@@ -19,6 +19,7 @@ const ENTRY: AutomatonEntry = {
     macros: [],
     remoteOps: ['status', 'launch'],
     remoteSettings: {},
+    locks: [],
   },
 };
 

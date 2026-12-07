@@ -43,16 +43,24 @@ def _Finish(data: dict) -> str:
     return value
 
 
+def _WithIgnoreLocks(order: dict, data: dict) -> dict:
+    if data.get("ignoreLocks") is True:
+        order["ignoreLocks"] = True
+    return order
+
+
 def _RunOrder(data: dict) -> dict:
     automaton = _Text(data, "automaton")
     runId = uuid.uuid4().hex[:16]
     if "mode" in data:
         if "pick" in data:
             raise HTTPException(422, "only a macro takes a pick")
-        return {"order": "run", "automaton": automaton, "kind": "launch", "target": _Text(data, "mode"),
-                "runId": runId, "onFinish": _Finish(data)}
+        order = {"order": "run", "automaton": automaton, "kind": "launch", "target": _Text(data, "mode"),
+                 "runId": runId, "onFinish": _Finish(data)}
+        return _WithIgnoreLocks(order, data)
     order = {"order": "run", "automaton": automaton, "kind": "macro", "target": _Text(data, "macro"), "runId": runId,
              "onFinish": _Finish(data)}
+    _WithIgnoreLocks(order, data)
     if "pick" in data:
         try:
             order["pick"] = StagePick.Check(data["pick"])
@@ -72,7 +80,7 @@ def _QueueOrder(data: dict) -> dict:
         step = {"automaton": _Text(raw, "automaton"), "mode": _Text(raw, "mode"), "onFinish": _Finish(raw)}
         if isinstance(raw.get("preset"), dict):
             step["preset"] = raw["preset"]
-        steps.append(step)
+        steps.append(_WithIgnoreLocks(step, raw))
     return {"order": "runQueue", "queue": steps, "runId": uuid.uuid4().hex[:16]}
 
 

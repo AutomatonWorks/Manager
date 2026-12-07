@@ -11,7 +11,7 @@
     type: StageTypeInfo | undefined;
     amount: number;
     espresso: boolean;
-    /** today's dailies, and so the coffee, are done (from the HoYoLAB notes) */
+    /** today's dailies, and so the coffee, are done (the HoYoLAB notes or the automaton's Dailies lock) */
     dailiesDone: boolean;
     /** the automaton offers its preset coffee as a setting */
     presetCoffee: boolean;

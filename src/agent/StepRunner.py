@@ -92,7 +92,8 @@ class StepRunner:
             log.info("Launched %s (pid %s). Waiting for EndScreen...", image, pid, extra=SHOWN_IN_WINDOW)
             return RunWatch(None, AutomatonTracker(self.platform, pid, image, alreadyRunning), since)
         try:
-            reply = self.automatons.Run(step.automaton, step.kind, step.target, runId, step.pick)
+            reply = self.automatons.Run(step.automaton, step.kind, step.target, runId, step.pick,
+                                         step.ignoreLocks)
         except Exception as error:
             return StepResult(step, ERROR, f"failed to launch {image}: {error}")
         if not reply.get("ok"):

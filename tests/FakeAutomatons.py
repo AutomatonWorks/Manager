@@ -55,8 +55,8 @@ class FakePlatform(SimpleNamespace):
     def ExportManifest(self, exe, timeoutSeconds=60):
         self.calls.append(("export", exe))
 
-    def StartRun(self, exe, kind, target, runId, pick=None):
-        self.calls.append(("start", exe, kind, target, runId, pick))
+    def StartRun(self, exe, kind, target, runId, pick=None, ignoreLocks=False):
+        self.calls.append(("start", exe, kind, target, runId, pick, *(("ignoreLocks",) if ignoreLocks else ())))
         self.processes[self.nextPid] = Path(exe).name
         return self.nextPid
 

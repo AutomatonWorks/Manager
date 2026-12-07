@@ -69,7 +69,7 @@
     const seq = ++readSeq;
     message = `Reading settings from ${hostname}...`;
     loadAccounts(clientId, automatonId)
-      .then((found) => {
+      .then(({ accounts: found }) => {
         if (seq !== readSeq) {
           return;
         }

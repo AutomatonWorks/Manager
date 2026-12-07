@@ -90,6 +90,24 @@ def test_ARunWithAPickReachesTheAutomatonsCommandLine(wired):
     _Command(server, {"action": "stop"})
 
 
+def test_RunAnywayReachesTheAutomatonsCommandLine(wired):
+    server, platform = wired
+    _Command(server, {"action": "run", "data": {"automaton": "Fake-Automaton", "macro": "claim",
+                                                "ignoreLocks": True}})
+    _WaitFor(lambda: _Starts(platform))
+    [start] = _Starts(platform)
+    assert (start[3], start[-1]) == ("claim", "ignoreLocks")
+    _Command(server, {"action": "stop"})
+
+
+def test_TheLocksOfAnAccountComeThroughTheSettingsAction(wired):
+    server, platform = wired
+    request = {"op": "locks", "account": "0"}
+    response = _Command(server, {"action": "settings", "data": {"automaton": "Fake-Automaton", "request": request}})
+    assert response.json()["result"] == {"ok": True, "applied": "now"}
+    assert platform.calls[-1][2] == {"v": 1, "op": "locks", "account": "0"}
+
+
 def test_AQueueThatCannotStartSaysWhyInTheRunState(wired):
     server, platform = wired
     queue = [{"automaton": "Fake-Automaton", "mode": "launch_menu", "onFinish": "none"}]
