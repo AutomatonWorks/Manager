@@ -33,9 +33,11 @@ class Manager:
         self.sent.append((verb, data, requestId))
 
 
-async def _Viewer() -> RTCPeerConnection:
+async def _Viewer(audio: bool = False) -> RTCPeerConnection:
     viewer = VideoPeer.NewPeer([])
     viewer.addTransceiver("video", direction="recvonly")
+    if audio:
+        viewer.addTransceiver("audio", direction="recvonly")
     await viewer.setLocalDescription(await viewer.createOffer())
     return viewer
 
@@ -84,6 +86,26 @@ def test_AViewerGetsThePlaceholderCard():
     assert (frame.width, frame.height) == (PlaceholderCard.WIDTH, PlaceholderCard.HEIGHT)
     corner = bytes(frame.reformat(format="rgb24").planes[0])[:3]
     assert all(abs(got - wanted) < 12 for got, wanted in zip(corner, PlaceholderCard.BACKGROUND, strict=True))
+
+
+def test_AViewerThatAsksForSoundGetsAnOpusTrack():
+    async def Scenario():
+        streams = _Streams(Manager())
+        viewer = await _Viewer(audio=True)
+        answer = await streams.Offer(_Offer(viewer, "s1"))
+        tracks: dict[str, asyncio.Future] = {kind: asyncio.get_running_loop().create_future() for kind in ("video", "audio")}
+        viewer.on("track", lambda track: tracks[track.kind].set_result(track))
+        await viewer.setRemoteDescription(RTCSessionDescription(answer["sdp"], answer["type"]))
+        audio = await asyncio.wait_for(tracks["audio"], START_SECONDS)
+        frame = await asyncio.wait_for(audio.recv(), START_SECONDS)
+        await viewer.close()
+        await streams.CloseAll()
+        return answer["sdp"], frame
+
+    sdp, frame = asyncio.run(Scenario())
+    assert "opus" in sdp.lower()
+    assert "pcmu" not in sdp.lower()
+    assert frame.sample_rate == 48_000
 
 
 def test_StoppingAStreamClosesItsCallAndCapture():

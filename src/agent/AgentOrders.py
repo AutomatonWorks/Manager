@@ -20,6 +20,8 @@
                                                msg}]}
   {"order": "exportGacha", "game": <game key>}  starts the pull history export (GachaExport): {"ok", "running", "game"}
   {"order": "gachaResult"}                     how it is going: {"running", "ok", "url", "error", "hint", "output", ...}
+  {"order": "gameAudio", "automaton": <app>, "mute": true | false}   the game's mute in the volume mixer (GameMute);
+                                               mute absent only reads it: {"ok", "muted": true | false | null}
 
 A run or a queue is accepted at once and goes on in the run engine; how it went comes back as the run state
 (WireProtocol.RUN_EVENT). The other replies are the automaton's or the agent's own, or {"ok": false, "error":
@@ -30,7 +32,7 @@ from __future__ import annotations
 
 import logging
 
-from automaton_manager.agent import GameActions, GamePresence
+from automaton_manager.agent import GameActions, GameMute, GamePresence
 from automaton_manager.agent.GachaExport import EXPORT
 from automaton_manager.agent.LocalAutomatons import RUN_KINDS, LocalAutomatons, OrderRefused
 from automaton_manager.agent.RunEngine import RunEngine
@@ -141,7 +143,16 @@ def _Dispatch(automatons: LocalAutomatons, engine: RunEngine, order: dict) -> di
         return EXPORT.Start(order.get("game"))
     if kind == "gachaResult":
         return EXPORT.Result()
+    if kind == "gameAudio":
+        return _GameAudio(automatons, order)
     raise OrderRefused(f"unknown order {kind}")
+
+
+def _GameAudio(automatons: LocalAutomatons, order: dict) -> dict:
+    mute = order.get("mute")
+    if (mute is not None) and not isinstance(mute, bool):
+        raise OrderRefused("mute is not true or false")
+    return GameMute.GameAudio(automatons.platform, automatons, _Text(order, "automaton"), mute)
 
 
 def Handle(automatons: LocalAutomatons, engine: RunEngine, order) -> dict:

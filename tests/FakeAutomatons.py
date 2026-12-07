@@ -43,7 +43,7 @@ class FakePlatform(SimpleNamespace):
 
     def __init__(self, running: bool = False) -> None:
         super().__init__(running=running, calls=[], pipeReplies={}, processes={}, windows=[],
-                         unkillable=set(), nextPid=4242)
+                         unkillable=set(), nextPid=4242, mixer={})
 
     def SendRequest(self, pipeName, request, timeoutMs=5000):
         self.calls.append(("pipe", pipeName, request))
@@ -112,6 +112,17 @@ class FakePlatform(SimpleNamespace):
 
     def PowerAction(self, mode):
         self.calls.append(("power", mode))
+
+    def GameMuted(self, pids):
+        """The volume mixer: `mixer` {pid: muted} lists the processes that have an entry."""
+        sessions = [self.mixer[pid] for pid in pids if pid in self.mixer]
+        return all(sessions) if sessions else None
+
+    def SetGameMuted(self, pids, mute):
+        owned = [pid for pid in pids if pid in self.mixer]
+        for pid in owned:
+            self.mixer[pid] = mute
+        return mute if owned else None
 
 
 class FakeWindow(SimpleNamespace):

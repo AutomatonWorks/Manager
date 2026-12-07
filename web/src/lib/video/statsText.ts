@@ -44,3 +44,11 @@ export function linkLine(figures: StreamFigures): string {
   }
   return parts.join(' - ');
 }
+
+/** "Audio 96 kbps - Loss 0.0%", "" when the stream has no sound. */
+export function audioLine(figures: StreamFigures): string {
+  if (figures.audio === null) {
+    return '';
+  }
+  return `Audio ${Math.round(figures.audio.bitrate / 1000)} kbps - Loss ${figures.audio.lossPercent.toFixed(1)}%`;
+}

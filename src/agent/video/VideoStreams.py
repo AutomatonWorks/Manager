@@ -1,5 +1,5 @@
 """This PC's live video streams, by stream id: the agent's side of WireProtocol.VIDEO_OFFER, VIDEO_STOP and
-VIDEO_ENDED. One stream is one WebRTC call straight to the viewer's browser plus its capture thread.
+VIDEO_ENDED. One stream is one WebRTC call straight to the viewer's browser plus its capture threads (picture, sound).
 
 aiortc and av are heavy (av bundles native codec libraries): this module only checks they are installed, and the
 modules that use them are imported once an offer arrives.
@@ -43,7 +43,7 @@ class VideoStreams:
         """`gameImage(automatonId)`: the exe name of that automaton's game, "" when unknown (blocking)."""
         self._send = send
         self._gameImage = gameImage
-        # streamId -> (peer connection, track)
+        # streamId -> (peer connection, video track, audio track)
         self._streams: dict[str, tuple] = {}
         self._starting: set[str] = set()
         self._tasks: set[asyncio.Task] = set()
@@ -91,6 +91,7 @@ class VideoStreams:
     async def _Answer(self, streamId: str, offer: dict) -> dict:
         from automaton_manager.agent.video import StreamSettings, VideoPeer
         from automaton_manager.agent.video.EncodedTrack import EncodedTrack
+        from automaton_manager.agent.video.LoopbackTrack import LoopbackCapture, LoopbackTrack
 
         settings = StreamSettings.FromOffer(offer)
         # counted from now on: a third offer arriving meanwhile is refused
@@ -101,14 +102,15 @@ class VideoStreams:
             self._starting.discard(streamId)
         peer = VideoPeer.NewPeer(offer.get("iceServers"))
         track = EncodedTrack(image, settings, lambda reason: self._Ended(streamId, reason))
-        self._streams[streamId] = (peer, track)
+        audio = LoopbackTrack(LoopbackCapture())
+        self._streams[streamId] = (peer, track, audio)
 
         @peer.on("connectionstatechange")
         def StateChanged() -> None:
             if peer.connectionState in ENDING_STATES:
                 self._Ended(streamId, f"peer connection {peer.connectionState}")
 
-        answer = await VideoPeer.Answer(peer, track, str(offer.get("sdp") or ""), str(offer.get("type") or "offer"))
+        answer = await VideoPeer.Answer(peer, track, audio, str(offer.get("sdp") or ""), str(offer.get("type") or "offer"))
         log.info("video stream %s of %r started", streamId, offer.get("automaton"))
         return answer
 
@@ -133,8 +135,9 @@ class VideoStreams:
         stream = self._streams.pop(streamId, None)
         if stream is None:
             return
-        peer, track = stream
+        peer, track, audio = stream
         track.stop()
+        audio.stop()
         await peer.close()
 
     def _Track(self, job: Awaitable[None]) -> None:

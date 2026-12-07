@@ -132,6 +132,15 @@ async function settle(): Promise<void> {
 }
 
 describe('VideoSession', () => {
+  it('asks the PC for the picture and the sound, receiving only', async () => {
+    const r = rig(false);
+    await r.session.connect(TARGET, '30', 'normal');
+    expect(r.pcs[0].addTransceiver.mock.calls).toEqual([
+      ['video', { direction: 'recvonly' }],
+      ['audio', { direction: 'recvonly' }],
+    ]);
+  });
+
   it('sends fps and the bitrate mapping with the offer', async () => {
     const r = rig(false);
     await r.session.connect(TARGET, '60', 'high');

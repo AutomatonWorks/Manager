@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { graphMax, HISTORY, keepLast } from './statsHistory';
-import { dataSize, linkLine, mbps, pictureLine, routeText } from './statsText';
+import { audioLine, dataSize, linkLine, mbps, pictureLine, routeText } from './statsText';
 import { readSample, streamFigures, type StatsSample } from './streamStats';
 
 type Entry = Record<string, unknown>;
@@ -11,6 +11,8 @@ interface ReportParts {
   pair?: Entry;
   local?: string;
   remote?: string;
+  /** the sound's inbound entry; none when absent */
+  audio?: Entry;
 }
 
 const INBOUND: Entry = {
@@ -40,6 +42,9 @@ function report(parts: ReportParts = {}): RTCStatsReport {
     { id: 'L1', type: 'local-candidate', candidateType: parts.local ?? 'host' },
     { id: 'R1', type: 'remote-candidate', candidateType: parts.remote ?? 'host' },
   ];
+  if (parts.audio !== undefined) {
+    entries.push({ id: 'IT01A1', type: 'inbound-rtp', kind: 'audio', ...parts.audio });
+  }
   if (parts.transport !== null) {
     entries.push({ id: 'T01', type: 'transport', bytesReceived: 1_050_000, selectedCandidatePairId: 'P1', ...parts.transport });
   }
@@ -115,6 +120,20 @@ describe('figures between two samples', () => {
 });
 
 describe('the panel text', () => {
+  it('has no audio line for a stream without sound', () => {
+    const figures = streamFigures(null, sample());
+    expect(figures.audio).toBeNull();
+    expect(audioLine(figures)).toBe('');
+  });
+
+  it('writes the sound bitrate and loss', () => {
+    const before = sample({ audio: { bytesReceived: 10_000, packetsLost: 0, packetsReceived: 500 } }, 0);
+    const after = sample({ audio: { bytesReceived: 22_000, packetsLost: 1, packetsReceived: 999 } }, 1000);
+    const figures = streamFigures(before, after);
+    expect(figures.audio).toEqual({ bitrate: 96_000, lossPercent: 0.1 });
+    expect(audioLine(figures)).toBe('Audio 96 kbps - Loss 0.1%');
+  });
+
   it('writes megabits with one decimal and data in MB or GB', () => {
     expect(mbps(6_800_000)).toBe('6.8');
     expect(dataSize(412_300_000)).toBe('412 MB');

@@ -4,6 +4,7 @@
      shell so the overlay comes with it. FPS and Bitrate are per-stream picks; changing either reconnects, and both
      are remembered per device. */
   import { onMount, untrack } from 'svelte';
+  import SoundButtons from './SoundButtons.svelte';
   import StreamStats from './StreamStats.svelte';
   import { toast } from '../../lib/dialogs.svelte';
   import { focusFirst, restoreFocus, trapTab } from '../../lib/focusTrap';
@@ -34,12 +35,14 @@
 
   let shellEl: HTMLDivElement;
   let chromeEl: HTMLDivElement;
-  let videoEl: HTMLVideoElement;
+  // state: SoundButtons gets it as a prop, and it is bound after that prop is first read
+  let videoEl = $state<HTMLVideoElement>() as HTMLVideoElement;
   let stateText = $state('');
   let idle = $state(false);
   let fps = $state(savedPick(FPS_KEY, FPS_CHOICES, DEFAULT_FPS));
   let bitrate = $state(savedPick(BITRATE_KEY, BITRATE_CHOICES, DEFAULT_BITRATE));
   let showStats = $state(storageGet(STATS_KEY) === '1');
+  let hasAudio = $state(false);
 
   const watched = untrack(() => target);
   const chrome = createChromeIdle(
@@ -50,13 +53,21 @@
     { api: videoApi, createPc: (config) => new RTCPeerConnection(config) },
     {
       onState: (text) => (stateText = text),
-      onTrack: (stream) => {
-        videoEl.srcObject = stream;
-        if (stream === null) {
+      onTrack: (track) => {
+        if (track === null) {
           videoEl.pause();
-        } else {
-          videoEl.play().catch(() => {});
+          videoEl.srcObject = null;
+          hasAudio = false;
+          return;
         }
+        // the picture and the sound arrive one at a time: both go into the one stream the <video> plays
+        const media = (videoEl.srcObject instanceof MediaStream) ? videoEl.srcObject : new MediaStream();
+        media.addTrack(track);
+        videoEl.srcObject = media;
+        if (track.kind === 'audio') {
+          hasAudio = true;
+        }
+        videoEl.play().catch(() => {});
       },
       onToast: toast,
     },
@@ -171,24 +182,28 @@
           </select>
         </label>
         <span class="spacer"></span>
-        <button
-          class="vbtn"
-          class:on={showStats}
-          id="videoStats"
-          title="Stream stats"
-          aria-label="Stream stats"
-          aria-pressed={showStats}
-          onclick={toggleStats}
-        >
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"
-            ><path d="M3 3v18h18" /><path d="M7 15l4-5 3 3 5-7" /></svg
+        <!-- one group: on a narrow screen the buttons move under the picks together, never split across rows -->
+        <span class="video-buttons">
+          <SoundButtons video={videoEl} {hasAudio} target={watched} />
+          <button
+            class="vbtn"
+            class:on={showStats}
+            id="videoStats"
+            title="Stream stats"
+            aria-label="Stream stats"
+            aria-pressed={showStats}
+            onclick={toggleStats}
           >
-        </button>
-        <button class="vbtn" id="videoFull" title="Fullscreen (f)" onclick={() => toggleFullscreen(shellEl)}>
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"
-            ><path d="M8 3H5a2 2 0 0 0-2 2v3M16 3h3a2 2 0 0 1 2 2v3M8 21H5a2 2 0 0 1-2-2v-3M16 21h3a2 2 0 0 0 2-2v-3" /></svg
-          >
-        </button>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"
+              ><path d="M3 3v18h18" /><path d="M7 15l4-5 3 3 5-7" /></svg
+            >
+          </button>
+          <button class="vbtn" id="videoFull" title="Fullscreen (f)" onclick={() => toggleFullscreen(shellEl)}>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"
+              ><path d="M8 3H5a2 2 0 0 0-2 2v3M16 3h3a2 2 0 0 1 2 2v3M8 21H5a2 2 0 0 1-2-2v-3M16 21h3a2 2 0 0 0 2-2v-3" /></svg
+            >
+          </button>
+        </span>
       </div>
     </div>
   </div>

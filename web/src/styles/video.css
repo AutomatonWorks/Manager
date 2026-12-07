@@ -123,6 +123,21 @@
   background: rgba(110, 160, 255, 0.35);
 }
 
+.video-buttons {
+  display: inline-flex;
+  gap: 10px;
+  margin-left: auto;
+}
+
+/* the game muted on the PC: the status bar's red speaker */
+.vbtn.muted {
+  color: #ff8a8a;
+}
+
+.vbtn:disabled {
+  opacity: 0.5;
+}
+
 /* the stats panel: outside the chrome so it stays up while the controls hide, and pointer-events:none so it never
    swallows a double-tap meant for the picture. Top left under the title on a wide screen; a phone held upright
    has the room under the picture. */
@@ -146,7 +161,7 @@
 @media (orientation: portrait) and (max-width: 900px) {
   .stream-stats {
     top: auto;
-    bottom: max(64px, calc(env(safe-area-inset-bottom) + 52px));
+    bottom: max(108px, calc(env(safe-area-inset-bottom) + 96px));
     left: 10px;
     right: 10px;
     width: auto;

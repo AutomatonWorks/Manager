@@ -15,8 +15,8 @@ export interface VideoTarget {
 
 export interface SessionHooks {
   onState: (text: string) => void;
-  /** null when the stream ends: the <video> lets go of it */
-  onTrack: (stream: MediaStream | null) => void;
+  /** each track as it arrives, the picture's and the sound's; null when the stream ends: the <video> lets go of them */
+  onTrack: (track: MediaStreamTrack | null) => void;
   onToast: (text: string) => void;
 }
 
@@ -121,8 +121,10 @@ export class VideoSession {
     const pc = this.deps.createPc({ iceServers });
     this.pc = pc;
     pc.addTransceiver('video', { direction: 'recvonly' });
+    // the PC's sound; a client from before it answers without, and only the picture comes
+    pc.addTransceiver('audio', { direction: 'recvonly' });
     pc.ontrack = (event) => {
-      this.hooks.onTrack(event.streams[0] ?? null);
+      this.hooks.onTrack(event.track);
     };
     pc.onconnectionstatechange = () => {
       if (this.pc !== pc) {

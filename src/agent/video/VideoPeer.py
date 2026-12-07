@@ -1,5 +1,6 @@
 """The agent's side of one WebRTC call (Ultra's mixins/webrtc.py): it answers the viewer's offer with the encoded
-track. Non-trickle ICE: the answer waits for the candidates to be gathered into its SDP, the manager only relays it."""
+video track and the PC's sound. Non-trickle ICE: the answer waits for the candidates to be gathered into its SDP, the
+manager only relays it."""
 
 from __future__ import annotations
 
@@ -9,6 +10,7 @@ import contextlib
 from aiortc import RTCConfiguration, RTCIceServer, RTCPeerConnection, RTCRtpSender, RTCSessionDescription
 
 from automaton_manager.agent.video.EncodedTrack import EncodedTrack
+from automaton_manager.agent.video.LoopbackTrack import LoopbackTrack
 
 ICE_GATHER_SECONDS = 5.0
 
@@ -26,6 +28,15 @@ def _H264Only() -> list:
     return [codec for codec in codecs if codec.mimeType.lower() in ("video/h264", "video/rtx")]
 
 
+def _OpusOnly() -> list:
+    """PCMU and PCMA are 8 kHz telephone sound."""
+    return [codec for codec in RTCRtpSender.getCapabilities("audio").codecs if codec.mimeType.lower() == "audio/opus"]
+
+
+def _OffersAudio(sdp: str) -> bool:
+    return any(line.startswith("m=audio") for line in sdp.splitlines())
+
+
 def _WireKeyframes(sender: RTCRtpSender, track: EncodedTrack) -> None:
     """aiortc answers the viewer's PLI or FIR through the sender's _send_keyframe, which only flags its own encoder,
     unused here: the request is passed on to the capture's encoder too."""
@@ -38,12 +49,16 @@ def _WireKeyframes(sender: RTCRtpSender, track: EncodedTrack) -> None:
     sender._send_keyframe = SendKeyframe
 
 
-async def Answer(peer: RTCPeerConnection, track: EncodedTrack, sdp: str, kind: str) -> dict:
+async def Answer(peer: RTCPeerConnection, track: EncodedTrack, audio: LoopbackTrack, sdp: str, kind: str) -> dict:
     """{sdp, type} of the answer, with every ICE candidate gathered in the time allowed."""
-    # the transceiver exists before the offer is read, so the offer's video section takes it and its codecs
+    # the transceivers exist before the offer is read, so the offer's video and audio sections take them and their
+    # codecs. Audio only when the offer asks for it (a player from before it does not): aiortc cannot answer with a
+    # transceiver no section took.
     transceiver = peer.addTransceiver(track, direction="sendonly")
     transceiver.setCodecPreferences(_H264Only())
     _WireKeyframes(transceiver.sender, track)
+    if _OffersAudio(sdp):
+        peer.addTransceiver(audio, direction="sendonly").setCodecPreferences(_OpusOnly())
     await peer.setRemoteDescription(RTCSessionDescription(sdp, kind))
     await peer.setLocalDescription(await peer.createAnswer())
     await _WaitIceComplete(peer)

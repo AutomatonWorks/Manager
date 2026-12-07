@@ -5,7 +5,7 @@
   import { onMount } from 'svelte';
   import Sparkline from './Sparkline.svelte';
   import { graphMax, keepLast } from '../../lib/video/statsHistory';
-  import { dataSize, linkLine, mbps, pictureLine, routeText } from '../../lib/video/statsText';
+  import { audioLine, dataSize, linkLine, mbps, pictureLine, routeText } from '../../lib/video/statsText';
   import { readSample, streamFigures, type StatsSample, type StreamFigures } from '../../lib/video/streamStats';
 
   interface Props {
@@ -78,6 +78,7 @@
           class="route"
           class:relay={figures.route === 'relay'}>{routeText(figures.route)}</span
         >{/if}
+      {#if audioLine(figures) !== ''}<br />{audioLine(figures)}{/if}
     </div>
   {/if}
 </div>

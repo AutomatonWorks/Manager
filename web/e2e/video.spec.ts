@@ -99,6 +99,28 @@ test('the stats button shows the stats panel, and it stays on after a reload', a
   await expect(page.getByTestId('stream-stats')).toHaveCount(0);
 });
 
+test('the game mute button reads the PC mixer and mutes the game', async ({ page }) => {
+  await mockVideo(page, ANSWER);
+  const mutes: unknown[] = [];
+  let muted = false;
+  await page.route('**/api/clients/*/command', (route) => {
+    const body = route.request().postDataJSON() as { action: string; data: { mute?: boolean } };
+    if (body.action !== 'game_audio') {
+      return route.fallback();
+    }
+    if (body.data.mute !== undefined) {
+      mutes.push(body.data);
+      muted = body.data.mute;
+    }
+    return route.fulfill({ json: { ok: true, woke: false, result: { ok: true, muted } } });
+  });
+  await openPlayer(page);
+  const button = page.getByRole('button', { name: 'Mute the game on the PC' });
+  await button.click();
+  await expect(page.getByRole('button', { name: 'Unmute the game on the PC' })).toBeVisible();
+  expect(mutes).toEqual([{ automaton: 'Test-Automaton', mute: true }]);
+});
+
 test('Escape closes the player and the stream is deleted', async ({ page }) => {
   const calls = await mockVideo(page, ANSWER);
   await openPlayer(page);

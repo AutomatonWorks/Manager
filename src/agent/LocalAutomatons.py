@@ -42,7 +42,14 @@ class LocalAutomaton:
 
 def DefaultPlatform() -> SimpleNamespace:
     # imported here: the Windows modules load pywin32, and the server side (Linux) imports this module too
-    from automaton_manager.agent.windows import AutomatonPipe, AutomatonProcess, GameWindows, Power, Processes
+    from automaton_manager.agent.windows import (
+        AutomatonPipe,
+        AutomatonProcess,
+        GameAudio,
+        GameWindows,
+        Power,
+        Processes,
+    )
 
     return SimpleNamespace(
         SendRequest=AutomatonPipe.SendRequest, ExportManifest=AutomatonProcess.ExportManifest,
@@ -51,7 +58,7 @@ def DefaultPlatform() -> SimpleNamespace:
         PidsByName=Processes.PidsByName, AnyProcessByName=Processes.AnyProcessByName, IsAlive=Processes.IsAlive,
         KillProcessesByName=Processes.KillProcessesByName, ImagesWithWindow=GameWindows.ImagesWithWindow,
         WindowsByProcess=GameWindows.WindowsByProcess, MinimizeWindow=GameWindows.MinimizeWindow,
-        ForceCloseGame=GameWindows.ForceCloseGame,
+        ForceCloseGame=GameWindows.ForceCloseGame, GameMuted=GameAudio.GameMuted, SetGameMuted=GameAudio.SetGameMuted,
         PowerAction=Power.PowerAction)
 
 

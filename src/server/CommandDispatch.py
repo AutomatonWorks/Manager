@@ -108,7 +108,18 @@ def _Order(action: str, data: dict) -> dict:
         return {"order": "exportGacha", "game": _Text(data, "game")}
     if action == "gacha_result":
         return {"order": "gachaResult"}
+    if action == "game_audio":
+        return _GameAudioOrder(data)
     raise HTTPException(422, f"unknown action {action}")
+
+
+def _GameAudioOrder(data: dict) -> dict:
+    order = {"order": "gameAudio", "automaton": _Text(data, "automaton")}
+    if "mute" in data:
+        if not isinstance(data["mute"], bool):
+            raise HTTPException(422, "mute is not true or false")
+        order["mute"] = data["mute"]
+    return order
 
 
 async def _WakeAndWait(context: ServerContext, clientId: str, action: str, wakeTimeout: float) -> None:
