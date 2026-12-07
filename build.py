@@ -129,7 +129,10 @@ def Main() -> int:
 if __name__ == "__main__":
     if Path(sys.executable).resolve() != VENV_PYTHON.resolve():
         if not VENV_PYTHON.is_file():
-            raise SystemExit(f"{VENV_PYTHON} not found: create the .venv first (uv sync)")
+            print(f"{VENV_PYTHON} not found, creating the .venv (uv sync)")
+            synced = subprocess.run(["uv", "sync"], check=False, cwd=ROOT)
+            if synced.returncode != 0:
+                raise SystemExit(synced.returncode)
         raise SystemExit(subprocess.run([str(VENV_PYTHON), str(Path(__file__).resolve()), *sys.argv[1:]],
                                         check=False, cwd=ROOT).returncode)
     raise SystemExit(Main())
