@@ -30,6 +30,7 @@
   import { bootSession, session } from './lib/session.svelte';
   import { installSheetSwipe, installTapTips, installViewportHeight } from './lib/touch';
   import { installDrawerSwipe } from './lib/drawerSwipe';
+  import { installExternalLinks } from './lib/externalLinks';
   import { phoneNav } from './lib/phoneNav.svelte';
   import DesktopSiteBanner from './components/shell/DesktopSiteBanner.svelte';
 
@@ -45,7 +46,7 @@
 
   onMount(() => {
     restoreRowHeights();
-    const teardowns = [bootSession(), installTapTips(), installViewportHeight(), installSheetSwipe(), installDrawerSwipe()];
+    const teardowns = [bootSession(), installTapTips(), installViewportHeight(), installSheetSwipe(), installDrawerSwipe(), installExternalLinks()];
     return () => {
       for (const teardown of teardowns) {
         teardown();

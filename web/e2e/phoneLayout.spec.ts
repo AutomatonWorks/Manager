@@ -76,3 +76,22 @@ test('Escape and a tap outside close the drawer', async ({ page }) => {
   await page.mouse.click(370, 400);
   await expect(drawer(page)).not.toHaveClass(/open/);
 });
+
+test('a tap on a link with game pages opens its menu, and its entries open a new tab', async ({ page, baseURL }) => {
+  const favicon = new URL('/icon-192.png', baseURL).href;
+  const created = await page.request.post('/api/links', {
+    data: { name: 'E2E Map', url: 'https://map.example/', favicon, type: '', gameLinks: { zzz: 'https://map.example/zzz' } },
+  });
+  expect(created.ok()).toBeTruthy();
+  const { id } = (await created.json()) as { id: string };
+  try {
+    await page.reload();
+    await page.getByRole('button', { name: 'Menu' }).tap();
+    await drawer(page).getByRole('button', { name: 'E2E Map' }).tap();
+    const entry = drawer(page).getByRole('link', { name: 'Zenless Zone Zero' });
+    await expect(entry).toBeVisible();
+    await expect(entry).toHaveAttribute('target', '_blank');
+  } finally {
+    await page.request.delete(`/api/links/${id}`);
+  }
+});
