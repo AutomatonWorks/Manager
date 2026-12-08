@@ -24,6 +24,8 @@
 
   let soundOn = $state(false);
   let switching = $state(false);
+  // closing the player while the game is being unmuted must still mute it again
+  let turningOn = false;
 
   function hearHere(on: boolean): void {
     if (video === undefined) {
@@ -55,6 +57,7 @@
   async function toggle(): Promise<void> {
     const on = !soundOn;
     switching = true;
+    turningOn = on;
     try {
       await setGameMuted(!on);
       soundOn = on;
@@ -63,6 +66,7 @@
       toast(`could not change the game's sound: ${errorText(error)}`);
     } finally {
       switching = false;
+      turningOn = false;
     }
   }
 
@@ -85,7 +89,7 @@
     const timer = setInterval(() => void followPc(), MUTE_POLL_MS);
     return () => {
       clearInterval(timer);
-      if (soundOn) {
+      if (soundOn || turningOn) {
         void setGameMuted(true).catch(() => {});
       }
     };

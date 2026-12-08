@@ -4,7 +4,7 @@ one, through the same engine, pipe, watchdog and finish actions. A step keeps it
 and its finish action; its mode or macro becomes the dummy's one, and sleep is left out: a debug run never puts the PC
 to sleep. The run state and the log still name the automaton the step asked for.
 
-The dummy lives in .compiled/dummy, beside the client exe; python tests/dummy/build_dummy.py builds it there.
+The dummy lives in .compiled/dummy, beside the client exe; python tests/dummy/BuildDummy.py builds it there.
 """
 
 from __future__ import annotations
@@ -23,7 +23,7 @@ FOLDER = "dummy"
 EXE = "DummyAutomaton.exe"
 # the dummy's one launch mode and one macro
 TARGET = "run"
-NOT_BUILT = "Dummy mode: the dummy automaton is not built on this PC (python tests/dummy/build_dummy.py)"
+NOT_BUILT = "Dummy mode: the dummy automaton is not built on this PC (python tests/dummy/BuildDummy.py)"
 
 log = logging.getLogger("automaton_manager.run")
 

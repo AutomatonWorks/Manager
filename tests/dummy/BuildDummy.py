@@ -1,4 +1,4 @@
-"""Builds the dummy automaton and its game for Dummy mode: python tests/dummy/build_dummy.py
+"""Builds the dummy automaton and its game for Dummy mode: python tests/dummy/BuildDummy.py
 
 Both land in .compiled/dummy, beside the client exe, where the agent looks for them (agent/DummyRun.py). Also writes
 DummyAutomaton.conf there when it is missing: the game it opens, the launch mode a plain start runs and the [Dummy]

@@ -9,7 +9,7 @@ path, and it plays its run with a fake game window (DummyGame.exe) instead of a 
 
 While up it answers status, launch and macro on its pipe, stays resident after a run like a real automaton at its
 end screen, writes a line a second to logs\DummyAutomaton.log (what the agent's stall watchdog reads) and opens the
-game [General] game_exe of DummyAutomaton.conf names (build_dummy.py writes it). A macro opens no game, as a real one.
+game [General] game_exe of DummyAutomaton.conf names (BuildDummy.py writes it). A macro opens no game, as a real one.
 
 Knobs, [Dummy] of the conf: run_seconds (5), end_status (completed | error), write_status (0: exits without an end
 screen), log_stop_after (seconds of logging before it goes quiet; 0 logs throughout), skip_game (1: no game window).

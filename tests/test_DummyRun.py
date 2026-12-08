@@ -23,7 +23,7 @@ DUMMY_GAME_HWND = 88
 
 
 def _InstallDummy(folder: Path) -> None:
-    """What build_dummy.py leaves in .compiled/dummy: the exe, the manifest it exports and its conf."""
+    """What BuildDummy.py leaves in .compiled/dummy: the exe, the manifest it exports and its conf."""
     folder.mkdir(parents=True)
     (folder / "DummyAutomaton.exe").write_bytes(b"MZ")
     manifest = {

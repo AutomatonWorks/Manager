@@ -76,10 +76,10 @@ test('Debug switches Dummy mode on the server at once, without Save', async ({ p
   await expect(toggle).toBeEnabled();
   await expect(toggle).not.toBeChecked();
   // the switch's input is hidden behind its track: the label takes the click
-  await dialog.locator('label.switch', { has: toggle }).click();
+  await dialog.locator('label.switch', { has: page.getByTestId('dummy-mode') }).click();
   await expect(toggle).toBeChecked();
   await expect.poll(async () => (await (await page.request.get('/api/debug/dummy_mode')).json()).enabled).toBe(true);
-  await dialog.locator('label.switch', { has: toggle }).click();
+  await dialog.locator('label.switch', { has: page.getByTestId('dummy-mode') }).click();
   await expect.poll(async () => (await (await page.request.get('/api/debug/dummy_mode')).json()).enabled).toBe(false);
 });
 
