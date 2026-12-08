@@ -7,6 +7,7 @@
   import { onMount, untrack } from 'svelte';
   import Modal from '../modal/Modal.svelte';
   import StageSelect from '../settings/StageSelect.svelte';
+  import StageAlerts from './StageAlerts.svelte';
   import { errorText, type AutomatonEntry } from '../../lib/api';
   import { cachedHsrPrefill, cachedValues } from '../../lib/automatonCache';
   import type { PickedStage, StageQueue, StageTarget } from '../../lib/clients';
@@ -188,13 +189,8 @@
           {#each view.lines as line (line.label)}
             <div class="zzz-preview-line"><span>{line.label}</span><span>{line.value}</span></div>
           {/each}
-          {#if view.note}
-            <div class="zzz-preview-note">{view.note}</div>
-          {/if}
-          {#if previewError}
-            <div class="zzz-preview-note">{previewError}</div>
-          {/if}
         </div>
+        <StageAlerts messages={[view.note, previewError]} />
       {/if}
     {/if}
   </div>

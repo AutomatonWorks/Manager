@@ -137,7 +137,15 @@ class LocalAutomatons:
         reply = self._Ask(automaton, {"op": "status"})
         if reply is None:
             return {"state": "closed"}
-        return {key: reply.get(key) for key in ("state", "macro", "step", "run", "lastEnd")}
+        return {key: reply.get(key) for key in ("state", "macro", "step", "run", "lastEnd", "busy")}
+
+    def Hold(self, automaton: LocalAutomaton) -> str:
+        """Past the run time limit: the running app starts no new uninterruptible stretch (a combat, a Hollow Zero
+        run). The stretch still open, "" when none is or the app cannot hold (closed, or older than the hold op)."""
+        reply = self._Ask(automaton, {"op": "hold"})
+        if (reply is None) or (not reply.get("ok")):
+            return ""
+        return str(reply.get("busy") or "")
 
     def Snapshot(self) -> list[dict]:
         """Every automaton with its status, its manifest and its game: open, stuck or closed, the exe it watches,

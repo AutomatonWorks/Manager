@@ -39,6 +39,8 @@ _FAILURE_LABELS = {ERROR: "Failed", EXITED: "Exited without an end screen", STAL
                    TIMEOUT: "Run time limit reached"}
 # finish actions whose game outlives a failed step: only a step that would close the game anyway has it closed
 KEEPS_GAME = ("none", "minimize")
+# how long a run past its time limit may take to finish the combat or Hollow Zero run it is in
+HOLD_GRACE_SECONDS = 300
 
 log = logging.getLogger("automaton_manager.run")
 
@@ -168,6 +170,8 @@ class StepRunner:
         poll = max(MIN_POLL_SECONDS, self.settings.pollInterval)
         # 0 turns the run time limit off
         deadline = (time.monotonic() + self.settings.launchTimeout) if self.settings.launchTimeout else None
+        # past the deadline: when the held automaton's open stretch must be over, None until then
+        holdUntil = None
         watchdog = self._Watchdog(automaton)
         while True:
             if self.stopEvent.is_set():
@@ -179,8 +183,36 @@ class StepRunner:
             if verdict is not None:
                 return self._Reached(verdict, watch)
             if (deadline is not None) and (time.monotonic() >= deadline):
-                return None, TIMEOUT
+                if holdUntil is None:
+                    holdUntil = self._Hold(automaton)
+                if self._HoldIsOver(status, holdUntil):
+                    return None, TIMEOUT
             self.stopEvent.wait(poll)
+
+    def _Hold(self, automaton: LocalAutomaton) -> float:
+        """The run time limit is past, but a combat or a Hollow Zero run killed halfway comes back asking to resume it:
+        the automaton starts no new uninterruptible stretch and the open one may finish. When it must be over, 0 when
+        nothing is open (or the automaton cannot hold) and it closes right away."""
+        try:
+            busy = self.automatons.Hold(automaton)
+        except Exception as error:
+            log.warning("could not ask %s to hold: %s", automaton.automatonId, error)
+            return 0.0
+        if not busy:
+            return 0.0
+        log.info("Run time limit reached during %s; letting it finish (up to %s).", busy,
+                 _Duration(HOLD_GRACE_SECONDS), extra=SHOWN_IN_WINDOW)
+        return time.monotonic() + HOLD_GRACE_SECONDS
+
+    @staticmethod
+    def _HoldIsOver(status: dict | None, holdUntil: float) -> bool:
+        if time.monotonic() >= holdUntil:
+            if holdUntil:
+                log.warning("Still busy after the %s grace; closing it anyway.", _Duration(HOLD_GRACE_SECONDS),
+                            extra=SHOWN_IN_WINDOW)
+            return True
+        # a pipe that did not answer this poll says nothing about the stretch
+        return (status is not None) and (not status.get("busy"))
 
     @staticmethod
     def _Reached(verdict: tuple[dict | None, str], watch: RunWatch) -> tuple[dict | None, str]:

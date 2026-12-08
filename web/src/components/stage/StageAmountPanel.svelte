@@ -2,6 +2,7 @@
   /* The third column of the stage modal (Ultra's amount, coffee and preview block). Ultra's stage image goes
      above the amount once the manifest carries one; today it does not, so there is none. */
   import NumberStepper from '../settings/NumberStepper.svelte';
+  import StageAlerts from './StageAlerts.svelte';
   import { amountSpec, coffeeView, prefillNote, type PreviewView } from '../../lib/stageModal';
   import type { AmountFlow, Prefill, StageTypeInfo } from '../../lib/stageApi';
   import type { Account } from '../../lib/settingsSession';
@@ -89,9 +90,6 @@
       </div>
     {/if}
   </div>
-  {#if problem}
-    <p class="zzz-prefill-note stale">{problem}</p>
-  {/if}
   {#if flow === 'preset'}
     <p class="zzz-prefill-note">Spends all available battery.</p>
   {:else if note !== null}
@@ -101,11 +99,6 @@
     {#each preview.lines as line (line.label)}
       <div class="zzz-preview-line"><span>{line.label}</span><span>{line.value}</span></div>
     {/each}
-    {#if preview.note}
-      <div class="zzz-preview-note">{preview.note}</div>
-    {/if}
-    {#if previewError}
-      <div class="zzz-preview-note">{previewError}</div>
-    {/if}
   </div>
+  <StageAlerts messages={[problem, preview.note, previewError]} />
 </div>

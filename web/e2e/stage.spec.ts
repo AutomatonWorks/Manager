@@ -197,7 +197,7 @@ test('combat: below one battery step the preview says so and the amount still go
 
   const modal = page.getByRole('dialog', { name: /^Farm mats:/ });
   await modal.getByLabel('Battery').fill('7');
-  await expect(modal.locator('.zzz-preview')).toContainText('Not enough battery for a run.');
+  await expect(modal.getByRole('alert')).toHaveText('Not enough battery for a run.');
   await modal.getByRole('button', { name: 'Start Combat Anyway' }).click();
 
   await expect(modal).toHaveCount(0);
@@ -250,7 +250,7 @@ test('interactive: the Dailies lock keeps the coffee claimed while the client li
   expect(seen.commands.filter((command) => command.data.request?.op === 'locks')).toHaveLength(1);
 });
 
-test('preset: the stage is written to the account first, then the launch mode goes out with no pick', async ({ page }) => {
+test('preset: the launch mode goes out carrying the stage, with no pick and no write of its own', async ({ page }) => {
   const seen: Seen = { commands: [], previews: [] };
   const card = await openCard(page, seen, [ZZZ]);
   await run(card, 'Do dailies and battery');
@@ -268,8 +268,8 @@ test('preset: the stage is written to the account first, then the launch mode go
 
   await expect(modal).toHaveCount(0);
   expect(writesAndRuns(seen)).toEqual([
-    { kind: 'write', data: { op: 'write', account: '0', values: { PresetStage: { type: 2, stage: 2 } }, source: 'dashboard' } },
-    { kind: 'run', data: { automaton: 'Zed-Automaton', mode: 'preset_dailies', onFinish: 'none' } },
+    { kind: 'run', data: { automaton: 'Zed-Automaton', mode: 'preset_dailies', onFinish: 'none',
+                           preset: { account: '0', values: { PresetStage: { type: 2, stage: 2 } } } } },
   ]);
   expect(seen.previews).toEqual([]);
 });
@@ -289,8 +289,8 @@ test('an automaton with no stage macros gets the preset picker from its own cata
 
   await expect(modal).toHaveCount(0);
   expect(writesAndRuns(seen)).toEqual([
-    { kind: 'write', data: { op: 'write', account: '0', values: { PresetStage: { type: 1, stage: 2 } }, source: 'dashboard' } },
-    { kind: 'run', data: { automaton: 'Rail-Automaton', mode: 'preset_dailies', onFinish: 'none' } },
+    { kind: 'run', data: { automaton: 'Rail-Automaton', mode: 'preset_dailies', onFinish: 'none',
+                           preset: { account: '0', values: { PresetStage: { type: 1, stage: 2 } } } } },
   ]);
 });
 

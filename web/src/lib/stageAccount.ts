@@ -7,7 +7,6 @@
 import { errorText, type AutomatonEntry } from './api';
 import { cachedAccounts, cachedValues, forgetValues } from './automatonCache';
 import { dispatchRun } from './runCommand';
-import { showMessage } from './dialogs.svelte';
 import {
   readSchema,
   stageType,
@@ -101,8 +100,8 @@ export async function saveCards(clientId: string, automaton: string, account: st
   }
 }
 
-/** The preset flow: the account's preset stage (and the other preset settings in `extra`, such as the coffee)
-    first, then the launch mode. False when either was refused. */
+/** The preset flow: the launch mode, carrying the account's preset stage (and the other preset settings in `extra`,
+    such as the coffee) that the agent writes right before it starts, as for a queued step. False when refused. */
 export async function runPreset(
   clientId: string,
   automaton: string,
@@ -113,13 +112,7 @@ export async function runPreset(
   extra: SettingValues = {},
   onFinish = 'none',
 ): Promise<boolean> {
-  try {
-    await writeAccount(clientId, automaton, account, { ...extra, [stageKey]: stage });
-  } catch (error) {
-    await showMessage("Couldn't save the preset stage", errorText(error));
-    return false;
-  } finally {
-    forgetValues(clientId, automaton, account);
-  }
-  return dispatchRun(clientId, [{ automaton, mode, onFinish }]);
+  // the agent rewrites these settings: what is cached for the account goes stale
+  forgetValues(clientId, automaton, account);
+  return dispatchRun(clientId, [{ automaton, mode, onFinish, preset: { account, values: { ...extra, [stageKey]: stage } } }]);
 }
