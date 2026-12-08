@@ -13,7 +13,6 @@ RUN pnpm build
 FROM python:3.14-slim
 LABEL org.opencontainers.image.source="https://github.com/AutomatonWorks/Manager" \
       org.opencontainers.image.title="Automaton Manager"
-COPY --from=ghcr.io/astral-sh/uv:0.13.10 /uv /bin/uv
 ENV UV_COMPILE_BYTECODE=1 \
     UV_LINK_MODE=copy \
     UV_PYTHON_DOWNLOADS=never \
@@ -22,15 +21,25 @@ ENV UV_COMPILE_BYTECODE=1 \
     AUTOMATON_MANAGER_CONTAINER=1
 WORKDIR /app
 COPY pyproject.toml uv.lock setup.py ./
-RUN uv sync --locked --no-dev --no-install-project
+# uv and its cache are mounted only while building: neither is needed at runtime, and Trivy flagged the packages
+# they leave behind (the cached build setuptools, the Rust crates inside the uv binary)
+RUN --mount=from=ghcr.io/astral-sh/uv:0.13.10,source=/uv,target=/bin/uv \
+    --mount=type=cache,target=/root/.cache/uv \
+    uv sync --locked --no-dev --no-install-project
 COPY src/ src/
 COPY --from=web /build/src/webui src/webui
-RUN uv sync --locked --no-dev --no-editable
+RUN --mount=from=ghcr.io/astral-sh/uv:0.13.10,source=/uv,target=/bin/uv \
+    --mount=type=cache,target=/root/.cache/uv \
+    uv sync --locked --no-dev --no-editable
 
+# upgrade: Debian security fixes (openssl, zstd) land before the python base image is rebuilt
 # ping, for the host probe (server/HostProbe.py): tells a PC that is off from one on without its agent running
+# pip is unused (uv installs into /app/.venv) and its vendored urllib3 and msgpack are what Trivy reports
 RUN apt-get update \
+    && apt-get upgrade -y \
     && apt-get install -y --no-install-recommends iputils-ping \
-    && rm -rf /var/lib/apt/lists/*
+    && rm -rf /var/lib/apt/lists/* \
+    && python -m pip uninstall -y pip
 
 RUN useradd --system --uid 10001 --no-create-home manager \
     && mkdir /data \

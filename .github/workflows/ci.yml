@@ -173,6 +173,23 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
+      # built into the local daemon first so Trivy gates the release: nothing reaches ghcr while a finding has a fix
+      - uses: docker/build-push-action@v6
+        with:
+          context: .
+          load: true
+          tags: automaton-manager:scan
+          cache-from: type=gha
+
+      # unfixed findings are skipped: no rebuild can clear them
+      - name: Trivy
+        run: >
+          docker run --rm
+          -v /var/run/docker.sock:/var/run/docker.sock
+          -v trivy-cache:/root/.cache/trivy
+          aquasec/trivy:0.76.2 image --quiet --ignore-unfixed --exit-code 1
+          automaton-manager:scan
+
       - uses: docker/build-push-action@v6
         with:
           context: .
