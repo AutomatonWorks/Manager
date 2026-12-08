@@ -21,6 +21,9 @@ from automaton_manager.server.ServerConfig import ServerConfig
 
 LOCAL_HOST = "127.0.0.1"
 
+# open sockets (the agent's, a dashboard's) cannot hold a stop or a restart back longer than this
+SHUTDOWN_TIMEOUT_SECONDS = 3
+
 
 def Build(dataDir: Path, port: int | None = None, automatons: LocalAutomatons | None = None,
           engine: RunEngine | None = None) -> tuple[uvicorn.Server, Agent]:
@@ -30,7 +33,8 @@ def Build(dataDir: Path, port: int | None = None, automatons: LocalAutomatons | 
     listenPort = serverConfig.port if port is None else port
     # log_config=None: the app's own logging (and the desktop window's log box) gets uvicorn's lines too
     server = uvicorn.Server(uvicorn.Config(CreateApp(serverConfig, dataDir), host=LOCAL_HOST, port=listenPort,
-                                           log_config=None, proxy_headers=False))
+                                           log_config=None, proxy_headers=False,
+                                           timeout_graceful_shutdown=SHUTDOWN_TIMEOUT_SECONDS))
     local = automatons if (automatons is not None) else LocalAutomatons(agentConfig.automatons)
     if engine is None:
         engine = RunEngine(lambda: local, agentConfig.pollInterval)

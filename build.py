@@ -13,62 +13,18 @@ import os
 import shutil
 import subprocess
 import sys
-import tempfile
 from pathlib import Path
 
 # Read by the VS Code extension: the exe is .compiled/<APP_NAME>.exe
 APP_NAME = "AutomatonManager"
 ROOT = Path(__file__).resolve().parent
 sys.path.insert(0, str(ROOT / "scripts"))
-from BuildConsole import CYAN, GREEN, RED, BuildTimer, Colored, RunQuiet, StepProgress
-from PyInstallerProgress import COMPILE_STEPS, WEB_BUILD_STEP, WEB_INSTALL_STEP
+from BuildConsole import CYAN, GREEN, RED, BuildTimer, Colored, StepProgress
+from PyInstallerProgress import COMPILE_STEPS
+from WebBuild import BuildWeb
 
 VENV_PYTHON = ROOT / ".venv" / "Scripts" / "python.exe"
-WEB = ROOT / "web"
-WEBUI = ROOT / "src" / "webui"
 EXE = ROOT / ".compiled" / f"{APP_NAME}.exe"
-# Vite cannot build from a path with "#" in it, so such a checkout builds the web app in a copy here
-WEB_MIRROR = Path(tempfile.gettempdir()) / "automaton-manager-web"
-MIRROR_SKIP = ("node_modules", "test-results", "playwright-report")
-
-
-def _Run(command: list[str], cwd: Path) -> None:
-    executable = shutil.which(command[0])
-    if executable is None:
-        raise SystemExit(f"{command[0]} not found on PATH")
-    exitCode = RunQuiet([executable, *command[1:]], cwd)
-    if exitCode != 0:
-        raise SystemExit(f"{' '.join(command)} failed with exit code {exitCode}")
-
-
-def _RefreshMirror() -> Path:
-    """Copies web/ and src/VERSION to the mirror; node_modules stays, so pnpm install is quick."""
-    mirrorWeb = WEB_MIRROR / "web"
-    if mirrorWeb.is_dir():
-        for entry in mirrorWeb.iterdir():
-            if entry.name == "node_modules":
-                continue
-            if entry.is_dir():
-                shutil.rmtree(entry)
-            else:
-                entry.unlink()
-    shutil.copytree(WEB, mirrorWeb, dirs_exist_ok=True, ignore=shutil.ignore_patterns(*MIRROR_SKIP))
-    (WEB_MIRROR / "src").mkdir(parents=True, exist_ok=True)
-    shutil.copy2(ROOT / "src" / "VERSION", WEB_MIRROR / "src" / "VERSION")
-    return mirrorWeb
-
-
-def _BuildWeb(progress: StepProgress) -> None:
-    """pnpm build writes ../src/webui, which the exe serves in standalone mode."""
-    mirrored = "#" in str(ROOT)
-    webDir = _RefreshMirror() if mirrored else WEB
-    progress.Next(WEB_INSTALL_STEP)
-    _Run(["pnpm", "install", "--frozen-lockfile"], webDir)
-    progress.Next(WEB_BUILD_STEP)
-    _Run(["pnpm", "build"], webDir)
-    if mirrored:
-        shutil.rmtree(WEBUI, ignore_errors=True)
-        shutil.copytree(WEB_MIRROR / "src" / "webui", WEBUI)
 
 
 def _BuildExe(exeArguments: list[str], timer: BuildTimer) -> int:
@@ -111,7 +67,7 @@ def Main() -> int:
     timer = BuildTimer()
     print(Colored(f"Building {APP_NAME}...", CYAN), flush=True)
     try:
-        _BuildWeb(StepProgress(COMPILE_STEPS, timer))
+        BuildWeb(StepProgress(COMPILE_STEPS, timer).Next)
     except SystemExit as failure:
         print(Colored(f"Build FAILED after {timer.Elapsed()}: {failure.code}", RED), file=sys.stderr)
         return 1

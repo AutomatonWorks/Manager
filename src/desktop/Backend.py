@@ -10,6 +10,8 @@ import logging
 import threading
 from pathlib import Path
 
+import uvicorn
+
 from automaton_manager.agent import GamePresence, Standalone
 from automaton_manager.agent.Agent import Agent
 from automaton_manager.agent.AgentConfig import SERVER, AgentConfig
@@ -38,6 +40,7 @@ class Backend:
         self.mode = ""
         self._loop: asyncio.AbstractEventLoop | None = None
         self._main: asyncio.Task | None = None
+        self._server: uvicorn.Server | None = None
         self._thread: threading.Thread | None = None
         # this PC's automatons and its run engine outlive the agent: a restart (new connection) keeps them
         config = AgentConfig.Load(dataDir)
@@ -71,6 +74,7 @@ class Backend:
             await self.agent.Run()
             return
         server, self.agent = Standalone.Build(self.dataDir, automatons=self.automatons, engine=self.engine)
+        self._server = server
         agentTask = asyncio.create_task(self.agent.Run())
         try:
             await server.serve()
@@ -78,7 +82,16 @@ class Backend:
             # uvicorn exits when it cannot start, usually a port another program holds; its own log line says why
             self.problem = "The local server could not start (is the port in use?). The log says why."
         finally:
+            self._server = None
             agentTask.cancel()
+
+    def _EndMain(self) -> None:
+        """On the backend's loop. A cancelled serve() skips uvicorn's shutdown, which leaves the listening socket
+        open on Windows and the next start cannot bind the port; should_exit lets it close the socket first."""
+        if self._server is not None:
+            self._server.should_exit = True
+        elif self._main is not None:
+            self._main.cancel()
 
     def Stop(self) -> None:
         if (self._loop is None) or (self._thread is None):
@@ -86,7 +99,7 @@ class Backend:
         # the loop closes by itself when the backend ended on its own (server mode without a token)
         if (self._main is not None) and not self._loop.is_closed():
             with contextlib.suppress(RuntimeError):
-                self._loop.call_soon_threadsafe(self._main.cancel)
+                self._loop.call_soon_threadsafe(self._EndMain)
         self._thread.join(STOP_TIMEOUT_SECONDS)
         self.agent = None
         self._thread = None
