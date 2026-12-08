@@ -71,6 +71,7 @@ def _Platform(rects=None, monitors=(SCREEN,)) -> SimpleNamespace:
     rects = iter(rects) if (rects is not None) else None
     return SimpleNamespace(
         WindowsByProcess=lambda image: [SimpleNamespace(hwnd=1)] if (image == GAME) else [],
+        ForegroundWindow=lambda: None,
         IsWindowMinimized=lambda hwnd: False,
         WindowRect=(lambda hwnd: next(rects)) if (rects is not None) else (lambda hwnd: RECT),
         MonitorRects=lambda: list(monitors), VirtualScreenRect=lambda: SCREEN)
@@ -84,7 +85,7 @@ def FakesFixture(monkeypatch):
 
     def Start(platform, onGiveUp=lambda reason: None) -> tuple[CaptureLoop, Sink]:
         sink = Sink()
-        loop = CaptureLoop(GAME, SETTINGS, sink, onGiveUp, platform)
+        loop = CaptureLoop((GAME,), SETTINGS, sink, onGiveUp, platform)
         loops.append(loop)
         return loop, sink
 

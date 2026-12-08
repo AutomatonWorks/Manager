@@ -67,7 +67,7 @@ async def _NoCaptureLeft() -> None:
 
 
 def _Streams(manager: Manager) -> VideoStreams:
-    return VideoStreams(manager.Send, lambda automatonId: "")
+    return VideoStreams(manager.Send, lambda automatonId: ())
 
 
 def test_AViewerGetsThePlaceholderCard():

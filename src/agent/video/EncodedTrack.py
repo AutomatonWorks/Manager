@@ -25,7 +25,7 @@ MAX_QUEUED_PACKETS = 30
 class EncodedTrack(MediaStreamTrack):
     kind = "video"
 
-    def __init__(self, image: str, settings: StreamSettings, onGiveUp: Callable[[str], None]) -> None:
+    def __init__(self, images: tuple[str, ...], settings: StreamSettings, onGiveUp: Callable[[str], None]) -> None:
         """`onGiveUp(reason)` is called on the event loop when the capture cannot go on."""
         super().__init__()
         self._loop = asyncio.get_running_loop()
@@ -33,7 +33,7 @@ class EncodedTrack(MediaStreamTrack):
         self._skipToKeyframe = False
         self._started = time.monotonic()
         self._onGiveUp = onGiveUp
-        self.capture = CaptureLoop(image, settings, self._FromCapture, self._GiveUpFromCapture, CapturePlatform())
+        self.capture = CaptureLoop(images, settings, self._FromCapture, self._GiveUpFromCapture, CapturePlatform())
 
     async def recv(self) -> av.Packet:
         if self.readyState != "live":

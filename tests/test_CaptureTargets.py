@@ -13,7 +13,7 @@ LEFT_MONITOR = (-1920, 0, 0, 1080)
 MAIN_MONITOR = (0, 0, 2560, 1440)
 
 
-def _Platform(windows: list, minimized: set[int]) -> SimpleNamespace:
+def _Platform(windows: list, minimized: set[int], foreground: int | None = None) -> SimpleNamespace:
     asked = []
 
     def WindowsByProcess(image: str) -> list:
@@ -21,22 +21,36 @@ def _Platform(windows: list, minimized: set[int]) -> SimpleNamespace:
         return windows
 
     return SimpleNamespace(WindowsByProcess=WindowsByProcess, IsWindowMinimized=lambda hwnd: hwnd in minimized,
-                           asked=asked)
+                           ForegroundWindow=lambda: foreground, asked=asked)
 
 
 def test_TheGameWindowIsFoundByItsProcessSkippingMinimizedOnes():
     # Genshin's window is "Genshin Impact", its exe GenshinImpact.exe: a title search showed the card with the game
     # open
     platform = _Platform([SimpleNamespace(hwnd=1), SimpleNamespace(hwnd=2)], minimized={1})
-    assert FindWindow(platform, "GenshinImpact.exe") == 2
+    assert FindWindow(platform, ("GenshinImpact.exe",)) == 2
     assert platform.asked == ["GenshinImpact.exe"]
 
 
+def test_TheGameInFrontWinsWhenSeveralAreOpen():
+    # a queue minimized ZZZ and opened Genshin: the stream moves to Genshin
+    windows = {"ZenlessZoneZero.exe": [SimpleNamespace(hwnd=1)], "GenshinImpact.exe": [SimpleNamespace(hwnd=2)]}
+    images = ("ZenlessZoneZero.exe", "GenshinImpact.exe")
+    platform = SimpleNamespace(WindowsByProcess=lambda image: windows[image], IsWindowMinimized=lambda hwnd: False,
+                               ForegroundWindow=lambda: 2)
+    assert FindWindow(platform, images) == 2
+    platform.IsWindowMinimized = lambda hwnd: hwnd == 2
+    platform.ForegroundWindow = lambda: 99
+    # nothing of ours in front: the first game still showing
+    assert FindWindow(platform, images) == 1
+
+
 def test_NoWindowToFind():
-    assert FindWindow(_Platform([], set()), "GenshinImpact.exe") is None
-    assert FindWindow(_Platform([SimpleNamespace(hwnd=1)], set()), "") is None
+    assert FindWindow(_Platform([], set()), ("GenshinImpact.exe",)) is None
+    assert FindWindow(_Platform([SimpleNamespace(hwnd=1)], set()), ("",)) is None
+    assert FindWindow(_Platform([SimpleNamespace(hwnd=1)], set()), ()) is None
     # off Windows there is no platform: always the card
-    assert FindWindow(None, "GenshinImpact.exe") is None
+    assert FindWindow(None, ("GenshinImpact.exe",)) is None
 
 
 def test_DesktopDuplicationTakesTheMonitorHoldingTheWindowCentre():

@@ -53,14 +53,14 @@ async function openPlayer(page: Page): Promise<void> {
   await expect(page.locator('#videoModal')).toBeVisible();
 }
 
-test('Watch opens the player with the client and automaton in the title and sends the pickers', async ({ page }) => {
+test('Watch opens the player on whichever game is in front and sends the pickers', async ({ page }) => {
   const calls = await mockVideo(page, ANSWER);
   await openPlayer(page);
-  await expect(page.locator('#videoTitle')).toHaveText(/: Test-Automaton$/);
+  await expect(page.locator('#videoTitle')).not.toHaveText(/:/);
   await expect(page.locator('#videoFps')).toHaveValue('30');
   await expect(page.locator('#videoStreamQuality')).toHaveValue('normal');
   await expect.poll(() => calls.offers.length).toBe(1);
-  expect(calls.offers[0]).toMatchObject({ automaton: 'Test-Automaton', fps: 30, maxWidth: 960, maxBitrate: 8_000_000 });
+  expect(calls.offers[0]).toMatchObject({ automaton: '', fps: 30, maxWidth: 960, maxBitrate: 8_000_000 });
 
   await page.locator('#videoFps').selectOption('60');
   await expect.poll(() => calls.offers.length).toBe(2);

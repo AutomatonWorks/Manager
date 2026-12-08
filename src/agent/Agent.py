@@ -94,7 +94,7 @@ class Agent:
             self.connected.set()
             log.info("connected to the manager at %s", self.url)
             video = VideoStreams.VideoStreams(lambda verb, data, requestId: self._Reply(socket, verb, data, requestId),
-                                              self._GameImage)
+                                              self._GameImages)
             jobs = [self._Beat(socket), self._Listen(socket, video)]
             if self.automatons is not None:
                 jobs.append(self._Watch(socket))
@@ -179,10 +179,15 @@ class Agent:
         except ConnectionClosed:
             log.info("the manager left before the %s message", verb)
 
-    def _GameImage(self, automatonId: str) -> str:
-        """The game exe of that automaton, "" when this PC has no such automaton (its stream shows the card)."""
-        automaton = None if (self.automatons is None) else self.automatons.Lookup(automatonId)
-        return "" if (automaton is None) else GamePresence.GameImage(automaton)
+    def _GameImages(self, automatonId: str) -> tuple[str, ...]:
+        """The game exe of that automaton, or of every automaton for "" (the stream follows whichever game is in
+        front). Empty when this PC has no such automaton: its stream shows the card."""
+        if self.automatons is None:
+            return ()
+        if not automatonId:
+            return tuple(image for automaton in self.automatons.automatons if (image := GamePresence.GameImage(automaton)))
+        automaton = self.automatons.Lookup(automatonId)
+        return () if (automaton is None) else (GamePresence.GameImage(automaton),)
 
     async def _Answer(self, socket: ClientConnection, message: WireProtocol.Message) -> None:
         order = message.data if isinstance(message.data, dict) else {}

@@ -22,20 +22,25 @@ def CapturePlatform() -> SimpleNamespace | None:
     from automaton_manager.agent.windows import Dxgi, GameWindows
 
     return SimpleNamespace(WindowsByProcess=GameWindows.WindowsByProcess,
+                           ForegroundWindow=GameWindows.ForegroundWindow,
                            IsWindowMinimized=GameWindows.IsWindowMinimized, WindowRect=GameWindows.WindowRect,
                            MonitorRects=Dxgi.Outputs, VirtualScreenRect=GameWindows.VirtualScreenRect)
 
 
-def FindWindow(platform: SimpleNamespace | None, image: str) -> int | None:
-    """The window of the game's process: its title needn't be the exe's name ("Genshin Impact" belongs to
-    GenshinImpact.exe). Minimized windows are skipped: their rect is (-32000, -32000, ...), and a minimized game (the
-    normal state after a run with onFinish minimize) gets the placeholder card instead."""
-    if (platform is None) or (not image):
+def FindWindow(platform: SimpleNamespace | None, images: tuple[str, ...]) -> int | None:
+    """The window of one of the games' processes: its title needn't be the exe's name ("Genshin Impact" belongs to
+    GenshinImpact.exe). The one in the foreground wins, so a queue that minimizes ZZZ and opens Genshin moves the
+    stream to Genshin; otherwise the first game with a window. Minimized windows are skipped: their rect is
+    (-32000, -32000, ...), and a minimized game (the normal state after a run with onFinish minimize) gets the
+    placeholder card instead."""
+    if platform is None:
         return None
-    for window in platform.WindowsByProcess(image):
-        if not platform.IsWindowMinimized(window.hwnd):
-            return window.hwnd
-    return None
+    shown = [window.hwnd for image in images if image for window in platform.WindowsByProcess(image)
+             if not platform.IsWindowMinimized(window.hwnd)]
+    if not shown:
+        return None
+    foreground = platform.ForegroundWindow()
+    return foreground if (foreground in shown) else shown[0]
 
 
 def DdagrabTarget(monitors: list[Rect], rect: Rect) -> tuple[int, Region] | None:

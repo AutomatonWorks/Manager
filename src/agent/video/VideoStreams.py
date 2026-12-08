@@ -39,10 +39,11 @@ def Features() -> list[str]:
 class VideoStreams:
     """One per manager session: CloseAll ends every stream and every offer still being answered."""
 
-    def __init__(self, send: Send, gameImage: Callable[[str], str]) -> None:
-        """`gameImage(automatonId)`: the exe name of that automaton's game, "" when unknown (blocking)."""
+    def __init__(self, send: Send, gameImages: Callable[[str], tuple[str, ...]]) -> None:
+        """`gameImages(automatonId)`: the exe names of the games the stream may show; that automaton's game, or
+        every automaton's game for "" (blocking)."""
         self._send = send
-        self._gameImage = gameImage
+        self._gameImages = gameImages
         # streamId -> (peer connection, video track, audio track)
         self._streams: dict[str, tuple] = {}
         self._starting: set[str] = set()
@@ -97,11 +98,11 @@ class VideoStreams:
         # counted from now on: a third offer arriving meanwhile is refused
         self._starting.add(streamId)
         try:
-            image = await asyncio.to_thread(self._gameImage, str(offer.get("automaton") or ""))
+            images = await asyncio.to_thread(self._gameImages, str(offer.get("automaton") or ""))
         finally:
             self._starting.discard(streamId)
         peer = VideoPeer.NewPeer(offer.get("iceServers"))
-        track = EncodedTrack(image, settings, lambda reason: self._Ended(streamId, reason))
+        track = EncodedTrack(images, settings, lambda reason: self._Ended(streamId, reason))
         audio = LoopbackTrack(LoopbackCapture())
         self._streams[streamId] = (peer, track, audio)
 

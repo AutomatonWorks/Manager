@@ -36,6 +36,7 @@ _user32.IsIconic.restype = wintypes.BOOL
 _user32.GetWindowRect.argtypes = [wintypes.HWND, ctypes.POINTER(wintypes.RECT)]
 _user32.GetWindowRect.restype = wintypes.BOOL
 _user32.GetSystemMetrics.argtypes = [ctypes.c_int]
+_user32.GetForegroundWindow.restype = wintypes.HWND
 
 
 @dataclass(frozen=True)
@@ -97,6 +98,10 @@ def ImagesWithWindow(imageNames) -> set[str]:
 
 def MinimizeWindow(hwnd: int) -> None:
     _user32.ShowWindow(hwnd, SW_MINIMIZE)
+
+
+def ForegroundWindow() -> int | None:
+    return _user32.GetForegroundWindow() or None
 
 
 def IsWindowMinimized(hwnd: int) -> bool:

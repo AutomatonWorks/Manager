@@ -37,9 +37,9 @@ class CaptureLoop:
     """Starts at once on a daemon thread. Stop returns at once; the thread closes its capture and encoder and ends on
     its own. `onGiveUp(reason)` is called from the thread when the stream cannot go on (no encoder would open)."""
 
-    def __init__(self, image: str, settings: StreamSettings, onPacket: Callable[[av.Packet], None],
+    def __init__(self, images: tuple[str, ...], settings: StreamSettings, onPacket: Callable[[av.Packet], None],
                  onGiveUp: Callable[[str], None], platform: SimpleNamespace | None) -> None:
-        self.image = image
+        self.images = images
         self.settings = settings
         self._onPacket = onPacket
         self._onGiveUp = onGiveUp
@@ -81,13 +81,13 @@ class CaptureLoop:
                     self._Round()
                     failing = False
                 except NoEncoder as error:
-                    log.error("video of %r stopped: %s", self.image, error)
+                    log.error("video of %r stopped: %s", self.images, error)
                     self._onGiveUp(str(error))
                     return
                 except Exception as error:
                     # a locked workstation or a UAC prompt (the secure desktop) fails every grab until it's gone
                     if not failing:
-                        log.error("capture of %r failed, retrying: %s", self.image, error)
+                        log.error("capture of %r failed, retrying: %s", self.images, error)
                     failing = True
                     self._CloseSource()
                     self._stop.wait(RECHECK_SECONDS)
@@ -124,7 +124,7 @@ class CaptureLoop:
         RECHECK_SECONDS, not on every frame: finding it means asking each window's process for its name."""
         now = time.monotonic()
         if now >= self._nextLookup:
-            self._hwnd = FindWindow(self._platform, self.image)
+            self._hwnd = FindWindow(self._platform, self.images)
             self._nextLookup = now + RECHECK_SECONDS
         if (self._hwnd is None) or self._platform.IsWindowMinimized(self._hwnd):
             return None
@@ -169,7 +169,7 @@ class CaptureLoop:
         """Closes the current capture for a new one at `key`; the new one's frame size."""
         self._CloseSource()
         size = ScaledSize(region[2], region[3], self.settings.maxWidth)
-        log.debug("%s capture of %r: %s -> %dx%d @ %d fps", key[0], self.image, key[1], size[0], size[1],
+        log.debug("%s capture of %r: %s -> %dx%d @ %d fps", key[0], self.images, key[1], size[0], size[1],
                   self.settings.fps)
         return size
 
@@ -184,7 +184,7 @@ class CaptureLoop:
             self._DdaDown(str(error))
             return None
         if onDda and self._ddaFailing:
-            log.debug("desktop duplication capture of %r is back", self.image)
+            log.debug("desktop duplication capture of %r is back", self.images)
             self._ddaFailing = False
             self._ddaBackoff = DDA_RETRY_SECONDS
         return frame
@@ -194,7 +194,7 @@ class CaptureLoop:
         Desktop Duplication sessions back."""
         if not self._ddaFailing:
             log.error("desktop duplication capture of %r failed, using GDI capture until it works again: %s",
-                      self.image, reason)
+                      self.images, reason)
         self._ddaFailing = True
         self._CloseSource()
         self._ddaRetryAt = time.monotonic() + self._ddaBackoff
