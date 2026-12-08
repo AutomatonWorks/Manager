@@ -4,7 +4,7 @@
 from __future__ import annotations
 
 import pytest
-from FakeAutomatons import FakePlatform, InstallFake, SetGameExe
+from FakeAutomatons import FakePlatform, FakeWindow, InstallFake, SetGameExe
 from test_Commands import _Command, wired  # noqa: F401 (the fixture)
 
 from automaton_manager.agent import AgentOrders
@@ -70,13 +70,44 @@ def test_AnUnknownAutomatonFails(pc):
     assert reply == {"ok": False, "error": "failed", "detail": "unknown automaton 'Nope'"}
 
 
+def _FrontOrder(pc, **fields) -> dict:
+    automatons, _platform, engine = pc
+    return AgentOrders.Handle(automatons, engine, {"order": "gameAudio", **fields})
+
+
+def test_NoAutomatonMutesTheGameInFront(pc):
+    _automatons, platform, _engine = pc
+    platform.processes.update({GAME_PID: GAME, 300: "Other.exe"})
+    platform.windows = [FakeWindow(30, "Other", 300), FakeWindow(90, "Fake", GAME_PID)]
+    platform.foreground = 90
+    platform.mixer.update({GAME_PID: False})
+    assert _FrontOrder(pc, mute=True) == {"ok": True, "muted": True}
+    assert platform.mixer == {GAME_PID: True}
+
+
+def test_NoAutomatonAndNoGameShownHasNoMuteToShow(pc):
+    _automatons, platform, _engine = pc
+    platform.processes[GAME_PID] = GAME
+    platform.windows = [FakeWindow(90, "Fake", GAME_PID)]
+    platform.minimized = {90}
+    platform.mixer.update({GAME_PID: False})
+    assert _FrontOrder(pc, mute=False) == {"ok": True, "muted": None}
+    assert _FrontOrder(pc) == {"ok": True, "muted": None}
+
+
 def test_TheServerCarriesTheMuteToThePc(wired):  # noqa: F811 (the fixture)
     server, _platform = wired
     reply = _Command(server, {"action": "game_audio", "data": {"automaton": "Fake-Automaton", "mute": True}})
     assert reply.json()["result"] == {"ok": True, "muted": None}
 
 
-@pytest.mark.parametrize("data", [{"mute": True}, {"automaton": "Fake-Automaton", "mute": "on"}])
+def test_TheServerCarriesAMuteWithNoAutomaton(wired):  # noqa: F811 (the fixture)
+    server, _platform = wired
+    reply = _Command(server, {"action": "game_audio", "data": {"mute": True}})
+    assert reply.json()["result"] == {"ok": True, "muted": None}
+
+
+@pytest.mark.parametrize("data", [{"automaton": 5, "mute": True}, {"automaton": "Fake-Automaton", "mute": "on"}])
 def test_ABadGameAudioIsA422(wired, data):  # noqa: F811 (the fixture)
     server, _platform = wired
     assert _Command(server, {"action": "game_audio", "data": data}).status_code == 422

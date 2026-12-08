@@ -16,8 +16,9 @@
   {"action": "get_log"}                                 the client's run log so far (the Log button)
   {"action": "export_gacha", "data": {"game": <game key>}}   the banner card's Export pull history, run on that PC
   {"action": "gacha_result"}                            how that export is going (polled)
-  {"action": "game_audio", "data": {"automaton": <app>, "mute"?: bool}}   the game's mute in that PC's volume mixer,
-                                                        read when mute is absent: result {"muted": bool | null}
+  {"action": "game_audio", "data": {"automaton"?: <app>, "mute"?: bool}}   the game's mute in that PC's volume mixer,
+                                                        read when mute is absent: result {"muted": bool | null};
+                                                        no automaton = the game in front (the player's)
   {"action": "self_update"}                             the web's update card: that PC's app downloads its update
                                                         and restarts into it (result {"ok", "detail"?})
   wake (optional, false): a PC that is not connected is woken (Wake-on-LAN) and waited for, up to wakeTimeout seconds

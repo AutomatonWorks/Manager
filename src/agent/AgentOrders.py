@@ -150,7 +150,7 @@ def _GameAudio(automatons: LocalAutomatons, order: dict) -> dict:
     mute = order.get("mute")
     if (mute is not None) and not isinstance(mute, bool):
         raise OrderRefused("mute is not true or false")
-    return GameMute.GameAudio(automatons.platform, automatons, _Text(order, "automaton"), mute)
+    return GameMute.GameAudio(automatons.platform, automatons, str(order.get("automaton") or ""), mute)
 
 
 def Handle(automatons: LocalAutomatons, engine: RunEngine, order) -> dict:

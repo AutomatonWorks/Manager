@@ -49,9 +49,7 @@
   });
 
   async function setGameMuted(mute: boolean): Promise<void> {
-    if (target.automaton) {
-      await gameMuted(target.clientId, target.automaton, mute);
-    }
+    await gameMuted(target.clientId, target.automaton, mute);
   }
 
   async function toggle(): Promise<void> {
@@ -72,7 +70,7 @@
 
   // muted on the PC (its hotkey, a new game process of the run): nothing to hear here any more
   async function followPc(): Promise<void> {
-    if (!soundOn || switching || !target.automaton) {
+    if (!soundOn || switching) {
       return;
     }
     try {

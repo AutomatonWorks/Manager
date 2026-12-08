@@ -57,7 +57,8 @@ def DefaultPlatform() -> SimpleNamespace:
         StartPlain=AutomatonProcess.StartPlain, RunningImageNames=Processes.RunningImageNames,
         PidsByName=Processes.PidsByName, AnyProcessByName=Processes.AnyProcessByName, IsAlive=Processes.IsAlive,
         KillProcessesByName=Processes.KillProcessesByName, ImagesWithWindow=GameWindows.ImagesWithWindow,
-        WindowsByProcess=GameWindows.WindowsByProcess, MinimizeWindow=GameWindows.MinimizeWindow,
+        WindowsByProcess=GameWindows.WindowsByProcess, ForegroundWindow=GameWindows.ForegroundWindow,
+        IsWindowMinimized=GameWindows.IsWindowMinimized, MinimizeWindow=GameWindows.MinimizeWindow,
         ForceCloseGame=GameWindows.ForceCloseGame, GameMuted=GameAudio.GameMuted, SetGameMuted=GameAudio.SetGameMuted,
         PowerAction=Power.PowerAction)
 

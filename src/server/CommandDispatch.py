@@ -107,7 +107,11 @@ def _Order(action: str, data: dict) -> dict:
 
 
 def _GameAudioOrder(data: dict) -> dict:
-    order = {"order": "gameAudio", "automaton": _Text(data, "automaton")}
+    # no automaton: the game in front, the one the player shows
+    automaton = data.get("automaton", "")
+    if not isinstance(automaton, str):
+        raise HTTPException(422, "automaton is not text")
+    order = {"order": "gameAudio", "automaton": automaton}
     if "mute" in data:
         if not isinstance(data["mute"], bool):
             raise HTTPException(422, "mute is not true or false")

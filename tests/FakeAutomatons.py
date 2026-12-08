@@ -38,12 +38,13 @@ def InstallFake(folder: Path, manifest: dict | None = None) -> Path:
 class FakePlatform(SimpleNamespace):
     """`running` = the app is open (the pipe answers with `pipeReplies`); every call lands in `calls`.
 
-    The PC's processes and windows are invented too: `processes` {pid: exe name}, `windows` [FakeWindow], and a
-    process listed in `unkillable` survives every kill (an anti-cheat protected game)."""
+    The PC's processes and windows are invented too: `processes` {pid: exe name}, `windows` [FakeWindow] with
+    `foreground` the hwnd in front and `minimized` the minimized hwnds, and a process listed in `unkillable` survives
+    every kill (an anti-cheat protected game)."""
 
     def __init__(self, running: bool = False) -> None:
-        super().__init__(running=running, calls=[], pipeReplies={}, processes={}, windows=[],
-                         unkillable=set(), nextPid=4242, mixer={})
+        super().__init__(running=running, calls=[], pipeReplies={}, processes={}, windows=[], foreground=None,
+                         minimized=set(), unkillable=set(), nextPid=4242, mixer={})
 
     def SendRequest(self, pipeName, request, timeoutMs=5000):
         self.calls.append(("pipe", pipeName, request))
@@ -90,6 +91,12 @@ class FakePlatform(SimpleNamespace):
 
     def WindowsByProcess(self, image):
         return [window for window in self.windows if self.processes.get(window.pid, "").casefold() == image.casefold()]
+
+    def ForegroundWindow(self):
+        return self.foreground
+
+    def IsWindowMinimized(self, hwnd):
+        return hwnd in self.minimized
 
     def MinimizeWindow(self, hwnd):
         self.calls.append(("minimize", hwnd))

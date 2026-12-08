@@ -115,8 +115,8 @@ test('a run carries its End action, and closing the game afterwards asks first',
   await expect(card.getByText('Launch mode', { exact: true })).toBeVisible();
   await expect(card.locator('select.sel-mode option', { hasText: 'Claim Mail' })).toHaveCount(0);
   await card.locator('select.sel-mode').selectOption({ label: 'Open the game' });
-  // a mode that ends in the game leaves it alone
-  await expect(card.locator('select.sel-finish')).toBeDisabled();
+  // a mode that ends in the game leaves it alone: Close game is not on offer
+  await expect(card.locator('select.sel-finish option', { hasText: 'Close game' })).toHaveCount(0);
   await card.locator('select.sel-mode').selectOption({ label: 'Do dailies' });
   await card.locator('select.sel-finish').selectOption({ label: 'Close game' });
   await card.getByRole('button', { name: 'Run', exact: true }).click();

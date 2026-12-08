@@ -77,4 +77,4 @@ good-names = ["_", "tmp_path", "monkeypatch", "capsys", "caplog", "request",
     # package folders (src/ is the package root)
     "automaton_manager", "src", "agent", "routes", "server", "shared", "icons",
     # pytest fixtures: camelCase, since the tests take them as parameters
-    "dataDir", "serverConfig", "client", "liveServer", "wired", "window", "seeded", "registry", "root", "synced", "fresh", "rig", "pc"]
+    "dataDir", "serverConfig", "client", "liveServer", "wired", "window", "seeded", "registry", "root", "synced", "fresh", "rig", "pc", "attach"]
