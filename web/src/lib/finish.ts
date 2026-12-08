@@ -35,9 +35,16 @@ export function effectiveFinish(value: string | undefined, last: boolean): strin
   return ((action === 'sleep') && (!last)) ? 'none' : action;
 }
 
-/** What a step may pick: Sleep PC only on the last one. */
-export function finishOptions(last: boolean): FinishAction[] {
-  return last ? FINISH_ACTIONS : FINISH_ACTIONS.filter((action) => action.value !== 'sleep');
+/** A mode that ends in the game opens it for the player: closing it afterwards would undo the run, so a close it
+    carries means leaving the game alone (the agent reads it the same way, RunSteps.WithFinishRules). */
+export function inGameFinish(value: string | undefined, endsInGame: boolean): string {
+  const action = value || 'none';
+  return (endsInGame && (action === 'close')) ? 'none' : action;
+}
+
+/** What a step may pick: Sleep PC only on the last one, and never Close game for a mode that ends in the game. */
+export function finishOptions(last: boolean, endsInGame = false): FinishAction[] {
+  return FINISH_ACTIONS.filter((action) => ((action.value !== 'sleep') || last) && ((action.value !== 'close') || !endsInGame));
 }
 
 /** Only the finish actions that cannot be undone are worth a dialog: everything else about a run shows on the card

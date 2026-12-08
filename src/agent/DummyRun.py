@@ -1,8 +1,9 @@
 """Dummy mode (Settings > Debug, Ultra's _start_dummy_run): the manager marks a run's order "dummy" and every step goes
 to the dummy automaton built from tests/dummy (DummyAutomaton.exe, which opens DummyGame.exe) instead of the real
-one, through the same engine, pipe, watchdog and finish actions. A step keeps its kind (a plain launch stays plain)
-and its finish action; its mode or macro becomes the dummy's one, and sleep is left out: a debug run never puts the PC
-to sleep. The run state and the log still name the automaton the step asked for.
+one, through the same engine, pipe, watchdog and finish actions. The steps pass the real preflight first, so Dummy
+mode refuses what a real run would. A step keeps its kind and its finish action; its mode or macro becomes the dummy's
+one, and sleep is left out: a debug run never puts the PC to sleep. The run state and the log still name the
+automaton the step asked for.
 
 The dummy lives in .compiled/dummy, beside the client exe; python tests/dummy/BuildDummy.py builds it there.
 """
@@ -45,9 +46,8 @@ def Automatons(platform: SimpleNamespace) -> LocalAutomatons | None:
 
 
 def Step(step: RunStep, dummyId: str) -> RunStep:
-    plain = (step.kind == "launch") and (step.target == "")
     onFinish = "none" if (step.onFinish == "sleep") else step.onFinish
-    return RunStep(dummyId, step.kind, "" if plain else TARGET, onFinish)
+    return RunStep(dummyId, step.kind, TARGET, onFinish)
 
 
 class DummyStepRunner:

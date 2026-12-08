@@ -1,13 +1,13 @@
 """The agent's run engine (Ultra's client/orchestrator.py with the run plumbing of gui/mixins/run.py and
 manager_runs.py): runs the steps one after another on a thread of its own, and keeps the run state the dashboard
 shows (which step of how many, and how the last run ended). Every run is a queue: a failed step (an error, an
-exit without an end screen, a stall, the run time limit) has its game and automaton closed and the queue goes on, and
-the last step's finish action is the queue's end.
+exit without an end screen, a stall, the run time limit) has its automaton closed, its game only when the step's
+finish action would have closed it, and the queue goes on; the last step's finish action is the queue's end.
 
 Two ways in, one engine, both from the manager: the dashboard's Run and a schedule, each with the timeouts the manager
-keeps (shared.RunTimeouts). Stop halts at the step in progress:
-the engine stops following it and starts nothing after it, and the automaton itself is never killed. The run's games
-play muted (RunMute). In Dummy mode every step runs on the dummy automaton instead (DummyRun).
+keeps (shared.RunTimeouts). Only one run at a time: another one sent meanwhile is refused. Stop halts at the step in
+progress: the engine stops following it and starts nothing after it, and the automaton itself is never killed. The
+run's games play muted (RunMute). In Dummy mode every step runs on the dummy automaton instead (DummyRun).
 """
 
 from __future__ import annotations
@@ -28,6 +28,7 @@ from automaton_manager.agent.RunSteps import (
     RunSettings,
     RunStep,
     StepResult,
+    WithFinishRules,
 )
 from automaton_manager.agent.StepRunner import StepRunner
 from automaton_manager.shared.WindowLog import SHOWN_IN_WINDOW
@@ -38,6 +39,8 @@ DEFAULT_POLL_SECONDS = 1.0
 # how a run ended: every step went fine, some failed and the queue went on, or it stopped (Stop, preflight, crash)
 FAILED = "failed"
 HALTED = "halted"
+ACCEPTED = {"ok": True, "accepted": "run"}
+BUSY = {"ok": False, "error": "refused", "detail": "a run is already active"}
 
 log = logging.getLogger("automaton_manager.run")
 
@@ -48,6 +51,8 @@ class RunEngine:
         # agent.json's, not the manager's: how often the automaton is asked how the run goes
         self._pollInterval = pollInterval
         self._lock = threading.Lock()
+        # held from the busy check until the run's thread runs, so two run orders never start two engines
+        self._startLock = threading.Lock()
         self._thread: threading.Thread | None = None
         self.stopEvent = threading.Event()
         self._state: dict = {"state": IDLE}
@@ -78,11 +83,17 @@ class RunEngine:
 
     def StartRemote(self, steps: list[RunStep], runId: str, settings: RunSettings) -> dict:
         """The dashboard's (or a schedule's) Run, with the PC's run options. Accepted at once: what happens to it
-        shows in the run state, including a run that never started and why."""
-        accepted = {"ok": True, "accepted": "run"}
-        if self.IsRunning():
-            log.warning("Manager run ignored: a run is already active.")
-            return accepted
+        shows in the run state, including a run that never started and why. Refused while another run goes."""
+        with self._startLock:
+            if self.IsRunning():
+                log.warning("Manager run refused: a run is already active.")
+                return BUSY
+            # this run's own, before the slow loading below: a Stop sent meanwhile still stops it
+            self.stopEvent = threading.Event()
+            self._Prepare(steps, runId, settings)
+            return ACCEPTED
+
+    def _Prepare(self, steps: list[RunStep], runId: str, settings: RunSettings) -> None:
         automatons = self._LoadedAutomatons()
         known = [step for step in steps if automatons.Lookup(step.automaton) is not None]
         unknown = [step.automaton or "?" for step in steps if step not in known]
@@ -90,19 +101,19 @@ class RunEngine:
             log.warning("Manager run: unknown automaton(s) %s.", ", ".join(unknown))
         if not known:
             self._Halted("no known automatons in the run")
-            return accepted
-        if settings.dummy:
-            self._StartDummy(automatons, known, runId, settings)
-            return accepted
+            return
         problems = Preflight(known, automatons)
         if problems:
             log.warning("Manager run preflight failed: %s", "; ".join(problems))
             self._Halted("; ".join(problems))
-            return accepted
+            return
+        known = [WithFinishRules(step, automatons) for step in known]
+        if settings.dummy:
+            self._StartDummy(automatons, known, runId, settings)
+            return
         log.info("Manager run: %s", " -> ".join(f"{step.automaton} ({step.kind} {step.target})" for step in known),
                  extra=SHOWN_IN_WINDOW)
-        self._Begin(automatons, known, runId, settings)
-        return accepted
+        self._Begin(automatons, known, RunGameImages(automatons, known), runId, settings)
 
     def _StartDummy(self, automatons: LocalAutomatons, steps: list[RunStep], runId: str, settings: RunSettings) -> None:
         """Dummy mode: the steps that were asked for, each run on the dummy automaton (DummyRun)."""
@@ -112,14 +123,15 @@ class RunEngine:
             self._Halted(DummyRun.NOT_BUILT)
             return
         dummyId = dummies.automatons[0].automatonId
-        problems = Preflight([DummyRun.Step(step, dummyId) for step in steps], dummies)
+        dummySteps = [DummyRun.Step(step, dummyId) for step in steps]
+        problems = Preflight(dummySteps, dummies)
         if problems:
             log.warning("Manager run (DUMMY MODE) preflight failed: %s", "; ".join(problems))
             self._Halted("; ".join(problems))
             return
         log.info("Manager run (DUMMY MODE): %s", " -> ".join(f"{step.automaton} ({step.kind} {step.target})"
                                                             for step in steps), extra=SHOWN_IN_WINDOW)
-        self._Begin(dummies, steps, runId, settings)
+        self._Begin(dummies, steps, RunGameImages(dummies, dummySteps), runId, settings)
 
     def Stop(self) -> None:
         """The run halts at the step it is on instead of the automaton being killed."""
@@ -133,8 +145,8 @@ class RunEngine:
     def _Halted(self, reason: str) -> None:
         self._SetState({"state": IDLE, "outcome": HALTED, "reason": reason})
 
-    def _Begin(self, automatons: LocalAutomatons, steps: list[RunStep], runId: str, settings: RunSettings) -> None:
-        self.stopEvent = threading.Event()
+    def _Begin(self, automatons: LocalAutomatons, steps: list[RunStep], images: list[str], runId: str,
+               settings: RunSettings) -> None:
         self.haltReason = ""
         self.failures = []
         self.results = []
@@ -146,7 +158,7 @@ class RunEngine:
         if settings.dummy:
             runner = DummyRun.DummyStepRunner(runner, automatons.automatons[0].automatonId)
         self._runDone = threading.Event()
-        RunMute(automatons.platform, RunGameImages(automatons, steps), self._runDone).Start()
+        RunMute(automatons.platform, images, self._runDone).Start()
         self._thread = threading.Thread(target=self._Work, args=(runner, steps, runId), name="run-engine",
                                         daemon=True)
         self._thread.start()
@@ -164,14 +176,21 @@ class RunEngine:
                 outcome = HALTED
             else:
                 outcome = FAILED if self.failures else COMPLETED
-            reason = self.haltReason or ("aborted" if stopped else "; ".join(self.failures))
-            self._SetState({"state": IDLE, "outcome": outcome, "reason": reason})
+            self._SetState({"state": IDLE, "outcome": outcome, "reason": self._Reason(stopped)})
             self.runLog.Detach()
             self._runDone.set()
 
+    def _Reason(self, stopped: bool) -> str:
+        """Why the run ended as it did; a stopped run still names the steps that had failed before the Stop."""
+        if self.haltReason:
+            return self.haltReason
+        if stopped:
+            return "; ".join(["aborted", *self.failures])
+        return "; ".join(self.failures)
+
     def _RunQueue(self, runner: StepRunner, steps: list[RunStep], runId: str) -> None:
-        """A single Run is a queue of one. A failed step has its game closed and the queue goes on; the last step's
-        finish action is the queue's end, taken even when that step failed."""
+        """A single Run is a queue of one. A failed step has its automaton closed and the queue goes on; the last
+        step's finish action is the queue's end, taken even when that step failed."""
         total = len(steps)
         log.info("Starting run: %d automaton(s) queued.", total, extra=SHOWN_IN_WINDOW)
         result = None

@@ -10,7 +10,7 @@
   import type { StageOpen, StageTarget } from '../../lib/clients';
   import type { QueueStep } from '../../lib/dashboardState.svelte';
   import { showMessage, toast } from '../../lib/dialogs.svelte';
-  import { entryOf, moveStep } from '../../lib/queueSteps';
+  import { entryOf, moveStep, queueProblem, stepsToSend } from '../../lib/queueSteps';
   import { DAYS, scheduleBody } from '../../lib/scheduleRules';
   import { addSchedule } from '../../lib/schedules.svelte';
 
@@ -32,6 +32,7 @@
   let saving = $state(false);
 
   const host = $derived(client.name || client.clientId);
+  const problem = $derived(queueProblem(steps, client.automatons));
 
   function toggleDay(day: number): void {
     if (days.has(day)) {
@@ -54,7 +55,7 @@
     }
     saving = true;
     try {
-      await addSchedule(scheduleBody(client.clientId, $state.snapshot(steps), at, days, wake));
+      await addSchedule(scheduleBody(client.clientId, stepsToSend($state.snapshot(steps), client.automatons), at, days, wake));
       onclose();
       toast('scheduled for ' + at);
     } catch (error) {
@@ -124,6 +125,6 @@
   </div>
   {#snippet foot()}
     <button class="quiet" onclick={onclose}>Cancel</button>
-    <button class="primary" disabled={saving} onclick={() => void save()}>Schedule</button>
+    <button class="primary" disabled={saving || (problem !== '')} title={problem || undefined} onclick={() => void save()}>Schedule</button>
   {/snippet}
 </Modal>

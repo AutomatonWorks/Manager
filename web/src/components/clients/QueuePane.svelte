@@ -6,7 +6,7 @@
   import type { StageOpen, StageTarget } from '../../lib/clients';
   import { queueOf, setQueue, type QueueStep } from '../../lib/dashboardState.svelte';
   import { finishConfirmation } from '../../lib/finish';
-  import { entryOf, moveStep } from '../../lib/queueSteps';
+  import { entryOf, moveStep, queueProblem, stepsToSend } from '../../lib/queueSteps';
   import { dispatchRun } from '../../lib/runCommand';
 
   interface Props {
@@ -20,6 +20,7 @@
 
   const steps = $derived(queueOf(client.clientId));
   const host = $derived(client.name || client.clientId);
+  const problem = $derived(queueProblem(steps, client.automatons));
 
   // Always the LIVE queue: every poll replaces it, so a slow edit (the stage picker is a whole modal) would
   // otherwise be written into a list nothing reads any more.
@@ -47,8 +48,8 @@
   }
 
   function runQueue(): void {
-    const live = queueOf(client.clientId);
-    void dispatchRun(client.clientId, $state.snapshot(live), finishConfirmation(live, host));
+    const sent = stepsToSend($state.snapshot(queueOf(client.clientId)), client.automatons);
+    void dispatchRun(client.clientId, sent, finishConfirmation(sent, host));
   }
 </script>
 
@@ -69,7 +70,9 @@
       />
     {/each}
     <div class="queue-actions">
-      <button class="primary" disabled={!client.online} onclick={runQueue}>Run queue ({steps.length})</button>
+      <button class="primary" disabled={(!client.online) || (problem !== '')} title={problem || undefined} onclick={runQueue}
+        >Run queue ({steps.length})</button
+      >
       <button class="quiet" onclick={() => setQueue(client.clientId, [])}>Clear</button>
     </div>
   {/if}

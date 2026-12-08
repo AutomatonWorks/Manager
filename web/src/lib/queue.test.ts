@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { AutomatonEntry } from './api';
 import type { QueueStep } from './dashboardState.svelte';
 import { effectiveFinish, finishConfirmation, finishOptions, finishShort, finishWarning } from './finish';
-import { moveStep, queueModeOptions, stepMode, stepStageTarget, withMode } from './queueSteps';
+import { moveStep, queueModeOptions, queueProblem, stepFinish, stepMode, stepStageTarget, stepsToSend, withMode } from './queueSteps';
 
 const ENTRY: AutomatonEntry = {
   id: 'Test-Automaton',
@@ -13,6 +13,7 @@ const ENTRY: AutomatonEntry = {
     commonsVersion: '2.0.0',
     launchModes: [
       { key: 'launch_menu', label: 'Launch menu', needsStage: false, endsInGame: true },
+      { key: 'open_game', label: 'Open the game', needsStage: false, endsInGame: true },
       { key: 'dailies', label: 'Do dailies', needsStage: false, endsInGame: false },
       { key: 'everything', label: 'Do everything', needsStage: true, endsInGame: false },
     ],
@@ -57,7 +58,6 @@ describe('a queued step', () => {
   it('reads as its mode label, and as its key when the automaton no longer has it', () => {
     expect(stepMode(step('dailies'), ENTRY)).toBe('Do dailies');
     expect(stepMode(step('gone'), ENTRY)).toBe('gone');
-    expect(stepMode(step(''), ENTRY)).toBe('whatever it has configured');
   });
 
   it('changes to launch modes only, never the launch menu', () => {
@@ -65,6 +65,7 @@ describe('a queued step', () => {
       {
         label: 'Launch modes',
         options: [
+          { value: 'open_game', label: 'Open the game' },
           { value: 'dailies', label: 'Do dailies' },
           { value: 'everything', label: 'Do everything' },
         ],
@@ -77,7 +78,30 @@ describe('a queued step', () => {
     expect(stepStageTarget(step('everything'), ENTRY)?.flow).toBe('preset');
     expect(stepStageTarget(step('dailies'), ENTRY)).toBeNull();
     const staged = step('everything', { label: 'Alpha', preset: { account: '0', values: { Stage: { type: 2, stage: 1 } } } });
-    expect(withMode(staged, 'dailies')).toEqual(step('dailies'));
+    expect(withMode(staged, 'dailies', ENTRY)).toEqual(step('dailies'));
+  });
+
+  it('never closes the game after a mode that ends in it, but still minimizes or sleeps', () => {
+    expect(withMode(step('dailies', { onFinish: 'close' }), 'open_game', ENTRY).onFinish).toBe('none');
+    expect(withMode(step('dailies', { onFinish: 'minimize' }), 'open_game', ENTRY).onFinish).toBe('minimize');
+    expect(withMode(step('open_game', { onFinish: 'none' }), 'dailies', ENTRY).onFinish).toBe('none');
+    expect(stepFinish(step('open_game', { onFinish: 'minimize' }), ENTRY, false)).toBe('minimize');
+    expect(stepFinish(step('open_game', { onFinish: 'close' }), ENTRY, false)).toBe('none');
+    expect(stepFinish(step('open_game', { onFinish: 'sleep' }), ENTRY, true)).toBe('sleep');
+    expect(stepFinish(step('dailies', { onFinish: 'minimize' }), ENTRY, false)).toBe('minimize');
+    expect(stepFinish(step('dailies', { onFinish: 'sleep' }), ENTRY, false)).toBe('none');
+    expect(finishOptions(true, true).map((action) => action.value)).toEqual(['none', 'minimize', 'sleep']);
+  });
+
+  it('cannot run until every preset mode has its stage', () => {
+    const preset = { account: '0', values: { Stage: { type: 2, stage: 1 } } };
+    expect(queueProblem([step('dailies'), step('everything')], [ENTRY])).toBe('Step 2 needs a stage: pick one first');
+    expect(queueProblem([step('dailies'), step('everything', { label: 'Alpha', preset })], [ENTRY])).toBe('');
+  });
+
+  it('is sent with the end action it will really get', () => {
+    const sent = stepsToSend([step('open_game', { onFinish: 'close' }), step('dailies', { onFinish: 'sleep' }), step('dailies', { onFinish: 'sleep' })], [ENTRY]);
+    expect(sent.map((entry) => entry.onFinish)).toEqual(['none', 'none', 'sleep']);
   });
 
   it('moves without disturbing the others', () => {

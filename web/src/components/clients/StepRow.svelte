@@ -6,9 +6,9 @@
   import type { AutomatonEntry } from '../../lib/api';
   import { shortAutomaton, type PickedStage, type StageOpen, type StageTarget } from '../../lib/clients';
   import type { QueueStep } from '../../lib/dashboardState.svelte';
-  import { effectiveFinish, finishOptions, finishShort } from '../../lib/finish';
+  import { finishOptions, finishShort } from '../../lib/finish';
   import { startDrag } from '../../lib/queueDrag';
-  import { queueModeOptions, stepMode, stepStageTarget, withMode } from '../../lib/queueSteps';
+  import { endsInGame, queueModeOptions, stepFinish, stepMode, stepStageTarget, withMode } from '../../lib/queueSteps';
 
   interface Props {
     step: QueueStep;
@@ -34,8 +34,10 @@
   const modeText = $derived(stepMode(step, entry));
   const stageText = $derived(step.label || (target !== null ? 'Pick a stage...' : ''));
   const modeGroups = $derived(queueModeOptions(entry));
-  const finish = $derived(effectiveFinish(step.onFinish, last));
+  const finish = $derived(stepFinish(step, entry, last));
   const finishText = $derived(finishShort(finish));
+  // a mode that ends in the game never offers to close it
+  const keepsGame = $derived(endsInGame(step.mode, entry));
 
   function pickStage(next: QueueStep, initial: QueueStep | null): Promise<PickedStage | null> {
     const nextTarget = stepStageTarget(next, entry);
@@ -79,7 +81,7 @@
     if ((!value) || (value === step.mode)) {
       return;
     }
-    const next = withMode(step, value);
+    const next = withMode(step, value, entry);
     if (stepStageTarget(next, entry) === null) {
       onchange(next);
       return;
@@ -195,7 +197,7 @@
     onkeydown={(event) => cellKey(event, () => void edit('finish'))}
   >
     {#if editing === 'finish'}
-      {@render editor(finish, [{ label: 'When it finishes', options: finishOptions(last).map(({ value, short }) => ({ value, label: short })) }])}
+      {@render editor(finish, [{ label: 'When it finishes', options: finishOptions(last, keepsGame).map(({ value, short }) => ({ value, label: short })) }])}
     {:else}
       <span class="qs-txt">{finishText}</span>
     {/if}

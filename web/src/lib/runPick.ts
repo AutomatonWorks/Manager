@@ -5,6 +5,7 @@
 import type { AutomatonEntry, ClientInfo } from './api';
 import { canPick, gameOpenOf, modeKey, runOptions, type PickerGroup } from './clients';
 import type { QueueStep, Selection } from './dashboardState.svelte';
+import { inGameFinish } from './finish';
 
 export interface RunPick {
   automatonId: string;
@@ -13,8 +14,8 @@ export interface RunPick {
   groups: PickerGroup[];
   /** the picker value ('mode:<key>' or 'macro:<id>'), '' when nothing valid is picked */
   pick: string;
-  /** the mode ends in the game on purpose, so the end action is held at none */
-  forceNone: boolean;
+  /** the mode ends in the game on purpose, so Close game is not offered */
+  endsInGame: boolean;
   finish: string;
 }
 
@@ -25,8 +26,8 @@ export function currentPick(client: ClientInfo, saved: Selection): RunPick {
   const gameOpen = gameOpenOf(entry);
   const groups = runOptions(entry?.manifest, gameOpen);
   const pick = (saved.automaton === automatonId) && canPick(groups, saved.mode ?? '') ? (saved.mode ?? '') : '';
-  const forceNone = entry?.manifest?.launchModes.find((mode) => mode.key === modeKey(pick))?.endsInGame ?? false;
-  return { automatonId, entry, gameOpen, groups, pick, forceNone, finish: forceNone ? 'none' : (saved.onFinish ?? 'none') };
+  const endsInGame = entry?.manifest?.launchModes.find((mode) => mode.key === modeKey(pick))?.endsInGame ?? false;
+  return { automatonId, entry, gameOpen, groups, pick, endsInGame, finish: inGameFinish(saved.onFinish, endsInGame) };
 }
 
 /** The pick as one step to schedule; a macro has no launch mode, so it is never one. */

@@ -7,7 +7,7 @@
   import { type ClientInfo } from '../../lib/api';
   import { automatonLabels, isMacroPick, modeKey, runData, settingsBlock, stageTarget, type StageOpen, type StageTarget } from '../../lib/clients';
   import { board, queueOf, setQueue, setSelection, type QueueStep } from '../../lib/dashboardState.svelte';
-  import { FINISH_ACTIONS, finishConfirmation } from '../../lib/finish';
+  import { finishConfirmation, finishOptions, inGameFinish } from '../../lib/finish';
   import { MACRO_ONLY_NOW, QUEUE_TITLE } from '../../lib/queueSteps';
   import { type RunTarget } from '../../lib/locks';
   import { runLockAnswer } from '../../lib/runLockCheck';
@@ -34,8 +34,8 @@
   const gameOpen = $derived(picked.gameOpen);
   const groups = $derived(picked.groups);
   const pick = $derived(picked.pick);
-  // ends_in_game modes leave the player in the game on purpose, so closing or minimizing it would defeat them
-  const forceNone = $derived(picked.forceNone);
+  // ends_in_game modes leave the player in the game on purpose, so closing it would defeat them
+  const endsInGame = $derived(picked.endsInGame);
   const finish = $derived(picked.finish);
   const problem = $derived(entry?.status.state === 'broken' ? entry.status.problem : '');
   const cogBlock = $derived(settingsBlock(client.online, entry));
@@ -51,7 +51,7 @@
 
   function chooseMode(value: string): void {
     const ends = entry?.manifest?.launchModes.find((mode) => mode.key === modeKey(value))?.endsInGame ?? false;
-    save(automatonId, value, ends ? 'none' : (saved.onFinish ?? 'none'));
+    save(automatonId, value, inGameFinish(saved.onFinish, ends));
   }
 
   async function run(): Promise<void> {
@@ -147,11 +147,10 @@
     <select
       class="sel-finish"
       value={finish}
-      disabled={forceNone}
       title="What to do with the game when the run finishes"
       onchange={(event) => save(automatonId, pick, event.currentTarget.value)}
     >
-      {#each FINISH_ACTIONS as action (action.value)}
+      {#each finishOptions(true, endsInGame) as action (action.value)}
         <option value={action.value}>{action.label}</option>
       {/each}
     </select>

@@ -86,8 +86,32 @@ def test_AFailedDummyStepNamesTheAutomatonAskedForAndStillNeverSleeps(rig):
     engine.StartRemote([_Step(), _Step(onFinish="sleep")], "abc", RunSettings(dummy=True))
     assert _WaitIdle(engine) == {"state": "idle", "outcome": "failed",
                                  "reason": "Fake-Automaton: the automaton reported an error (status=error)"}
-    assert ("close", DUMMY_GAME_HWND) in platform.calls
+    # dummy mode turns sleep into none, and a step set to none keeps its game when it fails
+    assert ("close", DUMMY_GAME_HWND) not in platform.calls
     assert not [call for call in platform.calls if call[0] == "power"]
+
+
+def test_DummyModeRefusesWhatARealRunWould(rig):
+    engine, platform, dummyFolder = rig
+    _InstallDummy(dummyFolder)
+    engine.StartRemote([_Step("launch_menu")], "abc", RunSettings(dummy=True))
+    assert engine.State() == {"state": "idle", "outcome": "halted",
+                              "reason": "Fake-Automaton: no launch mode chosen - pick a launch mode for this entry"}
+    assert not [call for call in platform.calls if call[0] in ("pipe", "start")]
+
+
+def test_TheDummyGamePlaysMuted(rig):
+    engine, platform, dummyFolder = rig
+    _InstallDummy(dummyFolder)
+    platform.mixer[DUMMY_GAME_PID] = False
+    ScriptedAutomaton(platform, ["never"])
+    engine.StartRemote([_Step()], "abc", RunSettings(dummy=True))
+    deadline = time.monotonic() + 5
+    while not platform.mixer[DUMMY_GAME_PID]:
+        assert time.monotonic() < deadline, "the dummy game was never muted"
+        time.sleep(0.05)
+    engine.Stop()
+    _WaitIdle(engine)
 
 
 def test_ARunOrderMarkedDummyOnAPcWithoutTheDummyBuiltHaltsSayingHowToBuildIt(rig):
@@ -97,4 +121,4 @@ def test_ARunOrderMarkedDummyOnAPcWithoutTheDummyBuiltHaltsSayingHowToBuildIt(ri
              "steps": [{"automaton": "Fake-Automaton", "kind": "launch", "target": "dailies"}]}
     assert AgentOrders.Handle(automatons, engine, order) == {"ok": True, "accepted": "run"}
     assert engine.State() == {"state": "idle", "outcome": "halted", "reason": DummyRun.NOT_BUILT}
-    assert not [call for call in platform.calls if call[0] in ("pipe", "start", "plain")]
+    assert not [call for call in platform.calls if call[0] in ("pipe", "start")]
