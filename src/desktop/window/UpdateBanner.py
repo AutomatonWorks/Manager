@@ -26,10 +26,10 @@ log = logging.getLogger("automaton_manager.desktop")
 class UpdateBannerMixin:
     def _BuildUpdateBanner(self) -> QWidget:
         banner = QFrame()
-        banner.setObjectName("updateBanner")
-        banner.setFrameShape(QFrame.Shape.StyledPanel)
+        # the theme's panel look (framework/Theme.py), like the server panel
+        banner.setObjectName("panel")
         layout = QHBoxLayout(banner)
-        layout.setContentsMargins(10, 6, 10, 6)
+        layout.setContentsMargins(12, 8, 12, 8)
         self.updateLabel = QLabel()
         self.updateLabel.setWordWrap(True)
         layout.addWidget(self.updateLabel, 1)
@@ -40,10 +40,15 @@ class UpdateBannerMixin:
         self.updateButton.setObjectName("primary")
         self.updateButton.clicked.connect(self._InstallUpdate)
         layout.addWidget(self.updateButton)
-        banner.hide()
-        self.updateBanner = banner
+        # lined up with the toolbar above and the panels below
+        holder = QWidget()
+        holderLayout = QHBoxLayout(holder)
+        holderLayout.setContentsMargins(10, 4, 10, 4)
+        holderLayout.addWidget(banner)
+        holder.hide()
+        self.updateBanner = holder
         self._toastedVersion = ""
-        return banner
+        return holder
 
     def _StartUpdateChecks(self) -> None:
         updater = self.backend.updater
