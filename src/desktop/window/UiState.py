@@ -44,6 +44,7 @@ class UiStateMixin:
         # the two are mutually exclusive: a paired PC never also hosts its own server at launch
         self.serverAutostartVar.Set(initial.serverAutostart and not remote)
         self._SetLogLevel(initial.logLevel, save=False)
+        self._SetDebugLog(initial.debugLogFile, save=False)
         # read without ServerConfig.Load, which would create server.json on a PC that only connects to a server
         try:
             self.webPort.setText(str(ReadConfig(ServerConfig, self.backend.dataDir / SERVER_FILE_NAME).port))
@@ -74,13 +75,14 @@ class UiStateMixin:
         self._geomSaveTimer.start(GEOMETRY_SAVE_DELAY_MS)
 
     def _SaveUiState(self) -> None:
-        """Persists window geometry, theme, the local server's start-at-launch tick and the log level."""
+        """Persists window geometry, theme, the local server's start-at-launch tick, the log level and the debug log
+        file tick."""
         if self._desktopUnreadable:
             return
         try:
             config = DesktopConfig(windowGeometry=self._GeometryString(), uiTheme=self.theme,
                                    serverAutostart=self.serverAutostartVar.Get(),
-                                   logLevel=self.logBuffer.ShownLevelName())
+                                   logLevel=self.logBuffer.ShownLevelName(), debugLogFile=self.debugLogVar.Get())
             config.Save(self.backend.dataDir)
         except OSError as error:
             log.warning("could not save the window settings: %s", error)

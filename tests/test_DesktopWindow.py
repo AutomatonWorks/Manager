@@ -117,6 +117,8 @@ def window(tmp_path: Path, monkeypatch):
     app = widgets.QApplication.instance() or widgets.QApplication([])
     shown = MainWindow(FakeBackend(tmp_path), LogBuffer())
     yield shown
+    # the file handler sits on the root logger, shared by every test
+    shown.debugLogFile.Disable()
     shown.deleteLater()
     app.processEvents()
 
@@ -491,6 +493,46 @@ def test_ThemeToggleIsSavedInDesktopJson(window) -> None:
     assert DesktopConfig.Load(window.backend.dataDir).uiTheme == "light"
     window.themeButton.click()
     assert DesktopConfig.Load(window.backend.dataDir).uiTheme == "dark"
+
+
+def test_TheDebugLogFileIsOffUntilTickedAndThenTakesDebugLines(window) -> None:
+    import logging
+
+    debugLog = window.backend.dataDir / "logs" / "automaton_manager.log"
+    action = _MenuAction(window, "Write a debug log file")
+    assert not action.isChecked()
+    logging.getLogger("automaton_manager.agent").debug("before the tick")
+    assert not debugLog.exists()
+
+    action.trigger()
+    assert DesktopConfig.Load(window.backend.dataDir).debugLogFile
+    logging.getLogger("automaton_manager.agent").debug("a debug line")
+    action.trigger()
+    logging.getLogger("automaton_manager.agent").debug("after the untick")
+
+    written = debugLog.read_text(encoding="utf-8")
+    assert "a debug line" in written
+    assert "after the untick" not in written
+    assert not DesktopConfig.Load(window.backend.dataDir).debugLogFile
+
+
+def test_TheDebugLogFileTickIsRestoredAtLaunch(tmp_path: Path, monkeypatch) -> None:
+    os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+    widgets = pytest.importorskip("PySide6.QtWidgets")
+    from automaton_manager.desktop import Autostart
+    from automaton_manager.desktop.MainWindow import MainWindow
+
+    monkeypatch.setattr(Autostart, "IsEnabled", lambda: False)
+    DesktopConfig(debugLogFile=True).Save(tmp_path)
+    app = widgets.QApplication.instance() or widgets.QApplication([])
+    shown = MainWindow(FakeBackend(tmp_path), LogBuffer())
+    try:
+        assert _MenuAction(shown, "Write a debug log file").isChecked()
+        assert shown.debugLogFile.IsEnabled()
+    finally:
+        shown.debugLogFile.Disable()
+        shown.deleteLater()
+        app.processEvents()
 
 
 def _WriteManifest(folder: Path, app: str) -> None:

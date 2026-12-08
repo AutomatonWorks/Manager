@@ -3,6 +3,7 @@ helper every popup (pairing, HoYoLAB login) shares."""
 
 from __future__ import annotations
 
+import logging
 import webbrowser
 
 from PySide6.QtCore import Qt
@@ -29,10 +30,13 @@ from automaton_manager.desktop.framework.Compat import BoolVar
 from automaton_manager.desktop.framework.Theme import RepolishApp, StylesheetFor, TokensFor
 from automaton_manager.desktop.hoyolab.AccountsMenu import AccountsMenu
 from automaton_manager.desktop.LogBuffer import DEFAULT_LEVEL, LOG_LEVELS
+from automaton_manager.shared.WindowLog import SHOWN_IN_WINDOW
 
 REPO_URL = "https://github.com/AutomatonWorks/Manager"
 # the app lives for days in the tray
 LOG_BOX_MAX_BLOCKS = 5000
+
+log = logging.getLogger("automaton_manager.desktop")
 
 
 class LayoutMixin:
@@ -69,6 +73,11 @@ class LayoutMixin:
         settingsMenu.addAction("Pair with a server...", lambda: self._PairWithServer(fromToggle=False))
         settingsMenu.addSeparator()
         self._BuildLogLevelMenu(settingsMenu.addMenu("Log level"))
+        self.debugLogVar = BoolVar()
+        debugLogAction = settingsMenu.addAction("Write a debug log file")
+        debugLogAction.setCheckable(True)
+        debugLogAction.toggled.connect(lambda checked: self._SetDebugLog(checked))
+        self.debugLogVar.Bind(debugLogAction)
         settingsMenu.addAction("Open config file", self._OpenConfigFile)
 
     def _BuildLogLevelMenu(self, menu) -> None:
@@ -85,6 +94,17 @@ class LayoutMixin:
         level = level if (level in LOG_LEVELS) else DEFAULT_LEVEL
         self.logBuffer.SetShownLevel(level)
         self.logLevelActions[level].setChecked(True)
+        if save:
+            self._SaveUiState()
+
+    def _SetDebugLog(self, enabled: bool, save: bool = True) -> None:
+        self.debugLogVar.Set(enabled)
+        if enabled and not self.debugLogFile.IsEnabled():
+            self.debugLogFile.Enable()
+            log.info("Writing the debug log to %s", self.debugLogFile.path, extra=SHOWN_IN_WINDOW)
+        elif (not enabled) and self.debugLogFile.IsEnabled():
+            log.info("Debug log file off.", extra=SHOWN_IN_WINDOW)
+            self.debugLogFile.Disable()
         if save:
             self._SaveUiState()
 

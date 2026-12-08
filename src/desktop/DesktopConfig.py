@@ -1,5 +1,5 @@
 """The desktop window's own settings, in desktop.json inside the data folder: what Ultra kept in its yml for the window
-only (geometry, theme, start the local server at launch) and the log box's level. agent.json stays the agent's."""
+only (geometry, theme, start the local server at launch), the log box's level and the debug log file. agent.json stays the agent's."""
 
 from __future__ import annotations
 
@@ -20,6 +20,8 @@ class DesktopConfig:
     serverAutostart: bool = True
     # the lowest level the log box shows; the local server is chatty at INFO
     logLevel: str = "WARNING"
+    # DebugLogFile: everything, DEBUG included, to logs/ in the data folder
+    debugLogFile: bool = False
 
     @classmethod
     def Load(cls, dataDir: Path) -> DesktopConfig:

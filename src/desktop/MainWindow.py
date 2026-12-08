@@ -12,6 +12,7 @@ from PySide6.QtWidgets import QMainWindow
 from automaton_manager import VERSION
 from automaton_manager.desktop import Elevation, SingleInstance
 from automaton_manager.desktop.Backend import Backend
+from automaton_manager.desktop.DebugLogFile import DebugLogFile
 from automaton_manager.desktop.hoyolab.MainThreadCall import MainThreadCall
 from automaton_manager.desktop.LogBuffer import LogBuffer
 from automaton_manager.desktop.window.AddAutomaton import AddAutomatonMixin
@@ -103,6 +104,7 @@ class MainWindow(LayoutMixin, InstanceMixin, ManagerLinkMixin, UiStateMixin, Row
         self._managerConnected = False
         self._shownServing = False
         self._shownLogCount = 0
+        self.debugLogFile = DebugLogFile(self.backend.dataDir)
 
     def Start(self, minimized: bool) -> None:
         self._StartTimers()
