@@ -22,6 +22,8 @@
   {"order": "gachaResult"}                     how it is going: {"running", "ok", "url", "error", "hint", "output", ...}
   {"order": "gameAudio", "automaton": <app>, "mute": true | false}   the game's mute in the volume mixer (GameMute);
                                                mute absent only reads it: {"ok", "muted": true | false | null}
+  {"order": "selfUpdate"}                      downloads this PC's app update and restarts into it; answered by the
+                                               agent itself (Agent._SelfUpdate), never by Handle
 
 A run is accepted at once and goes on in the run engine; how it went comes back as the run state
 (WireProtocol.RUN_EVENT). The other replies are the automaton's or the agent's own, or {"ok": false, "error":

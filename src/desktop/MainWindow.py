@@ -23,6 +23,7 @@ from automaton_manager.desktop.window.Rows import RowsMixin
 from automaton_manager.desktop.window.Server import ServerMixin
 from automaton_manager.desktop.window.Tray import TrayMixin
 from automaton_manager.desktop.window.UiState import UiStateMixin
+from automaton_manager.desktop.window.UpdateBanner import UpdateBannerMixin
 
 WINDOW_SIZE = (1400, 760)
 MIN_WINDOW_SIZE = (1000, 400)
@@ -58,7 +59,7 @@ class WindowEvents(QMainWindow):
 
 
 class MainWindow(LayoutMixin, InstanceMixin, ManagerLinkMixin, UiStateMixin, RowsMixin, AddAutomatonMixin,
-                 ServerMixin, LogMixin, TrayMixin, WindowEvents):
+                 ServerMixin, LogMixin, TrayMixin, UpdateBannerMixin, WindowEvents):
     def __init__(self, backend: Backend, logBuffer: LogBuffer) -> None:
         super().__init__()
         self.backend = backend
@@ -130,8 +131,10 @@ class MainWindow(LayoutMixin, InstanceMixin, ManagerLinkMixin, UiStateMixin, Row
         self.instanceListener = SingleInstance.InstanceListener({SingleInstance.VERB_SHOW: self._InstanceShow,
                                                                  SingleInstance.VERB_QUIT: self._InstanceQuit})
         self.instanceListener.Start()
+        self._StartUpdateChecks()
 
     def Refresh(self) -> None:
         self._RefreshRowStatus()
         self._WatchServer()
         self._WatchManagerLink()
+        self._RefreshUpdateBanner()

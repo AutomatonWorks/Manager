@@ -18,6 +18,7 @@ from automaton_manager.agent.LocalAutomatons import LocalAutomatons
 from automaton_manager.agent.RunEngine import RunEngine
 from automaton_manager.server.App import CreateApp
 from automaton_manager.server.ServerConfig import ServerConfig
+from automaton_manager.updates.ExeUpdater import ExeUpdater
 
 LOCAL_HOST = "127.0.0.1"
 
@@ -26,8 +27,9 @@ SHUTDOWN_TIMEOUT_SECONDS = 3
 
 
 def Build(dataDir: Path, port: int | None = None, automatons: LocalAutomatons | None = None,
-          engine: RunEngine | None = None) -> tuple[uvicorn.Server, Agent]:
-    """`automatons` and `engine`: the desktop client's own, which outlive this agent; built here otherwise."""
+          engine: RunEngine | None = None, updates: ExeUpdater | None = None) -> tuple[uvicorn.Server, Agent]:
+    """`automatons`, `engine` and `updates`: the desktop client's own, which outlive this agent; built here otherwise
+    (no updates: only the desktop exe updates itself)."""
     serverConfig = ServerConfig.Load(dataDir)
     agentConfig = AgentConfig.Load(dataDir)
     listenPort = serverConfig.port if port is None else port
@@ -39,7 +41,7 @@ def Build(dataDir: Path, port: int | None = None, automatons: LocalAutomatons | 
     if engine is None:
         engine = RunEngine(lambda: local, agentConfig.pollInterval)
     agent = Agent(f"ws://{LOCAL_HOST}:{listenPort}/ws/agent", serverConfig.agentToken, agentConfig.clientId,
-                  agentConfig.name, local, HoyolabAccounts(dataDir), engine)
+                  agentConfig.name, local, HoyolabAccounts(dataDir), engine, updates=updates)
     return server, agent
 
 

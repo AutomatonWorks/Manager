@@ -63,6 +63,8 @@ class ClientRegistry:
         self._runs: dict[str, dict] = {}
         # {clientId: whether its PC answered the last ping}; memory only, see server.HostProbe
         self._reachable: dict[str, bool] = {}
+        # {clientId: its app update as it reported it (WireProtocol.UPDATE)}; memory only, sent again on connect
+        self._updates: dict[str, dict] = {}
 
     def _LoadKnown(self) -> dict[str, dict]:
         if (self._path is None) or (not self._path.exists()):
@@ -94,6 +96,7 @@ class ClientRegistry:
             # a stale running state from a run whose last report never arrived must not survive a reconnect; the agent
             # sends its current one right after
             self._runs.pop(clientId, None)
+            self._updates.pop(clientId, None)
             self._Remember(record)
         return record
 
@@ -126,6 +129,13 @@ class ClientRegistry:
             if state.get("state") == "running":
                 startedAt = previous.get("runStartedAt") if wasRunning else time.time()
             self._runs[clientId] = {"run": state, "runStartedAt": startedAt}
+
+    def SetUpdate(self, clientId: str, update: dict | None) -> None:
+        with self._lock:
+            if update is None:
+                self._updates.pop(clientId, None)
+            else:
+                self._updates[clientId] = update
 
     def Disconnect(self, record: ClientRecord) -> None:
         """Only removes this connection: a client that reconnected meanwhile keeps its new record."""
@@ -162,9 +172,10 @@ class ClientRegistry:
 
     def List(self) -> list[dict]:
         """Every known client, connected or not: {clientId, name, version, mac, ip, online, connectedAt, lastSeen,
-        automatons, accountGames, run, runAge, hostReachable}. An offline client keeps the automatons it last had; their state is
+        automatons, accountGames, run, runAge, hostReachable, update}. An offline client keeps the automatons it last had; their state is
         only valid while online. run (the engine's state) and runAge (seconds since the run started) are None
-        offline; hostReachable (its PC answers a ping: on, with the agent not running) is None online."""
+        offline; hostReachable (its PC answers a ping: on, with the agent not running) is None online. update: the
+        app update it reported ({available, state, error?}), None offline or with none."""
         with self._lock:
             entries = [{**asdict(record), "online": True} for record in self._clients.values()]
             for clientId, known in self._known.items():
@@ -177,6 +188,8 @@ class ClientRegistry:
             for entry in entries:
                 entry["accountGames"] = list(self._accountGames.get(entry["clientId"], []))
                 entry["hostReachable"] = None if entry["online"] else self._reachable.get(entry["clientId"], False)
+                update = self._updates.get(entry["clientId"]) if entry["online"] else None
+                entry["update"] = None if (update is None) else dict(update)
                 entry.update(self._RunFields(entry["clientId"], entry["online"], now))
         return sorted(entries, key=lambda entry: str(entry["name"]).lower())
 

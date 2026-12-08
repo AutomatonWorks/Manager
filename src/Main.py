@@ -50,6 +50,8 @@ def _Arguments(argv: list[str] | None) -> argparse.Namespace:
     pair.add_argument("server_url", help="the manager's address, such as automanager.example.com or http://host:8420")
     desktop = modes.add_parser("desktop", help="the Windows tray client (standalone or connected to a server)")
     desktop.add_argument("--minimized", action="store_true", help="start in the tray, without the window")
+    desktop.add_argument("--after-update", default="", metavar="PIDS",
+                         help="started by an update: wait for these processes (the old version) to end first")
     modes.add_parser("reset-password",
                      help="forget the dashboard password, every login and every stored credential (HoYoLAB)")
     return parser.parse_args(argv)
@@ -126,7 +128,8 @@ def Main(argv: list[str] | None = None) -> int:
             asyncio.run(RunStandalone(dataDir, arguments.port))
             return 0
         if arguments.mode == "desktop":
-            return RunDesktop(dataDir, arguments.minimized, sys.argv[1:] if (argv is None) else argv)
+            return RunDesktop(dataDir, arguments.minimized, sys.argv[1:] if (argv is None) else argv,
+                              arguments.after_update)
         if arguments.mode == "reset-password":
             return _ResetPassword(dataDir)
         if arguments.mode == "pair":

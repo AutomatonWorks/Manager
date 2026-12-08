@@ -1,0 +1,67 @@
+/* The update card: fixed in the bottom-right corner, no backdrop, so the page under it stays clickable. */
+.update-card {
+  position: fixed;
+  right: 16px;
+  bottom: calc(16px + env(safe-area-inset-bottom));
+  z-index: 40;
+  width: 360px;
+  max-width: calc(100vw - 32px);
+  max-height: 60vh;
+  overflow-y: auto;
+  background: var(--panel);
+  border: 1px solid var(--line2);
+  border-radius: var(--radius);
+  padding: 12px 14px;
+}
+
+.update-card h3 {
+  margin: 0 0 8px;
+  font-size: 13px;
+  color: var(--accent);
+}
+
+.update-line {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 8px 0;
+  border-top: 1px solid var(--line);
+}
+
+.update-text {
+  flex: 1;
+  min-width: 0;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+
+.update-text p {
+  margin: 4px 0 0;
+  color: var(--dim);
+  font-size: 12.5px;
+}
+
+.update-text p.update-error {
+  color: var(--danger);
+}
+
+.update-line button {
+  flex: none;
+  white-space: nowrap;
+}
+
+.update-actions {
+  display: flex;
+  justify-content: flex-end;
+  padding-top: 8px;
+  border-top: 1px solid var(--line);
+}
+
+@media (max-width: 640px) {
+  .update-card {
+    left: 16px;
+    right: 16px;
+    width: auto;
+    max-width: none;
+  }
+}

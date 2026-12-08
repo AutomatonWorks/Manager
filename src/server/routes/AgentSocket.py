@@ -73,12 +73,24 @@ async def AgentSocket(socket: WebSocket) -> None:
     await _Serve(socket, context, hello.data)
 
 
+def _Update(data: object) -> dict | None:
+    """Only the fields the web shows, as text: the agent's report goes straight to every dashboard."""
+    if (not isinstance(data, dict)) or not isinstance(data.get("available"), str):
+        return None
+    update = {"available": data["available"], "state": str(data.get("state", "idle"))}
+    if isinstance(data.get("error"), str):
+        update["error"] = data["error"]
+    return update
+
+
 async def _Received(context: ServerContext.ServerContext, clientId: str, message: WireProtocol.Message) -> None:
     context.registry.Touch(clientId)
     if message.verb == WireProtocol.AUTOMATONS:
         context.registry.SetAutomatons(clientId, message.data if isinstance(message.data, list) else [])
     elif message.verb == WireProtocol.RUN_EVENT:
         context.registry.SetRunState(clientId, message.data if isinstance(message.data, dict) else {})
+    elif message.verb == WireProtocol.UPDATE:
+        context.registry.SetUpdate(clientId, _Update(message.data))
     elif message.verb in (WireProtocol.COMMAND_RESULT, WireProtocol.VIDEO_ANSWER):
         context.links.Resolve(message.requestId, message.data)
     elif message.verb == WireProtocol.VIDEO_ENDED:

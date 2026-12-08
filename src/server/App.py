@@ -52,12 +52,15 @@ from automaton_manager.server.routes import (
     RunTimeouts,
     Schedules,
     Tours,
+    Updates,
     Video,
     Wake,
     Zzz,
 )
 from automaton_manager.server.ServerConfig import ServerConfig
 from automaton_manager.server.ServerContext import ServerContext
+from automaton_manager.updates import Published
+from automaton_manager.updates.ServerUpdates import InContainer, LatestImage, ServerUpdates
 from automaton_manager.webpush.PushSender import PostToPushService, PushPost, PushSender
 
 # the built web app (pnpm build in web/); absent in a checkout that never built it
@@ -77,6 +80,7 @@ async def _Lifespan(app: FastAPI) -> AsyncIterator[None]:
     scheduler = asyncio.create_task(Scheduler.RunScheduler(context.dataDir, DispatchScheduled))
     hostProbe = asyncio.create_task(HostProbe.RunHostProbe(context.registry, app.state.ping))
     videoSessions = asyncio.create_task(VideoStreams.RunSessionChecks(context.video))
+    updateChecks = asyncio.create_task(context.updates.RunChecks()) if context.updates.inContainer else None
     try:
         yield
     finally:
@@ -87,6 +91,8 @@ async def _Lifespan(app: FastAPI) -> AsyncIterator[None]:
         videoSessions.cancel()
         if notes is not None:
             notes.cancel()
+        if updateChecks is not None:
+            updateChecks.cancel()
         await asyncio.to_thread(iconSync.Stop)
 
 
@@ -95,7 +101,8 @@ def CreateApp(config: ServerConfig, dataDir: Path, webDir: Path = WEB_DIR,
               pageFetcher: PageFetcher = FetchPage, pushPost: PushPost = PostToPushService,
               hoyolabApi: HoyolabApi | None = None, pollNotes: bool = True,
               sendPacket: Callable[[bytes], None] = WakeOnLan.Broadcast,
-              ping: HostProbe.PingHost = HostProbe.Ping) -> FastAPI:
+              ping: HostProbe.PingHost = HostProbe.Ping, latestImage: LatestImage = Published.LatestImage,
+              inContainer: bool | None = None) -> FastAPI:
     # no /docs or /openapi.json: they would sit outside the login
     app = FastAPI(title="Automaton Manager", version=VERSION, lifespan=_Lifespan, docs_url=None, redoc_url=None,
                   openapi_url=None)
@@ -109,11 +116,14 @@ def CreateApp(config: ServerConfig, dataDir: Path, webDir: Path = WEB_DIR,
                                                                        config.calendarAccountOrder))
     sessions = SessionStore(dataDir)
     links = AgentLinks()
+    # inContainer None: what the environment says (the image sets it); the tests set it themselves
+    updates = ServerUpdates(dataDir, latestImage, push.Notify, InContainer() if (inContainer is None) else inContainer)
     app.state.context = ServerContext(config=config, registry=ClientRegistry(dataDir), links=links,
                                       dataDir=dataDir, calendar=calendar, sessions=sessions,
                                       throttle=LoginThrottle(), push=push, notes=notes,
                                       pairing=PairRequests(), dashboard=DashboardState(dataDir),
-                                      sendPacket=sendPacket, video=VideoStreams.VideoStreams(links, sessions.IsValid))
+                                      sendPacket=sendPacket, video=VideoStreams.VideoStreams(links, sessions.IsValid),
+                                      updates=updates)
     # off in the tests that drive RefreshOnce themselves
     app.state.pollNotes = pollNotes
     app.state.iconFetcher = iconFetcher
@@ -144,6 +154,7 @@ def CreateApp(config: ServerConfig, dataDir: Path, webDir: Path = WEB_DIR,
     app.include_router(Backups.router)
     app.include_router(Push.router)
     app.include_router(Tours.router)
+    app.include_router(Updates.router)
     if webDir.is_dir():
         app.mount("/", StaticFiles(directory=webDir, html=True), name="web")
     return app

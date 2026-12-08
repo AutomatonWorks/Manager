@@ -143,6 +143,7 @@ class LayoutMixin:
         outer = QVBoxLayout(central)
         outer.setContentsMargins(0, 0, 0, 0)
         outer.addWidget(self._toolbarWidget)
+        outer.addWidget(self._BuildUpdateBanner())
 
         panels = QWidget()
         grid = QGridLayout(panels)

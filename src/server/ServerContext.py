@@ -18,6 +18,7 @@ from automaton_manager.server.DashboardState import DashboardState
 from automaton_manager.server.PairRequests import PairRequests
 from automaton_manager.server.ServerConfig import ServerConfig
 from automaton_manager.server.VideoStreams import VideoStreams
+from automaton_manager.updates.ServerUpdates import ServerUpdates
 from automaton_manager.webpush.PushSender import PushSender
 
 
@@ -44,6 +45,8 @@ class ServerContext:
     sendPacket: Callable[[bytes], None]
     # the open video streams and which agents can send one; see server.VideoStreams and routes.Video
     video: VideoStreams
+    # whether a newer image of this server is out (in a container); see updates.ServerUpdates and routes.Updates
+    updates: ServerUpdates
 
 
 def FromRequest(request: Request) -> ServerContext:

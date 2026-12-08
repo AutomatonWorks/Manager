@@ -84,6 +84,14 @@ export type RunState =
   | { state: 'running'; automaton: string; step: number; total: number }
   | { state: 'idle'; outcome?: 'completed' | 'failed' | 'halted'; reason?: string };
 
+/** What the PC's Windows app reports about a newer release of itself. */
+export interface ClientUpdate {
+  /** the newer version */
+  available: string;
+  state: 'idle' | 'downloading' | 'failed';
+  error?: string;
+}
+
 export interface ClientInfo {
   clientId: string;
   name: string;
@@ -102,6 +110,8 @@ export interface ClientInfo {
   run: RunState | null;
   /** seconds since the run started; null when none runs */
   runAge: number | null;
+  /** absent or null: nothing newer */
+  update?: ClientUpdate | null;
 }
 
 export interface Health {

@@ -29,6 +29,9 @@ RUN_EVENT = "run_event"
 VIDEO_ANSWER = "video_answer"
 # a stream this PC ended on its own (the viewer went away, ICE failed, capture gave up): {streamId, reason}
 VIDEO_ENDED = "video_ended"
+# this PC's app update, sent on connect and whenever it changes: {available: <version>, state: "idle" | "downloading"
+# | "failed", error?} or null when there is none (or the app cannot update itself: not the exe)
+UPDATE = "update"
 # manager -> client agent
 WELCOME = "welcome"  # reply to HELLO: {protocol, serverTime, version}
 REJECTED = "rejected"  # the manager refuses the client: {reason}; the socket closes right after

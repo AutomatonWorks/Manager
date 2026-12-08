@@ -18,7 +18,8 @@ ENV UV_COMPILE_BYTECODE=1 \
     UV_LINK_MODE=copy \
     UV_PYTHON_DOWNLOADS=never \
     PATH="/app/.venv/bin:$PATH" \
-    AUTOMATON_MANAGER_DATA_DIR=/data
+    AUTOMATON_MANAGER_DATA_DIR=/data \
+    AUTOMATON_MANAGER_CONTAINER=1
 WORKDIR /app
 COPY pyproject.toml uv.lock setup.py ./
 RUN uv sync --locked --no-dev --no-install-project

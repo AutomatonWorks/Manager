@@ -19,6 +19,7 @@ from automaton_manager.agent.HoyolabAccounts import HoyolabAccounts
 from automaton_manager.agent.LocalAutomatons import LocalAutomatons
 from automaton_manager.agent.RunEngine import RunEngine
 from automaton_manager.shared.WindowLog import SHOWN_IN_WINDOW
+from automaton_manager.updates.ExeUpdater import ExeUpdater, RunningExe
 
 STOP_TIMEOUT_SECONDS = 10
 
@@ -46,6 +47,8 @@ class Backend:
         config = AgentConfig.Load(dataDir)
         self.automatons = LocalAutomatons(config.automatons)
         self.engine = RunEngine(lambda: self.automatons, config.pollInterval)
+        # the exe's own update: the window shows it, the agent reports it and takes the web card's Update
+        self.updater = ExeUpdater(RunningExe())
 
     def Start(self) -> None:
         if self.IsRunning():
@@ -70,10 +73,11 @@ class Backend:
                 self.problem = "Set the server address and the agent token"
                 return
             self.agent = Agent(config.managerUrl, config.agentToken, config.clientId, config.name, self.automatons,
-                               HoyolabAccounts(self.dataDir), self.engine)
+                               HoyolabAccounts(self.dataDir), self.engine, updates=self.updater)
             await self.agent.Run()
             return
-        server, self.agent = Standalone.Build(self.dataDir, automatons=self.automatons, engine=self.engine)
+        server, self.agent = Standalone.Build(self.dataDir, automatons=self.automatons, engine=self.engine,
+                                              updates=self.updater)
         self._server = server
         agentTask = asyncio.create_task(self.agent.Run())
         try:

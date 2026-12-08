@@ -9,12 +9,16 @@ from pathlib import Path
 
 from automaton_manager.desktop import Elevation, SingleInstance
 from automaton_manager.desktop.LogBuffer import LogBuffer
+from automaton_manager.updates import ExeSwap
 
 # Qt's raw default OS font (~8.25pt on Windows) reads as tiny/aliased on every label with no explicit override
 BASE_FONT_POINT_SIZE = 10
 
 
-def RunDesktop(dataDir: Path, minimized: bool, argv: list[str]) -> int:
+def RunDesktop(dataDir: Path, minimized: bool, argv: list[str], afterUpdate: str = "") -> int:
+    # the old version is still closing: its single-instance port would answer below and this one would exit
+    if afterUpdate:
+        ExeSwap.WaitForExit(afterUpdate)
     # Done BEFORE elevation so re-launching never pops a UAC prompt (a non-elevated launcher can still reach the
     # elevated instance over the loopback control socket). --minimized (autostart) only probes: it must not yank the
     # window out of the tray.

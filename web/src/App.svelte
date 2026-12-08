@@ -20,6 +20,7 @@
   import Toast from './components/modal/Toast.svelte';
   import NotesSection from './components/notes/NotesSection.svelte';
   import LoginScreen from './components/shell/LoginScreen.svelte';
+  import UpdateCard from './components/shell/UpdateCard.svelte';
   import TourGuide from './components/tour/TourGuide.svelte';
   import GachaResultPopup from './components/calendar/GachaResultPopup.svelte';
   import { gachaResult } from './lib/gachaExport.svelte';
@@ -84,6 +85,8 @@
   </main>
 
   <TourGuide />
+
+  <UpdateCard />
 
   {#if gachaResult.current !== null}
     {#key gachaResult.current}

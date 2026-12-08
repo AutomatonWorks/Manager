@@ -101,6 +101,8 @@ def _Order(action: str, data: dict) -> dict:
         return {"order": "gachaResult"}
     if action == "game_audio":
         return _GameAudioOrder(data)
+    if action == "self_update":
+        return {"order": "selfUpdate"}
     raise HTTPException(422, f"unknown action {action}")
 
 

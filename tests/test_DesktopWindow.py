@@ -18,6 +18,8 @@ from automaton_manager.agent import Pairing
 from automaton_manager.agent.AgentConfig import SERVER, STANDALONE, AgentConfig
 from automaton_manager.desktop.DesktopConfig import DesktopConfig
 from automaton_manager.desktop.LogBuffer import LogBuffer
+from automaton_manager.updates.ExeUpdater import ExeUpdater
+from automaton_manager.updates.Published import Release
 
 WAIT_SECONDS = 5
 FAKE_PIN = "4821"
@@ -39,6 +41,8 @@ class FakeBackend:
         self.snapshot: list[dict] = []
         self.startedAutomatons: list[str] = []
         self.startProblem = ""
+        # not the exe: no update unless a test gives it a release
+        self.updater = ExeUpdater(None)
 
     def Start(self) -> None:
         self.mode = AgentConfig.Load(self.dataDir).mode
@@ -73,6 +77,18 @@ class FakeBackend:
     def StartAutomaton(self, name: str) -> str:
         self.startedAutomatons.append(name)
         return self.startProblem
+
+
+def test_ANewerReleaseShowsTheUpdateBanner(window, tmp_path: Path) -> None:
+    window.backend.updater = ExeUpdater(tmp_path / "AutomatonManager.exe",
+                                        latestRelease=lambda: Release("99.0.0", "page", "exe", 1, ""))
+    window.Refresh()
+    assert window.updateBanner.isHidden()
+    window.backend.updater.Check()
+    window.Refresh()
+    assert not window.updateBanner.isHidden()
+    assert "99.0.0 is available" in window.updateLabel.text()
+    assert window.updateButton.isEnabled()
 
 
 def test_ALocalServerThatDiesSaysWhy(window, monkeypatch) -> None:

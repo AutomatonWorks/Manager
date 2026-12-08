@@ -22,8 +22,11 @@ from automaton_manager.agent.LocalAutomatons import LocalAutomatons
 from automaton_manager.agent.RunEngine import RunEngine
 from automaton_manager.agent.video import VideoStreams
 from automaton_manager.shared import WireProtocol
+from automaton_manager.updates.ExeUpdater import ExeUpdater
 
 HEARTBEAT_SECONDS = 15
+# the web card's Update order (AgentOrders lists it); answered by the agent itself
+SELF_UPDATE = "selfUpdate"
 # how often the automatons' state is checked; only a change goes to the manager
 STATUS_SECONDS = 3
 RUN_STATE_SECONDS = 0.5
@@ -42,7 +45,7 @@ class Agent:
     def __init__(self, url: str, token: str, clientId: str, name: str,
                  automatons: LocalAutomatons | None = None, accounts: HoyolabAccounts | None = None,
                  engine: RunEngine | None = None, mac: Callable[[], str] = LanAddress.LanMac,
-                 ip: Callable[[], str] = LanAddress.LanIp) -> None:
+                 ip: Callable[[], str] = LanAddress.LanIp, updates: ExeUpdater | None = None) -> None:
         self.url = url
         self.token = token
         self.clientId = clientId
@@ -57,6 +60,8 @@ class Agent:
         # connection, the PC may have moved NIC or network
         self.mac = mac
         self.ip = ip
+        # this PC's app update (the desktop exe); None: an agent that cannot update itself
+        self.updates = updates
         self.connected = asyncio.Event()
         # the automatons as last sent to the manager (the desktop window shows them too)
         self.snapshot: list[dict] = []
@@ -96,6 +101,8 @@ class Agent:
                 jobs.append(self._SendRunState(socket))
             if self.accounts is not None:
                 jobs.append(self._SendAccounts(socket))
+            if self.updates is not None:
+                jobs.append(self._SendUpdate(socket))
             try:
                 await _UntilOneEnds(jobs)
             finally:
@@ -147,6 +154,15 @@ class Agent:
                 sent = state
             await asyncio.sleep(RUN_STATE_SECONDS)
 
+    async def _SendUpdate(self, socket: ClientConnection) -> None:
+        sent: object = ()
+        while True:
+            report = self.updates.Report()
+            if report != sent:
+                await socket.send(WireProtocol.Encode(WireProtocol.UPDATE, report))
+                sent = report
+            await asyncio.sleep(STATUS_SECONDS)
+
     async def _Listen(self, socket: ClientConnection, video: VideoStreams.VideoStreams) -> None:
         async for raw in socket:
             message = WireProtocol.Decode(raw)
@@ -169,7 +185,10 @@ class Agent:
         return "" if (automaton is None) else GamePresence.GameImage(automaton)
 
     async def _Answer(self, socket: ClientConnection, message: WireProtocol.Message) -> None:
-        if self.automatons is None:
+        order = message.data if isinstance(message.data, dict) else {}
+        if order.get("order") == SELF_UPDATE:
+            reply = self._SelfUpdate()
+        elif self.automatons is None:
             reply = {"ok": False, "error": "refused", "detail": "no automatons on this PC"}
         else:
             reply = await asyncio.to_thread(AgentOrders.Handle, self.automatons, self.engine, message.data)
@@ -177,6 +196,12 @@ class Agent:
             await socket.send(WireProtocol.Encode(WireProtocol.COMMAND_RESULT, reply, message.requestId))
         except ConnectionClosed:
             log.info("the manager left before the reply to order %s", message.requestId)
+
+    def _SelfUpdate(self) -> dict:
+        """The web card's Update: needs no automatons, so it is answered here rather than in AgentOrders."""
+        if self.updates is None:
+            return {"ok": False, "error": "refused", "detail": "This PC's Automaton Manager cannot update itself."}
+        return self.updates.StartInstall()
 
     async def _Introduce(self, socket: ClientConnection) -> None:
         hello = {"protocol": WireProtocol.PROTOCOL_VERSION, "clientId": self.clientId, "name": self.name,
