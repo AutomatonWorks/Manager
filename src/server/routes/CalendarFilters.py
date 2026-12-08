@@ -6,6 +6,9 @@ ManualLinks). Responses are camelCase like the other calendar routes.
                                                      game; okAt is the latest successful fetch of any game (null if
                                                      none), errors the games whose last fetch failed
   PUT    /api/calendar/sources/{source}           {enabled} -> the same
+  POST   /api/calendar/sources/clear              {game} -> {removed, sources}: deletes the game's Ennead and
+                                                     AutomatonWorks API items (never the user's) and fetches both again
+                                                     (eventcalendar.SourceReset)
   GET    /api/calendar/rules                      -> {rules: [rule]}
   POST   /api/calendar/rules                      RuleBody -> {rule, created}
   PUT    /api/calendar/rules/{ruleId}             RuleBody -> {rule}
@@ -42,6 +45,10 @@ class SourceBody(BaseModel):
     enabled: bool
 
 
+class ClearBody(BaseModel):
+    game: Literal["genshin", "zzz", "hsr"]
+
+
 class RuleBody(BaseModel):
     # chosen by the client so a retried create does not add a second rule
     id: str | None = Field(default=None, min_length=1, max_length=64)
@@ -76,6 +83,13 @@ def _Sources(request: Request) -> dict:
 @router.get("/api/calendar/sources")
 def GetSources(request: Request) -> dict:
     return _Sources(request)
+
+
+@router.post("/api/calendar/sources/clear")
+def ClearSources(body: ClearBody, request: Request) -> dict:
+    removed = _Calendar(request).ClearSources(body.game)
+    log.info("calendar sources cleared for %s: %d item(s) deleted, fetching again", body.game, removed)
+    return {"removed": removed, **_Sources(request)}
 
 
 @router.put("/api/calendar/sources/{source}")

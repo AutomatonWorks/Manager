@@ -14,6 +14,7 @@ from automaton_manager.eventcalendar import (
     CalendarRules,
     Games,
     ManualLinks,
+    SourceReset,
     SourceSwitches,
 )
 from automaton_manager.eventcalendar.CalendarAccounts import AccountTracking, NoAccounts
@@ -180,6 +181,12 @@ class CalendarService:
     def VerdictIn(self, data: dict) -> Verdict:
         """What the source switches and the filter rules make of each item of this store snapshot."""
         return VerdictFor(self.sourceSwitches, CalendarRules.Rules(data))
+
+    def ClearSources(self, game: str) -> int:
+        """Delete the game's source items and fetch both sources again now (SourceReset). How many were deleted."""
+        removed = self.Edit(lambda data: SourceReset.ClearSources(data, game))
+        self.Refresh()
+        return removed
 
     def SetSource(self, source: str, enabled: bool) -> None:
         SourceSwitches.SetSource(self.sourceSwitches, source, enabled)

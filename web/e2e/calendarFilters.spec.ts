@@ -177,3 +177,26 @@ test('Mark as duplicate links an Ennead item with its AutomatonWorks API twin, a
   expect(sent[1]).toEqual({ method: 'DELETE', body: { key: ENNEAD_KEY } });
   await expect(cardRow(page, API_KEY)).toBeVisible();
 });
+
+test('Clear asks first, then clears one game and updates the source report', async ({ page }) => {
+  const sent: unknown[] = [];
+  await page.route('**/api/calendar/sources/clear', async (route: Route) => {
+    sent.push(route.request().postDataJSON());
+    const report = await (await page.request.get('/api/calendar/sources')).json();
+    await route.fulfill({ json: { removed: 37, sources: report.sources } });
+  });
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Settings', exact: true }).click();
+  const settings = page.locator('#settingsModal');
+  await settings.getByRole('tab', { name: 'Sources' }).click();
+  const zzz = settings.locator('[data-clear-game="zzz"]');
+  await zzz.getByRole('button', { name: 'Clear' }).click();
+  await page.getByRole('dialog', { name: 'Clear Zenless Zone Zero?' }).getByRole('button', { name: 'Cancel' }).click();
+  expect(sent).toEqual([]);
+
+  await zzz.getByRole('button', { name: 'Clear' }).click();
+  await page.getByRole('dialog', { name: 'Clear Zenless Zone Zero?' }).getByRole('button', { name: 'Clear' }).click();
+  await expect(page.locator('.toast')).toHaveText('Zenless Zone Zero: 37 events cleared');
+  expect(sent).toEqual([{ game: 'zzz' }]);
+  await expect(settings).toBeVisible();
+});

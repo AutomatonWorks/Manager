@@ -165,7 +165,7 @@
     {:else if tab === 'links'}
       <LinksTab bind:draft={links} bind:style={linkStyle} types={linkTypes} onedit={(link) => (editing = link)} />
     {:else if tab === 'sources'}
-      <SourcesTab bind:draft={sources} report={sourceReport} games={gameList} startRule={pendingRule} onstarted={() => (pendingRule = null)} />
+      <SourcesTab bind:draft={sources} report={sourceReport} games={gameList} startRule={pendingRule} onstarted={() => (pendingRule = null)} onreport={(report) => (sourceReport = report)} />
     {:else if tab === 'access'}
       <AccessTab />
     {:else}

@@ -2,7 +2,8 @@
   /* Settings > Sources: the two calendar sources, one switch each for every game (when one last fetched, how many
      items it has on the calendar now, which games' last fetch failed and why), then the filter rules. A source
      switched off is not fetched for any game and its items are hidden and never notify until it is back on; nothing
-     is deleted. Everything edits a draft the modal's Save commits. */
+     is deleted. Everything edits a draft the modal's Save commits, bar Clear (ClearSourcesGroup), which acts at once. */
+  import ClearSourcesGroup from './ClearSourcesGroup.svelte';
   import FilterRulesList from './FilterRulesList.svelte';
   import { SOURCE_LABELS } from '../../lib/calendarFilters';
   import { absDate } from '../../lib/calendarRows';
@@ -13,14 +14,16 @@
     draft: SourcesDraft;
     /** the last fetches, as the server reported them when Settings opened */
     report: SourceReport;
-    /** for the names of the games whose fetch failed */
-    games: { key: GameKey; label: string }[];
+    /** for the names of the games whose fetch failed, and the games Clear lists */
+    games: { key: GameKey; label: string; enabled: boolean }[];
     /** a new rule to open the editor on ("Hide events like this...") */
     startRule: FilterRule | null;
     onstarted: () => void;
+    /** the sources report after Clear refetched a game */
+    onreport: (report: SourceReport) => void;
   }
 
-  let { draft = $bindable(), report, games, startRule, onstarted }: Props = $props();
+  let { draft = $bindable(), report, games, startRule, onstarted, onreport }: Props = $props();
 
   const SOURCES: SourceName[] = ['ennead', 'automatonworks'];
 
@@ -57,6 +60,7 @@
     {/each}
   </div>
 </div>
+<ClearSourcesGroup {games} {onreport} />
 <FilterRulesList bind:draft {startRule} {onstarted} />
 
 <style>
