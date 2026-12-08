@@ -39,7 +39,7 @@ RUN apt-get update \
     && apt-get upgrade -y \
     && apt-get install -y --no-install-recommends iputils-ping \
     && rm -rf /var/lib/apt/lists/* \
-    && python -m pip uninstall -y pip
+    && /usr/local/bin/python -m pip uninstall -y pip
 
 RUN useradd --system --uid 10001 --no-create-home manager \
     && mkdir /data \
