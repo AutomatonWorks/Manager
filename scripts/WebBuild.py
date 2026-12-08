@@ -9,6 +9,7 @@ from pathlib import Path
 
 from BuildConsole import RunQuiet
 from PyInstallerProgress import WEB_BUILD_STEP, WEB_INSTALL_STEP
+from Toolchain import EnsurePnpm
 
 ROOT = Path(__file__).resolve().parent.parent
 WEB = ROOT / "web"
@@ -45,7 +46,8 @@ def _RefreshMirror() -> Path:
 
 
 def BuildWeb(onStep: Callable[[str], None]) -> None:
-    """Raises SystemExit with the reason when pnpm is missing or fails."""
+    """Raises SystemExit with the reason when pnpm cannot be installed or fails."""
+    EnsurePnpm()
     mirrored = "#" in str(ROOT)
     webDir = _RefreshMirror() if mirrored else WEB
     onStep(WEB_INSTALL_STEP)

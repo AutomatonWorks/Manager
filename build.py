@@ -10,7 +10,6 @@ from __future__ import annotations
 
 import argparse
 import os
-import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -21,6 +20,7 @@ ROOT = Path(__file__).resolve().parent
 sys.path.insert(0, str(ROOT / "scripts"))
 from BuildConsole import CYAN, GREEN, RED, BuildTimer, Colored, StepProgress
 from PyInstallerProgress import COMPILE_STEPS
+from Toolchain import EnsureUv
 from WebBuild import BuildWeb
 
 VENV_PYTHON = ROOT / ".venv" / "Scripts" / "python.exe"
@@ -29,10 +29,7 @@ EXE = ROOT / ".compiled" / f"{APP_NAME}.exe"
 
 def _BuildExe(exeArguments: list[str], timer: BuildTimer) -> int:
     # --no-sync: a client started from the .venv keeps its files open and a sync would fail on them
-    uv = shutil.which("uv")
-    if uv is None:
-        raise SystemExit("uv not found on PATH")
-    command = [uv, "run", "--no-sync", "--quiet", "--with", "pyinstaller", "python", "scripts/BuildExe.py",
+    command = [EnsureUv(), "run", "--no-sync", "--quiet", "--with", "pyinstaller", "python", "scripts/BuildExe.py",
                *exeArguments]
     return subprocess.run(command, cwd=ROOT, check=False, env=timer.ChildEnvironment()).returncode
 
@@ -86,7 +83,7 @@ if __name__ == "__main__":
     if Path(sys.executable).resolve() != VENV_PYTHON.resolve():
         if not VENV_PYTHON.is_file():
             print(f"{VENV_PYTHON} not found, creating the .venv (uv sync)")
-            synced = subprocess.run(["uv", "sync"], check=False, cwd=ROOT)
+            synced = subprocess.run([EnsureUv(), "sync"], check=False, cwd=ROOT)
             if synced.returncode != 0:
                 raise SystemExit(synced.returncode)
         raise SystemExit(subprocess.run([str(VENV_PYTHON), str(Path(__file__).resolve()), *sys.argv[1:]],
