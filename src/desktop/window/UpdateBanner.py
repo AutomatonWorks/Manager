@@ -12,7 +12,6 @@ from pathlib import Path
 from PySide6.QtCore import QTimer
 from PySide6.QtWidgets import QFrame, QHBoxLayout, QLabel, QPushButton, QWidget
 
-from automaton_manager import VERSION
 from automaton_manager.shared.WindowLog import SHOWN_IN_WINDOW
 from automaton_manager.updates import ExeSwap
 from automaton_manager.updates.ExeUpdater import CHECK_HOURS, DOWNLOADING, FAILED
@@ -72,11 +71,11 @@ class UpdateBannerMixin:
             return
         state, error = self.backend.updater.State()
         if state == DOWNLOADING:
-            text = f"Downloading Automaton Manager {release.version}. It restarts by itself when done."
+            text = f"Updating Automaton Manager {release.version}."
         elif state == FAILED:
-            text = f"Automaton Manager {release.version} could not be installed. {error}"
+            text = f"Automaton Manager {release.version} could not be updated. {error}"
         else:
-            text = f"Automaton Manager {release.version} is available (you have {VERSION})."
+            text = f"Automaton Manager {release.version} is available."
         self.updateLabel.setText(text)
         self.updateButton.setEnabled(state != DOWNLOADING)
         self.updateButton.setText("Try again" if (state == FAILED) else "Update")
