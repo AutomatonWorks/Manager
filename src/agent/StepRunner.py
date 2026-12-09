@@ -173,12 +173,16 @@ class StepRunner:
         # past the deadline: when the held automaton's open stretch must be over, None until then
         holdUntil = None
         watchdog = self._Watchdog(automaton)
+        lastStatus: dict | None = None
         while True:
             if self.stopEvent.is_set():
                 return None, ABORTED
             if watchdog.Poll():
                 return None, STALLED
             status = self._Status(automaton)
+            if (status is not None) and (status != lastStatus):
+                log.debug("%s status: %s", automaton.automatonId, status)
+                lastStatus = status
             verdict = watch.Check(status)
             if verdict is not None:
                 return self._Reached(verdict, watch)

@@ -130,7 +130,12 @@ class LocalAutomatons:
 
     def _Ask(self, automaton: LocalAutomaton, request: dict) -> dict | None:
         """The running app's reply, or None when it is closed."""
-        return self.platform.SendRequest(automaton.manifest.remoteApi.pipe, {"v": 1, **request})
+        reply = self.platform.SendRequest(automaton.manifest.remoteApi.pipe, {"v": 1, **request})
+        # status is asked every few seconds; StepRunner and the agent log its changes instead
+        if request.get("op") != "status":
+            outcome = "closed" if (reply is None) else f"ok={reply.get('ok')} {reply.get('error') or ''}"
+            log.debug("%s pipe %s: %s", automaton.automatonId, request.get("op"), outcome.rstrip())
+        return reply
 
     def Status(self, automaton: LocalAutomaton) -> dict:
         if automaton.manifest is None:

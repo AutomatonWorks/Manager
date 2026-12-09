@@ -18,6 +18,7 @@ from automaton_manager.agent.AgentConfig import SERVER, AgentConfig
 from automaton_manager.agent.HoyolabAccounts import HoyolabAccounts
 from automaton_manager.agent.LocalAutomatons import LocalAutomatons
 from automaton_manager.agent.RunEngine import RunEngine
+from automaton_manager.shared import UncaughtErrors
 from automaton_manager.shared.WindowLog import SHOWN_IN_WINDOW
 from automaton_manager.updates.ExeUpdater import ExeUpdater, RunningExe
 
@@ -56,6 +57,8 @@ class Backend:
         config = AgentConfig.Load(self.dataDir)
         self.mode = config.mode
         self._loop = asyncio.new_event_loop()
+        UncaughtErrors.LogLoopErrors(self._loop)
+        log.debug("backend starting (%s mode)", config.mode)
         self._thread = threading.Thread(target=self._Run, args=(config,), name="manager-backend", daemon=True)
         self._thread.start()
 
@@ -65,6 +68,7 @@ class Backend:
         with contextlib.suppress(asyncio.CancelledError):
             self._loop.run_until_complete(self._main)
         self._loop.close()
+        log.debug("backend stopped (%s mode)", config.mode)
 
     async def _Main(self, config: AgentConfig) -> None:
         self.problem = ""

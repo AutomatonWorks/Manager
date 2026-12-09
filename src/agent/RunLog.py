@@ -15,6 +15,8 @@ LOGGERS = ("automaton_manager.run", "automaton_manager.agent")
 class RunLog(logging.Handler):
     def __init__(self) -> None:
         super().__init__()
+        # the debug log file turns these loggers down to DEBUG; the dashboard's Log stays at the run's own lines
+        self.setLevel(logging.INFO)
         self._lines: deque[dict] = deque(maxlen=MAX_LINES)
         self._guard = threading.Lock()
 

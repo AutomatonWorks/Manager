@@ -8,7 +8,9 @@ user may fix the manager side without restarting this PC's agent.
 from __future__ import annotations
 
 import asyncio
+import json
 import logging
+import time
 from collections.abc import Callable
 from typing import Any
 
@@ -82,6 +84,10 @@ class Agent:
             except Rejected as error:
                 log.warning("manager refused this agent: %s", error)
                 wait = MAX_RETRY_SECONDS
+            except Exception:
+                # a session job failing (e.g. an automaton's pipe breaking while it exits) must not end the agent:
+                # the desktop backend dies with it and nothing ever reconnects
+                log.exception("manager link crashed; retrying in %d s", wait)
             finally:
                 self.connected.clear()
             await asyncio.sleep(wait)
@@ -93,6 +99,7 @@ class Agent:
             await self._Introduce(socket)
             self.connected.set()
             log.info("connected to the manager at %s", self.url)
+            since = time.monotonic()
             video = VideoStreams.VideoStreams(lambda verb, data, requestId: self._Reply(socket, verb, data, requestId),
                                               self._GameImages)
             jobs = [self._Beat(socket), self._Listen(socket, video)]
@@ -106,6 +113,7 @@ class Agent:
             try:
                 await _UntilOneEnds(jobs)
             finally:
+                log.debug("manager link ending after %d s", time.monotonic() - since)
                 # every stream ends with the link, the offers still being answered too
                 await video.CloseAll()
 
@@ -121,6 +129,7 @@ class Agent:
         while True:
             snapshot = await asyncio.to_thread(self.automatons.Snapshot)
             if snapshot != sent:
+                _LogSnapshotChange(sent, snapshot)
                 await socket.send(WireProtocol.Encode(WireProtocol.AUTOMATONS, snapshot))
                 sent = snapshot
                 self.snapshot = snapshot
@@ -150,6 +159,7 @@ class Agent:
         while True:
             state = self.engine.State()
             if state != sent:
+                log.debug("run state: %s", state)
                 await socket.send(WireProtocol.Encode(WireProtocol.RUN_EVENT, state))
                 sent = state
             await asyncio.sleep(RUN_STATE_SECONDS)
@@ -169,9 +179,13 @@ class Agent:
             if message.verb == WireProtocol.COMMAND:
                 asyncio.create_task(self._Answer(socket, message))
             elif message.verb == WireProtocol.VIDEO_OFFER:
+                log.debug("video offer (request %s)", message.requestId)
                 video.StartOffer(message.data, message.requestId)
             elif message.verb == WireProtocol.VIDEO_STOP:
+                log.debug("video stop: %s", message.data)
                 video.StartStop(message.data)
+            else:
+                log.debug("ignored %s message from the manager", message.verb)
 
     async def _Reply(self, socket: ClientConnection, verb: str, data: dict, requestId: Any) -> None:
         try:
@@ -191,12 +205,16 @@ class Agent:
 
     async def _Answer(self, socket: ClientConnection, message: WireProtocol.Message) -> None:
         order = message.data if isinstance(message.data, dict) else {}
+        log.debug("order %s: %s", message.requestId, json.dumps(order, ensure_ascii=False))
+        started = time.monotonic()
         if order.get("order") == SELF_UPDATE:
             reply = self._SelfUpdate()
         elif self.automatons is None:
             reply = {"ok": False, "error": "refused", "detail": "no automatons on this PC"}
         else:
             reply = await asyncio.to_thread(AgentOrders.Handle, self.automatons, self.engine, message.data)
+        log.debug("order %s (%s) answered in %.2f s: ok=%s %s", message.requestId, order.get("order"),
+                  time.monotonic() - started, reply.get("ok"), reply.get("detail") or reply.get("error") or "")
         try:
             await socket.send(WireProtocol.Encode(WireProtocol.COMMAND_RESULT, reply, message.requestId))
         except ConnectionClosed:
@@ -218,6 +236,33 @@ class Agent:
             raise Rejected((reply.data or {}).get("reason", "no reason given"))
         if reply.verb != WireProtocol.WELCOME:
             raise Rejected(f"expected welcome, got {reply.verb}")
+
+
+def _SnapshotSummary(snapshot: list[dict] | None) -> dict[str, str]:
+    """Per automaton, what the window and the dashboard show of it, without the manifest."""
+    summary = {}
+    for entry in snapshot or []:
+        status = entry.get("status") or {}
+        game = entry.get("game") or {}
+        parts = [f"app={status.get('state')}", f"game={game.get('state')}"]
+        for key in ("macro", "step", "busy"):
+            if status.get(key):
+                parts.append(f"{key}={status.get(key)}")
+        if entry.get("missing"):
+            parts.append("missing")
+        summary[str(entry.get("id"))] = " ".join(parts)
+    return summary
+
+
+def _LogSnapshotChange(before: list[dict] | None, after: list[dict]) -> None:
+    """Only the automatons whose state changed; a change only in a manifest (an update) is named as such."""
+    old, new = _SnapshotSummary(before), _SnapshotSummary(after)
+    changed = [f"{name}: {state}" for name, state in new.items() if old.get(name) != state]
+    gone = [f"{name}: removed" for name in old if name not in new]
+    if changed or gone:
+        log.debug("automatons: %s", "; ".join(changed + gone))
+    elif before is not None:
+        log.debug("automatons: manifest changed")
 
 
 async def _UntilOneEnds(jobs: list) -> None:

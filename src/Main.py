@@ -31,7 +31,7 @@ from automaton_manager.auth.Reset import ResetLogin
 from automaton_manager.desktop.Desktop import RunDesktop
 from automaton_manager.server.App import CreateApp
 from automaton_manager.server.ServerConfig import ServerConfig
-from automaton_manager.shared import Discovery
+from automaton_manager.shared import Discovery, UncaughtErrors
 from automaton_manager.shared.DataDir import DefaultDataDir
 from automaton_manager.shared.JsonConfig import ConfigUnreadable
 
@@ -120,6 +120,7 @@ def _Pair(dataDir: Path, serverUrl: str) -> int:
 def Main(argv: list[str] | None = None) -> int:
     arguments = _Arguments(argv)
     logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] %(name)s: %(message)s")
+    UncaughtErrors.Install()
     dataDir = arguments.data_dir or DefaultDataDir()
     try:
         if arguments.mode == "serve":
