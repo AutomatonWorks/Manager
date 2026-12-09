@@ -47,6 +47,7 @@ def NoPing(ip: str) -> bool:
 FAKE_TOKEN = "test-agent-token"
 FAKE_CLIENT_ID = "0123456789abcdef0123456789abcdef"
 FAKE_CLIENT_NAME = "TEST-PC-01"
+TEST_SCRYPT_N = 2**4
 TEST_PASSWORD = "invented-test-password"
 TEST_EMAIL = "tester@example.com"
 
@@ -56,6 +57,13 @@ def LogIn(testClient: TestClient) -> TestClient:
     route = "/api/auth/setup" if testClient.get("/api/auth").json()["setupRequired"] else "/api/auth/login"
     testClient.post(route, json={"email": TEST_EMAIL, "password": TEST_PASSWORD}).raise_for_status()
     return testClient
+
+
+@pytest.fixture(autouse=True)
+def cheapPasswordHash(monkeypatch) -> None:
+    """The real scrypt cost is ~50 ms a hash and nearly every test logs in. Each hash keeps its own cost, so a
+    cheap one still checks like a real one."""
+    monkeypatch.setattr("automaton_manager.auth.UserStore.SCRYPT_N", TEST_SCRYPT_N)
 
 
 @pytest.fixture
