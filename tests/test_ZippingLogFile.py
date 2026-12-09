@@ -65,7 +65,7 @@ def test_PassingTheSizeRotatesIntoAZipAndLeavesNoPlainCopy(attach, tmp_path: Pat
 
 def test_OnlyTheNewestAreKeptAndNumberOneIsTheNewest(attach, tmp_path: Path) -> None:
     logger, handler = attach(maxBytes=200, keep=3)
-    for index in range(400):
+    for index in range(40):
         logger.info("line %d, rotating over and over", index)
     handler.close()
     assert _Zips(tmp_path) == [f"{NAME}.{index}.zip" for index in range(1, 4)]

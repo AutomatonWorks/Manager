@@ -13,6 +13,9 @@ from automaton_manager.desktop.hoyolab.AccountPreview import PreviewAccount
 from automaton_manager.hoyolab.AccountStore import AccountStore
 from automaton_manager.hoyolab.HoyolabApi import HoyolabApi
 
+# the agent's change check, every 3 s for real
+FAST_POLL_SECONDS = 0.05
+
 
 # stands in for DPAPI off Windows: reversible, and never the plain JSON
 def _Seal(data: bytes) -> bytes:
@@ -143,7 +146,8 @@ def _WaitFor(condition, seconds=10.0):
         time.sleep(0.05)
 
 
-def test_TheAgentSendsItsAccountsEveryChangeAndDeletingTheLastOne(liveServer, tmp_path: Path) -> None:
+def test_TheAgentSendsItsAccountsEveryChangeAndDeletingTheLastOne(liveServer, tmp_path: Path, monkeypatch) -> None:
+    monkeypatch.setattr("automaton_manager.agent.Agent.STATUS_SECONDS", FAST_POLL_SECONDS)
     clientStore = _Store(tmp_path / "client")
     clientStore.SetEnabled(LTUID, "genshin", uid=GENSHIN_UID, baseAccount=ACCOUNT)
     serverStore = AccountStore(tmp_path / "data")

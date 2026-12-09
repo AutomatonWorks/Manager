@@ -8,6 +8,8 @@ from automaton_manager.updates.ExeUpdater import ExeUpdater
 from automaton_manager.updates.Published import Release
 
 NEWER = "99.0.0"
+# the agent's change check, every 3 s for real
+FAST_POLL_SECONDS = 0.05
 
 
 def _WaitFor(condition, seconds=5.0):
@@ -17,7 +19,8 @@ def _WaitFor(condition, seconds=5.0):
         time.sleep(0.05)
 
 
-def test_TheWebCardsUpdateReachesThePc(liveServer, tmp_path):
+def test_TheWebCardsUpdateReachesThePc(liveServer, tmp_path, monkeypatch):
+    monkeypatch.setattr("automaton_manager.agent.Agent.STATUS_SECONDS", FAST_POLL_SECONDS)
     started = []
 
     def Download(release, target):
