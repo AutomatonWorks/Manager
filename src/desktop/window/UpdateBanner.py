@@ -68,6 +68,7 @@ class UpdateBannerMixin:
         release = self.backend.updater.Available()
         if release is None:
             self.updateBanner.hide()
+            self._RefreshTrayUpdate("", "")
             return
         state, error = self.backend.updater.State()
         if state == DOWNLOADING:
@@ -80,13 +81,31 @@ class UpdateBannerMixin:
         self.updateButton.setEnabled(state != DOWNLOADING)
         self.updateButton.setText("Try again" if (state == FAILED) else "Update")
         self.updateBanner.show()
+        self._RefreshTrayUpdate(release.version, state)
         self._ToastUpdate(release.version)
+
+    def _RefreshTrayUpdate(self, version: str, state: str) -> None:
+        """The tray menu's own Update item, so updating never needs the window open."""
+        if self.tray is None:
+            return
+        if not version:
+            self.trayUpdate.setVisible(False)
+            return
+        if state == DOWNLOADING:
+            text = f"Updating to {version}"
+        elif state == FAILED:
+            text = f"Update to {version} failed, try again"
+        else:
+            text = f"Update to {version}"
+        self.trayUpdate.setText(text)
+        self.trayUpdate.setEnabled(state != DOWNLOADING)
+        self.trayUpdate.setVisible(True)
 
     def _ToastUpdate(self, version: str) -> None:
         if (self.tray is None) or (version == self._toastedVersion):
             return
         self._toastedVersion = version
-        self.tray.showMessage("Automaton Manager", f"Version {version} is available. Open the window to update.",
+        self.tray.showMessage("Automaton Manager", f"Version {version} is available. Update it from the tray icon's menu.",
                               self.windowIcon(), TOAST_MS)
 
     def _OpenReleaseNotes(self) -> None:

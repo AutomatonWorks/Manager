@@ -29,6 +29,9 @@ class TrayMixin:
         menu = QMenu()
         menu.setStyleSheet(TRAY_MENU_STYLE)
         menu.addAction("Open", self._Restore)
+        # shown by _RefreshUpdateBanner while a newer version is out
+        self.trayUpdate = menu.addAction("Update", self._InstallUpdate)
+        self.trayUpdate.setVisible(False)
         menu.addSeparator()
         self.trayStartServer = menu.addAction("Start server", self._StartServer)
         self.trayRestartServer = menu.addAction("Restart server", self._RestartServer)
