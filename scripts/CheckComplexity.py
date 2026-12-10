@@ -10,7 +10,7 @@ from pathlib import Path
 
 MAX_COMPLEXITY = 20
 ROOT = Path.cwd()
-SCANNED = ("src", "tests", "scripts")
+SCANNED = ("automaton_manager", "tests", "scripts")
 
 
 def Main() -> int:

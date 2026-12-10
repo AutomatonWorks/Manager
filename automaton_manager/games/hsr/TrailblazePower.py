@@ -1,6 +1,6 @@
 """HSR's Trailblaze Power rules for the preset stage picker, and the preview of what a preset run spends.
 
-Kept in sync by hand with HSR-Automaton (src/types/StageTypeDatabase.py StageType, src/types/StageDatabase.py
+Kept in sync by hand with HSR-Automaton (hsr_automaton/types/StageTypeDatabase.py StageType, hsr_automaton/types/StageDatabase.py
 GetEnergyStepByType, GetMaxAttemptsByType, GetMaxUnitsPerRun, GetEnergyRange, and commons' StageEnergyCore with
 RunSplit "fill"): the Manager never imports the automaton.
 
@@ -13,7 +13,7 @@ from __future__ import annotations
 
 from typing import NamedTuple
 
-# StageType (HSR-Automaton src/types/StageTypeDatabase.py)
+# StageType (HSR-Automaton hsr_automaton/types/StageTypeDatabase.py)
 ORNAMENT_EXTRACTION = 1
 CALYX_GOLD = 2
 CALYX_CRIMSON = 3
@@ -25,7 +25,7 @@ TYPES = (ORNAMENT_EXTRACTION, CALYX_GOLD, CALYX_CRIMSON, STAGNANT_SHADOW, CAVERN
 # the account's max_attempts_per_run range (StageDatabase.MaxAttemptsCap)
 ATTEMPTS_CAP = 24
 AMOUNT_MAX = 9999
-# HSR-Automaton src/i18n/Lang_en.py, stage_select.weekly_limit
+# HSR-Automaton hsr_automaton/i18n/Lang_en.py, stage_select.weekly_limit
 WEEKLY_LIMIT = "Weekly Limit Reached"
 
 

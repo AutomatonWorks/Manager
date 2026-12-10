@@ -2,7 +2,7 @@
 
 Two views of the same pick:
 - PlanRemotePick is what the automaton computes when the Manager sends a pick (ZZZ-Automaton
-  src/gui/StageSelectLogic.py, RunRemoteStageSelect then ProcessSelection with preview off), in the same order.
+  zzz_automaton/gui/StageSelectLogic.py, RunRemoteStageSelect then ProcessSelection with preview off), in the same order.
 - Preview is what the automaton's own stage picker shows while the amount is typed (automaton_gui
   screens/StagePreview.py over the numbers ZZZ's StageDatabase sends). It never shows a run the battery cannot pay
   for, where the plan rounds a sub-step amount up to one run.

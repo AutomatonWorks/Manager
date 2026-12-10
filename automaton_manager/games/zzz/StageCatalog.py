@@ -11,7 +11,7 @@ from dataclasses import dataclass
 
 from automaton_manager.games.zzz import StageRules
 
-# ZZZ-Automaton src/types/StageDatabase.py, StageDatabase.BURNOUT
+# ZZZ-Automaton zzz_automaton/types/StageDatabase.py, StageDatabase.BURNOUT
 BURNOUT_PREFIX = "[Burnout] "
 
 

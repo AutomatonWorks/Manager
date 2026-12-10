@@ -1,5 +1,5 @@
 # Manual only: Actions > Release > Run workflow, or Automaton: Release... in VS Code.
-# Runs the CI gates, publishes the image to ghcr.io and AutomatonManager.exe as release v<src/VERSION>;
+# Runs the CI gates, publishes the image to ghcr.io and AutomatonManager.exe as release v<automaton_manager/VERSION>;
 # a version already released is refused.
 name: Release
 
@@ -27,9 +27,9 @@ jobs:
       - name: Version
         id: version
         run: |
-          tag="v$(tr -d '[:space:]' < src/VERSION)"
+          tag="v$(tr -d '[:space:]' < automaton_manager/VERSION)"
           if git ls-remote --exit-code --tags origin "refs/tags/$tag" > /dev/null; then
-            echo "$tag is already released: bump src/VERSION first"
+            echo "$tag is already released: bump automaton_manager/VERSION first"
             exit 1
           fi
           echo "tag=$tag" >> "$GITHUB_OUTPUT"

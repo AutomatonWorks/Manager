@@ -41,7 +41,7 @@ jobs:
 
       - name: Names
         if: runner.os == 'Linux'
-        run: uv run pylint src tests scripts --disable=all --enable=invalid-name
+        run: uv run pylint automaton_manager tests scripts --disable=all --enable=invalid-name
 
       - name: Sizes
         if: runner.os == 'Linux'
@@ -163,7 +163,7 @@ jobs:
 
       - name: Version
         id: version
-        run: echo "version=$(cat src/VERSION)" >> "$GITHUB_OUTPUT"
+        run: echo "version=$(cat automaton_manager/VERSION)" >> "$GITHUB_OUTPUT"
 
       - uses: docker/setup-buildx-action@v3
 

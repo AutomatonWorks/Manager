@@ -1,12 +1,12 @@
 """ZZZ stage-type rules the stage picker needs and the manifest's stage catalog does not carry.
 
-Kept in sync by hand with ZZZ-Automaton (src/types/StageTypeDatabase.py, src/types/StageDatabase.py,
-src/Constants.py, src/utils/GameIni.py): the Manager never imports the automaton.
+Kept in sync by hand with ZZZ-Automaton (zzz_automaton/types/StageTypeDatabase.py, zzz_automaton/types/StageDatabase.py,
+zzz_automaton/Constants.py, zzz_automaton/utils/GameIni.py): the Manager never imports the automaton.
 """
 
 from __future__ import annotations
 
-# StageType (ZZZ-Automaton src/types/StageTypeDatabase.py)
+# StageType (ZZZ-Automaton zzz_automaton/types/StageTypeDatabase.py)
 AREA_PATROL = 1
 BASIC_MATERIAL = 2
 AGENT_PROMOTION = 3
@@ -15,24 +15,24 @@ AGENT_SKILL = 5
 NOTORIOUS_HUNT = 6
 EXPERT_CHALLENGE = 7
 
-# Coffee battery bonus (ZZZ-Automaton src/Constants.py, class Coffee)
+# Coffee battery bonus (ZZZ-Automaton zzz_automaton/Constants.py, class Coffee)
 COFFEE_ESPRESSO = 60
 COFFEE_SPECIAL = 80
 
-# Battery of one Notorious Hunt run with Pursuit of the Depths on (src/Constants.py, PURSUIT_OF_THE_DEPTHS_COST)
+# Battery of one Notorious Hunt run with Pursuit of the Depths on (zzz_automaton/Constants.py, PURSUIT_OF_THE_DEPTHS_COST)
 PURSUIT_OF_THE_DEPTHS_COST = 60
 
-# Battery a missing or out-of-range remote amount falls back to (src/Constants.py, BatteryDefaults.AMOUNT)
+# Battery a missing or out-of-range remote amount falls back to (zzz_automaton/Constants.py, BatteryDefaults.AMOUNT)
 BATTERY_DEFAULT = 80
-# Range a remote amount must fall in (src/utils/GameIni.py, ValidateSavedBattery)
+# Range a remote amount must fall in (zzz_automaton/utils/GameIni.py, ValidateSavedBattery)
 BATTERY_MIN = 1
 BATTERY_MAX = 9999
 
-# Notorious Hunt run count range (src/gui/StageSelectLogic.py ClampNotoriousRuns, StageDatabase.GetEnergyRange)
+# Notorious Hunt run count range (zzz_automaton/gui/StageSelectLogic.py ClampNotoriousRuns, StageDatabase.GetEnergyRange)
 NOTORIOUS_RUNS_MIN = 1
 NOTORIOUS_RUNS_MAX = 9
 
-# Most cards one combat simulation run takes (src/types/StageDatabase.py, UnitsCap)
+# Most cards one combat simulation run takes (zzz_automaton/types/StageDatabase.py, UnitsCap)
 CARDS_CAP = 5
 
 # Expert Challenge units per run: one charge, two on a burnout stage (StageDatabase.GetMaxUnitsPerRun)

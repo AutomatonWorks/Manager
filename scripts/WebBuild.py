@@ -1,4 +1,4 @@
-"""WebBuild: pnpm install and pnpm build of web/ into src/webui, which the manager serves (build.py and run.py)."""
+"""WebBuild: pnpm install and pnpm build of web/ into automaton_manager/webui, which the manager serves (build.py and run.py)."""
 
 from __future__ import annotations
 
@@ -13,7 +13,7 @@ from Toolchain import EnsurePnpm
 
 ROOT = Path(__file__).resolve().parent.parent
 WEB = ROOT / "web"
-WEBUI = ROOT / "src" / "webui"
+WEBUI = ROOT / "automaton_manager" / "webui"
 # Vite cannot build from a path with "#" in it, so such a checkout builds the web app in a copy here
 WEB_MIRROR = Path(tempfile.gettempdir()) / "automaton-manager-web"
 MIRROR_SKIP = ("node_modules", "test-results", "playwright-report")
@@ -29,7 +29,7 @@ def _Run(command: list[str], cwd: Path) -> None:
 
 
 def _RefreshMirror() -> Path:
-    """Copies web/ and src/VERSION to the mirror; node_modules stays, so pnpm install is quick."""
+    """Copies web/ and automaton_manager/VERSION to the mirror; node_modules stays, so pnpm install is quick."""
     mirrorWeb = WEB_MIRROR / "web"
     if mirrorWeb.is_dir():
         for entry in mirrorWeb.iterdir():
@@ -40,8 +40,8 @@ def _RefreshMirror() -> Path:
             else:
                 entry.unlink()
     shutil.copytree(WEB, mirrorWeb, dirs_exist_ok=True, ignore=shutil.ignore_patterns(*MIRROR_SKIP))
-    (WEB_MIRROR / "src").mkdir(parents=True, exist_ok=True)
-    shutil.copy2(ROOT / "src" / "VERSION", WEB_MIRROR / "src" / "VERSION")
+    (WEB_MIRROR / "automaton_manager").mkdir(parents=True, exist_ok=True)
+    shutil.copy2(ROOT / "automaton_manager" / "VERSION", WEB_MIRROR / "automaton_manager" / "VERSION")
     return mirrorWeb
 
 
@@ -56,4 +56,4 @@ def BuildWeb(onStep: Callable[[str], None]) -> None:
     _Run(["pnpm", "build"], webDir)
     if mirrored:
         shutil.rmtree(WEBUI, ignore_errors=True)
-        shutil.copytree(WEB_MIRROR / "src" / "webui", WEBUI)
+        shutil.copytree(WEB_MIRROR / "automaton_manager" / "webui", WEBUI)

@@ -1,4 +1,4 @@
-/* The value a calendar item stores as its icon, the same one the server accepts (src/icons/IconValue.py): an
+/* The value a calendar item stores as its icon, the same one the server accepts (automaton_manager/icons/IconValue.py): an
    Iconify name "prefix:icon-name", or "emoji:1f600" for a Unicode emoji written as its code points. */
 
 export const EMOJI_PREFIX = 'emoji';

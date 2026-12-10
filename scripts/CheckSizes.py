@@ -21,7 +21,7 @@ FUNCTION_MAX_LINES = 80
 FUNCTION_MAX_STATEMENTS = 50
 
 ROOT = Path.cwd()
-SCANNED = (ROOT / "src", ROOT / "tests", ROOT / "scripts")
+SCANNED = (ROOT / "automaton_manager", ROOT / "tests", ROOT / "scripts")
 
 
 def _CommentOrBlankLines(source: str) -> set[int]:

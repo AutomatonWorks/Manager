@@ -14,7 +14,7 @@ opts = parser.parse_args()
 
 PACKAGING = Path(SPECPATH)
 ROOT = PACKAGING.parent
-SOURCE = ROOT / "src"
+SOURCE = ROOT / "automaton_manager"
 NAME = "AutomatonManager"
 
 # Qt modules the app never imports. Only a safety net: a module is bundled when imported, and none of these are.
@@ -55,7 +55,7 @@ for package in ("uvicorn", "websockets", "aiortc", "av"):
 
 a = Analysis(
     [str(PACKAGING / "Launch.py")],
-    pathex=[str(ROOT / "build" / "pkgroot")],
+    pathex=[],
     binaries=binaries,
     datas=datas,
     hiddenimports=hiddenimports,

@@ -6,8 +6,8 @@ RUN corepack enable
 COPY web/package.json web/pnpm-lock.yaml ./
 RUN pnpm install --frozen-lockfile
 COPY web/ ./
-# vite reads the version from ../src/VERSION and builds into ../src/webui
-COPY src/VERSION ../src/VERSION
+# vite reads the version from ../automaton_manager/VERSION and builds into ../automaton_manager/webui
+COPY automaton_manager/VERSION ../automaton_manager/VERSION
 RUN pnpm build
 
 FROM python:3.14-slim
@@ -26,8 +26,8 @@ COPY pyproject.toml uv.lock setup.py ./
 RUN --mount=from=ghcr.io/astral-sh/uv:0.13.10,source=/uv,target=/bin/uv \
     --mount=type=cache,target=/root/.cache/uv \
     uv sync --locked --no-dev --no-install-project
-COPY src/ src/
-COPY --from=web /build/src/webui src/webui
+COPY automaton_manager/ automaton_manager/
+COPY --from=web /build/automaton_manager/webui automaton_manager/webui
 RUN --mount=from=ghcr.io/astral-sh/uv:0.13.10,source=/uv,target=/bin/uv \
     --mount=type=cache,target=/root/.cache/uv \
     uv sync --locked --no-dev --no-editable

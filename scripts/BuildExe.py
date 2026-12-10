@@ -3,14 +3,13 @@ r"""Builds the Windows client into one AutomatonManager.exe with PyInstaller (Ul
     uv run --with pyinstaller python scripts/BuildExe.py            # windowed, asks for admin -> .compiled\AutomatonManager.exe
     uv run --with pyinstaller python scripts/BuildExe.py --console  # keeps a console (the serve, agent and pair modes print)
 
-The web app must be built first (pnpm build in web/ writes src/webui): the exe serves it in standalone mode.
+The web app must be built first (pnpm build in web/ writes automaton_manager/webui): the exe serves it in standalone mode.
 A running client is asked to quit first, so the new exe can replace it.
 """
 
 from __future__ import annotations
 
 import argparse
-import shutil
 import sys
 import time
 from datetime import date
@@ -22,10 +21,9 @@ from PyInstallerProgress import COMPILE_STEPS, PREPARE_STEP, RunPyInstaller
 from automaton_manager.desktop import SingleInstance
 
 ROOT = Path(__file__).resolve().parent.parent
-SOURCE = ROOT / "src"
+SOURCE = ROOT / "automaton_manager"
 SPEC = ROOT / "packaging" / "AutomatonManager.spec"
 BUILD = ROOT / "build"
-PACKAGE_ROOT = BUILD / "pkgroot"
 DIST = ROOT / ".compiled"
 COMPANY_NAME = "AutomatonWorks"
 # how long a running client gets to shut down
@@ -60,13 +58,6 @@ def _WriteVersionFile() -> None:
     (BUILD / "version_info.txt").write_bytes(text.encode("utf-8"))
 
 
-def _CopyPackage() -> None:
-    """A plain copy of src/ as automaton_manager: PyInstaller does not follow the editable install's path mapping."""
-    shutil.rmtree(PACKAGE_ROOT, ignore_errors=True)
-    shutil.copytree(SOURCE, PACKAGE_ROOT / "automaton_manager",
-                    ignore=shutil.ignore_patterns("__pycache__", "webui"))
-
-
 def _QuitRunningClient() -> None:
     """It runs elevated, so it is asked over its control channel rather than killed."""
     if not SingleInstance.SendVerb(SingleInstance.VERB_QUIT):
@@ -84,13 +75,12 @@ def Main() -> int:
     parser.add_argument("--no-admin", action="store_true")
     options = parser.parse_args()
     if not (SOURCE / "webui" / "index.html").is_file():
-        print(Colored("src/webui is missing: build the web app first (pnpm build in web/).", RED), file=sys.stderr)
+        print(Colored("automaton_manager/webui is missing: build the web app first (pnpm build in web/).", RED), file=sys.stderr)
         return 2
     progress = StepProgress(COMPILE_STEPS, BuildTimer())
     progress.Next(PREPARE_STEP)
     _QuitRunningClient()
     _WriteVersionFile()
-    _CopyPackage()
     specArguments = [flag for flag, wanted in (("--console", options.console), ("--no-admin", options.no_admin))
                      if wanted]
     command = [sys.executable, "-m", "PyInstaller", "--noconfirm", "--distpath", str(DIST),

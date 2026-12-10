@@ -1,5 +1,5 @@
 """Runs the desktop client from source, like the exe with no arguments (the VS Code extension's Run). It builds the
-web app first (src/webui is gitignored), so the dashboard it serves matches the checkout.
+web app first (automaton_manager/webui is gitignored), so the dashboard it serves matches the checkout.
 
 Extra arguments pick another mode: python run.py serve --port 8421
 """

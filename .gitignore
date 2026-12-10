@@ -12,9 +12,9 @@ data/
 *.log
 # internal tools stay out of the repo
 .tools/
-# the web app: dependencies, build output (served from src/webui) and Playwright reports
+# the web app: dependencies, build output (served from automaton_manager/webui) and Playwright reports
 web/node_modules/
-src/webui/
+automaton_manager/webui/
 web/test-results/
 web/playwright-report/
 # the exe built by scripts/BuildExe.py

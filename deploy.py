@@ -2,7 +2,7 @@
 
 What goes is the working tree as it is on disk, committed or not: every tracked file plus the untracked ones git does
 not ignore. The source travels as a tar over ssh, the server builds the image from it under the tag its compose file
-runs, recreates the container and is waited on until /api/health answers with this checkout's src/VERSION.
+runs, recreates the container and is waited on until /api/health answers with this checkout's automaton_manager/VERSION.
 
 The server side is a compose stack running the image with podman, as the podman user through `sudo asp` (the README's
 Docker section). Edit the constants below for another server. Needs ssh and git on PATH and a key for the host: ssh
@@ -132,7 +132,7 @@ def Main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--ssh", default=DEFAULT_SSH, help=f"ssh destination (default {DEFAULT_SSH})")
     host = parser.parse_args().ssh
-    version = (ROOT / "src" / "VERSION").read_text(encoding="utf-8").strip()
+    version = (ROOT / "automaton_manager" / "VERSION").read_text(encoding="utf-8").strip()
     commit = _Git("log", "-1", "--format=%h %s")
     timer = BuildTimer()
     print(Colored(f"Deploying {version} (on top of {commit}) to {host}...", CYAN), flush=True)

@@ -22,7 +22,7 @@ requires = ["setuptools>=80"]
 build-backend = "setuptools.build_meta"
 
 [tool.setuptools.dynamic]
-version = { file = "src/VERSION" }
+version = { file = "automaton_manager/VERSION" }
 
 [tool.setuptools.package-data]
 # webui/ is the built web app (pnpm build in web/)
@@ -56,7 +56,6 @@ target-version = "py314"
 extend-ignore = ["BLE001", "N999"]
 
 [tool.ruff.lint.isort]
-# src/ is mapped to the package name, so ruff cannot find the package on its own
 known-first-party = ["automaton_manager"]
 
 # Same naming as the rest of AutomatonWorks: PascalCase classes, functions, methods and modules, camelCase
@@ -74,7 +73,7 @@ class-attribute-rgx = "^(_*[A-Z][A-Z0-9_]*|_*[a-z][a-zA-Z0-9]*)$"
 class-const-rgx = "^_*[A-Z][A-Z0-9_]*$"
 module-rgx = "^(_*[A-Z][a-zA-Z0-9]*|__init__|__main__|conftest|test_[A-Z][a-zA-Z0-9]*)$"
 good-names = ["_", "tmp_path", "monkeypatch", "capsys", "caplog", "request",
-    # package folders (src/ is the package root)
-    "automaton_manager", "src", "agent", "routes", "server", "shared", "icons",
+    # package folders
+    "automaton_manager", "agent", "routes", "server", "shared", "icons",
     # pytest fixtures: camelCase, since the tests take them as parameters
     "dataDir", "serverConfig", "client", "liveServer", "wired", "window", "seeded", "registry", "root", "synced", "fresh", "rig", "pc", "attach"]

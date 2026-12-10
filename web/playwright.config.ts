@@ -5,7 +5,7 @@ import { defineConfig, devices } from '@playwright/test';
 import { STATE_FILE } from './e2e/authState';
 
 // A real manager in standalone mode on its own empty data folder: the page talks to the real API and the
-// local agent shows up as the only client. Needs `pnpm build` first (the server serves src/webui).
+// local agent shows up as the only client. Needs `pnpm build` first (the server serves automaton_manager/webui).
 const PORT = 8799;
 const dataDir = mkdtempSync(join(tmpdir(), 'manager-e2e-'));
 
