@@ -9,7 +9,7 @@ from automaton_manager.games.zzz import StageCatalog, StageRules
 
 
 def _DescribeStage(stage: StageCatalog.Stage) -> dict:
-    return {"id": stage.id, "name": StageCatalog.PlainName(stage.name), "burnout": stage.burnout}
+    return {"id": stage.id, "name": StageCatalog.PlainName(stage.name), "burnout": stage.burnout, "image": stage.image}
 
 
 def _DescribeType(stageType: StageCatalog.StageType) -> dict:

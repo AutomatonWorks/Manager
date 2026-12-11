@@ -1,18 +1,22 @@
 """The ZZZ stage catalog an automaton's manifest carries (remote_settings "stages"), parsed and checked.
 
-Shape, as commons' RemoteSchema builds it: {"types": [{"id": int, "name": str, "stages": [{"id": int, "name": str}]}]},
+Shape, as commons' RemoteSchema builds it: {"types": [{"id": int, "name": str, "stages": [{"id": int, "name": str,
+"image"?: str}]}]},
 types and stages in the order the game lists them. A stage's name is its list label, so an Expert Challenge in
 burnout mode at manifest time carries the burnout prefix; nothing else marks it.
 """
 
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass
 
 from automaton_manager.games.zzz import StageRules
 
 # ZZZ-Automaton zzz_automaton/types/StageDatabase.py, StageDatabase.BURNOUT
 BURNOUT_PREFIX = "[Burnout] "
+# an image key names a file in the bundled images folder, so it never carries a path
+IMAGE_KEY = re.compile(r"[A-Za-z0-9_-]+")
 
 
 @dataclass(frozen=True)
@@ -20,6 +24,8 @@ class Stage:
     id: int
     name: str
     burnout: bool
+    # the stage's image key ("Discs-001"), "" when the manifest names none
+    image: str
 
 
 @dataclass(frozen=True)
@@ -74,7 +80,7 @@ def _ParseStage(typeID: int, entry: object) -> Stage:
         raise ValueError("stage is not an object")  # noqa: TRY004
     name = _Name(entry)
     burnout = (typeID == StageRules.EXPERT_CHALLENGE) and name.startswith(BURNOUT_PREFIX)
-    return Stage(_Id(entry), name, burnout)
+    return Stage(_Id(entry), name, burnout, _Image(entry))
 
 
 def _Id(entry: dict) -> int:
@@ -89,4 +95,11 @@ def _Name(entry: dict) -> str:
     value = entry.get("name")
     if not isinstance(value, str):
         raise ValueError(f"bad name: {value!r}")  # noqa: TRY004
+    return value
+
+
+def _Image(entry: dict) -> str:
+    value = entry.get("image", "")
+    if (not isinstance(value, str)) or ((value != "") and (not IMAGE_KEY.fullmatch(value))):
+        raise ValueError(f"bad image: {value!r}")
     return value

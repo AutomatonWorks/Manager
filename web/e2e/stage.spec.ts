@@ -7,7 +7,7 @@ import { expect, test, type Locator, type Page, type Route } from '@playwright/t
 const ZZZ_CATALOG = {
   types: [
     { id: 1, name: 'Area Patrol', stages: [{ id: 1, name: 'Zone A' }] },
-    { id: 2, name: 'Basic Material', stages: [{ id: 1, name: 'Alpha' }, { id: 2, name: 'Beta' }] },
+    { id: 2, name: 'Basic Material', stages: [{ id: 1, name: 'Alpha' }, { id: 2, name: 'Beta', image: 'Basic-002' }] },
     { id: 6, name: 'Notorious Hunt', stages: [{ id: 1, name: 'Hunt X' }] },
     { id: 7, name: 'Expert Challenge', stages: [{ id: 1, name: 'Trial' }] },
   ],
@@ -88,7 +88,7 @@ function stageReply(url: URL, body: StageBody | null): Record<string, unknown> {
       types: ZZZ_CATALOG.types.map((type) => ({
         ...type,
         ...ZZZ_RULES.find((rules) => rules.id === type.id),
-        stages: type.stages.map((stage) => ({ ...stage, burnout: false })),
+        stages: type.stages.map((stage) => ({ image: '', ...stage, burnout: false })),
       })),
     };
   }
@@ -172,7 +172,9 @@ test('combat: pick a stage, see the preview, and Run sends the macro with the pi
 
   const modal = page.getByRole('dialog', { name: /^Farm mats: Zed-Automaton @ / });
   await modal.getByRole('option', { name: 'Basic Material' }).click();
+  await expect(modal.locator('.zzz-img-wrap')).toHaveCount(0);
   await modal.getByRole('option', { name: 'Beta' }).click();
+  await expect(modal.locator('.zzz-img-wrap img')).toHaveAttribute('src', '/api/zzz/stage-image/Basic-002');
   await expect(modal.getByText('Coffee selection')).toHaveCount(0);
 
   await modal.getByLabel('Battery').fill('160');

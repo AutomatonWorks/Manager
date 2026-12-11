@@ -56,7 +56,17 @@ def test_PlainNameDropsTheBurnoutPrefix():
     {"types": [{"id": 1, "name": "T", "stages": [{"id": "1", "name": "S"}]}]},
     {"types": [{"id": 1, "name": "T", "stages": [{"id": 1, "name": "S"}, {"id": 1, "name": "R"}]}]},
     {"types": [{"id": 1, "name": "T", "stages": []}, {"id": 1, "name": "U", "stages": []}]},
+    {"types": [{"id": 1, "name": "T", "stages": [{"id": 1, "name": "S", "image": 3}]}]},
+    {"types": [{"id": 1, "name": "T", "stages": [{"id": 1, "name": "S", "image": "../secret"}]}]},
 ])
 def test_ParseRejectsMalformed(raw):
     with pytest.raises(ValueError):
         StageCatalog.Parse(raw)
+
+
+def test_AStageKeepsItsImageKeyOrNone():
+    types = StageCatalog.Parse({"types": [{"id": 1, "name": "T", "stages": [
+        {"id": 1, "name": "Pictured", "image": "Pic-001"}, {"id": 2, "name": "Plain"}]}]})
+
+    assert StageCatalog.Find(types, 1, 1).image == "Pic-001"
+    assert StageCatalog.Find(types, 1, 2).image == ""

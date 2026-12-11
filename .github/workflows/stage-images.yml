@@ -1,0 +1,48 @@
+name: Stage images
+
+# The stage modal serves its own copy of ZZZ-Automaton's stage images (scripts/SyncStageImages.py). ZZZ's New stages
+# workflow adds them there through a reviewed PR; once merged, this brings them here the next night.
+on:
+  schedule:
+    # after ZZZ-Automaton's New stages run at 23:40 UTC
+    - cron: "10 0 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: stage-images
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/checkout@v5
+        with:
+          repository: AutomatonWorks/ZZZ-Automaton
+          path: zzz
+          sparse-checkout: |
+            zzz_automaton/types/StageDatabase.py
+            zzz_automaton/.img
+          sparse-checkout-cone-mode: false
+
+      - name: Copy the new and changed stage images, drop the unused ones
+        run: |
+          changed=$(python3 scripts/SyncStageImages.py zzz)
+          if [ -z "$changed" ]; then
+            echo "The stage images match ZZZ-Automaton"
+            exit 0
+          fi
+          old=$(tr -d '\r\n' < automaton_manager/VERSION)
+          new="${old%.*}.$(( ${old##*.} + 1 ))"
+          printf '%s\n' "$new" > automaton_manager/VERSION
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A automaton_manager/VERSION automaton_manager/games/zzz/images
+          git commit -qm "$new: Stage images $(echo $changed)"
+          git push -q origin HEAD:main

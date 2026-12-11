@@ -11,8 +11,8 @@ function stageType(id: number, overrides: Partial<StageTypeInfo> = {}): StageTyp
     cardsAdjustable: true,
     presetAllowed: true,
     stages: [
-      { id: 1, name: 'First', burnout: false },
-      { id: 2, name: 'Second', burnout: false },
+      { id: 1, name: 'First', burnout: false, image: '' },
+      { id: 2, name: 'Second', burnout: false, image: '' },
     ],
     ...overrides,
   };

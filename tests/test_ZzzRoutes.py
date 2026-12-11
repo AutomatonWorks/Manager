@@ -8,7 +8,7 @@ CATALOG = {"types": [
     {"id": 2, "name": "Basic Material", "stages": [{"id": 1, "name": "Alpha"}, {"id": 2, "name": "Beta"}]},
     {"id": 6, "name": "Notorious Hunt", "stages": [{"id": 1, "name": "Hunt X"}]},
     {"id": 7, "name": "Expert Challenge",
-     "stages": [{"id": 1, "name": "[Burnout] Trial"}, {"id": 2, "name": "Plain Trial"}]},
+     "stages": [{"id": 1, "name": "[Burnout] Trial"}, {"id": 2, "name": "Plain Trial", "image": "ExpCh-001"}]},
 ]}
 
 
@@ -48,8 +48,21 @@ def test_TheStageListCarriesTheRulesOfEachType(seeded):
     assert (types[6]["unit"], types[6]["coffee"], types[6]["presetAllowed"]) == ("runs", "hidden", False)
     assert (types[1]["unit"], types[1]["coffee"], types[1]["presetAllowed"]) == ("battery", "off", True)
     assert (types[2]["coffee"], types[2]["cardsAdjustable"]) == ("choose", True)
-    assert types[7]["stages"] == [{"id": 1, "name": "Trial", "burnout": True},
-                                  {"id": 2, "name": "Plain Trial", "burnout": False}]
+    assert types[7]["stages"] == [{"id": 1, "name": "Trial", "burnout": True, "image": ""},
+                                  {"id": 2, "name": "Plain Trial", "burnout": False, "image": "ExpCh-001"}]
+
+
+def test_AStageImageComesFromTheBundledCopy(seeded):
+    reply = seeded.get("/api/zzz/stage-image/ExpCh-001")
+
+    assert reply.status_code == 200
+    assert reply.headers["content-type"] == "image/png"
+    assert reply.content.startswith(b"\x89PNG")
+
+
+@pytest.mark.parametrize("key", ["ExpCh-999", "..%2FStageCatalog", "Exp.Ch"])
+def test_AnUnknownOrPathLikeImageIs404(seeded, key):
+    assert seeded.get(f"/api/zzz/stage-image/{key}").status_code == 404
 
 
 @pytest.mark.parametrize(("automaton", "status"), [("Nobody", 404), ("Bare-Automaton", 404), ("Odd-Automaton", 422)])

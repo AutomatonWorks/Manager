@@ -337,6 +337,7 @@
       <StageAmountPanel
         flow={target.flow}
         {type}
+        image={type?.stages.find((stage) => stage.id === stageId)?.image ?? ''}
         {amount}
         {espresso}
         {dailiesDone}

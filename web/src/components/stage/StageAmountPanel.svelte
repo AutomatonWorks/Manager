@@ -1,6 +1,5 @@
 <script lang="ts">
-  /* The third column of the stage modal (Ultra's amount, coffee and preview block). Ultra's stage image goes
-     above the amount once the manifest carries one; today it does not, so there is none. */
+  /* The third column of the stage modal (Ultra's stage image, amount, coffee and preview block). */
   import NumberStepper from '../settings/NumberStepper.svelte';
   import StageAlerts from './StageAlerts.svelte';
   import { amountSpec, coffeeView, prefillNote, type PreviewView } from '../../lib/stageModal';
@@ -10,6 +9,8 @@
   interface Props {
     flow: AmountFlow | 'preset';
     type: StageTypeInfo | undefined;
+    /** the picked stage's image key, '' while no stage with one is picked */
+    image: string;
     amount: number;
     espresso: boolean;
     /** today's dailies, and so the coffee, are done (the HoYoLAB notes or the automaton's Dailies lock) */
@@ -31,6 +32,7 @@
   let {
     flow,
     type,
+    image,
     amount,
     espresso,
     dailiesDone,
@@ -52,6 +54,9 @@
 </script>
 
 <div class="zzz-col zzz-col-preview">
+  {#if image !== ''}
+    <div class="zzz-img-wrap"><img src={`/api/zzz/stage-image/${encodeURIComponent(image)}`} alt="" /></div>
+  {/if}
   {#if (flow === 'preset') && (accounts.length > 1)}
     <div class="zzz-field">
       <label for="zzzAccount">Account</label>

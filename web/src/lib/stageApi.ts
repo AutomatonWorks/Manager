@@ -7,6 +7,8 @@ export interface StageInfo {
   id: number;
   name: string;
   burnout: boolean;
+  /** key of the stage's image (GET /api/zzz/stage-image/{key}), '' when it has none */
+  image: string;
 }
 
 export type CoffeeMode = 'choose' | 'off' | 'hidden';
