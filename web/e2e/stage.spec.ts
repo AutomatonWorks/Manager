@@ -192,6 +192,28 @@ test('combat: pick a stage, see the preview, and Run sends the macro with the pi
   expect(seen.previews.at(-1)).toMatchObject({ flow: 'combat', typeId: 2, stageId: 2, amount: 160 });
 });
 
+test('keyboard: each list is one Tab stop and the arrows pick inside it', async ({ page }) => {
+  const seen: Seen = { commands: [], previews: [] };
+  const card = await openCard(page, seen, [ZZZ]);
+  await run(card, 'Farm mats');
+
+  const modal = page.getByRole('dialog', { name: /^Farm mats:/ });
+  const option = (name: string) => modal.getByRole('option', { name, exact: true });
+  await option('Area Patrol').click();
+  await page.keyboard.press('ArrowDown');
+  await expect(option('Basic Material')).toHaveAttribute('aria-selected', 'true');
+  await expect(option('Basic Material')).toBeFocused();
+
+  await page.keyboard.press('Tab');
+  await expect(option('Alpha')).toBeFocused();
+  await page.keyboard.press('End');
+  await expect(option('Beta')).toHaveAttribute('aria-selected', 'true');
+  await expect(option('Beta')).toBeFocused();
+
+  await page.keyboard.press('Shift+Tab');
+  await expect(option('Basic Material')).toBeFocused();
+});
+
 test('combat: below one battery step the preview says so and the amount still goes out raw', async ({ page }) => {
   const seen: Seen = { commands: [], previews: [] };
   const card = await openCard(page, seen, [ZZZ]);
