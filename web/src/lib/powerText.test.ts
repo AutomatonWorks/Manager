@@ -47,7 +47,7 @@ describe('powerActionsOf', () => {
 describe('the questions', () => {
   it('names the action and the PC, and the OK button the action', () => {
     expect(confirmQuestion('shutdown', 'GAMING-PC')).toMatchObject({ title: 'Shut down GAMING-PC?', okLabel: 'Shut down' });
-    expect(confirmQuestion('sleep', 'GAMING-PC').desc).toContain('Wake PC');
+    expect(confirmQuestion('sleep', 'GAMING-PC').desc).toBe('Do you really want to enter sleep mode?');
   });
 
   it('asks nothing more of an idle PC', () => {

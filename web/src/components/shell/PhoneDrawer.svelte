@@ -5,6 +5,7 @@
   import HeaderLinks from '../links/HeaderLinks.svelte';
   import PushBell from './PushBell.svelte';
   import ThemeToggle from './ThemeToggle.svelte';
+  import { reloadApp } from '../../lib/appReload';
   import { live } from '../../lib/live.svelte';
   import { registerDialog } from '../../lib/modalStack';
   import { PHONE_VIEWS, phoneNav, setDrawerOpen, showView } from '../../lib/phoneNav.svelte';
@@ -51,6 +52,11 @@
       <div class="drawer-status">{live.booted ? (live.reachable ? 'Manager online' : 'Manager unreachable') : 'Connecting...'}</div>
       <div class="drawer-ver">v{live.version}</div>
     </div>
+    <button class="icon quiet drawer-reload" title="Reload the app with the latest version" aria-label="Reload the app" onclick={() => void reloadApp()}>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"
+        ><path d="M20 12a8 8 0 1 1-2.3-5.6" /><path d="M20 4v5h-5" /></svg
+      >
+    </button>
   </div>
 
   {#each PHONE_VIEWS as view (view.key)}

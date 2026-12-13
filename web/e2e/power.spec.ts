@@ -134,7 +134,7 @@ test('cancelling the question sends nothing, confirming sends the order', async 
 
   await card.getByRole('button', { name: 'Power' }).click();
   await card.getByRole('menuitem', { name: 'Hibernate' }).click();
-  await expect(question).toContainText('Wake PC brings it back');
+  await expect(question).toContainText('Do you really want to enter hibernation mode?');
   await question.getByRole('button', { name: 'Cancel' }).click();
   await expect(question).toHaveCount(0);
   expect(commands).toEqual([]);

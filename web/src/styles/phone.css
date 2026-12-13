@@ -198,6 +198,17 @@
     color: var(--faint);
   }
 
+  .drawer-reload {
+    margin-left: auto;
+    padding: 9px;
+  }
+
+  .drawer-reload svg {
+    width: 20px;
+    height: 20px;
+    display: block;
+  }
+
   .drawer-row {
     display: flex;
     align-items: center;

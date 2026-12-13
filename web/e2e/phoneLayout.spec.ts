@@ -77,6 +77,18 @@ test('Escape and a tap outside close the drawer', async ({ page }) => {
   await expect(drawer(page)).not.toHaveClass(/open/);
 });
 
+test('the reload button in the drawer head loads the page again', async ({ page }) => {
+  await page.getByRole('button', { name: 'Menu' }).click();
+  const reload = drawer(page).getByRole('button', { name: 'Reload the app' });
+  await expect(reload).toBeInViewport();
+  await page.evaluate(() => {
+    (window as unknown as { beforeReload: boolean }).beforeReload = true;
+  });
+  await Promise.all([page.waitForEvent('load'), reload.click()]);
+  await expect(page.locator('#eventsSection')).toBeVisible({ timeout: 15_000 });
+  expect(await page.evaluate(() => 'beforeReload' in window)).toBe(false);
+});
+
 test('a tap on a link with game pages opens its menu, and its entries open a new tab', async ({ page, baseURL }) => {
   const favicon = new URL('/icon-192.png', baseURL).href;
   const created = await page.request.post('/api/links', {

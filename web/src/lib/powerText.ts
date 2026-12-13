@@ -26,8 +26,8 @@ interface PowerWords {
   hasnt: string;
   /** after NAME, with the time taken */
   didIn: string;
-  /** after NAME, in the question */
-  effect: string;
+  /** the confirmation question */
+  question: string;
   /** starts the sentence "... now stops it mid-step." */
   stopsIt: string;
 }
@@ -41,7 +41,7 @@ const WORDS: Record<PowerAction, PowerWords> = {
     done: (name) => `${name} is asleep`,
     hasnt: 'gone to sleep',
     didIn: 'went to sleep in',
-    effect: 'goes to sleep. Wake PC brings it back.',
+    question: 'Do you really want to enter sleep mode?',
     stopsIt: 'Going to sleep',
   },
   hibernate: {
@@ -52,7 +52,7 @@ const WORDS: Record<PowerAction, PowerWords> = {
     done: (name) => `${name} is hibernating`,
     hasnt: 'hibernated',
     didIn: 'hibernated in',
-    effect: 'saves its session and switches off. Wake PC brings it back.',
+    question: 'Do you really want to enter hibernation mode?',
     stopsIt: 'Hibernating',
   },
   shutdown: {
@@ -63,7 +63,7 @@ const WORDS: Record<PowerAction, PowerWords> = {
     done: (name) => `${name} is off`,
     hasnt: 'shut down',
     didIn: 'shut down in',
-    effect: 'switches off. Programs still open on it are closed without asking.',
+    question: 'Do you really want to shut down the computer?',
     stopsIt: 'Shutting down',
   },
   restart: {
@@ -74,7 +74,7 @@ const WORDS: Record<PowerAction, PowerWords> = {
     done: (name) => `${name} is back`,
     hasnt: 'restarted',
     didIn: 'restarted in',
-    effect: 'restarts. Programs still open on it are closed without asking.',
+    question: 'Do you really want to restart the computer?',
     stopsIt: 'Restarting',
   },
 };
@@ -107,7 +107,7 @@ export interface PowerQuestion {
 
 export function confirmQuestion(action: PowerAction, name: string): PowerQuestion {
   const words = WORDS[action];
-  return { title: `${words.label} ${name}?`, desc: `${name} ${words.effect}`, okLabel: words.label };
+  return { title: `${words.label} ${name}?`, desc: words.question, okLabel: words.label };
 }
 
 /** The second question, only while a run is going: null for an idle PC. */
