@@ -18,6 +18,7 @@ from automaton_manager.server.DashboardState import DashboardState
 from automaton_manager.server.PairRequests import PairRequests
 from automaton_manager.server.ServerConfig import ServerConfig
 from automaton_manager.server.VideoStreams import VideoStreams
+from automaton_manager.updates.AutomatonUpdates import AutomatonUpdates
 from automaton_manager.updates.ServerUpdates import ServerUpdates
 from automaton_manager.webpush.PushSender import PushSender
 
@@ -47,6 +48,8 @@ class ServerContext:
     video: VideoStreams
     # whether a newer image of this server is out (in a container); see updates.ServerUpdates and routes.Updates
     updates: ServerUpdates
+    # newer releases of the automatons the PCs have; see updates.AutomatonUpdates and routes.Updates
+    automatonUpdates: AutomatonUpdates
 
 
 def FromRequest(request: Request) -> ServerContext:

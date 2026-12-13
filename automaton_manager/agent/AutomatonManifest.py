@@ -70,10 +70,13 @@ class Manifest:
     # the settings schema as the automaton wrote it; the web form is generated from it
     remoteSettings: dict = field(default_factory=dict)
     locks: tuple[LockDef, ...] = ()
+    # "owner/repo" on GitHub whose latest release carries <app>.exe; "" from an automaton older than the field
+    releaseRepo: str = ""
 
     def ToJson(self) -> dict:
         return {
             "app": self.app, "appVersion": self.appVersion, "commonsVersion": self.commonsVersion,
+            "releaseRepo": self.releaseRepo,
             "launchModes": [{"key": mode.key, "label": mode.label, "needsStage": mode.needsStage,
                              "endsInGame": mode.endsInGame} for mode in self.launchModes],
             "macros": [{"id": macro.macroId, "label": macro.label, "section": macro.section,
@@ -154,6 +157,7 @@ def _Manifest(raw: dict) -> Manifest:
         remoteApi=_RemoteApi(raw.get("remote_api")),
         remoteSettings=settings if isinstance(settings, dict) else {},
         locks=tuple(_Lock(lock) for lock in _List(raw, "locks")),
+        releaseRepo=str(raw.get("release_repo") or ""),
     )
 
 

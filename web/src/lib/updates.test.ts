@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { ClientInfo, ClientUpdate } from './api';
-import type { ServerUpdate } from './updateApi';
-import { updateLines } from './updates';
+import type { AutomatonReleases, ServerUpdate } from './updateApi';
+import { isNewer, updateLines } from './updates';
 
 function client(update: ClientUpdate | null | undefined, online = true): ClientInfo {
   return {
@@ -51,5 +51,41 @@ describe('updateLines', () => {
   it('puts the server line first', () => {
     const lines = updateLines(IMAGE, [client({ available: '0.66.160', state: 'idle' })]);
     expect(lines.map((line) => line.id)).toEqual(['server', 'pc1']);
+  });
+});
+
+describe('automaton lines', () => {
+  const REPO = 'AutomatonWorks/ZZZ-Automaton';
+  const RELEASES: AutomatonReleases = { [REPO]: { version: '3.4.60', url: 'https://example.invalid/3.4.60' } };
+
+  function withAutomaton(appVersion: string, releaseRepo: string | undefined = REPO, online = true): ClientInfo {
+    const manifest = {
+      app: 'ZZZ-Automaton', appVersion, commonsVersion: '2.78.1', releaseRepo, launchModes: [], macros: [],
+      remoteOps: [], remoteSettings: {}, locks: [],
+    };
+    return { ...client(null, online), automatons: [{ id: 'ZZZ-Automaton', status: { state: 'closed' }, manifest }] };
+  }
+
+  it('lists an automaton behind its latest release, even on an offline PC, without an Update button', () => {
+    const [line] = updateLines(null, [withAutomaton('3.4.53', REPO, false)], RELEASES);
+    expect(line.text).toBe('ZZZ-Automaton on Desk PC: 3.4.60 is available (has 3.4.53)');
+    expect(line.clientId).toBeNull();
+    expect(line.url).toBe('https://example.invalid/3.4.60');
+  });
+
+  it('has nothing for an up-to-date automaton, an unknown repo or no releases', () => {
+    expect(updateLines(null, [withAutomaton('3.4.60')], RELEASES)).toEqual([]);
+    expect(updateLines(null, [withAutomaton('3.4.53', undefined)], RELEASES)).toEqual([]);
+    expect(updateLines(null, [withAutomaton('3.4.53')], null)).toEqual([]);
+  });
+});
+
+describe('isNewer', () => {
+  it('compares number by number', () => {
+    expect(isNewer('3.4.60', '3.4.53')).toBe(true);
+    expect(isNewer('3.10.0', '3.9.99')).toBe(true);
+    expect(isNewer('v3.4.1', '3.4')).toBe(true);
+    expect(isNewer('3.4.53', '3.4.53')).toBe(false);
+    expect(isNewer('latest', '3.4.53')).toBe(false);
   });
 });

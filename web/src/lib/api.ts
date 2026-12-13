@@ -26,6 +26,8 @@ export interface Manifest {
   app: string;
   appVersion: string;
   commonsVersion: string;
+  /** "owner/repo" the manager checks for a newer release; '' (or absent from an older server) when unknown */
+  releaseRepo?: string;
   launchModes: LaunchMode[];
   macros: MacroDef[];
   remoteOps: string[];

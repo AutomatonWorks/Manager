@@ -1,23 +1,27 @@
 <script lang="ts">
-  /* The "update available" card in the corner: the server's own image (when it runs in a container) and every
-     online PC whose Windows app has a newer release. "Later" hides it until the page is reloaded. */
+  /* The "update available" card in the corner: the server's own image (when it runs in a container), every
+     online PC whose Windows app has a newer release, and every automaton a PC has behind its latest release.
+     "Later" hides it until the page is reloaded. */
   import { onMount } from 'svelte';
   import { live, refreshAfterAction } from '../../lib/live.svelte';
-  import { fetchServerUpdate, startClientUpdate, type ServerUpdate } from '../../lib/updateApi';
+  import {
+    fetchAutomatonReleases, fetchServerUpdate, startClientUpdate, type AutomatonReleases, type ServerUpdate,
+  } from '../../lib/updateApi';
   import { updateLines } from '../../lib/updates';
 
   const CHECK_MS = 30 * 60 * 1000;
 
   let server = $state<ServerUpdate | null>(null);
+  let releases = $state<AutomatonReleases | null>(null);
   let hidden = $state(false);
   // PCs just told to update, until the next poll says how it is going; and what a PC answered when it refused
   let sent = $state<string[]>([]);
   let refusals = $state<Record<string, string>>({});
 
-  const lines = $derived(updateLines(server, live.clients));
+  const lines = $derived(updateLines(server, live.clients, releases));
 
   async function check(): Promise<void> {
-    server = await fetchServerUpdate();
+    [server, releases] = await Promise.all([fetchServerUpdate(), fetchAutomatonReleases()]);
   }
 
   async function update(clientId: string): Promise<void> {
@@ -47,6 +51,9 @@
           <strong>{line.text}</strong>
           {#if line.body}
             <p>{line.body}</p>
+          {/if}
+          {#if line.url}
+            <p><a href={line.url} target="_blank" rel="noopener noreferrer">What's new</a></p>
           {/if}
           {#if (line.clientId !== null) && (refusals[line.clientId] || line.error)}
             <p class="update-error">{refusals[line.clientId] || line.error}</p>

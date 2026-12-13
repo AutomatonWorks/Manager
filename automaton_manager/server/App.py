@@ -59,7 +59,8 @@ from automaton_manager.server.routes import (
 )
 from automaton_manager.server.ServerConfig import ServerConfig
 from automaton_manager.server.ServerContext import ServerContext
-from automaton_manager.updates import Published
+from automaton_manager.updates import AutomatonUpdates, Published
+from automaton_manager.updates.AutomatonUpdates import ReleaseLookup
 from automaton_manager.updates.ServerUpdates import InContainer, LatestImage, ServerUpdates
 from automaton_manager.webpush.PushSender import PostToPushService, PushPost, PushSender
 
@@ -81,6 +82,7 @@ async def _Lifespan(app: FastAPI) -> AsyncIterator[None]:
     hostProbe = asyncio.create_task(HostProbe.RunHostProbe(context.registry, app.state.ping))
     videoSessions = asyncio.create_task(VideoStreams.RunSessionChecks(context.video))
     updateChecks = asyncio.create_task(context.updates.RunChecks()) if context.updates.inContainer else None
+    automatonUpdateChecks = asyncio.create_task(context.automatonUpdates.RunChecks())
     try:
         yield
     finally:
@@ -89,6 +91,7 @@ async def _Lifespan(app: FastAPI) -> AsyncIterator[None]:
         scheduler.cancel()
         hostProbe.cancel()
         videoSessions.cancel()
+        automatonUpdateChecks.cancel()
         if notes is not None:
             notes.cancel()
         if updateChecks is not None:
@@ -102,7 +105,8 @@ def CreateApp(config: ServerConfig, dataDir: Path, webDir: Path = WEB_DIR,
               hoyolabApi: HoyolabApi | None = None, pollNotes: bool = True,
               sendPacket: Callable[[bytes], None] = WakeOnLan.Broadcast,
               ping: HostProbe.PingHost = HostProbe.Ping, latestImage: LatestImage = Published.LatestImage,
-              inContainer: bool | None = None) -> FastAPI:
+              inContainer: bool | None = None,
+              automatonRelease: ReleaseLookup = AutomatonUpdates.LatestRelease) -> FastAPI:
     # no /docs or /openapi.json: they would sit outside the login
     app = FastAPI(title="Automaton Manager", version=VERSION, lifespan=_Lifespan, docs_url=None, redoc_url=None,
                   openapi_url=None)
@@ -118,12 +122,14 @@ def CreateApp(config: ServerConfig, dataDir: Path, webDir: Path = WEB_DIR,
     links = AgentLinks()
     # inContainer None: what the environment says (the image sets it); the tests set it themselves
     updates = ServerUpdates(dataDir, latestImage, push.Notify, InContainer() if (inContainer is None) else inContainer)
-    app.state.context = ServerContext(config=config, registry=ClientRegistry(dataDir), links=links,
+    registry = ClientRegistry(dataDir)
+    automatonUpdates = AutomatonUpdates.AutomatonUpdates(dataDir, registry.List, automatonRelease, push.Notify)
+    app.state.context = ServerContext(config=config, registry=registry, links=links,
                                       dataDir=dataDir, calendar=calendar, sessions=sessions,
                                       throttle=LoginThrottle(), push=push, notes=notes,
                                       pairing=PairRequests(), dashboard=DashboardState(dataDir),
                                       sendPacket=sendPacket, video=VideoStreams.VideoStreams(links, sessions.IsValid),
-                                      updates=updates)
+                                      updates=updates, automatonUpdates=automatonUpdates)
     # off in the tests that drive RefreshOnce themselves
     app.state.pollNotes = pollNotes
     app.state.iconFetcher = iconFetcher
