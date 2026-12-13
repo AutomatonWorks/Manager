@@ -23,7 +23,7 @@
         <button class="quiet" onclick={() => closeDialog(false)}>{request.cancelLabel}</button>
       {/if}
       {#if !request.busy}
-        <button class="primary" onclick={() => closeDialog(true)}>{request.okLabel}</button>
+        <button class={request.danger ? 'danger-solid' : 'primary'} onclick={() => closeDialog(true)}>{request.okLabel}</button>
       {/if}
     </div>
   </div>

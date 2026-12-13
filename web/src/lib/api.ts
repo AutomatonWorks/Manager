@@ -110,6 +110,8 @@ export interface ClientInfo {
   run: RunState | null;
   /** seconds since the run started; null when none runs */
   runAge: number | null;
+  /** the power actions this PC can do, in menu order; absent or empty: none (offline, an old or a Linux agent) */
+  power?: string[];
   /** absent or null: nothing newer */
   update?: ClientUpdate | null;
 }

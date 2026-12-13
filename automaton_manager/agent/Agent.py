@@ -12,13 +12,14 @@ import json
 import logging
 import time
 from collections.abc import Callable
+from types import ModuleType
 from typing import Any
 
 from websockets.asyncio.client import ClientConnection, connect
 from websockets.exceptions import ConnectionClosed, InvalidStatus
 
 from automaton_manager import VERSION
-from automaton_manager.agent import AgentOrders, GamePresence, LanAddress
+from automaton_manager.agent import AgentOrders, GamePresence, LanAddress, PowerControl
 from automaton_manager.agent.HoyolabAccounts import HoyolabAccounts
 from automaton_manager.agent.LocalAutomatons import LocalAutomatons
 from automaton_manager.agent.RunEngine import RunEngine
@@ -29,6 +30,9 @@ from automaton_manager.updates.ExeUpdater import ExeUpdater
 HEARTBEAT_SECONDS = 15
 # the web card's Update order (AgentOrders lists it); answered by the agent itself
 SELF_UPDATE = "selfUpdate"
+# the power menu order, also answered by the agent itself; the action runs this long after the reply, so it gets out
+POWER = "power"
+POWER_DELAY_SECONDS = 2
 # how often the automatons' state is checked; only a change goes to the manager
 STATUS_SECONDS = 3
 RUN_STATE_SECONDS = 0.5
@@ -47,7 +51,8 @@ class Agent:
     def __init__(self, url: str, token: str, clientId: str, name: str,
                  automatons: LocalAutomatons | None = None, accounts: HoyolabAccounts | None = None,
                  engine: RunEngine | None = None, mac: Callable[[], str] = LanAddress.LanMac,
-                 ip: Callable[[], str] = LanAddress.LanIp, updates: ExeUpdater | None = None) -> None:
+                 ip: Callable[[], str] = LanAddress.LanIp, updates: ExeUpdater | None = None,
+                 power: ModuleType = PowerControl) -> None:
         self.url = url
         self.token = token
         self.clientId = clientId
@@ -64,6 +69,9 @@ class Agent:
         self.ip = ip
         # this PC's app update (the desktop exe); None: an agent that cannot update itself
         self.updates = updates
+        # Capabilities() and Perform(action) of this PC's power menu; the tests pass a fake
+        self.power = power
+        self._powerTasks: set[asyncio.Task] = set()
         self.connected = asyncio.Event()
         # the automatons as last sent to the manager (the desktop window shows them too)
         self.snapshot: list[dict] = []
@@ -209,6 +217,8 @@ class Agent:
         started = time.monotonic()
         if order.get("order") == SELF_UPDATE:
             reply = self._SelfUpdate()
+        elif order.get("order") == POWER:
+            reply = await self._Power(order)
         elif self.automatons is None:
             reply = {"ok": False, "error": "refused", "detail": "no automatons on this PC"}
         else:
@@ -226,10 +236,29 @@ class Agent:
             return {"ok": False, "error": "refused", "detail": "This PC's Automaton Manager cannot update itself."}
         return self.updates.StartInstall()
 
+    async def _Power(self, order: dict) -> dict:
+        """The power menu: refuses what this PC cannot do, else stops the run and does it after the reply is sent."""
+        action = order.get("action")
+        supported = await asyncio.to_thread(self.power.Capabilities)
+        if (not isinstance(action, str)) or (action not in supported):
+            return {"ok": False, "error": "refused", "detail": f"This PC cannot {action}."}
+        if self.engine.IsRunning():
+            self.engine.Stop()
+        task = asyncio.create_task(self._PerformLater(action))
+        self._powerTasks.add(task)
+        task.add_done_callback(self._powerTasks.discard)
+        return {"ok": True, "action": action}
+
+    async def _PerformLater(self, action: str) -> None:
+        await asyncio.sleep(POWER_DELAY_SECONDS)
+        log.warning("power action: %s", action)
+        await asyncio.to_thread(self.power.Perform, action)
+
     async def _Introduce(self, socket: ClientConnection) -> None:
         hello = {"protocol": WireProtocol.PROTOCOL_VERSION, "clientId": self.clientId, "name": self.name,
                  "version": VERSION, "mac": await asyncio.to_thread(self.mac), "ip": await asyncio.to_thread(self.ip),
-                 "features": VideoStreams.Features()}
+                 "features": VideoStreams.Features(),
+                 "power": await asyncio.to_thread(self.power.Capabilities)}
         await socket.send(WireProtocol.Encode(WireProtocol.HELLO, hello))
         reply = WireProtocol.Decode(await asyncio.wait_for(socket.recv(), WELCOME_TIMEOUT_SECONDS))
         if reply.verb == WireProtocol.REJECTED:

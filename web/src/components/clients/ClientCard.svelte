@@ -5,6 +5,7 @@
   import { untrack } from 'svelte';
   import AutomatonBadges from './AutomatonBadges.svelte';
   import ControlRow from './ControlRow.svelte';
+  import PowerMenu from './PowerMenu.svelte';
   import QueuePane from './QueuePane.svelte';
   import RunFacts from './RunFacts.svelte';
   import RunRow from './RunRow.svelte';
@@ -132,6 +133,7 @@
         <!-- the only thing to do with a machine that is off, so the loudest control on the card -->
         <button class="primary wake-btn" title="Send a WoL magic packet to {effectiveMac}" onclick={() => void wakeAndWatch(shown.clientId, name)}>Wake PC</button>
       {/if}
+      <PowerMenu client={shown} />
       <span class="state-pill {pill.cls}">{pill.text}</span>
     </span>
   </h3>

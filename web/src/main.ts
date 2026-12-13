@@ -4,6 +4,7 @@ import './styles/tokens.css';
 import './styles/controls.css';
 import './styles/shell.css';
 import './styles/clients.css';
+import './styles/power.css';
 import './styles/schedules.css';
 import './styles/modals.css';
 import './styles/runLog.css';

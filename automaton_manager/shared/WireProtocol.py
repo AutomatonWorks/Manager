@@ -13,9 +13,12 @@ PROTOCOL_VERSION = 2
 
 # what an agent can do beyond the base protocol, listed in HELLO's "features"
 FEATURE_VIDEO = "video"
+# the power menu's actions, in the menu's order; HELLO's "power" lists the ones this PC can do
+POWER_ACTIONS = ("sleep", "hibernate", "shutdown", "restart")
 
 # client agent -> manager
-HELLO = "hello"  # first message: {protocol, clientId, name, version, mac?, ip?, features?: [str]}
+HELLO = "hello"  # first message: {protocol, clientId, name, version, mac?, ip?, features?: [str], power?: [str]}
+# power: the POWER_ACTIONS this PC can do; absent (an old agent) or not a list = none
 HEARTBEAT = "heartbeat"
 AUTOMATONS = "automatons"  # this PC's automatons, sent after WELCOME and whenever they change: [{id, status, manifest?}]
 COMMAND_RESULT = "command_result"  # the reply to a COMMAND, with the same id

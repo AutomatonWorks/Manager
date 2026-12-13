@@ -20,7 +20,7 @@ from automaton_manager.server.AgentLinks import ClientOffline
 from automaton_manager.server.ServerContext import ServerContext
 from automaton_manager.server.SettingsAudit import RecordWrite
 from automaton_manager.server.WakeOnLan import WakeClient
-from automaton_manager.shared import StagePick
+from automaton_manager.shared import StagePick, WireProtocol
 
 DEFAULT_TIMEOUT = 30.0
 DEFAULT_WAKE_TIMEOUT = 90
@@ -103,7 +103,16 @@ def _Order(action: str, data: dict) -> dict:
         return _GameAudioOrder(data)
     if action == "self_update":
         return {"order": "selfUpdate"}
+    if action == "power":
+        return _PowerOrder(data)
     raise HTTPException(422, f"unknown action {action}")
+
+
+def _PowerOrder(data: dict) -> dict:
+    power = data.get("action")
+    if power not in WireProtocol.POWER_ACTIONS:
+        raise HTTPException(422, f"action must be one of {', '.join(WireProtocol.POWER_ACTIONS)}")
+    return {"order": "power", "action": power}
 
 
 def _GameAudioOrder(data: dict) -> dict:

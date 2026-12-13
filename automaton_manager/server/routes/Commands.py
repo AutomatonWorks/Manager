@@ -21,6 +21,10 @@
                                                         no automaton = the game in front (the player's)
   {"action": "self_update"}                             the web's update card: that PC's app downloads its update
                                                         and restarts into it (result {"ok", "detail"?})
+  {"action": "power", "data": {"action": "sleep" | "hibernate" | "shutdown" | "restart"}}   the PC's power menu:
+                                                        the agent stops any run and does it about 2 s after its reply
+                                                        (result {"ok", "action"}); refused when that PC cannot (its
+                                                        clients entry lists "power"); 422 for any other action
   wake (optional, false): a PC that is not connected is woken (Wake-on-LAN) and waited for, up to wakeTimeout seconds
 -> {"ok": true, "woke": bool, "result": <the agent's reply>}; 409 when the PC is not connected, 504 when it never
 answers (server.CommandDispatch has the rest). Modes and macros go by key, never by number or position; a macro runs

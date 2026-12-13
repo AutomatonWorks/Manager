@@ -1,0 +1,131 @@
+/* The power menu on a client card: the button beside the state pill, its dropdown, and the card header's two-row
+   layout for a card too narrow to hold the badges and the button on one line. Colours come from tokens.css only. */
+
+/* the power slot never shrinks, so the badges give way (wrap, then a row of their own) instead of sitting under it */
+.card h3 .meta {
+  flex: none;
+}
+
+.power-anchor {
+  position: relative;
+  display: flex;
+  flex: none;
+}
+
+/* button.icon: the phone's own padding rule in controls.css would otherwise outweigh this */
+button.icon.power-btn {
+  flex: none;
+  padding: 6px 8px;
+}
+
+button.icon.power-btn.open {
+  color: var(--fg);
+  border-color: var(--line2);
+  background: var(--panel2);
+}
+
+.power-btn svg {
+  width: 17px;
+  height: 17px;
+}
+
+.power-menu {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  z-index: 5;
+  min-width: 168px;
+  background: var(--panel2);
+  border: 1px solid var(--line2);
+  border-radius: var(--radius);
+  padding: 4px;
+  font-size: 13.5px;
+}
+
+.power-menu button.power-item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 7px 12px 7px 10px;
+  border: 0;
+  border-radius: 3px;
+  background: transparent;
+  color: var(--fg);
+  font-size: inherit;
+  font-weight: 400;
+  text-align: left;
+  white-space: nowrap;
+}
+
+.power-menu button.power-item svg {
+  width: 16px;
+  height: 16px;
+  color: var(--dim);
+}
+
+.power-menu button.power-item:hover,
+.power-menu button.power-item:focus-visible {
+  background: var(--panel3);
+}
+
+@media (max-width: 640px) {
+  .power-menu {
+    min-width: 190px;
+    font-size: 15px;
+  }
+
+  .power-menu button.power-item {
+    padding: 10px 14px 10px 12px;
+  }
+}
+
+/* The phone's two-row header (clients.css, max-width 640px), keyed on the card's own width so a narrow desktop card
+   gets it too. The #clients prefix gives these the same weight as the phone rules, so order decides. */
+@container (max-width: 560px) {
+  #clients .card h3 {
+    flex-wrap: wrap;
+    row-gap: 0;
+  }
+
+  #clients .card h3::after {
+    content: '';
+    order: 1;
+    flex-basis: 100%;
+  }
+
+  #clients .card h3 .hostname {
+    flex: 1 1 0;
+    max-width: max-content;
+  }
+
+  #clients .card h3 .meta {
+    display: contents;
+  }
+
+  #clients .card h3 .power-anchor,
+  #clients .card h3 .state-pill {
+    margin-left: auto;
+  }
+
+  #clients .card h3 .power-anchor ~ .state-pill {
+    margin-left: 0;
+  }
+
+  #clients .card h3 .state-pill {
+    font-size: 12.5px;
+    padding: 5px 10px;
+    white-space: nowrap;
+  }
+
+  #clients .card h3 .auto-badges,
+  #clients .card h3 .wake-btn {
+    order: 2;
+    margin-top: 10px;
+  }
+
+  #clients .card h3 .wake-btn {
+    order: 3;
+    margin-left: auto;
+  }
+}

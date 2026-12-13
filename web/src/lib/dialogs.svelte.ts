@@ -9,6 +9,8 @@ export interface DialogRequest {
   cancelLabel: string | null;
   /** something in progress: a spinner and no OK yet, until alertUpdate says it is done */
   busy: boolean;
+  /** the OK button in the danger colour, for a question whose answer cannot be taken back */
+  danger?: boolean;
   resolve: (ok: boolean) => void;
 }
 
@@ -96,8 +98,8 @@ export function macTyped(text: string): string {
   return hex.match(/.{1,2}/g)?.join(':') ?? '';
 }
 
-export function askConfirm(title: string, desc: string, okLabel = 'OK', cancelLabel = 'Cancel'): Promise<boolean> {
-  return open({ title, desc, okLabel, cancelLabel });
+export function askConfirm(title: string, desc: string, okLabel = 'OK', cancelLabel = 'Cancel', danger = false): Promise<boolean> {
+  return open({ title, desc, okLabel, cancelLabel, danger });
 }
 
 export async function showMessage(title: string, message: string): Promise<void> {

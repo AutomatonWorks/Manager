@@ -114,7 +114,8 @@ async def _Received(context: ServerContext.ServerContext, clientId: str, message
 async def _Serve(socket: WebSocket, context: ServerContext.ServerContext, hello: dict) -> None:
     mac, ip = hello.get("mac"), hello.get("ip")
     record = context.registry.Connect(hello["clientId"], hello["name"], hello["version"],
-                                      mac if isinstance(mac, str) else "", ip if isinstance(ip, str) else "")
+                                      mac if isinstance(mac, str) else "", ip if isinstance(ip, str) else "",
+                                      hello.get("power"))
     context.links.Attach(record.clientId, socket)
     features = hello.get("features")
     context.video.AgentJoined(record.clientId, features if isinstance(features, list) else [])

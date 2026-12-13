@@ -15,6 +15,7 @@ import time
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
 
+from automaton_manager.shared import WireProtocol
 from automaton_manager.shared.AtomicFile import WriteTextAtomic
 
 FILE_NAME = "known_clients.json"
@@ -36,6 +37,8 @@ class ClientRecord:
     mac: str = ""
     # the IPv4 the agent reaches the LAN from, as it reported it; "" until one did
     ip: str = ""
+    # the power menu actions this PC reported (WireProtocol.POWER_ACTIONS); memory only
+    power: list = field(default_factory=list)
 
 
 def ProbeableIp(value: str) -> str:
@@ -48,6 +51,13 @@ def ProbeableIp(value: str) -> str:
     if (address.version != 4) or address.is_loopback or address.is_unspecified:
         return ""
     return str(address)
+
+
+def _PowerActions(value: object) -> list[str]:
+    """HELLO's power list as the known actions, in the menu's order; anything else is none."""
+    if not isinstance(value, list):
+        return []
+    return [action for action in WireProtocol.POWER_ACTIONS if action in value]
 
 
 class ClientRegistry:
@@ -82,13 +92,14 @@ class ClientRegistry:
         if self._path is not None:
             WriteTextAtomic(self._path, json.dumps(self._known, ensure_ascii=False, indent=1) + "\n")
 
-    def Connect(self, clientId: str, name: str, version: str, mac: str = "", ip: str = "") -> ClientRecord:
+    def Connect(self, clientId: str, name: str, version: str, mac: str = "", ip: str = "",
+                power: object = None) -> ClientRecord:
         now = time.time()
         known = self._known.get(clientId, {})
         # an agent that sent no MAC or IP this time keeps the last one it did
         record = ClientRecord(clientId, name, version, connectedAt=now, lastSeen=now,
                               automatons=list(known.get("automatons", [])), mac=mac or known.get("mac", ""),
-                              ip=ProbeableIp(ip) or known.get("ip", ""))
+                              ip=ProbeableIp(ip) or known.get("ip", ""), power=_PowerActions(power))
         with self._lock:
             self._clients[clientId] = record
             # what the probe saw while it was away says nothing once it is back
@@ -172,10 +183,11 @@ class ClientRegistry:
 
     def List(self) -> list[dict]:
         """Every known client, connected or not: {clientId, name, version, mac, ip, online, connectedAt, lastSeen,
-        automatons, accountGames, run, runAge, hostReachable, update}. An offline client keeps the automatons it last had; their state is
+        automatons, accountGames, run, runAge, hostReachable, update, power}. An offline client keeps the automatons it last had; their state is
         only valid while online. run (the engine's state) and runAge (seconds since the run started) are None
         offline; hostReachable (its PC answers a ping: on, with the agent not running) is None online. update: the
-        app update it reported ({available, state, error?}), None offline or with none."""
+        app update it reported ({available, state, error?}), None offline or with none. power: the power menu actions
+        it can do, [] offline or from an agent that reports none."""
         with self._lock:
             entries = [{**asdict(record), "online": True} for record in self._clients.values()]
             for clientId, known in self._known.items():
@@ -183,7 +195,7 @@ class ClientRegistry:
                     entries.append({"clientId": clientId, "name": known.get("name", ""),
                                     "version": known.get("version", ""), "mac": known.get("mac", ""), "ip": known.get("ip", ""),
                                     "online": False, "connectedAt": None, "lastSeen": known.get("lastSeen", 0),
-                                    "automatons": known.get("automatons", [])})
+                                    "automatons": known.get("automatons", []), "power": []})
             now = time.time()
             for entry in entries:
                 entry["accountGames"] = list(self._accountGames.get(entry["clientId"], []))
