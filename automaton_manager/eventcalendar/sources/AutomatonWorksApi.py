@@ -1,7 +1,8 @@
 """The AutomatonWorks API (schema 2): one JSON per game scraped from the patch notes, published on GitHub.
 
 Mapping into calendar items:
-  - events are events, bar the top-up gift (a reminder); bounties are events with their drop multiplier;
+  - events are events, bar the top-up gift (a reminder); bounties are events with their drop multiplier; the card
+    game's items (the tcg list, already titled "TCG: <name>") are events too;
   - banners are left out: Ennead's banner cards already cover them; so are the store, the battle pass, burnout and
     every new stage but a Notorious Hunt boss, which are not dated things to do;
   - patch, pre-download and maintenance (of the current version and of the upcoming one) are notices;
@@ -24,7 +25,7 @@ SUPPORTED_SCHEMA = 2
 SERVER_TIME_FORMAT = "%Y-%m-%dT%H:%M"
 HOUR = 3600
 
-EVENT_LISTS = ("events", "bounties")
+EVENT_LISTS = ("events", "bounties", "tcg")
 CHALLENGE_TITLES = (STYGIAN, "Pure Fiction", "Apocalyptic Shadow", "Memory of Chaos")
 # ZZZ's cumulative top-up event keeps this name every time it runs
 TOP_UP_GIFT = "Filmgoer Thank-You Gift"

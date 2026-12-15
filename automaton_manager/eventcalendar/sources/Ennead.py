@@ -7,6 +7,8 @@ for telling which server Ennead's account is on.
 
 from __future__ import annotations
 
+import re
+
 ENNEAD_URLS = {
     "genshin": "https://api.ennead.cc/mihoyo/genshin/calendar",
     "zzz": "https://api.ennead.cc/mihoyo/zenless/calendar",
@@ -18,6 +20,10 @@ DAY = 86400
 
 # Genshin: filler shop and lucky-draw events reward Lucky Coins and are dropped
 LUCKY_COIN = "Lucky Coin"
+# Genshin's card game rewards Lucky Coins too, but is kept, named like the AutomatonWorks API's twin ("TCG: <name>")
+# so they pair and one "tcg" filter catches both
+TCG_NAMES = re.compile(r"Genius Invokation TCG|Heated Battle Mode|The Forge Realm")
+TCG_PREFIX = "TCG: "
 # Genshin files this combat challenge under events
 STYGIAN = "Stygian Onslaught"
 HARD_CHALLENGE_TYPE = "ActTypeHardChallenge"
@@ -29,6 +35,10 @@ HSR_CHALLENGE_MODES = {"ChallengeTypeStory": "Pure Fiction", "ChallengeTypeBoss"
                        "ChallengeTypeChasm": "Memory of Chaos"}
 
 
+def _IsTcg(game: str, rawName: str) -> bool:
+    return (game == "genshin") and bool(TCG_NAMES.search(rawName))
+
+
 def _SpecialRewardName(raw: dict) -> str | None:
     reward = raw.get("special_reward")
     return reward.get("name") if isinstance(reward, dict) else None
@@ -37,6 +47,8 @@ def _SpecialRewardName(raw: dict) -> str | None:
 def _Section(game: str, section: str, raw: dict) -> str | None:
     """The section the item belongs in, or None when it is dropped."""
     if game != "genshin":
+        return section
+    if _IsTcg(game, raw.get("name", "")):
         return section
     if _SpecialRewardName(raw) == LUCKY_COIN:
         return None
@@ -49,6 +61,8 @@ def _DisplayName(game: str, rawName: str, typeName: str | None) -> str:
     mode = HSR_CHALLENGE_MODES.get(typeName) if (game == "hsr") else None
     if mode:
         return f"{mode}: {rawName}"
+    if _IsTcg(game, rawName):
+        return f"{TCG_PREFIX}{rawName}"
     return RENAMES.get(rawName, rawName)
 
 

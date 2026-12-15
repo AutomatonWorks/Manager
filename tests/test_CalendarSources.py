@@ -187,6 +187,21 @@ def test_ApiHsrEndgameModesAreChallengesAndPairByTheirOwnName():
         ("Invented Chaos", "Memory of Chaos: Invented Chaos")}
 
 
+def test_CardGameIsATcgPrefixedEventInBothSourcesAndTheyPair():
+    window = {"start": {"utc": NOW}, "end": {"utc": NOW + DAY}}
+    document = AwDocument(game="gi", tcg=[
+        {"id": "tcg-the-forge-realm-s-temper-endless-swarm", "title": "TCG: The Forge Realm's Temper: Endless Swarm",
+         **window}])
+    apiItems = [item for item in AutomatonWorksApi.ParseDocument("genshin", document, 1, NOW)
+                if item["key"].startswith("genshin:aw:tcg:")]
+    enneadItems = Ennead.ParseItems("genshin", {"events": [
+        _Raw(4, "The Forge Realm's Temper: Endless Swarm", special_reward={"name": "Lucky Coin"})]})
+    assert [(item["category"], item["name"]) for item in apiItems + enneadItems] == [
+        ("event", "TCG: The Forge Realm's Temper: Endless Swarm"),
+        ("event", "TCG: The Forge Realm's Temper: Endless Swarm")]
+    assert len(MatchItems(enneadItems, apiItems)) == 1
+
+
 def test_GenshinsFileIsCalledGi():
     assert AutomatonWorksApi.ParseDocument("genshin", AwDocument(game="gi"), 1, NOW)
     assert AutomatonWorksApi.UrlFor("genshin").endswith("/gi-calendar.json")
