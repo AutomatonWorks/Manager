@@ -22,7 +22,7 @@ from automaton_manager.server.ServerConfig import ServerConfig
 
 # the phone access modules import Qt at the top; the Linux runner has no PySide6
 if importlib.util.find_spec("PySide6") is None:
-    collect_ignore_glob = ["test_PhoneAccess*.py"]
+    collect_ignore = ["test_PhoneAccessLinks.py", "test_PhoneAccessPanel.py", "test_PhoneAccessWizard.py"]  # pylint: disable=invalid-name
 
 
 def _Offline(game: str) -> object:
