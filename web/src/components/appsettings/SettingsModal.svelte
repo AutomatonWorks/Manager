@@ -21,6 +21,7 @@
   import { toast } from '../../lib/dialogs.svelte';
   import { fetchPollMinutes, savePollMinutes } from '../../lib/notesApi';
   import { fetchRunTimeouts, saveRunTimeouts } from '../../lib/runTimeoutsApi';
+  import { logOut } from '../../lib/session.svelte';
   import { loadStyle, reloadLinks, revertStyle, saveStyle } from '../../lib/links.svelte';
   import { createLink, deleteLink, fetchLinks, orderLinks, updateLink, type IconSettings, type LinkFields } from '../../lib/linksApi';
   import { applyDraft, beginDraft, putLink, type DraftLink, type LinksDraft, type LinksWriter } from '../../lib/linksDraft';
@@ -176,6 +177,12 @@
     {/if}
   </div>
   {#snippet foot()}
+    <button class="foot-logout" onclick={() => void logOut()}>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"
+        ><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" /><polyline points="16 17 21 12 16 7" /><line x1="21" y1="12" x2="9" y2="12" /></svg
+      >
+      <span>Log out</span>
+    </button>
     <button class="quiet" onclick={onclose}>Cancel</button>
     <button class="primary" disabled={saving || !ready} onclick={() => void save()}>Save</button>
   {/snippet}

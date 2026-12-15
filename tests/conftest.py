@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import importlib.util
 import socket
 import threading
 import time
@@ -18,6 +19,10 @@ from automaton_manager.eventcalendar.sources.SourceFetch import CalendarSources
 from automaton_manager.headerlinks.PageFetch import FetchedPage
 from automaton_manager.server.App import CreateApp
 from automaton_manager.server.ServerConfig import ServerConfig
+
+# the phone access modules import Qt at the top; the Linux runner has no PySide6
+if importlib.util.find_spec("PySide6") is None:
+    collect_ignore_glob = ["test_PhoneAccess*.py"]
 
 
 def _Offline(game: str) -> object:
