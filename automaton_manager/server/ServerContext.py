@@ -12,6 +12,7 @@ from automaton_manager.auth.LoginThrottle import LoginThrottle
 from automaton_manager.auth.SessionStore import SessionStore
 from automaton_manager.eventcalendar.CalendarService import CalendarService
 from automaton_manager.hoyolab.NotesService import NotesService
+from automaton_manager.phoneaccess.PhoneAccessService import PhoneAccessService
 from automaton_manager.server.AgentLinks import AgentLinks
 from automaton_manager.server.ClientRegistry import ClientRegistry
 from automaton_manager.server.DashboardState import DashboardState
@@ -50,6 +51,9 @@ class ServerContext:
     updates: ServerUpdates
     # newer releases of the automatons the PCs have; see updates.AutomatonUpdates and routes.Updates
     automatonUpdates: AutomatonUpdates
+    # HTTPS for phones: an address of the user's or a DDNS name with its own certificate and listener; see
+    # phoneaccess.PhoneAccessService and routes.PhoneAccess
+    phoneAccess: PhoneAccessService
 
 
 def FromRequest(request: Request) -> ServerContext:

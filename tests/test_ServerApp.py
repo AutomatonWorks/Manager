@@ -20,7 +20,9 @@ def _Hello(**overrides) -> str:
 
 
 def test_HealthReportsTheVersion(client):
-    assert client.get("/api/health").json() == {"status": "ok", "version": VERSION}
+    assert client.get("/api/health").json() == {"status": "ok", "version": VERSION,
+                                                "phoneAccess": {"mode": "off", "provider": "", "url": "",
+                                                                "certExpires": "", "renewError": False}}
 
 
 def test_NoClientsUntilAnAgentSaysHello(client):

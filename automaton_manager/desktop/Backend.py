@@ -18,6 +18,7 @@ from automaton_manager.agent.AgentConfig import SERVER, AgentConfig
 from automaton_manager.agent.HoyolabAccounts import HoyolabAccounts
 from automaton_manager.agent.LocalAutomatons import LocalAutomatons
 from automaton_manager.agent.RunEngine import RunEngine
+from automaton_manager.server.ServerContext import ServerContext
 from automaton_manager.shared import UncaughtErrors
 from automaton_manager.shared.WindowLog import SHOWN_IN_WINDOW
 from automaton_manager.updates.ExeUpdater import ExeUpdater, RunningExe
@@ -50,6 +51,9 @@ class Backend:
         self.engine = RunEngine(lambda: self.automatons, config.pollInterval)
         # the exe's own update: the window shows it, the agent reports it and takes the web card's Update
         self.updater = ExeUpdater(RunningExe())
+        # the phone access address (the local service's or the remote server's health route), shown and opened instead
+        # of localhost or the paired address; the window's phone access panel keeps it current
+        self.phoneAccessUrl = ""
 
     def Start(self) -> None:
         if self.IsRunning():
@@ -124,6 +128,14 @@ class Backend:
         """The local server is up (standalone)."""
         return self.IsRunning() and (self.mode != SERVER)
 
+    def RunningServer(self) -> tuple[ServerContext, asyncio.AbstractEventLoop] | None:
+        """The local server's context and the loop it runs on, once it has started (standalone); None otherwise.
+        Coroutines for the context go to that loop (asyncio.run_coroutine_threadsafe)."""
+        server, loop = self._server, self._loop
+        if (server is None) or (loop is None) or loop.is_closed() or (not server.started):
+            return None
+        return server.config.app.state.context, loop
+
     def ReloadAutomatons(self) -> None:
         """agent.json's automatons changed in the window: the running agent takes the new list without dropping its
         link (or, standalone, its server)."""
@@ -149,6 +161,8 @@ class Backend:
         return [] if (self.agent is None) else list(self.agent.snapshot)
 
     def DashboardUrl(self) -> str:
+        if self.phoneAccessUrl:
+            return self.phoneAccessUrl
         config = AgentConfig.Load(self.dataDir)
         if config.mode == SERVER:
             return WebUrl(config.managerUrl) if config.managerUrl else ""

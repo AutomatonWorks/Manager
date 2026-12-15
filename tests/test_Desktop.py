@@ -20,6 +20,25 @@ def test_WebUrlComesFromTheAgentSocket() -> None:
     assert WebUrl("ws://10.0.0.5:8765/ws/agent") == "http://10.0.0.5:8765/"
 
 
+def test_ARemotePhoneAccessAddressIsShownInsteadOfThePairedOne(tmp_path: Path) -> None:
+    config = AgentConfig.Load(tmp_path)
+    config.mode = SERVER
+    config.managerUrl = "ws://192.168.2.12:8421/ws/agent"
+    config.Save(tmp_path)
+    backend = Backend(tmp_path)
+    assert backend.DashboardUrl() == "http://192.168.2.12:8421/"
+    backend.phoneAccessUrl = "https://myname.duckdns.org/"
+    assert backend.DashboardUrl() == "https://myname.duckdns.org/"
+    assert backend.RunningServer() is None
+
+
+def test_ALocalPhoneAccessAddressIsShownInsteadOfLocalhost(tmp_path: Path) -> None:
+    backend = Backend(tmp_path)
+    assert backend.DashboardUrl().startswith("http://localhost:")
+    backend.phoneAccessUrl = "https://myname.duckdns.org/"
+    assert backend.DashboardUrl() == "https://myname.duckdns.org/"
+
+
 def test_ServerModeWithoutTokenReportsTheProblem(tmp_path: Path) -> None:
     config = AgentConfig.Load(tmp_path)
     config.mode = SERVER

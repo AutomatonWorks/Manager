@@ -20,6 +20,7 @@ from automaton_manager.desktop.window.Instance import InstanceMixin
 from automaton_manager.desktop.window.Layout import LayoutMixin
 from automaton_manager.desktop.window.Log import LogMixin
 from automaton_manager.desktop.window.ManagerLink import ManagerLinkMixin
+from automaton_manager.desktop.window.PhonePanel import PhonePanelMixin
 from automaton_manager.desktop.window.Rows import RowsMixin
 from automaton_manager.desktop.window.Server import ServerMixin
 from automaton_manager.desktop.window.Tray import TrayMixin
@@ -60,7 +61,7 @@ class WindowEvents(QMainWindow):
 
 
 class MainWindow(LayoutMixin, InstanceMixin, ManagerLinkMixin, UiStateMixin, RowsMixin, AddAutomatonMixin,
-                 ServerMixin, LogMixin, TrayMixin, UpdateBannerMixin, WindowEvents):
+                 ServerMixin, PhonePanelMixin, LogMixin, TrayMixin, UpdateBannerMixin, WindowEvents):
     def __init__(self, backend: Backend, logBuffer: LogBuffer) -> None:
         super().__init__()
         self.backend = backend
@@ -105,6 +106,7 @@ class MainWindow(LayoutMixin, InstanceMixin, ManagerLinkMixin, UiStateMixin, Row
         self._shownServing = False
         self._shownLogCount = 0
         self.debugLogFile = DebugLogFile(self.backend.dataDir)
+        self._InitPhoneState()
 
     def Start(self, minimized: bool) -> None:
         self._StartTimers()
@@ -140,3 +142,4 @@ class MainWindow(LayoutMixin, InstanceMixin, ManagerLinkMixin, UiStateMixin, Row
         self._WatchServer()
         self._WatchManagerLink()
         self._RefreshUpdateBanner()
+        self._RefreshPhonePanel()

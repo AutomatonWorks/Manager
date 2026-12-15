@@ -18,9 +18,26 @@ from automaton_manager.shared.WindowLog import SHOWN_IN_WINDOW
 
 log = logging.getLogger("automaton_manager.desktop")
 
+# a single probe can just miss the reply on a busy LAN
+FIND_ATTEMPTS = 3
+FIND_TIMEOUT_SECONDS = 5.0
+# shared with the phone access wizard's search page
+SEARCHING = "Searching..."
+NOT_FOUND = f"No manager found on this network after {FIND_ATTEMPTS} attempts."
+NOT_FOUND_HINT = "Make sure it's running and on the same LAN."
+
 
 def IsPaired(config: AgentConfig) -> bool:
     return (config.managerUrl != "") and (config.agentToken != "")
+
+
+def FindServer() -> str | None:
+    """Blocking: the address of the first manager that answers a LAN broadcast, None after FIND_ATTEMPTS tries."""
+    for _attempt in range(FIND_ATTEMPTS):
+        result = Discovery.Discover(timeout=FIND_TIMEOUT_SECONDS)
+        if result:
+            return result
+    return None
 
 
 class ManagerLinkMixin:
@@ -81,18 +98,13 @@ class ManagerLinkMixin:
 
     def _FindServer(self) -> None:
         """Manual re-discovery: the server we're pinned to may point at a dead address (its IP changed) and the agent
-        has no automatic fallback for that, it just keeps retrying the stale one. 3 broadcast attempts, 5 s each,
-        since a single probe can just miss the reply on a busy LAN."""
+        has no automatic fallback for that, it just keeps retrying the stale one (FindServer)."""
         self.webFind.setEnabled(False)
-        self.webFind.setText("Searching...")
+        self.webFind.setText(SEARCHING)
         log.info("Searching the LAN for a manager...", extra=SHOWN_IN_WINDOW)
 
         def Work() -> None:
-            result = None
-            for _attempt in range(3):
-                result = Discovery.Discover(timeout=5.0)
-                if result:
-                    break
+            result = FindServer()
             self.mainThread.Soon(lambda: self._OnFindServerResult(result))
 
         threading.Thread(target=Work, daemon=True).start()
@@ -103,9 +115,7 @@ class ManagerLinkMixin:
         self.webFind.setEnabled(True)
         self.webFind.setText("Find server")
         if not result:
-            QMessageBox.information(self, "Manager link",
-                                    "No manager found on this network after 3 attempts.\n"
-                                    "Make sure it's running and on the same LAN.")
+            QMessageBox.information(self, "Manager link", f"{NOT_FOUND}\n{NOT_FOUND_HINT}")
             return
         log.info("Found a manager at %s, pairing...", result, extra=SHOWN_IN_WINDOW)
         self._PairWithServer(fromToggle=False, address=result)
@@ -153,6 +163,8 @@ class ManagerLinkMixin:
         if fromToggle and not paired:
             self.remoteConnectVar.Set(False)
         self._SyncServerPanel()
+        # a phone access wizard waiting on its search page goes on by itself
+        self._PhoneAccessPairingEnded(paired)
 
     def _WatchManagerLink(self) -> None:
         """Ultra's agent called back on every link change; the new one is polled from the refresh timer."""

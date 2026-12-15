@@ -76,7 +76,7 @@ class ServerMixin:
         self.webPort.setVisible(not remote)
         self.webToggle.setVisible(not remote)
         self.webRestart.setVisible(not remote)
-        self.webFind.setVisible(remote)
+        self.webFind.setVisible(remote and not self.backend.IsConnected())
         self.webToggle.setText("Stop server" if serving else "Start server")
         self.webRestart.setEnabled(serving)
         self.webLocalLabel.hide()

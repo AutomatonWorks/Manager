@@ -30,6 +30,7 @@ from automaton_manager.desktop.framework.Compat import BoolVar
 from automaton_manager.desktop.framework.Theme import RepolishApp, StylesheetFor, TokensFor
 from automaton_manager.desktop.hoyolab.AccountsMenu import AccountsMenu
 from automaton_manager.desktop.LogBuffer import DEFAULT_LEVEL, LOG_LEVELS
+from automaton_manager.desktop.phoneaccess import Strings as PhoneStrings
 from automaton_manager.shared.WindowLog import SHOWN_IN_WINDOW
 
 REPO_URL = "https://github.com/AutomatonWorks/Manager"
@@ -70,7 +71,7 @@ class LayoutMixin:
         self.remoteConnectAction.setCheckable(True)
         self.remoteConnectAction.toggled.connect(lambda _checked: self._ToggleRemoteConnect())
         self.remoteConnectVar.Bind(self.remoteConnectAction)
-        settingsMenu.addAction("Pair with a server...", lambda: self._PairWithServer(fromToggle=False))
+        settingsMenu.addAction(PhoneStrings.MENU_ENTRY, self._OpenPhoneAccess)
         settingsMenu.addSeparator()
         self._BuildLogLevelMenu(settingsMenu.addMenu("Log level"))
         self.debugLogVar = BoolVar()
@@ -149,7 +150,12 @@ class LayoutMixin:
         self.accountButton.setObjectName("primary")
         self.accountButton.clicked.connect(self.accountsMenu.Login)
         layout.addWidget(self.accountButton)
+        # until the first refresh knows better (PhonePanel)
+        self.phoneButton = QPushButton(PhoneStrings.TOOLBAR_BUTTON)
+        self.phoneButton.clicked.connect(self._OpenPhoneAccess)
+        layout.addWidget(self.phoneButton)
         layout.addStretch(1)
+        self._BuildPhoneStatus(layout)
         self.themeButton = QPushButton()
         self.themeButton.setObjectName("iconToggle")
         self.themeButton.setFixedSize(30, 30)

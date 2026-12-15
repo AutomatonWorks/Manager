@@ -47,6 +47,8 @@ RUN useradd --system --uid 10001 --no-create-home manager \
 USER manager
 VOLUME /data
 EXPOSE 8420
+# phone access over HTTPS (phoneaccess/HttpsListener.py): 443 needs root, so the container falls back to it
+EXPOSE 8443
 # LAN discovery (shared/Discovery.py)
 EXPOSE 40422/udp
 HEALTHCHECK --interval=30s --timeout=5s --start-period=20s \

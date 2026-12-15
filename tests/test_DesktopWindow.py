@@ -13,6 +13,7 @@ from pathlib import Path
 
 import pytest
 from FakeAutomatons import ManifestJson
+from FakeDesktop import FakeBackend
 
 from automaton_manager.agent import Pairing
 from automaton_manager.agent.AgentConfig import SERVER, STANDALONE, AgentConfig
@@ -28,55 +29,6 @@ FAKE_SERVER = "manager.example"
 FAKE_LAN_SERVER = "http://lan-manager.example:8421"
 FAKE_AGENT_URL = "wss://manager.example/ws/agent"
 FAKE_TOKEN = "invented-agent-token"
-
-
-class FakeBackend:
-    def __init__(self, dataDir: Path) -> None:
-        self.dataDir = dataDir
-        self.problem = ""
-        self.mode = ""
-        self.running = False
-        self.restarts = 0
-        self.reloads = 0
-        self.snapshot: list[dict] = []
-        self.startedAutomatons: list[str] = []
-        self.startProblem = ""
-        # not the exe: no update unless a test gives it a release
-        self.updater = ExeUpdater(None)
-
-    def Start(self) -> None:
-        self.mode = AgentConfig.Load(self.dataDir).mode
-        self.running = True
-
-    def Stop(self) -> None:
-        self.running = False
-
-    def Restart(self) -> None:
-        self.restarts += 1
-        self.Stop()
-        self.Start()
-
-    def IsRunning(self) -> bool:
-        return self.running
-
-    def IsServing(self) -> bool:
-        return self.running and (self.mode != SERVER)
-
-    def IsConnected(self) -> bool:
-        return False
-
-    def Automatons(self) -> list[dict]:
-        return list(self.snapshot)
-
-    def DashboardUrl(self) -> str:
-        return "http://manager.example/"
-
-    def ReloadAutomatons(self) -> None:
-        self.reloads += 1
-
-    def StartAutomaton(self, name: str) -> str:
-        self.startedAutomatons.append(name)
-        return self.startProblem
 
 
 def test_ANewerReleaseShowsTheUpdateBanner(window, tmp_path: Path) -> None:
@@ -429,7 +381,7 @@ def test_PairWithAServerAsksForTheAddress(window, monkeypatch) -> None:
         return Pairing.PairResult(agentUrl=FAKE_AGENT_URL, agentToken=FAKE_TOKEN)
 
     monkeypatch.setattr(Pairing, "RequestPairing", FakeRequest)
-    _MenuAction(window, "Pair with a server...").trigger()
+    window._PairWithServer(fromToggle=False)
     _WaitFor(lambda: window.backend.restarts == 1)
     assert asked == [FAKE_SERVER]
 
@@ -438,7 +390,7 @@ def test_NoAddressMeansNoPairing(window, monkeypatch) -> None:
     from automaton_manager.desktop.window import ServerPairing
 
     monkeypatch.setattr(ServerPairing, "AskServerAddress", lambda _owner, _current: "")
-    _MenuAction(window, "Pair with a server...").trigger()
+    window._PairWithServer(fromToggle=False)
     assert window.backend.restarts == 0
     assert AgentConfig.Load(window.backend.dataDir).mode == STANDALONE
 

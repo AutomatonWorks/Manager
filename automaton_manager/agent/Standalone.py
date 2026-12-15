@@ -21,6 +21,8 @@ from automaton_manager.server.ServerConfig import ServerConfig
 from automaton_manager.updates.ExeUpdater import ExeUpdater
 
 LOCAL_HOST = "127.0.0.1"
+# what the window shows and opens: the server still binds LOCAL_HOST, and browsers fall back to it from ::1
+DASHBOARD_HOST = "localhost"
 
 # open sockets (the agent's, a dashboard's) cannot hold a stop or a restart back longer than this
 SHUTDOWN_TIMEOUT_SECONDS = 3
@@ -46,7 +48,7 @@ def Build(dataDir: Path, port: int | None = None, automatons: LocalAutomatons | 
 
 
 def DashboardUrl(dataDir: Path) -> str:
-    return f"http://{LOCAL_HOST}:{ServerConfig.Load(dataDir).port}/"
+    return f"http://{DASHBOARD_HOST}:{ServerConfig.Load(dataDir).port}/"
 
 
 async def RunStandalone(dataDir: Path, port: int | None = None) -> None:

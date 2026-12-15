@@ -23,6 +23,8 @@ from automaton_manager.hoyolab import NotesService
 from automaton_manager.hoyolab.HoyolabApi import HoyolabApi
 from automaton_manager.icons import IconUpdater
 from automaton_manager.icons.NpmSource import Fetch, Fetcher
+from automaton_manager.phoneaccess.PhoneAccessDeps import PhoneAccessDeps
+from automaton_manager.phoneaccess.PhoneAccessService import PhoneAccessService
 from automaton_manager.schedules import Scheduler
 from automaton_manager.server import CommandDispatch, HostProbe, VideoStreams, WakeOnLan
 from automaton_manager.server.AgentLinks import AgentLinks
@@ -48,6 +50,7 @@ from automaton_manager.server.routes import (
     NoteCards,
     Notes,
     Pair,
+    PhoneAccess,
     Push,
     RunTimeouts,
     Schedules,
@@ -83,6 +86,7 @@ async def _Lifespan(app: FastAPI) -> AsyncIterator[None]:
     videoSessions = asyncio.create_task(VideoStreams.RunSessionChecks(context.video))
     updateChecks = asyncio.create_task(context.updates.RunChecks()) if context.updates.inContainer else None
     automatonUpdateChecks = asyncio.create_task(context.automatonUpdates.RunChecks())
+    phoneAccess = asyncio.create_task(context.phoneAccess.Run())
     try:
         yield
     finally:
@@ -92,10 +96,12 @@ async def _Lifespan(app: FastAPI) -> AsyncIterator[None]:
         hostProbe.cancel()
         videoSessions.cancel()
         automatonUpdateChecks.cancel()
+        phoneAccess.cancel()
         if notes is not None:
             notes.cancel()
         if updateChecks is not None:
             updateChecks.cancel()
+        await context.phoneAccess.Shutdown()
         await asyncio.to_thread(iconSync.Stop)
 
 
@@ -106,7 +112,8 @@ def CreateApp(config: ServerConfig, dataDir: Path, webDir: Path = WEB_DIR,
               sendPacket: Callable[[bytes], None] = WakeOnLan.Broadcast,
               ping: HostProbe.PingHost = HostProbe.Ping, latestImage: LatestImage = Published.LatestImage,
               inContainer: bool | None = None,
-              automatonRelease: ReleaseLookup = AutomatonUpdates.LatestRelease) -> FastAPI:
+              automatonRelease: ReleaseLookup = AutomatonUpdates.LatestRelease,
+              phoneAccessDeps: PhoneAccessDeps | None = None) -> FastAPI:
     # no /docs or /openapi.json: they would sit outside the login
     app = FastAPI(title="Automaton Manager", version=VERSION, lifespan=_Lifespan, docs_url=None, redoc_url=None,
                   openapi_url=None)
@@ -129,7 +136,8 @@ def CreateApp(config: ServerConfig, dataDir: Path, webDir: Path = WEB_DIR,
                                       throttle=LoginThrottle(), push=push, notes=notes,
                                       pairing=PairRequests(), dashboard=DashboardState(dataDir),
                                       sendPacket=sendPacket, video=VideoStreams.VideoStreams(links, sessions.IsValid),
-                                      updates=updates, automatonUpdates=automatonUpdates)
+                                      updates=updates, automatonUpdates=automatonUpdates,
+                                      phoneAccess=PhoneAccessService(dataDir, app, phoneAccessDeps))
     # off in the tests that drive RefreshOnce themselves
     app.state.pollNotes = pollNotes
     app.state.iconFetcher = iconFetcher
@@ -161,6 +169,7 @@ def CreateApp(config: ServerConfig, dataDir: Path, webDir: Path = WEB_DIR,
     app.include_router(Push.router)
     app.include_router(Tours.router)
     app.include_router(Updates.router)
+    app.include_router(PhoneAccess.router)
     if webDir.is_dir():
         app.mount("/", StaticFiles(directory=webDir, html=True), name="web")
     return app

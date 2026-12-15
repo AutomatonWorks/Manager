@@ -39,4 +39,9 @@ def _LoopError(loop: asyncio.AbstractEventLoop, context: dict) -> None:
     if error is None:
         log.error("%s: %s", message, context)
         return
+    # Windows' proactor loop raises this while closing a socket the other side already reset (a phone going to sleep,
+    # a closed tab): the connection is over either way
+    if isinstance(error, ConnectionResetError) and ("_call_connection_lost" in message):
+        log.debug("%s: %s", message, error)
+        return
     log.error("%s", message, exc_info=(type(error), error, error.__traceback__))

@@ -70,6 +70,7 @@ def _ButtonRules(t: dict) -> str:
                        border: 1px solid {t['line2']}; border-radius: 10px; padding: 14px 10px 10px 10px; }}
     QToolButton#tile:hover {{ border-color: {t['accent']}; }}
     QToolButton#tile:pressed {{ background: {t['panel3']}; }}
+    QToolButton#tile:checked {{ border-color: {t['accent']}; background: {t['accent_bg']}; }}
     """
 
 
@@ -91,7 +92,7 @@ def StylesheetFor(theme: str) -> str:
     QLabel#noteError {{ color: {t['error']}; }}
 
     QFrame#panel {{ background: {t['panel']}; border: 1px solid {t['line']}; border-radius: 10px; }}
-
+    QFrame#separator {{ background: {t['line2']}; border: none; }}
     QMenuBar {{ background: {t['panel']}; color: {t['fg']}; border-bottom: 1px solid {t['line']}; }}
     QMenuBar::item {{ padding: 5px 10px; background: transparent; }}
     QMenuBar::item:selected {{ background: {t['panel2']}; border-radius: 6px; }}
