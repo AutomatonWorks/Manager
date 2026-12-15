@@ -60,7 +60,7 @@ def LogIn(testClient: TestClient) -> TestClient:
 
 
 @pytest.fixture(autouse=True)
-def cheapPasswordHash(monkeypatch) -> None:
+def CheapPasswordHash(monkeypatch) -> None:
     """The real scrypt cost is ~50 ms a hash and nearly every test logs in. Each hash keeps its own cost, so a
     cheap one still checks like a real one."""
     monkeypatch.setattr("automaton_manager.auth.UserStore.SCRYPT_N", TEST_SCRYPT_N)

@@ -58,9 +58,11 @@ describe('automaton lines', () => {
   const REPO = 'AutomatonWorks/ZZZ-Automaton';
   const RELEASES: AutomatonReleases = { [REPO]: { version: '3.4.60', url: 'https://example.invalid/3.4.60' } };
 
-  function withAutomaton(appVersion: string, releaseRepo: string | undefined = REPO, online = true): ClientInfo {
+  // null means a manifest without releaseRepo: an explicit undefined would fall back to the default
+  function withAutomaton(appVersion: string, releaseRepo: string | null = REPO, online = true): ClientInfo {
     const manifest = {
-      app: 'ZZZ-Automaton', appVersion, commonsVersion: '2.78.1', releaseRepo, launchModes: [], macros: [],
+      app: 'ZZZ-Automaton', appVersion, commonsVersion: '2.78.1', releaseRepo: releaseRepo ?? undefined,
+      launchModes: [], macros: [],
       remoteOps: [], remoteSettings: {}, locks: [],
     };
     return { ...client(null, online), automatons: [{ id: 'ZZZ-Automaton', status: { state: 'closed' }, manifest }] };
@@ -73,9 +75,10 @@ describe('automaton lines', () => {
     expect(line.url).toBe('https://example.invalid/3.4.60');
   });
 
-  it('has nothing for an up-to-date automaton, an unknown repo or no releases', () => {
+  it('has nothing for an up-to-date automaton, no repo, an unknown repo or no releases', () => {
     expect(updateLines(null, [withAutomaton('3.4.60')], RELEASES)).toEqual([]);
-    expect(updateLines(null, [withAutomaton('3.4.53', undefined)], RELEASES)).toEqual([]);
+    expect(updateLines(null, [withAutomaton('3.4.53', null)], RELEASES)).toEqual([]);
+    expect(updateLines(null, [withAutomaton('3.4.53', 'AutomatonWorks/Unknown')], RELEASES)).toEqual([]);
     expect(updateLines(null, [withAutomaton('3.4.53')], null)).toEqual([]);
   });
 });
