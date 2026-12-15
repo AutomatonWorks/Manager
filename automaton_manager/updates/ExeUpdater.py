@@ -49,13 +49,17 @@ class ExeUpdater:
 
     def Check(self) -> Release | None:
         """Blocking (network): the newer release, if any. A failed lookup keeps what the last one found."""
-        if self.exePath is None:
-            return None
         try:
-            release = self._latestRelease()
+            return self.CheckOrRaise()
         except (OSError, ValueError) as error:
             log.info("could not check for a newer version: %s", error)
             return self.Available()
+
+    def CheckOrRaise(self) -> Release | None:
+        """Check for About's Check for updates, which says why a lookup failed: raises OSError or ValueError."""
+        if self.exePath is None:
+            return None
+        release = self._latestRelease()
         newer = release if ((release is not None) and Versions.IsNewer(release.version, VERSION)) else None
         with self._lock:
             self._release = newer

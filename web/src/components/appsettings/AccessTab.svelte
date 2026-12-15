@@ -1,6 +1,6 @@
 <script lang="ts">
   /* Settings > Access (Ultra's Access tab). Login is always on, so there is no "remove"; changing the password acts
-     at once, not through the modal's Save. Log out sits in the header. */
+     at once, not through the modal's Save. Log out sits in the modal's footer. */
   import ChangePasswordModal from './ChangePasswordModal.svelte';
   import { onMount } from 'svelte';
   import { fetchAuthState } from '../../lib/authApi';

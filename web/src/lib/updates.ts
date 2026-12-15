@@ -8,14 +8,12 @@ export interface UpdateLine {
   /** the key of the line; a client's id for a PC line */
   id: string;
   text: string;
-  /** the sentence under the title; '' for a PC line */
+  /** the sentence under the title; '' for a PC or automaton line */
   body: string;
   /** set on a PC line: the one that gets an Update button */
   clientId: string | null;
   downloading: boolean;
   error: string;
-  /** the release page of an automaton line; '' elsewhere */
-  url: string;
 }
 
 function serverLine(server: ServerUpdate | null): UpdateLine | null {
@@ -29,7 +27,6 @@ function serverLine(server: ServerUpdate | null): UpdateLine | null {
     clientId: null,
     downloading: false,
     error: '',
-    url: '',
   };
 }
 
@@ -45,7 +42,6 @@ function clientLine(client: ClientInfo): UpdateLine | null {
     clientId: client.clientId,
     downloading: update.state === 'downloading',
     error: update.state === 'failed' ? (update.error ?? 'The update failed.') : '',
-    url: '',
   };
 }
 
@@ -58,12 +54,11 @@ function automatonLine(client: ClientInfo, entry: AutomatonEntry, releases: Auto
   }
   return {
     id: `${client.clientId}/${entry.id}`,
-    text: `${entry.id} on ${client.name}: ${release.version} is available (has ${manifest.appVersion})`,
-    body: 'Open it by hand on that PC to update it.',
+    text: `${entry.id} on ${client.name}: ${release.version} is available`,
+    body: '',
     clientId: null,
     downloading: false,
     error: '',
-    url: release.url,
   };
 }
 

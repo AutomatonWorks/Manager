@@ -70,9 +70,9 @@ describe('automaton lines', () => {
 
   it('lists an automaton behind its latest release, even on an offline PC, without an Update button', () => {
     const [line] = updateLines(null, [withAutomaton('3.4.53', REPO, false)], RELEASES);
-    expect(line.text).toBe('ZZZ-Automaton on Desk PC: 3.4.60 is available (has 3.4.53)');
+    expect(line.text).toBe('ZZZ-Automaton on Desk PC: 3.4.60 is available');
+    expect(line.body).toBe('');
     expect(line.clientId).toBeNull();
-    expect(line.url).toBe('https://example.invalid/3.4.60');
   });
 
   it('has nothing for an up-to-date automaton, no repo, an unknown repo or no releases', () => {

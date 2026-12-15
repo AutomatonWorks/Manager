@@ -76,13 +76,13 @@ test('a failed update shows its error and can be retried', async ({ page }) => {
   await expect(card.getByRole('button', { name: 'Update', exact: true })).toBeEnabled();
 });
 
-test('Later hides the card, and the page under it stays usable', async ({ page }) => {
+test('OK hides the card, and the page under it stays usable', async ({ page }) => {
   const stub: Stub = { sent: [], commandReply: { ok: true }, clientUpdate: { available: '0.66.160', state: 'idle' } };
   await open(page, stub);
 
   const card = page.getByTestId('update-card');
   await expect(card).toBeVisible({ timeout: 15_000 });
-  await card.getByRole('button', { name: 'Later', exact: true }).click();
+  await card.getByRole('button', { name: 'OK', exact: true }).click();
   await expect(card).toHaveCount(0);
   // the next poll still reports the update; the card stays away until the page reloads
   await page.waitForTimeout(500);

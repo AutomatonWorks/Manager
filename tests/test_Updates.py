@@ -125,6 +125,23 @@ def test_AnOlderReleaseIsNoUpdate(tmp_path):
     assert updater.Check() is None
 
 
+def test_AHandCheckSaysWhyTheLookupFailedAndKeepsTheLastAnswer(tmp_path):
+    answers = [_Release()]
+
+    def Latest():
+        answer = answers.pop(0)
+        if isinstance(answer, Exception):
+            raise answer
+        return answer
+
+    updater = ExeUpdater(tmp_path / "AutomatonManager.exe", latestRelease=Latest)
+    assert updater.CheckOrRaise().version == NEWER
+    answers.append(OSError("HTTP Error 503"))
+    with pytest.raises(OSError, match="503"):
+        updater.CheckOrRaise()
+    assert updater.Available().version == NEWER
+
+
 def test_DownloadRejectsAFileThatIsNotTheRelease(tmp_path):
     target = tmp_path / "exe.download"
     with pytest.raises(ValueError, match="does not match"):

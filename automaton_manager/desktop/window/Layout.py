@@ -50,6 +50,8 @@ class LayoutMixin:
 
         aboutMenu = bar.addMenu("About")
         aboutMenu.addAction(f"Automaton Manager v{VERSION}").setEnabled(False)
+        if self.backend.updater.exePath is not None:
+            self.checkUpdatesAction = aboutMenu.addAction("Check for updates", self._CheckForUpdateByHand)
         aboutMenu.addSeparator()
         aboutMenu.addAction("GitHub repo", lambda: webbrowser.open(REPO_URL))
 

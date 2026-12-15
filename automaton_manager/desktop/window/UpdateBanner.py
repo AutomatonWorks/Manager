@@ -1,5 +1,6 @@
 """The window's update banner and the tray toast for a newer Automaton Manager (updates.ExeUpdater). Checks a few
-seconds after start, then every CHECK_HOURS, on a worker thread. Update downloads it; once downloaded the exe is
+seconds after start, then every CHECK_HOURS, on a worker thread, and again from About > Check for updates, which
+answers in the window's log. Update downloads it; once downloaded the exe is
 swapped and the app restarts into the new one (updates.ExeSwap), the same path the web card's Update takes."""
 
 from __future__ import annotations
@@ -12,6 +13,7 @@ from pathlib import Path
 from PySide6.QtCore import QTimer
 from PySide6.QtWidgets import QFrame, QHBoxLayout, QLabel, QPushButton, QWidget
 
+from automaton_manager import VERSION
 from automaton_manager.shared.WindowLog import SHOWN_IN_WINDOW
 from automaton_manager.updates import ExeSwap
 from automaton_manager.updates.ExeUpdater import CHECK_HOURS, DOWNLOADING, FAILED
@@ -62,6 +64,31 @@ class UpdateBannerMixin:
 
     def _CheckForUpdate(self) -> None:
         threading.Thread(target=self.backend.updater.Check, name="manager-update-check", daemon=True).start()
+
+    def _CheckForUpdateByHand(self) -> None:
+        """About > Check for updates: the answer goes to the window's log, a newer release also to the banner."""
+        self.checkUpdatesAction.setEnabled(False)
+        self.checkUpdatesAction.setText("Checking for updates...")
+
+        def Check() -> None:
+            try:
+                release = self.backend.updater.CheckOrRaise()
+            except (OSError, ValueError) as error:
+                message = f"Could not check for updates: {error}"
+            else:
+                if release is None:
+                    message = f"Automaton Manager {VERSION} is the latest version."
+                else:
+                    message = f"Automaton Manager {release.version} is available."
+            self.mainThread.Soon(lambda: self._FinishHandCheck(message))
+
+        threading.Thread(target=Check, name="manager-update-check", daemon=True).start()
+
+    def _FinishHandCheck(self, message: str) -> None:
+        self.checkUpdatesAction.setText("Check for updates")
+        self.checkUpdatesAction.setEnabled(True)
+        log.info("%s", message, extra=SHOWN_IN_WINDOW)
+        self._RefreshUpdateBanner()
 
     def _RefreshUpdateBanner(self) -> None:
         """Every Refresh tick: the banner follows the updater, whoever started the install."""

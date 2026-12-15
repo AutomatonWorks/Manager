@@ -37,6 +37,7 @@ test('the login screen refuses a wrong password, lets the right one in and logs 
   await expect(page.getByText('Manager online')).toBeVisible({ timeout: 15_000 });
   await expect(page.locator('#loginScreen')).toHaveCount(0);
 
+  await page.getByRole('button', { name: 'Settings', exact: true }).click();
   await page.getByRole('button', { name: 'Log out' }).click();
   await expect(page.locator('#loginScreen')).toBeVisible();
   await page.reload();

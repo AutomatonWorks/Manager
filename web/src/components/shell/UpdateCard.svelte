@@ -1,7 +1,7 @@
 <script lang="ts">
   /* The "update available" card in the corner: the server's own image (when it runs in a container), every
      online PC whose Windows app has a newer release, and every automaton a PC has behind its latest release.
-     "Later" hides it until the page is reloaded. */
+     "OK" hides it until the page is reloaded. */
   import { onMount } from 'svelte';
   import { live, refreshAfterAction } from '../../lib/live.svelte';
   import {
@@ -52,9 +52,6 @@
           {#if line.body}
             <p>{line.body}</p>
           {/if}
-          {#if line.url}
-            <p><a href={line.url} target="_blank" rel="noopener noreferrer">What's new</a></p>
-          {/if}
           {#if (line.clientId !== null) && (refusals[line.clientId] || line.error)}
             <p class="update-error">{refusals[line.clientId] || line.error}</p>
           {/if}
@@ -69,7 +66,7 @@
       </div>
     {/each}
     <div class="update-actions">
-      <button type="button" class="quiet" onclick={() => (hidden = true)}>Later</button>
+      <button type="button" onclick={() => (hidden = true)}>OK</button>
     </div>
   </aside>
 {/if}
