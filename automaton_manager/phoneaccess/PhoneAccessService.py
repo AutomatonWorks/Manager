@@ -95,6 +95,8 @@ class PhoneAccessService:
         result = await job.Run()
         if result is not None:
             self._Adopt(result, provider, token, ip)
+            # only now: the wizard reads "finished" as the new config being in place
+            job.progress.Finish()
 
     def _Adopt(self, result: SetupResult, provider: str, token: str, ip: str) -> None:
         name = result.name

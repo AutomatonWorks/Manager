@@ -68,7 +68,6 @@ class SetupJob:
             port = await self._Step(SERVER, PORTS_BUSY, self._Serve(issued))
         except StepFailed:
             return None
-        self.progress.Finish()
         return SetupResult(self._name, pointsAt, port, ExpiryDate(issued.chainPem))
 
     async def _Step[Result](self, key: str, fallbackCode: str, work: Awaitable[Result]) -> Result:
