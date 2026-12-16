@@ -67,6 +67,18 @@ def test_NoSourceCorrectsALiveItem(origin):
     assert _Item(data)["start_time"] == NOW - DAY
 
 
+def test_ALiveItemTakesATimeTheSourceNowPinsButKeepsTheRest():
+    data = _Empty()
+    shift = 7 * HOUR
+    serverTimes = _Fresh(NOW - DAY + shift, NOW + DAY + shift, server_fields=["start_time", "end_time"])
+    UpsertFromSource(data, "zzz", serverTimes, ORIGIN_ENNEAD, NOW)
+    pinnedEnd = _Fresh(NOW - (3 * DAY), NOW + DAY, server_fields=["start_time"])
+    UpsertFromSource(data, "zzz", pinnedEnd, ORIGIN_ENNEAD, NOW)
+    item = _Item(data)
+    assert (item["start_time"], item["end_time"], item["server_fields"]) == (NOW - DAY + shift, NOW + DAY,
+                                                                              ["start_time"])
+
+
 def test_AUserEditIsNeverTouchedButItsUpstreamIsRefreshed():
     data = _Empty()
     first, _second = _SeedDone(data, NOW - (7 * DAY), NOW - DAY, NOW)

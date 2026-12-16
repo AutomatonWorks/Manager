@@ -141,7 +141,7 @@ export function upcomingSections(rows: CalendarRow[], now: number): CategorySect
     a preview), soonest end first. */
 export function completedSections(rows: CalendarRow[], now: number): CategorySection[] {
   return sections(
-    rows.filter((row) => !row.preview && (row.done || (row.endTime < now))),
+    rows.filter((row) => !row.preview && row.done && !(row.endTime < now)),
     (row) => row.endTime ?? row.startTime ?? LAST,
   );
 }

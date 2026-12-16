@@ -1,8 +1,7 @@
 <script lang="ts">
-  /* Completed: one game's done items and the one-shot items that ended without being done, by category and soonest
-     end first; a tab per account when the game has more than one in scope. A done item has a restore button; an
-     ended one has nothing to restore to. Built from the calendar payload already polled; it follows every poll while
-     open. */
+  /* Completed: one game's done items that have not ended yet (an ended one drops out), by category and soonest end
+     first; a tab per account when the game has more than one in scope. Built from the calendar payload already
+     polled; it follows every poll while open. */
   import { untrack } from 'svelte';
   import Icon from '../icons/Icon.svelte';
   import Modal from '../modal/Modal.svelte';
@@ -46,11 +45,9 @@
         {#each section.rows as row (row.key)}
           <ModalRow {row} text={windowDates(row)} level={row.level} {onedit}>
             {#snippet lead()}
-              {#if row.done}
-                <button class="icon cal-undo" title="Restore" aria-label="Restore" onclick={() => void markDone(row, false)}
-                  ><Icon glyph="undo" size="15px" /></button
-                >
-              {/if}
+              <button class="icon cal-undo" title="Restore" aria-label="Restore" onclick={() => void markDone(row, false)}
+                ><Icon glyph="undo" size="15px" /></button
+              >
             {/snippet}
           </ModalRow>
         {/each}

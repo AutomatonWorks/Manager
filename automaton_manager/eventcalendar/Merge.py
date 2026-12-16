@@ -3,7 +3,8 @@
 Trust rules for a re-poll:
   - user_edited is final: nothing a source says changes the item, only its upstream snapshot.
   - Neither source is trusted for an item already live: Ennead has dropped items before their real end, so once
-    one runs the store is the truth for it until it ends.
+    one runs the store is the truth for it until it ends. The exception is a time stored as server time that the
+    source now pins to an exact instant (_TakePinnedTimes).
   - A source that stops mentioning an item never deletes it; only age (PruneExpired) or the user does.
   - Every account's done is cleared when a new window ends later than the old one (a periodic item reusing its key); a
     correction that keeps or shortens the window keeps it.
@@ -59,6 +60,20 @@ def _TakeNewContent(current: dict, fresh: dict) -> bool:
     return True
 
 
+def _TakePinnedTimes(current: dict, fresh: dict) -> bool:
+    """A time stored as server time that the fresh batch pins to an exact instant (an Ennead time placed before the
+    patch boundaries were known, then snapped to one) is a placement fix, so even a live item takes it."""
+    freshServer = fresh.get("server_fields") or []
+    storedServer = current.get("server_fields") or []
+    pinned = [field for field in EnneadTimes.TIME_FIELDS
+              if (field in storedServer) and (field not in freshServer) and fresh.get(field)]
+    for field in pinned:
+        current[field] = fresh[field]
+    if pinned:
+        current["server_fields"] = [field for field in storedServer if field not in pinned]
+    return bool(pinned)
+
+
 def UpsertFromSource(store: dict, game: str, items: list[dict], origin: str, now: float) -> bool:
     """Merge a fresh batch ({key, category, name, start_time, end_time, ...}) for one game. True when the store
     changed and needs saving."""
@@ -81,6 +96,7 @@ def UpsertFromSource(store: dict, game: str, items: list[dict], origin: str, now
         if current.get("user_edited"):
             continue
         if current.get("end_time") and (current["end_time"] >= now):
+            dirty = _TakePinnedTimes(current, fresh) or dirty
             continue
         dirty = _TakeNewContent(current, fresh) or dirty
     return dirty

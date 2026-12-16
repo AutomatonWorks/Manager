@@ -63,6 +63,7 @@ describe('the lists', () => {
     makeRow({ key: 'g:next', name: 'Done early', preview: true, done: false, soon: false, fileKey: 'g' }),
     makeRow({ key: 'h', name: 'Restored after its end', startTime: now - (3 * DAY), endTime: now - DAY }),
     makeRow({ key: 'i', name: 'Ended while snoozed', soon: false, snoozed: true, startTime: now - (5 * DAY), endTime: now - (2 * DAY) }),
+    makeRow({ key: 'j', name: 'Done and ended', done: true, startTime: now - (5 * DAY), endTime: now - DAY }),
   ];
 
   it('the card lists what is active or soon, notices first, in the server order', () => {
@@ -77,9 +78,9 @@ describe('the lists', () => {
     expect(keys).toEqual(['e', 'd', 'g:next']);
   });
 
-  it('Completed lists the done rows and the ones that ended undone, soonest end first, never a preview', () => {
+  it('Completed lists the done rows that have not ended, soonest end first, never a preview', () => {
     const keys = completedSections(rows, now).flatMap((section) => section.rows.map((row) => row.key));
-    expect(keys).toEqual(['i', 'h', 'g', 'f']);
+    expect(keys).toEqual(['g', 'f']);
   });
 });
 
