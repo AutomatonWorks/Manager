@@ -1,9 +1,9 @@
 """Builds the web app and the Windows client exe: python build.py [--console] [--no-admin] [--no-prompt]
 (the VS Code extension's Compile).
 
-Any Python can start it: it re-runs itself inside the project's .venv. It needs pnpm and uv on PATH. The exe lands in
-.compiled/ (scripts/BuildExe.py); after a successful build a dialog offers to run it or open its folder, unless
---no-prompt.
+Any Python can start it: it syncs the project's .venv with uv.lock and re-runs itself inside it. It needs pnpm and uv
+on PATH. The exe lands in .compiled/ (scripts/BuildExe.py); after a successful build a dialog offers to run it or open
+its folder, unless --no-prompt.
 """
 
 from __future__ import annotations
@@ -81,11 +81,10 @@ def Main() -> int:
 
 if __name__ == "__main__":
     if Path(sys.executable).resolve() != VENV_PYTHON.resolve():
-        if not VENV_PYTHON.is_file():
-            print(f"{VENV_PYTHON} not found, creating the .venv (uv sync)")
-            synced = subprocess.run([EnsureUv(), "sync"], check=False, cwd=ROOT)
-            if synced.returncode != 0:
-                raise SystemExit(synced.returncode)
+        # every build syncs the .venv with uv.lock first, so a dependency added upstream is in the exe
+        synced = subprocess.run([EnsureUv(), "sync", "--inexact"], check=False, cwd=ROOT)
+        if synced.returncode != 0:
+            raise SystemExit(synced.returncode)
         raise SystemExit(subprocess.run([str(VENV_PYTHON), str(Path(__file__).resolve()), *sys.argv[1:]],
                                         check=False, cwd=ROOT).returncode)
     raise SystemExit(Main())
