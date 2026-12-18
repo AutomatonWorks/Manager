@@ -23,6 +23,8 @@ PIPE_NAME_PATTERN = re.compile(r"^\\\\\.\\pipe\\AutomatonWorks\.[A-Za-z0-9._-]+\
 ERROR_FILE_NOT_FOUND = 2
 ERROR_PIPE_BUSY = 231
 ERROR_MORE_DATA = 234
+# the app closed its end mid-request, as it does while exiting: the same as no app listening
+APP_GONE_ERRORS = (109, 232, 233)  # ERROR_BROKEN_PIPE, ERROR_NO_DATA, ERROR_PIPE_NOT_CONNECTED
 # the agent runs elevated: the app answering on the pipe may identify it but never act as it
 SECURITY_SQOS_PRESENT = 0x00100000
 SECURITY_IDENTIFICATION = 0x00010000
@@ -33,7 +35,8 @@ class PipeError(Exception):
 
 
 def SendRequest(pipeName: str, request: dict, timeoutMs: int = DEFAULT_TIMEOUT_MS) -> dict | None:
-    """The app's reply, or None when no app listens on pipeName. Raises PipeError on timeout or a bad reply."""
+    """The app's reply, or None when no app listens on pipeName or it hangs up without replying.
+    Raises PipeError on timeout or a bad reply."""
     if not PIPE_NAME_PATTERN.fullmatch(pipeName):
         raise ValueError(f"not an automaton pipe name: {pipeName!r}")
     deadline = time.monotonic() + (timeoutMs / 1000)
@@ -45,6 +48,8 @@ def SendRequest(pipeName: str, request: dict, timeoutMs: int = DEFAULT_TIMEOUT_M
         _Write(handle, json.dumps(request, ensure_ascii=False).encode("utf-8"), deadline)
         raw = _ReadMessage(handle, deadline)
     except pywintypes.error as error:
+        if error.winerror in APP_GONE_ERRORS:
+            return None
         raise PipeError(f"pipe {pipeName}: {error.strerror}") from error
     finally:
         handle.Close()

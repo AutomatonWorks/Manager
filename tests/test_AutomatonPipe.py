@@ -27,7 +27,8 @@ def _UniqueName() -> str:
 
 
 class FakeAutomaton:
-    """Answers one connection with answer(request bytes) -> reply bytes, or never when answer is None."""
+    """Answers one connection with answer(request bytes) -> reply bytes, or never when answer is None.
+    An answer that returns None hangs up without replying."""
 
     def __init__(self, answer: Callable[[bytes], bytes] | None) -> None:
         self.name = _UniqueName()
@@ -46,8 +47,10 @@ class FakeAutomaton:
         if self.answer is None:
             self.released.wait(10)
         else:
-            win32file.WriteFile(self._handle, self.answer(bytes(request)))
-            win32file.FlushFileBuffers(self._handle)
+            reply = self.answer(bytes(request))
+            if reply is not None:
+                win32file.WriteFile(self._handle, reply)
+                win32file.FlushFileBuffers(self._handle)
         win32pipe.DisconnectNamedPipe(self._handle)
 
     def Close(self) -> None:
@@ -88,6 +91,11 @@ def test_LongReplyIsReadInChunks(startAutomaton) -> None:
 
 def test_NoListenerGivesNone() -> None:
     assert SendRequest(_UniqueName(), {"op": "get"}) is None
+
+
+def test_AppHangingUpGivesNone(startAutomaton) -> None:
+    automaton = startAutomaton(lambda _request: None)
+    assert SendRequest(automaton.name, {"op": "status"}) is None
 
 
 def test_ReplyThatIsNotJsonRaises(startAutomaton) -> None:
