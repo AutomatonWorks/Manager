@@ -2,9 +2,9 @@
   /* The third column of the stage modal (Ultra's stage image, amount, coffee and preview block). */
   import NumberStepper from '../settings/NumberStepper.svelte';
   import StageAlerts from './StageAlerts.svelte';
-  import { amountSpec, coffeeView, prefillNote, type PreviewView } from '../../lib/stageModal';
-  import type { AmountFlow, Prefill, StageTypeInfo } from '../../lib/stageApi';
-  import type { Account } from '../../lib/settingsSession';
+  import { amountSpec, coffeeView, prefillNote, type PreviewView } from '../../lib/stages/stageModal';
+  import type { AmountFlow, Prefill, StageTypeInfo } from '../../lib/stages/stageApi';
+  import type { Account } from '../../lib/settings/settingsSession';
 
   interface Props {
     flow: AmountFlow | 'preset';

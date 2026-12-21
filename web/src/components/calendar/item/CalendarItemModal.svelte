@@ -14,18 +14,18 @@
   import ItemRecurrenceTab from './ItemRecurrenceTab.svelte';
   import ItemThresholdsTab from './ItemThresholdsTab.svelte';
   import OriginBadge from './OriginBadge.svelte';
-  import LinkPickerModal from '../LinkPickerModal.svelte';
+  import LinkPickerModal from '../agenda/LinkPickerModal.svelte';
   import { errorText } from '../../../lib/api';
-  import { calendar, gameInfo, offsetHours, reloadCalendar, removeItem, revert, unlinkSame } from '../../../lib/calendar.svelte';
-  import { itemAccountOptions, offersAccountChoice } from '../../../lib/calendarAccounts';
-  import { createItem, editItem, setReminder } from '../../../lib/calendarApi';
-  import { canLink, ruleLike, sourceLabel } from '../../../lib/calendarFilters';
-  import { accountField, buildFields, itemForm, notifyDays } from '../../../lib/calendarItemForm';
-  import { applyImported, itemJson, parseItemJson } from '../../../lib/calendarItemJson';
-  import type { CalendarRow, GameKey } from '../../../lib/calendarTypes';
-  import { toast } from '../../../lib/dialogs.svelte';
-  import { NOTICE_ICON } from '../../../lib/iconsValue';
-  import { openSettings } from '../../../lib/settingsLaunch.svelte';
+  import { calendar, gameInfo, offsetHours, reloadCalendar, removeItem, revert, unlinkSame } from '../../../lib/calendar/calendar.svelte';
+  import { itemAccountOptions, offersAccountChoice } from '../../../lib/calendar/accounts/calendarAccounts';
+  import { createItem, editItem, setReminder } from '../../../lib/calendar/calendarApi';
+  import { canLink, ruleLike, sourceLabel } from '../../../lib/calendar/editing/calendarFilters';
+  import { accountField, buildFields, itemForm, notifyDays } from '../../../lib/calendar/editing/calendarItemForm';
+  import { applyImported, itemJson, parseItemJson } from '../../../lib/calendar/editing/calendarItemJson';
+  import type { CalendarRow, GameKey } from '../../../lib/calendar/calendarTypes';
+  import { toast } from '../../../lib/dialogs/dialogs.svelte';
+  import { NOTICE_ICON } from '../../../lib/icons/iconsValue';
+  import { openSettings } from '../../../lib/settings/settingsLaunch.svelte';
 
   interface Props {
     game: GameKey;

@@ -3,8 +3,8 @@
      <select>, so the platform's own picker takes over and no popup code runs. */
   import {
     ARROW_STEPS, SEGMENT_CONFIG, SEGMENT_NAMES, formatSegment, gridValues, sanitizeTyped, selectValues,
-  } from '../../../lib/datefieldGrid';
-  import type { SegmentKey } from '../../../lib/datefieldParts';
+  } from '../../../lib/dates/datefieldGrid';
+  import type { SegmentKey } from '../../../lib/dates/datefieldParts';
   import DateGridPopup from './DateGridPopup.svelte';
 
   interface Props {

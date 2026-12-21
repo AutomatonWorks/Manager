@@ -2,9 +2,9 @@
   /* A game notes card's own links, at the right end of its title: one icon per header link with a page for this
      game, opening it in one click (the name shows on hover). Not on a phone, where they stay in the drawer. */
   import { MediaQuery } from 'svelte/reactivity';
-  import { gameLinksFor, iconSrc } from '../../lib/linkDisplay';
-  import { headerLinks } from '../../lib/links.svelte';
-  import { PHONE } from '../../lib/phoneNav.svelte';
+  import { gameLinksFor, iconSrc } from '../../lib/links/linkDisplay';
+  import { headerLinks } from '../../lib/links/links.svelte';
+  import { PHONE } from '../../lib/mobile/phoneNav.svelte';
 
   let { game }: { game: string } = $props();
 

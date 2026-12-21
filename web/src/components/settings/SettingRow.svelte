@@ -2,7 +2,7 @@
   /* One setting: label and help on the left, the control on the right (Ultra's .settings-row / .switch). */
   import NumberStepper from './NumberStepper.svelte';
   import StageSelect from './StageSelect.svelte';
-  import { EDITABLE_TYPES, type FieldDef, type StageCatalog, type StagePick } from '../../lib/settingsSchema';
+  import { EDITABLE_TYPES, type FieldDef, type StageCatalog, type StagePick } from '../../lib/settings/settingsSchema';
 
   interface Props {
     field: FieldDef;

@@ -10,14 +10,14 @@ from dataclasses import dataclass, field
 
 from PySide6.QtCore import QTimer
 
-from automaton_manager.agent import LanAddress
 from automaton_manager.agent.AgentConfig import SERVER, AgentConfig
+from automaton_manager.agent.machine import LanAddress
 from automaton_manager.desktop.Backend import WebUrl
 from automaton_manager.desktop.phoneaccess import NetworkChecks, Strings
 from automaton_manager.desktop.phoneaccess.Providers import DUCKDNS, Provider
 from automaton_manager.desktop.phoneaccess.RemoteLink import Answers, RemoteLink
 from automaton_manager.desktop.phoneaccess.ServiceLink import LocalLink
-from automaton_manager.desktop.window.ManagerLink import IsPaired
+from automaton_manager.desktop.window.connection.ManagerLink import IsPaired
 
 LOCAL_START_SECONDS = 20
 LOCAL_START_POLL_MS = 200

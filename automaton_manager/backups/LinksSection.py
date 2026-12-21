@@ -10,7 +10,7 @@ from __future__ import annotations
 import re
 
 from automaton_manager.backups.BundleFormat import IsInt
-from automaton_manager.eventcalendar import Games
+from automaton_manager.eventcalendar.sources import Games
 from automaton_manager.headerlinks import LinkIconCache
 from automaton_manager.headerlinks.LinkTypes import LINK_TYPE_LABELS, MAX_ICON_SIZE, MIN_ICON_SIZE
 from automaton_manager.headerlinks.PageFetch import IsSafeUrl

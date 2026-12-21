@@ -16,7 +16,7 @@
   /* Settings > General (Ultra's General tab): the refresh intervals, the run timeouts (the old desktop window's
      Timeouts dialog) and the backups.
      The fields edit the draft the modal's Save sends; Back up now, Restore and Clear act at once, as in Ultra. */
-  import BackupActions from './BackupActions.svelte';
+  import BackupActions from './backups/BackupActions.svelte';
   import NumberStepper from '../settings/NumberStepper.svelte';
   import {
     clampWhole,
@@ -26,8 +26,8 @@
     MIN_BACKUP_HOURS,
     MIN_KEEP,
     MIN_POLL_HOURS,
-  } from '../../lib/backupsApi';
-  import { MIN_NOTES_MINUTES } from '../../lib/notesApi';
+  } from '../../lib/settings/backupsApi';
+  import { MIN_NOTES_MINUTES } from '../../lib/notes/notesApi';
 
   const MAX_TIMEOUT_MINUTES = 1440;
 

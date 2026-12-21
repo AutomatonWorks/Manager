@@ -11,11 +11,11 @@ from pathlib import Path
 
 import uvicorn
 
+from automaton_manager.agent.accounts.HoyolabAccounts import HoyolabAccounts
 from automaton_manager.agent.Agent import Agent
 from automaton_manager.agent.AgentConfig import AgentConfig
-from automaton_manager.agent.HoyolabAccounts import HoyolabAccounts
-from automaton_manager.agent.LocalAutomatons import LocalAutomatons
-from automaton_manager.agent.RunEngine import RunEngine
+from automaton_manager.agent.automatons.LocalAutomatons import LocalAutomatons
+from automaton_manager.agent.runs.RunEngine import RunEngine
 from automaton_manager.server.App import CreateApp
 from automaton_manager.server.ServerConfig import ServerConfig
 from automaton_manager.updates.ExeUpdater import ExeUpdater

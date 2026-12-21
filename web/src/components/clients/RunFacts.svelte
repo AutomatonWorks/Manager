@@ -1,9 +1,9 @@
 <script lang="ts">
   /* "Run: ZZZ-Automaton step 2/3 - 4m 07s" with the queue's meter, or "Last run: halted (reason)". The timer ticks
      on the page clock from the run's own start, so the row is identical between polls. */
-  import type { RunFact } from '../../lib/runFacts';
+  import type { RunFact } from '../../lib/runs/commands/runFacts';
   import { elapsed } from '../../lib/format';
-  import { clock } from '../../lib/live.svelte';
+  import { clock } from '../../lib/dashboard/live.svelte';
 
   let { facts }: { facts: RunFact[] } = $props();
 </script>

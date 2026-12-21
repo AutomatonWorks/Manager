@@ -1,5 +1,5 @@
 <script lang="ts" module>
-  import type { GameKey } from '../../lib/calendarTypes';
+  import type { GameKey } from '../../lib/calendar/calendarTypes';
 
   export interface GameDraft {
     key: GameKey;

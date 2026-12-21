@@ -4,12 +4,12 @@
      manifest is broken, greyed while the PC is offline. Then a "<name> not running" tag for each game opened without
      its automaton. The bubble (data-tip) says the rest. */
   import type { ClientInfo } from '../../lib/api';
-  import { badgeClass, badgeTip, missingAutomatons } from '../../lib/clientBadges';
-  import { automatonLabels } from '../../lib/clients';
-  import { queueOf } from '../../lib/dashboardState.svelte';
-  import { nextRunFor } from '../../lib/scheduleRules';
-  import { schedulesFor } from '../../lib/schedules.svelte';
-  import { sendCmd } from '../../lib/runCommand';
+  import { badgeClass, badgeTip, missingAutomatons } from '../../lib/clients/clientBadges';
+  import { automatonLabels } from '../../lib/clients/clients';
+  import { queueOf } from '../../lib/dashboard/dashboardState.svelte';
+  import { nextRunFor } from '../../lib/schedule/scheduleRules';
+  import { schedulesFor } from '../../lib/schedule/schedules.svelte';
+  import { sendCmd } from '../../lib/runs/commands/runCommand';
 
   let { client }: { client: ClientInfo } = $props();
 

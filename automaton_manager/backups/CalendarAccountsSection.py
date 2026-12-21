@@ -7,8 +7,8 @@ at all (Ultra's export) leaves the manager's own as they are."""
 from __future__ import annotations
 
 from automaton_manager.backups.BundleFormat import IsInt, IsNumber
-from automaton_manager.eventcalendar import Games
-from automaton_manager.eventcalendar.ItemShape import STATE_DEFAULTS
+from automaton_manager.eventcalendar.items.ItemShape import STATE_DEFAULTS
+from automaton_manager.eventcalendar.sources import Games
 from automaton_manager.server.ServerContext import ServerContext
 
 _STATE_CHECKS = {"done": lambda value: isinstance(value, bool), "done_count": IsInt}

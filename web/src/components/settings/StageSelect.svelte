@@ -1,6 +1,6 @@
 <script lang="ts">
   /* The preset stage: a stage type, then one of its stages, or None. */
-  import { stageType, type StageCatalog, type StagePick } from '../../lib/settingsSchema';
+  import { stageType, type StageCatalog, type StagePick } from '../../lib/settings/settingsSchema';
 
   interface Props {
     id: string;

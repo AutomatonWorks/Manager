@@ -1,4 +1,4 @@
-"""The game's mute in the Windows volume mixer, the same switch as commons' MuteGameHK (utils/GameAudio): every audio
+"""The game's mute in the Windows volume mixer, the same switch as commons' MuteGameHK (utils/audio/GameAudio): every audio
 session the game's processes own, on every active output device, muted or unmuted together. The status bar's
 speaker reads the mixer, so it follows a mute made from here.
 

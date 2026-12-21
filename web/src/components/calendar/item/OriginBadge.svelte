@@ -3,8 +3,8 @@
      source's colour, dashed for an item that lives only here. The tooltip names the source, the other source's
      twin when there is one, and whether the user's edits pin it. */
   import Icon from '../../icons/Icon.svelte';
-  import { originBadge } from '../../../lib/calendarFilters';
-  import type { CalendarRow } from '../../../lib/calendarTypes';
+  import { originBadge } from '../../../lib/calendar/editing/calendarFilters';
+  import type { CalendarRow } from '../../../lib/calendar/calendarTypes';
 
   let { item }: { item: CalendarRow | null } = $props();
 

@@ -1,7 +1,7 @@
 <script lang="ts">
   /* Ultra's themed number stepper (ui/numstepper.js): - / + around the input, hold to repeat. min and max
      are only hints for the steps: a typed value goes out as typed, and the automaton says if it refuses it. */
-  import { numberValue } from '../../lib/settingsSchema';
+  import { numberValue } from '../../lib/settings/settingsSchema';
 
   interface Props {
     id: string;

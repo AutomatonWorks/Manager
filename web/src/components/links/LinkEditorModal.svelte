@@ -4,10 +4,10 @@
      open, since "couldn't find a favicon" is a fixable mistake and closing would throw the form away. */
   import { untrack } from 'svelte';
   import Modal from '../modal/Modal.svelte';
-  import { calendar } from '../../lib/calendar.svelte';
-  import { toast } from '../../lib/dialogs.svelte';
-  import { buildLinkFields, hasGameUrls, linkForm, typeChoices } from '../../lib/linkForm';
-  import type { LinkFields } from '../../lib/linksApi';
+  import { calendar } from '../../lib/calendar/calendar.svelte';
+  import { toast } from '../../lib/dialogs/dialogs.svelte';
+  import { buildLinkFields, hasGameUrls, linkForm, typeChoices } from '../../lib/links/linkForm';
+  import type { LinkFields } from '../../lib/links/linksApi';
 
   interface Props {
     /** null adds a new link */

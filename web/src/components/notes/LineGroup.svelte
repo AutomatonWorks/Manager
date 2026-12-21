@@ -1,7 +1,7 @@
 <script lang="ts">
   /* One game's boxed panel in the note-lines modal (Ultra's renderLinesManager): a switch per line label, ON =
      visible. Genshin's "Weekly boss discounts" line is followed by how many bosses the player actually farms. */
-  import { manageableLabels } from '../../lib/notesLines';
+  import { manageableLabels } from '../../lib/notes/notesLines';
 
   interface Props {
     gameKey: string;

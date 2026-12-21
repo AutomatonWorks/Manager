@@ -2,7 +2,7 @@
   /* The item modal's Recurrence tab. Two separate ideas: Repeatable keeps one window but lets the task be done again
      each game day within it; Recurring moves the whole window forward every N days or on a day of the month, with
      the End derived from Duration (blank = one full cycle). */
-  import { cycleDays, recurringEnd, settledEnd, type ItemForm } from '../../../lib/calendarItemForm';
+  import { cycleDays, recurringEnd, settledEnd, type ItemForm } from '../../../lib/calendar/editing/calendarItemForm';
 
   let { form = $bindable() }: { form: ItemForm } = $props();
 

@@ -2,11 +2,11 @@
   /* The row under the card's panes (Ultra's buildControlRow/updateControls): Start missing automaton (only while a game
      is open without its automaton), Stop, Close game, Watch, Log and Refresh. Watch opens the live player on whichever of the PC's games is in front. */
   import { errorText, refusalText, sendCommand, type ClientInfo } from '../../lib/api';
-  import { closeGameTitle, liveGames, missingAutomatons } from '../../lib/clientBadges';
-  import { askPick, showMessage } from '../../lib/dialogs.svelte';
-  import { refreshAfterAction } from '../../lib/live.svelte';
-  import { openLogModal } from '../../lib/runLog.svelte';
-  import { sendCmd } from '../../lib/runCommand';
+  import { closeGameTitle, liveGames, missingAutomatons } from '../../lib/clients/clientBadges';
+  import { askPick, showMessage } from '../../lib/dialogs/dialogs.svelte';
+  import { refreshAfterAction } from '../../lib/dashboard/live.svelte';
+  import { openLogModal } from '../../lib/runs/log/runLog.svelte';
+  import { sendCmd } from '../../lib/runs/commands/runCommand';
   import { watchClient } from '../../lib/video/player.svelte';
 
   let { client }: { client: ClientInfo } = $props();

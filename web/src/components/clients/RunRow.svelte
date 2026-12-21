@@ -5,14 +5,14 @@
      is closed. Run needs the client online because it dispatches now; + Queue does not, since staging ahead for a
      machine about to be woken is the point. */
   import { type ClientInfo } from '../../lib/api';
-  import { automatonLabels, isMacroPick, modeKey, runData, settingsBlock, stageTarget, type StageOpen, type StageTarget } from '../../lib/clients';
-  import { board, queueOf, setQueue, setSelection, type QueueStep } from '../../lib/dashboardState.svelte';
-  import { finishConfirmation, finishOptions, inGameFinish } from '../../lib/finish';
-  import { MACRO_ONLY_NOW, QUEUE_TITLE } from '../../lib/queueSteps';
-  import { type RunTarget } from '../../lib/locks';
-  import { runLockAnswer } from '../../lib/runLockCheck';
-  import { dispatchRun } from '../../lib/runCommand';
-  import { currentPick } from '../../lib/runPick';
+  import { automatonLabels, isMacroPick, modeKey, runData, settingsBlock, stageTarget, type StageOpen, type StageTarget } from '../../lib/clients/clients';
+  import { board, queueOf, setQueue, setSelection, type QueueStep } from '../../lib/dashboard/dashboardState.svelte';
+  import { finishConfirmation, finishOptions, inGameFinish } from '../../lib/runs/commands/finish';
+  import { MACRO_ONLY_NOW, QUEUE_TITLE } from '../../lib/runs/queue/queueSteps';
+  import { type RunTarget } from '../../lib/locks/locks';
+  import { runLockAnswer } from '../../lib/runs/commands/runLockCheck';
+  import { dispatchRun } from '../../lib/runs/commands/runCommand';
+  import { currentPick } from '../../lib/runs/commands/runPick';
 
   interface Props {
     client: ClientInfo;

@@ -16,7 +16,7 @@ from collections.abc import Callable
 from pathlib import Path
 
 from automaton_manager.alerts import Thresholds
-from automaton_manager.eventcalendar import Games
+from automaton_manager.eventcalendar.sources import Games
 from automaton_manager.hoyolab import NotesFetch
 from automaton_manager.hoyolab.AccountStore import AccountStore
 from automaton_manager.hoyolab.HoyolabApi import HoyolabApi

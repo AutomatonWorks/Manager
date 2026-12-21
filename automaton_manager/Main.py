@@ -21,11 +21,11 @@ import uvicorn
 
 from automaton_manager import VERSION
 from automaton_manager.agent import Pairing
+from automaton_manager.agent.accounts.HoyolabAccounts import HoyolabAccounts
 from automaton_manager.agent.Agent import Agent
 from automaton_manager.agent.AgentConfig import SERVER, AgentConfig
-from automaton_manager.agent.HoyolabAccounts import HoyolabAccounts
-from automaton_manager.agent.LocalAutomatons import LocalAutomatons
-from automaton_manager.agent.RunEngine import RunEngine
+from automaton_manager.agent.automatons.LocalAutomatons import LocalAutomatons
+from automaton_manager.agent.runs.RunEngine import RunEngine
 from automaton_manager.agent.Standalone import RunStandalone
 from automaton_manager.auth.Reset import ResetLogin
 from automaton_manager.desktop.Desktop import RunDesktop

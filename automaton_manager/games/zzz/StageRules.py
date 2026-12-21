@@ -1,7 +1,7 @@
 """ZZZ stage-type rules the stage picker needs and the manifest's stage catalog does not carry.
 
 Kept in sync by hand with ZZZ-Automaton (zzz_automaton/types/StageTypeDatabase.py, zzz_automaton/types/StageDatabase.py,
-zzz_automaton/Constants.py, zzz_automaton/utils/GameIni.py): the Manager never imports the automaton.
+zzz_automaton/Constants.py, zzz_automaton/utils/config/GameIni.py): the Manager never imports the automaton.
 """
 
 from __future__ import annotations
@@ -24,7 +24,7 @@ PURSUIT_OF_THE_DEPTHS_COST = 60
 
 # Battery a missing or out-of-range remote amount falls back to (zzz_automaton/Constants.py, BatteryDefaults.AMOUNT)
 BATTERY_DEFAULT = 80
-# Range a remote amount must fall in (zzz_automaton/utils/GameIni.py, ValidateSavedBattery)
+# Range a remote amount must fall in (zzz_automaton/utils/config/GameIni.py, ValidateSavedBattery)
 BATTERY_MIN = 1
 BATTERY_MAX = 9999
 

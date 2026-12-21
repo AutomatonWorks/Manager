@@ -14,18 +14,18 @@ from automaton_manager.desktop.framework.Theme import TokensFor
 from automaton_manager.desktop.hoyolab.AccountPicker import CenterOver
 from automaton_manager.desktop.hoyolab.MainThreadCall import MainThreadCall, Quietly
 from automaton_manager.desktop.phoneaccess import Strings
-from automaton_manager.desktop.phoneaccess.AddressPage import AddressPage
-from automaton_manager.desktop.phoneaccess.DdnsPages import CredentialsPage, PortClosedPage, RouterPage, ServicePage
-from automaton_manager.desktop.phoneaccess.Pages import Page
-from automaton_manager.desktop.phoneaccess.PhonePage import PhonePage
-from automaton_manager.desktop.phoneaccess.SetupPage import SetupPage
-from automaton_manager.desktop.phoneaccess.StartPages import (
-    FindPage,
-    HasAddressPage,
-    IntroPage,
-    WherePage,
+from automaton_manager.desktop.phoneaccess.pages.AddressPage import AddressPage
+from automaton_manager.desktop.phoneaccess.pages.DdnsPages import (
+    CredentialsPage,
+    PortClosedPage,
+    RouterPage,
+    ServicePage,
 )
-from automaton_manager.desktop.phoneaccess.SummaryPage import SummaryPage
+from automaton_manager.desktop.phoneaccess.pages.Pages import Page
+from automaton_manager.desktop.phoneaccess.pages.PhonePage import PhonePage
+from automaton_manager.desktop.phoneaccess.pages.SetupPage import SetupPage
+from automaton_manager.desktop.phoneaccess.pages.StartPages import FindPage, HasAddressPage, IntroPage, WherePage
+from automaton_manager.desktop.phoneaccess.pages.SummaryPage import SummaryPage
 from automaton_manager.desktop.phoneaccess.WizardFlow import FlowState, WizardFlow
 
 # the height follows the page shown

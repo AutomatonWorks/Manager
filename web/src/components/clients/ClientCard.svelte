@@ -11,15 +11,15 @@
   import RunRow from './RunRow.svelte';
   import SchedulesPane from './SchedulesPane.svelte';
   import { errorText, forgetClient, saveWolMac, type ClientInfo } from '../../lib/api';
-  import { warmAutomaton } from '../../lib/automatonCache';
-  import { pcOn, statePill, type StageOpen, type StageTarget } from '../../lib/clients';
-  import { board, queueOf, type QueueStep } from '../../lib/dashboardState.svelte';
-  import { askConfirm, askInput, showMessage, toast } from '../../lib/dialogs.svelte';
-  import { clock, live, refreshAfterAction, refreshAll } from '../../lib/live.svelte';
-  import { runFacts } from '../../lib/runFacts';
-  import { currentPick } from '../../lib/runPick';
-  import { schedulesFor } from '../../lib/schedules.svelte';
-  import { wakeAndWatch } from '../../lib/wake';
+  import { warmAutomaton } from '../../lib/clients/automatonCache';
+  import { pcOn, statePill, type StageOpen, type StageTarget } from '../../lib/clients/clients';
+  import { board, queueOf, type QueueStep } from '../../lib/dashboard/dashboardState.svelte';
+  import { askConfirm, askInput, showMessage, toast } from '../../lib/dialogs/dialogs.svelte';
+  import { clock, live, refreshAfterAction, refreshAll } from '../../lib/dashboard/live.svelte';
+  import { runFacts } from '../../lib/runs/commands/runFacts';
+  import { currentPick } from '../../lib/runs/commands/runPick';
+  import { schedulesFor } from '../../lib/schedule/schedules.svelte';
+  import { wakeAndWatch } from '../../lib/controls/wake';
 
   interface Props {
     client: ClientInfo;

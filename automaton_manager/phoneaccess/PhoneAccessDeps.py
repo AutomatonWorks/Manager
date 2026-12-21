@@ -9,13 +9,13 @@ import time
 from collections.abc import Callable
 from dataclasses import dataclass, field
 
-from automaton_manager.agent.LanAddress import LanIp
-from automaton_manager.phoneaccess import Providers
-from automaton_manager.phoneaccess.AcmeClient import LETS_ENCRYPT
-from automaton_manager.phoneaccess.DnsProvider import DnsProvider
+from automaton_manager.agent.machine.LanAddress import LanIp
+from automaton_manager.phoneaccess.certificates.AcmeClient import LETS_ENCRYPT
+from automaton_manager.phoneaccess.dns import Providers
+from automaton_manager.phoneaccess.dns.DnsProvider import DnsProvider
+from automaton_manager.phoneaccess.dns.TxtLookup import Sleep
 from automaton_manager.phoneaccess.HttpCall import HttpSend, SendRequest
 from automaton_manager.phoneaccess.HttpsListener import ALL_INTERFACES, PORTS
-from automaton_manager.phoneaccess.TxtLookup import Sleep
 
 # (provider key, name, token, send) -> the provider; raises Providers.UnknownProvider
 type ProviderFactory = Callable[[str, str, str, HttpSend], DnsProvider]

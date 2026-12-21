@@ -4,11 +4,11 @@
      number is a drag handle (Alt with the arrow keys moves it too). Escape or clicking away leaves a cell as it was. */
   import { tick } from 'svelte';
   import type { AutomatonEntry } from '../../lib/api';
-  import { shortAutomaton, type PickedStage, type StageOpen, type StageTarget } from '../../lib/clients';
-  import type { QueueStep } from '../../lib/dashboardState.svelte';
-  import { finishOptions, finishShort } from '../../lib/finish';
-  import { startDrag } from '../../lib/queueDrag';
-  import { endsInGame, queueModeOptions, stepFinish, stepMode, stepStageTarget, withMode } from '../../lib/queueSteps';
+  import { shortAutomaton, type PickedStage, type StageOpen, type StageTarget } from '../../lib/clients/clients';
+  import type { QueueStep } from '../../lib/dashboard/dashboardState.svelte';
+  import { finishOptions, finishShort } from '../../lib/runs/commands/finish';
+  import { startDrag } from '../../lib/runs/queue/queueDrag';
+  import { endsInGame, queueModeOptions, stepFinish, stepMode, stepStageTarget, withMode } from '../../lib/runs/queue/queueSteps';
 
   interface Props {
     step: QueueStep;

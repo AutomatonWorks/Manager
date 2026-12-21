@@ -9,7 +9,7 @@ from __future__ import annotations
 
 from datetime import datetime, timedelta, timezone
 
-from automaton_manager.eventcalendar.Levels import LEVEL_DONE, LEVEL_NORMAL, LEVEL_URGENT, LEVEL_WARN
+from automaton_manager.eventcalendar.items.Levels import LEVEL_DONE, LEVEL_NORMAL, LEVEL_URGENT, LEVEL_WARN
 
 # synthetic, stamped onto the note payload by NotesFetch: the epoch its countdowns were read at
 FETCHED_AT_KEY = "_fetched_at"

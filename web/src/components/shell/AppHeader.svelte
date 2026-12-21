@@ -10,10 +10,10 @@
   import PhoneDrawer from './PhoneDrawer.svelte';
   import PushBell from './PushBell.svelte';
   import ThemeToggle from './ThemeToggle.svelte';
-  import { addLinkNow, headerLinks } from '../../lib/links.svelte';
-  import { live } from '../../lib/live.svelte';
-  import { PHONE, phoneNav, setDrawerOpen, viewLabel } from '../../lib/phoneNav.svelte';
-  import { closeSettings, openSettings, settingsLaunch } from '../../lib/settingsLaunch.svelte';
+  import { addLinkNow, headerLinks } from '../../lib/links/links.svelte';
+  import { live } from '../../lib/dashboard/live.svelte';
+  import { PHONE, phoneNav, setDrawerOpen, viewLabel } from '../../lib/mobile/phoneNav.svelte';
+  import { closeSettings, openSettings, settingsLaunch } from '../../lib/settings/settingsLaunch.svelte';
 
   const phone = new MediaQuery(PHONE);
 

@@ -12,15 +12,15 @@ from urllib.parse import urlsplit
 from fastapi import FastAPI
 
 from automaton_manager.auth.SecretStore import SecretStore
-from automaton_manager.phoneaccess import CertFiles
+from automaton_manager.phoneaccess.certificates import CertFiles
+from automaton_manager.phoneaccess.certificates.Nonces import Nonces
+from automaton_manager.phoneaccess.dns.Providers import NAME_FROM_KEY, PROVIDERS
 from automaton_manager.phoneaccess.HttpsListener import HttpsListener, PortsBusy
-from automaton_manager.phoneaccess.Nonces import Nonces
 from automaton_manager.phoneaccess.PhoneAccessConfig import ADDRESS, DDNS, TOKEN_SECRET, PhoneAccessConfig
 from automaton_manager.phoneaccess.PhoneAccessDeps import PhoneAccessDeps
-from automaton_manager.phoneaccess.Providers import NAME_FROM_KEY, PROVIDERS
-from automaton_manager.phoneaccess.SetupJob import STANDARD_PORT, SetupJob, SetupResult
-from automaton_manager.phoneaccess.SetupProgress import SetupProgress
-from automaton_manager.phoneaccess.Upkeep import Upkeep
+from automaton_manager.phoneaccess.setup.SetupJob import STANDARD_PORT, SetupJob, SetupResult
+from automaton_manager.phoneaccess.setup.SetupProgress import SetupProgress
+from automaton_manager.phoneaccess.setup.Upkeep import Upkeep
 
 log = logging.getLogger("automaton_manager.phoneaccess")
 

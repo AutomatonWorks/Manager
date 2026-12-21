@@ -3,7 +3,7 @@ error, so the picker shows what is alive before the user adds it. Ignores enable
 
 from __future__ import annotations
 
-from automaton_manager.eventcalendar.Games import GAME_LABELS
+from automaton_manager.eventcalendar.sources.Games import GAME_LABELS
 from automaton_manager.hoyolab.HoyolabApi import HoyolabApi
 from automaton_manager.hoyolab.NoteLines import FormatLines
 from automaton_manager.hoyolab.NotesPayload import CardHeader

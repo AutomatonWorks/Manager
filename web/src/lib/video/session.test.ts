@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { IceServer, OfferBody, OfferReply, VideoApi } from '../videoApi';
+import type { IceServer, OfferBody, OfferReply, VideoApi } from './videoApi';
 import { BITRATE_CHOICES, BITRATE_KEY, DEFAULT_BITRATE, DEFAULT_FPS, FPS_CHOICES, FPS_KEY, fpsFor, qualityFor, savedPick, savePick } from './quality';
 import { VideoSession, type VideoTarget } from './session';
 

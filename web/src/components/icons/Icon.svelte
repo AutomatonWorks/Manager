@@ -3,9 +3,9 @@
      an emoji as text in the OS emoji font, or one of the calendar's built-in glyphs when `glyph` is given.
      An empty or invalid value draws nothing. */
   import './icons.css';
-  import { builtinGlyph, type BuiltinName } from '../../lib/iconsBuiltin';
-  import { loadIconSvg } from '../../lib/iconsSvgCache';
-  import { cleanIcon, emojiGlyph, isEmoji } from '../../lib/iconsValue';
+  import { builtinGlyph, type BuiltinName } from '../../lib/icons/iconsBuiltin';
+  import { loadIconSvg } from '../../lib/icons/iconsSvgCache';
+  import { cleanIcon, emojiGlyph, isEmoji } from '../../lib/icons/iconsValue';
 
   interface Props {
     /** the stored value: "prefix:name" or "emoji:1f600" */

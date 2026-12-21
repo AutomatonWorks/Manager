@@ -2,8 +2,8 @@
   /* One PC asking to join this manager: its name, the PIN field and Approve / Reject. The PIN is the one the PC
      shows on its own screen; a wrong one stays here with the server's reason, and the third rejects the request. */
   import { errorText } from '../../lib/api';
-  import { refreshAfterAction } from '../../lib/live.svelte';
-  import { PIN_LENGTH, approvePair, isPin, rejectPair, type PendingPair } from '../../lib/pairApi';
+  import { refreshAfterAction } from '../../lib/dashboard/live.svelte';
+  import { PIN_LENGTH, approvePair, isPin, rejectPair, type PendingPair } from '../../lib/clients/pairApi';
 
   let { pair }: { pair: PendingPair } = $props();
 

@@ -3,13 +3,13 @@
      with Disable / Enable and delete, and the two ways to make one under them: whatever the Run tab's pickers say, or
      the whole staged queue. Scheduling needs no client online: the whole point is that it fires later. */
   import { errorText, type ClientInfo } from '../../lib/api';
-  import { isMacroPick } from '../../lib/clients';
-  import { board, queueOf, type QueueStep } from '../../lib/dashboardState.svelte';
-  import { showMessage } from '../../lib/dialogs.svelte';
-  import { MACRO_ONLY_NOW } from '../../lib/queueSteps';
-  import { currentPick, pickedStep } from '../../lib/runPick';
-  import { scheduleSummary, type Schedule } from '../../lib/scheduleRules';
-  import { patchSchedule, removeSchedule, schedulesFor } from '../../lib/schedules.svelte';
+  import { isMacroPick } from '../../lib/clients/clients';
+  import { board, queueOf, type QueueStep } from '../../lib/dashboard/dashboardState.svelte';
+  import { showMessage } from '../../lib/dialogs/dialogs.svelte';
+  import { MACRO_ONLY_NOW } from '../../lib/runs/queue/queueSteps';
+  import { currentPick, pickedStep } from '../../lib/runs/commands/runPick';
+  import { scheduleSummary, type Schedule } from '../../lib/schedule/scheduleRules';
+  import { patchSchedule, removeSchedule, schedulesFor } from '../../lib/schedule/schedules.svelte';
 
   interface Props {
     client: ClientInfo;

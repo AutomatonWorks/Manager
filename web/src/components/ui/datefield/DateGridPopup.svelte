@@ -1,7 +1,7 @@
 <script lang="ts">
   /* The grid popup of one segment (desktop): every valid value as a cell, plus the +/-1 arrows to its right. */
-  import { SEGMENT_CONFIG, cellLabel } from '../../../lib/datefieldGrid';
-  import type { SegmentKey } from '../../../lib/datefieldParts';
+  import { SEGMENT_CONFIG, cellLabel } from '../../../lib/dates/datefieldGrid';
+  import type { SegmentKey } from '../../../lib/dates/datefieldParts';
   import DateArrows from './DateArrows.svelte';
   import DateMonthLead from './DateMonthLead.svelte';
   import DatePopup from './DatePopup.svelte';

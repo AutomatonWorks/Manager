@@ -4,8 +4,8 @@
   import { onMount, tick } from 'svelte';
   import Modal from './Modal.svelte';
   import { errorText, sendCommand } from '../../lib/api';
-  import { closeLogModal, type LogTarget } from '../../lib/runLog.svelte';
-  import { levelClass, logClock, type LogLine } from '../../lib/runLogLines';
+  import { closeLogModal, type LogTarget } from '../../lib/runs/log/runLog.svelte';
+  import { levelClass, logClock, type LogLine } from '../../lib/runs/log/runLogLines';
 
   let { target }: { target: LogTarget } = $props();
 

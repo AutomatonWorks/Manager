@@ -10,14 +10,14 @@
   import NotesManageModal from './NotesManageModal.svelte';
   import NoteCard from './NoteCard.svelte';
   import RowGrip from './RowGrip.svelte';
-  import { calendar } from '../../lib/calendar.svelte';
-  import { DESKTOP } from '../../lib/desktopQuery';
-  import { accountOptions, effectiveAccount, filterCards, hasSeveralAccounts } from '../../lib/noteAccounts';
-  import { noteLayouts } from '../../lib/noteLayouts.svelte';
-  import { beginWidthDrag } from '../../lib/noteWidthDrag';
-  import { notes, refreshNow, reorderNotes, setNotesAccount } from '../../lib/notes.svelte';
-  import { agoLabel, chunkRows, isStale, notesCols } from '../../lib/notesLines';
-  import type { NoteCard as NoteCardData } from '../../lib/notesTypes';
+  import { calendar } from '../../lib/calendar/calendar.svelte';
+  import { DESKTOP } from '../../lib/mobile/desktopQuery';
+  import { accountOptions, effectiveAccount, filterCards, hasSeveralAccounts } from '../../lib/notes/noteAccounts';
+  import { noteLayouts } from '../../lib/notes/layout/noteLayouts.svelte';
+  import { beginWidthDrag } from '../../lib/notes/layout/noteWidthDrag';
+  import { notes, refreshNow, reorderNotes, setNotesAccount } from '../../lib/notes/notes.svelte';
+  import { agoLabel, chunkRows, isStale, notesCols } from '../../lib/notes/notesLines';
+  import type { NoteCard as NoteCardData } from '../../lib/notes/notesTypes';
 
   let manageOpen = $state(false);
   let notesBox: HTMLDivElement;

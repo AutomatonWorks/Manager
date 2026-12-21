@@ -11,8 +11,8 @@ from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from pathlib import Path
 
-from automaton_manager.eventcalendar import AccountMigration
-from automaton_manager.eventcalendar.SourceSwitches import SOURCE_NAMES
+from automaton_manager.eventcalendar.accounts import AccountMigration
+from automaton_manager.eventcalendar.sources.SourceSwitches import SOURCE_NAMES
 from automaton_manager.shared.AtomicFile import WriteTextAtomic
 
 FILE_NAME = "calendar_items.json"

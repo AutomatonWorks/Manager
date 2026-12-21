@@ -13,14 +13,14 @@
   import StageAmountPanel from './StageAmountPanel.svelte';
   import StageLists from './StageLists.svelte';
   import { errorText, type AutomatonEntry } from '../../lib/api';
-  import { cachedLocks, cachedPrefill, cachedStages, cachedValues } from '../../lib/automatonCache';
-  import type { PickedStage, StageQueue, StageTarget } from '../../lib/clients';
-  import { showMessage, toast } from '../../lib/dialogs.svelte';
-  import { dailiesLocked, type AccountLocks } from '../../lib/locks';
-  import { askPastLock } from '../../lib/locksApi';
-  import { dispatchRun } from '../../lib/runCommand';
-  import { type Account } from '../../lib/settingsSession';
-  import type { SettingValues } from '../../lib/settingsSchema';
+  import { cachedLocks, cachedPrefill, cachedStages, cachedValues } from '../../lib/clients/automatonCache';
+  import type { PickedStage, StageQueue, StageTarget } from '../../lib/clients/clients';
+  import { showMessage, toast } from '../../lib/dialogs/dialogs.svelte';
+  import { dailiesLocked, type AccountLocks } from '../../lib/locks/locks';
+  import { askPastLock } from '../../lib/locks/locksApi';
+  import { dispatchRun } from '../../lib/runs/commands/runCommand';
+  import { type Account } from '../../lib/settings/settingsSession';
+  import type { SettingValues } from '../../lib/settings/settingsSchema';
   import {
     coffeeValue,
     entrySchema,
@@ -33,7 +33,7 @@
     savedCards,
     savedEspresso,
     savedStage,
-  } from '../../lib/stageAccount';
+  } from '../../lib/stages/stageAccount';
   import {
     fetchOptimize,
     fetchPreview,
@@ -43,8 +43,8 @@
     type Prefill,
     type PreviewReply,
     type StageTypeInfo,
-  } from '../../lib/stageApi';
-  import { amountSpec, clampAmount, confirmLabel, macroPick, previewView, startingStage } from '../../lib/stageModal';
+  } from '../../lib/stages/stageApi';
+  import { amountSpec, clampAmount, confirmLabel, macroPick, previewView, startingStage } from '../../lib/stages/stageModal';
 
   interface Props {
     clientId: string;

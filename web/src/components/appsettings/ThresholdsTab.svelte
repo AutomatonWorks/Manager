@@ -5,9 +5,9 @@
      up with the first one. Edits only the draft table; the modal's Save sends it. */
   import { untrack } from 'svelte';
   import NumberStepper from '../settings/NumberStepper.svelte';
-  import { gameInfo } from '../../lib/calendar.svelte';
-  import type { GameKey } from '../../lib/calendarTypes';
-  import { FIELD_SHAPES, thresholdUnitNote, type ThresholdData } from '../../lib/thresholdsApi';
+  import { gameInfo } from '../../lib/calendar/calendar.svelte';
+  import type { GameKey } from '../../lib/calendar/calendarTypes';
+  import { FIELD_SHAPES, thresholdUnitNote, type ThresholdData } from '../../lib/settings/thresholdsApi';
 
   const GENERAL = 'general';
   const GENERAL_LINES = ['events', 'banner'];

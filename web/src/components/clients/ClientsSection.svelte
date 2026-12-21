@@ -7,10 +7,10 @@
   import AutomatonSettingsModal from '../settings/AutomatonSettingsModal.svelte';
   import PresetStageModal from '../stage/PresetStageModal.svelte';
   import StageSelectModal from '../stage/StageSelectModal.svelte';
-  import { clientsCount, type StageOpen, type StageTarget } from '../../lib/clients';
-  import type { QueueStep } from '../../lib/dashboardState.svelte';
-  import { showMessage } from '../../lib/dialogs.svelte';
-  import { live } from '../../lib/live.svelte';
+  import { clientsCount, type StageOpen, type StageTarget } from '../../lib/clients/clients';
+  import type { QueueStep } from '../../lib/dashboard/dashboardState.svelte';
+  import { showMessage } from '../../lib/dialogs/dialogs.svelte';
+  import { live } from '../../lib/dashboard/live.svelte';
 
   interface SettingsTarget {
     clientId: string;

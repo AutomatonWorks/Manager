@@ -23,7 +23,7 @@ from PySide6.QtWidgets import (
 )
 
 from automaton_manager import VERSION
-from automaton_manager.agent.HoyolabAccounts import HoyolabAccounts
+from automaton_manager.agent.accounts.HoyolabAccounts import HoyolabAccounts
 from automaton_manager.desktop import Autostart
 from automaton_manager.desktop.framework import Icons
 from automaton_manager.desktop.framework.Compat import BoolVar

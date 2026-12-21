@@ -9,9 +9,9 @@
   import StageSelect from '../settings/StageSelect.svelte';
   import StageAlerts from './StageAlerts.svelte';
   import { errorText, type AutomatonEntry } from '../../lib/api';
-  import { cachedHsrPrefill, cachedValues } from '../../lib/automatonCache';
-  import type { PickedStage, StageQueue, StageTarget } from '../../lib/clients';
-  import { showMessage } from '../../lib/dialogs.svelte';
+  import { cachedHsrPrefill, cachedValues } from '../../lib/clients/automatonCache';
+  import type { PickedStage, StageQueue, StageTarget } from '../../lib/clients/clients';
+  import { showMessage } from '../../lib/dialogs/dialogs.svelte';
   import {
     fetchHsrPreview,
     hsrPreviewView,
@@ -19,10 +19,10 @@
     savedAttempts,
     type HsrPrefill,
     type HsrPreview,
-  } from '../../lib/hsrPower';
-  import { type Account } from '../../lib/settingsSession';
-  import { stageType, type SettingValues, type StagePick } from '../../lib/settingsSchema';
-  import { entrySchema, loadStageAccounts, presetStageField, runPreset, savedStage } from '../../lib/stageAccount';
+  } from '../../lib/hsr/hsrPower';
+  import { type Account } from '../../lib/settings/settingsSession';
+  import { stageType, type SettingValues, type StagePick } from '../../lib/settings/settingsSchema';
+  import { entrySchema, loadStageAccounts, presetStageField, runPreset, savedStage } from '../../lib/stages/stageAccount';
 
   interface Props {
     clientId: string;

@@ -2,7 +2,7 @@
   /* The shared confirm / error dialog: Cancel + OK for a question, a lone OK for a message, and a spinner with no OK
      while something it reports is still under way (Wake PC). */
   import Modal from './Modal.svelte';
-  import { closeDialog, type DialogRequest } from '../../lib/dialogs.svelte';
+  import { closeDialog, type DialogRequest } from '../../lib/dialogs/dialogs.svelte';
 
   let { request }: { request: DialogRequest } = $props();
 </script>

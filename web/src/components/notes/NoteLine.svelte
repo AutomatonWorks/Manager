@@ -1,7 +1,7 @@
 <script lang="ts">
   /* One note line (Ultra's noteLine): a severity dot, the bold label, the coloured value and, when the text reads
      as a real N/M pair, a meter bar. The colon after the label is CSS, not text. */
-  import { parseLine } from '../../lib/notesLines';
+  import { parseLine } from '../../lib/notes/notesLines';
 
   let { text, level }: { text: string; level: string } = $props();
 

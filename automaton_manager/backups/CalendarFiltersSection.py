@@ -6,10 +6,11 @@ warning.
 
 from __future__ import annotations
 
-from automaton_manager.eventcalendar import CalendarRules, Games, SourceSwitches
 from automaton_manager.eventcalendar.CalendarService import CalendarService
 from automaton_manager.eventcalendar.CalendarStore import GameEntry
-from automaton_manager.eventcalendar.ItemShape import GameOfKey
+from automaton_manager.eventcalendar.items.ItemShape import GameOfKey
+from automaton_manager.eventcalendar.sources import Games, SourceSwitches
+from automaton_manager.eventcalendar.timing import CalendarRules
 
 
 def Collect(calendar: CalendarService) -> dict:

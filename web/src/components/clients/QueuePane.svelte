@@ -3,11 +3,11 @@
      kept on the manager (dashboardState), so it is the same on every device. */
   import StepRow from './StepRow.svelte';
   import type { ClientInfo } from '../../lib/api';
-  import type { StageOpen, StageTarget } from '../../lib/clients';
-  import { queueOf, setQueue, type QueueStep } from '../../lib/dashboardState.svelte';
-  import { finishConfirmation } from '../../lib/finish';
-  import { entryOf, moveStep, queueProblem, stepsToSend } from '../../lib/queueSteps';
-  import { dispatchRun } from '../../lib/runCommand';
+  import type { StageOpen, StageTarget } from '../../lib/clients/clients';
+  import { queueOf, setQueue, type QueueStep } from '../../lib/dashboard/dashboardState.svelte';
+  import { finishConfirmation } from '../../lib/runs/commands/finish';
+  import { entryOf, moveStep, queueProblem, stepsToSend } from '../../lib/runs/queue/queueSteps';
+  import { dispatchRun } from '../../lib/runs/commands/runCommand';
 
   interface Props {
     client: ClientInfo;

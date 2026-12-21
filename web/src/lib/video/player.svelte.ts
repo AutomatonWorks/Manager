@@ -1,7 +1,7 @@
 /* Which stream the player is open on (Ultra's watchClient / closeVideo), and the player's fullscreen toggle. */
 
 import { errorText, fetchClients } from '../api';
-import { toast } from '../dialogs.svelte';
+import { toast } from '../dialogs/dialogs.svelte';
 import type { VideoTarget } from './session';
 
 export const player = $state<{ current: VideoTarget | null }>({ current: null });

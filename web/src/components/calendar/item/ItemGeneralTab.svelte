@@ -6,10 +6,10 @@
   import Dropdown from '../../controls/Dropdown.svelte';
   import DateField from '../../ui/datefield/DateField.svelte';
   import Icon from '../../icons/Icon.svelte';
-  import { settledEnd, snapToReset, type ItemForm } from '../../../lib/calendarItemForm';
-  import type { DropdownOption } from '../../../lib/dropdown';
-  import type { Category } from '../../../lib/calendarTypes';
-  import { NOTICE_ICON } from '../../../lib/iconsValue';
+  import { settledEnd, snapToReset, type ItemForm } from '../../../lib/calendar/editing/calendarItemForm';
+  import type { DropdownOption } from '../../../lib/dialogs/dropdown';
+  import type { Category } from '../../../lib/calendar/calendarTypes';
+  import { NOTICE_ICON } from '../../../lib/icons/iconsValue';
 
   interface Props {
     form: ItemForm;

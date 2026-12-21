@@ -3,7 +3,7 @@
      Game notes Account filter). The button opens a listbox: Up/Down/Home/End move, Enter picks, Escape and a click
      outside close it, and focus goes back to the button. */
   import { tick } from 'svelte';
-  import { moveHighlight, type DropdownOption } from '../../lib/dropdown';
+  import { moveHighlight, type DropdownOption } from '../../lib/dialogs/dropdown';
 
   interface Props {
     /** the small uppercase label inside the button, also its accessible name */

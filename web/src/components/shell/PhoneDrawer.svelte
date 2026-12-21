@@ -5,12 +5,12 @@
   import HeaderLinks from '../links/HeaderLinks.svelte';
   import PushBell from './PushBell.svelte';
   import ThemeToggle from './ThemeToggle.svelte';
-  import { reloadApp } from '../../lib/appReload';
-  import { live } from '../../lib/live.svelte';
-  import { registerDialog } from '../../lib/modalStack';
-  import { PHONE_VIEWS, phoneNav, setDrawerOpen, showView } from '../../lib/phoneNav.svelte';
-  import { logOut } from '../../lib/session.svelte';
-  import { openSettings } from '../../lib/settingsLaunch.svelte';
+  import { reloadApp } from '../../lib/session/appReload';
+  import { live } from '../../lib/dashboard/live.svelte';
+  import { registerDialog } from '../../lib/dialogs/modalStack';
+  import { PHONE_VIEWS, phoneNav, setDrawerOpen, showView } from '../../lib/mobile/phoneNav.svelte';
+  import { logOut } from '../../lib/session/session.svelte';
+  import { openSettings } from '../../lib/settings/settingsLaunch.svelte';
 
   let { onaddlink }: { onaddlink: () => void } = $props();
 

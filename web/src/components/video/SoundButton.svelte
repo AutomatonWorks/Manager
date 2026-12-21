@@ -6,7 +6,7 @@
      read again every few seconds: the mute hotkey on the PC can change it too. With no game making sound (closed,
      or not played a sound yet), the button only plays the stream's sound here. */
   import { onMount, untrack } from 'svelte';
-  import { toast } from '../../lib/dialogs.svelte';
+  import { toast } from '../../lib/dialogs/dialogs.svelte';
   import { errorText } from '../../lib/api';
   import { gameMuted } from '../../lib/video/gameAudio';
   import type { VideoTarget } from '../../lib/video/session';

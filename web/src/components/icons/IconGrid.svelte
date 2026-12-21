@@ -3,7 +3,7 @@
      back to the first page. */
   import './icons.css';
   import Icon from './Icon.svelte';
-  import { PAGE_SIZES, clampPage, pageCount, pageSlice } from '../../lib/iconsPaging';
+  import { PAGE_SIZES, clampPage, pageCount, pageSlice } from '../../lib/icons/iconsPaging';
 
   interface Props {
     /** every stored value to show, already narrowed to the pack */

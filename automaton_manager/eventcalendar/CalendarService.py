@@ -8,23 +8,18 @@ from collections.abc import Callable
 from pathlib import Path
 
 from automaton_manager.alerts import Thresholds
-from automaton_manager.eventcalendar import (
-    AccountRegions,
-    CalendarRefresh,
-    CalendarRules,
-    Games,
-    ManualLinks,
-    SourceReset,
-    SourceSwitches,
-)
-from automaton_manager.eventcalendar.CalendarAccounts import AccountTracking, NoAccounts
+from automaton_manager.eventcalendar.accounts import AccountRegions
+from automaton_manager.eventcalendar.accounts.CalendarAccounts import AccountTracking, NoAccounts
 from automaton_manager.eventcalendar.CalendarStore import CalendarStore, GameEntry
-from automaton_manager.eventcalendar.ChallengeCadence import DEFAULT_CHALLENGE_CADENCE_DAYS
-from automaton_manager.eventcalendar.ItemEdits import PopDueReminders
-from automaton_manager.eventcalendar.ItemShape import CATEGORIES, CATEGORY_LABELS, PruneExpired
-from automaton_manager.eventcalendar.ItemVisibility import Verdict, VerdictFor
-from automaton_manager.eventcalendar.Rendering import ItemsFor
+from automaton_manager.eventcalendar.items import ManualLinks
+from automaton_manager.eventcalendar.items.ItemEdits import PopDueReminders
+from automaton_manager.eventcalendar.items.ItemShape import CATEGORIES, CATEGORY_LABELS, PruneExpired
+from automaton_manager.eventcalendar.items.ItemVisibility import Verdict, VerdictFor
+from automaton_manager.eventcalendar.items.Rendering import ItemsFor
+from automaton_manager.eventcalendar.sources import CalendarRefresh, Games, SourceSwitches
 from automaton_manager.eventcalendar.sources.SourceFetch import CalendarSources
+from automaton_manager.eventcalendar.timing import CalendarRules, SourceReset
+from automaton_manager.eventcalendar.timing.ChallengeCadence import DEFAULT_CHALLENGE_CADENCE_DAYS
 
 
 class CalendarService:

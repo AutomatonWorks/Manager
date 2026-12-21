@@ -2,7 +2,7 @@
   /* The two lists of the stage modal (Ultra's zzzTypeList and zzzStageList): a stage type, then one of its stages.
      Each list is one Tab stop (its picked option, else its first); the arrows, Home and End pick inside it. */
   import { tick } from 'svelte';
-  import type { StageTypeInfo } from '../../lib/stageApi';
+  import type { StageTypeInfo } from '../../lib/stages/stageApi';
 
   interface Props {
     types: StageTypeInfo[];

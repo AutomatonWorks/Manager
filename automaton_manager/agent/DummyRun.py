@@ -15,9 +15,9 @@ import sys
 from pathlib import Path
 from types import SimpleNamespace
 
-from automaton_manager.agent.LocalAutomatons import LocalAutomatons
-from automaton_manager.agent.RunSteps import RunStep, StepResult
-from automaton_manager.agent.StepRunner import StepRunner
+from automaton_manager.agent.automatons.LocalAutomatons import LocalAutomatons
+from automaton_manager.agent.runs.RunSteps import RunStep, StepResult
+from automaton_manager.agent.runs.StepRunner import StepRunner
 from automaton_manager.shared.WindowLog import SHOWN_IN_WINDOW
 
 FOLDER = "dummy"

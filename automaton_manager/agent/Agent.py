@@ -19,10 +19,12 @@ from websockets.asyncio.client import ClientConnection, connect
 from websockets.exceptions import ConnectionClosed, InvalidStatus
 
 from automaton_manager import VERSION
-from automaton_manager.agent import AgentOrders, GamePresence, LanAddress, PowerControl
-from automaton_manager.agent.HoyolabAccounts import HoyolabAccounts
-from automaton_manager.agent.LocalAutomatons import LocalAutomatons
-from automaton_manager.agent.RunEngine import RunEngine
+from automaton_manager.agent import AgentOrders
+from automaton_manager.agent.accounts.HoyolabAccounts import HoyolabAccounts
+from automaton_manager.agent.automatons.LocalAutomatons import LocalAutomatons
+from automaton_manager.agent.games import GamePresence
+from automaton_manager.agent.machine import LanAddress, PowerControl
+from automaton_manager.agent.runs.RunEngine import RunEngine
 from automaton_manager.agent.video import VideoStreams
 from automaton_manager.shared import WireProtocol
 from automaton_manager.updates.ExeUpdater import ExeUpdater

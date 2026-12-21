@@ -8,8 +8,8 @@ from __future__ import annotations
 
 from urllib.parse import urlencode
 
-from automaton_manager.phoneaccess import DnsProvider
-from automaton_manager.phoneaccess.DnsProvider import (
+from automaton_manager.phoneaccess.dns import DnsProvider
+from automaton_manager.phoneaccess.dns.DnsProvider import (
     BAD_TOKEN,
     PROVIDER_ERROR,
     PROVIDER_UNREACHABLE,

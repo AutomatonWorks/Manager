@@ -7,32 +7,32 @@
      On a phone <main> shows one view at a time, picked in the drawer (data-view, styles/phone.css). */
   import { onMount } from 'svelte';
   import AppHeader from './components/shell/AppHeader.svelte';
-  import BannersSection from './components/calendar/BannersSection.svelte';
-  import CalendarSection from './components/calendar/CalendarSection.svelte';
+  import BannersSection from './components/calendar/banners/BannersSection.svelte';
+  import CalendarSection from './components/calendar/agenda/CalendarSection.svelte';
   import ClientsSection from './components/clients/ClientsSection.svelte';
   import ConfirmDialog from './components/modal/ConfirmDialog.svelte';
   import InputDialog from './components/modal/InputDialog.svelte';
   import PickDialog from './components/modal/PickDialog.svelte';
   import RunLogModal from './components/modal/RunLogModal.svelte';
   import VideoPlayer from './components/video/VideoPlayer.svelte';
-  import { runLog } from './lib/runLog.svelte';
+  import { runLog } from './lib/runs/log/runLog.svelte';
   import { player } from './lib/video/player.svelte';
   import Toast from './components/modal/Toast.svelte';
   import NotesSection from './components/notes/NotesSection.svelte';
   import LoginScreen from './components/shell/LoginScreen.svelte';
   import UpdateCard from './components/shell/UpdateCard.svelte';
   import TourGuide from './components/tour/TourGuide.svelte';
-  import GachaResultPopup from './components/calendar/GachaResultPopup.svelte';
-  import { gachaResult } from './lib/gachaExport.svelte';
-  import { dialog, inputDialog, pickDialog } from './lib/dialogs.svelte';
-  import { live } from './lib/live.svelte';
-  import { closeTopmost } from './lib/modalStack';
-  import { restoreRowHeights } from './lib/rowSize';
-  import { bootSession, session } from './lib/session.svelte';
-  import { installSheetSwipe, installTapTips, installViewportHeight } from './lib/touch';
-  import { installDrawerSwipe } from './lib/drawerSwipe';
-  import { installExternalLinks } from './lib/externalLinks';
-  import { phoneNav } from './lib/phoneNav.svelte';
+  import GachaResultPopup from './components/calendar/banners/GachaResultPopup.svelte';
+  import { gachaResult } from './lib/gacha/gachaExport.svelte';
+  import { dialog, inputDialog, pickDialog } from './lib/dialogs/dialogs.svelte';
+  import { live } from './lib/dashboard/live.svelte';
+  import { closeTopmost } from './lib/dialogs/modalStack';
+  import { restoreRowHeights } from './lib/dashboard/rowSize';
+  import { bootSession, session } from './lib/session/session.svelte';
+  import { installSheetSwipe, installTapTips, installViewportHeight } from './lib/mobile/touch';
+  import { installDrawerSwipe } from './lib/mobile/drawerSwipe';
+  import { installExternalLinks } from './lib/links/externalLinks';
+  import { phoneNav } from './lib/mobile/phoneNav.svelte';
   import DesktopSiteBanner from './components/shell/DesktopSiteBanner.svelte';
 
   function onKeydown(event: KeyboardEvent): void {

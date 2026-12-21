@@ -2,8 +2,8 @@
   /* The item modal's Alert thresholds tab: when the row turns urgent / warn before its end, and how long before its
      start it is promoted onto the compact card. Days here, hours in the store. A blank field takes the game's
      threshold (Settings > Alert thresholds), which the placeholder shows for this item's own window. */
-  import { placeholders, type ItemForm } from '../../../lib/calendarItemForm';
-  import type { EventThresholds } from '../../../lib/calendarTypes';
+  import { placeholders, type ItemForm } from '../../../lib/calendar/editing/calendarItemForm';
+  import type { EventThresholds } from '../../../lib/calendar/calendarTypes';
 
   let { form = $bindable(), defaults }: { form: ItemForm; defaults: EventThresholds } = $props();
 

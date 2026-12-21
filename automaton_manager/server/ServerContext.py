@@ -13,12 +13,12 @@ from automaton_manager.auth.SessionStore import SessionStore
 from automaton_manager.eventcalendar.CalendarService import CalendarService
 from automaton_manager.hoyolab.NotesService import NotesService
 from automaton_manager.phoneaccess.PhoneAccessService import PhoneAccessService
-from automaton_manager.server.AgentLinks import AgentLinks
-from automaton_manager.server.ClientRegistry import ClientRegistry
+from automaton_manager.server.access.PairRequests import PairRequests
+from automaton_manager.server.clients.AgentLinks import AgentLinks
+from automaton_manager.server.clients.ClientRegistry import ClientRegistry
 from automaton_manager.server.DashboardState import DashboardState
-from automaton_manager.server.PairRequests import PairRequests
+from automaton_manager.server.media.VideoStreams import VideoStreams
 from automaton_manager.server.ServerConfig import ServerConfig
-from automaton_manager.server.VideoStreams import VideoStreams
 from automaton_manager.updates.AutomatonUpdates import AutomatonUpdates
 from automaton_manager.updates.ServerUpdates import ServerUpdates
 from automaton_manager.webpush.PushSender import PushSender

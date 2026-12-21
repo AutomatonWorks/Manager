@@ -6,8 +6,8 @@
   import GripDots from './GripDots.svelte';
   import NoteCardLinks from './NoteCardLinks.svelte';
   import NoteLine from './NoteLine.svelte';
-  import { startCardDrag } from '../../lib/noteCardDrag';
-  import type { NoteCard } from '../../lib/notesTypes';
+  import { startCardDrag } from '../../lib/notes/layout/noteCardDrag';
+  import type { NoteCard } from '../../lib/notes/notesTypes';
 
   interface Props {
     card: NoteCard;

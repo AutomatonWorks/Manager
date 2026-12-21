@@ -8,7 +8,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from automaton_manager.alerts import Thresholds
-from automaton_manager.eventcalendar import CalendarRefresh, Games, SourceSwitches
+from automaton_manager.eventcalendar.sources import CalendarRefresh, Games, SourceSwitches
 from automaton_manager.shared import RunTimeouts
 from automaton_manager.shared.JsonConfig import ConfigUnreadable, ReadConfig, WriteConfig
 

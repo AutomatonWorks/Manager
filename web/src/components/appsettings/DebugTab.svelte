@@ -4,9 +4,9 @@
      the moment it is switched. */
   import { onMount } from 'svelte';
   import { errorText, request } from '../../lib/api';
-  import { toast } from '../../lib/dialogs.svelte';
+  import { toast } from '../../lib/dialogs/dialogs.svelte';
   import { downloadJson } from '../../lib/jsonDownload';
-  import { sendTestPush } from '../../lib/push';
+  import { sendTestPush } from '../../lib/notifications/push';
 
   let busy = $state(false);
   let sending = $state(false);

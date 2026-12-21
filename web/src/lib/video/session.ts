@@ -3,7 +3,7 @@
    and drops its late answer instead of resurrecting the stream. */
 
 import { errorText } from '../api';
-import type { OfferReply, VideoApi } from '../videoApi';
+import type { OfferReply, VideoApi } from './videoApi';
 import { fpsFor, qualityFor } from './quality';
 
 export interface VideoTarget {

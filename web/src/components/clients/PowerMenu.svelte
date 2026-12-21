@@ -2,8 +2,8 @@
   /* The power button on an online card and its dropdown (Sleep, Hibernate, Shut down, Restart, as many as that PC can
      do). Picking one only asks; lib/power.ts confirms, sends and watches. */
   import { type ClientInfo } from '../../lib/api';
-  import { askPower } from '../../lib/power';
-  import { powerActionsOf, powerLabel, type PowerAction } from '../../lib/powerText';
+  import { askPower } from '../../lib/controls/power';
+  import { powerActionsOf, powerLabel, type PowerAction } from '../../lib/controls/powerText';
 
   let { client }: { client: ClientInfo } = $props();
 

@@ -7,12 +7,12 @@
   import Modal from '../modal/Modal.svelte';
   import StepRow from '../clients/StepRow.svelte';
   import { errorText, type ClientInfo } from '../../lib/api';
-  import type { StageOpen, StageTarget } from '../../lib/clients';
-  import type { QueueStep } from '../../lib/dashboardState.svelte';
-  import { showMessage, toast } from '../../lib/dialogs.svelte';
-  import { entryOf, moveStep, queueProblem, stepsToSend } from '../../lib/queueSteps';
-  import { DAYS, scheduleBody } from '../../lib/scheduleRules';
-  import { addSchedule } from '../../lib/schedules.svelte';
+  import type { StageOpen, StageTarget } from '../../lib/clients/clients';
+  import type { QueueStep } from '../../lib/dashboard/dashboardState.svelte';
+  import { showMessage, toast } from '../../lib/dialogs/dialogs.svelte';
+  import { entryOf, moveStep, queueProblem, stepsToSend } from '../../lib/runs/queue/queueSteps';
+  import { DAYS, scheduleBody } from '../../lib/schedule/scheduleRules';
+  import { addSchedule } from '../../lib/schedule/schedules.svelte';
 
   interface Props {
     client: ClientInfo;

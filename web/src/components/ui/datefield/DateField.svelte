@@ -6,11 +6,11 @@
      (seconds zeroed), or 0 while a segment is still empty. `dateActions` / `timeActions` put the caller's own
      buttons (class "datefield-btn") beside the date or the time half. */
   import { untrack, type Snippet } from 'svelte';
-  import { clampSegment } from '../../../lib/datefieldGrid';
+  import { clampSegment } from '../../../lib/dates/datefieldGrid';
   import {
     SEGMENT_ORDER, currentParts, dayMonth, daysInMonth, emptyParts, fitDay, partsFromUnix, unixFromParts,
     type DateParts, type SegmentKey,
-  } from '../../../lib/datefieldParts';
+  } from '../../../lib/dates/datefieldParts';
   import DateCalendarButton from './DateCalendarButton.svelte';
   import DateSegment from './DateSegment.svelte';
   import './datefield.css';

@@ -3,8 +3,8 @@
      cannot work (no HTTPS, or a browser without it), as in Ultra. */
   import { onMount } from 'svelte';
   import { errorText } from '../../lib/api';
-  import { toast } from '../../lib/dialogs.svelte';
-  import { bellTitle, currentSubscription, disablePush, enablePush, pushSupported } from '../../lib/push';
+  import { toast } from '../../lib/dialogs/dialogs.svelte';
+  import { bellTitle, currentSubscription, disablePush, enablePush, pushSupported } from '../../lib/notifications/push';
 
   /** given, the bell renders as a phone drawer row: icon, this label, and an on / off box */
   let { label = '' }: { label?: string } = $props();

@@ -9,7 +9,7 @@ from __future__ import annotations
 
 from automaton_manager.alerts import Thresholds
 from automaton_manager.backups.BundleFormat import IsInt, IsNumber
-from automaton_manager.eventcalendar import CalendarRefresh, Games
+from automaton_manager.eventcalendar.sources import CalendarRefresh, Games
 from automaton_manager.server.ServerConfig import MIN_POLL_SECONDS
 from automaton_manager.server.ServerContext import ServerContext
 from automaton_manager.shared import RunTimeouts

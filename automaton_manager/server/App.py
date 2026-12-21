@@ -14,8 +14,9 @@ from automaton_manager import VERSION
 from automaton_manager.auth.LoginThrottle import LoginThrottle
 from automaton_manager.auth.SessionStore import SessionStore
 from automaton_manager.backups import BackupSchedule
-from automaton_manager.eventcalendar import CalendarAccounts, CalendarPoller
+from automaton_manager.eventcalendar.accounts import CalendarAccounts
 from automaton_manager.eventcalendar.CalendarService import CalendarService
+from automaton_manager.eventcalendar.sources import CalendarPoller
 from automaton_manager.eventcalendar.sources.SourceFetch import CalendarSources, NetworkSources
 from automaton_manager.headerlinks.LinkIconFill import IconFiller
 from automaton_manager.headerlinks.PageFetch import FetchPage, PageFetcher
@@ -26,40 +27,29 @@ from automaton_manager.icons.NpmSource import Fetch, Fetcher
 from automaton_manager.phoneaccess.PhoneAccessDeps import PhoneAccessDeps
 from automaton_manager.phoneaccess.PhoneAccessService import PhoneAccessService
 from automaton_manager.schedules import Scheduler
-from automaton_manager.server import CommandDispatch, HostProbe, VideoStreams, WakeOnLan
-from automaton_manager.server.AgentLinks import AgentLinks
-from automaton_manager.server.AuthGate import AuthGate
-from automaton_manager.server.ClientRegistry import ClientRegistry
+from automaton_manager.server.access.AuthGate import AuthGate
+from automaton_manager.server.access.PairRequests import PairRequests
+from automaton_manager.server.clients import CommandDispatch, HostProbe, WakeOnLan
+from automaton_manager.server.clients.AgentLinks import AgentLinks
+from automaton_manager.server.clients.ClientRegistry import ClientRegistry
 from automaton_manager.server.DashboardState import DashboardState
-from automaton_manager.server.PairRequests import PairRequests
-from automaton_manager.server.routes import (
-    AgentSocket,
+from automaton_manager.server.media import VideoStreams
+from automaton_manager.server.routes import Clients, Wake
+from automaton_manager.server.routes.access import AgentSocket, Auth, Pair, PhoneAccess
+from automaton_manager.server.routes.calendar import Calendar, CalendarFilters, CalendarTracking
+from automaton_manager.server.routes.dashboard import (
     AlertThresholds,
-    Auth,
-    Backups,
-    Calendar,
-    CalendarFilters,
-    CalendarTracking,
-    Clients,
-    Commands,
-    Debug,
     HeaderLinks,
-    Health,
     Hsr,
     Icons,
     NoteCards,
     Notes,
-    Pair,
-    PhoneAccess,
-    Push,
-    RunTimeouts,
-    Schedules,
     Tours,
-    Updates,
-    Video,
-    Wake,
     Zzz,
 )
+from automaton_manager.server.routes.maintenance import Backups, Debug, Health, Updates
+from automaton_manager.server.routes.media import Push, Video
+from automaton_manager.server.routes.runs import Commands, RunTimeouts, Schedules
 from automaton_manager.server.ServerConfig import ServerConfig
 from automaton_manager.server.ServerContext import ServerContext
 from automaton_manager.updates import AutomatonUpdates, Published

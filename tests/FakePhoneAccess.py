@@ -16,7 +16,7 @@ from cryptography import x509
 from FakeAcme import DIRECTORY_URL, FakeAcme
 from fastapi.testclient import TestClient
 
-from automaton_manager.phoneaccess.DnsProvider import ProviderFailed
+from automaton_manager.phoneaccess.dns.DnsProvider import ProviderFailed
 from automaton_manager.phoneaccess.PhoneAccessDeps import PhoneAccessDeps
 from automaton_manager.server.App import CreateApp
 from automaton_manager.server.ServerConfig import ServerConfig

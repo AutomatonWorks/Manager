@@ -4,7 +4,7 @@ eventcalendar.Levels', the thresholds alerts.Thresholds'."""
 
 from __future__ import annotations
 
-from automaton_manager.eventcalendar.Levels import LEVEL_NORMAL, LEVEL_URGENT, LEVEL_WARN
+from automaton_manager.eventcalendar.items.Levels import LEVEL_NORMAL, LEVEL_URGENT, LEVEL_WARN
 
 # DONE, and anything else not ranked, is 0: finishing something is never an escalation
 _LEVEL_RANK = {LEVEL_NORMAL: 0, LEVEL_WARN: 1, LEVEL_URGENT: 2}

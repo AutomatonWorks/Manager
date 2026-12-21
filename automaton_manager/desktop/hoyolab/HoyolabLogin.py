@@ -1,5 +1,5 @@
 """Interactive HoYoLAB login (Ultra's api/hoyo_login.py): opens the user's own browser (Brave, Chrome or Edge) on a
-throwaway profile, lets them sign in and clear any captcha at their own pace, then reads the session cookie over the
+throwaway profile, lets them sign in and clear any puzzle at their own pace, then reads the session cookie over the
 DevTools protocol.
 
 Runs in a background thread. There is NO timeout: the poll loop waits until the ltoken_v2/ltuid_v2 cookies appear,
@@ -64,7 +64,7 @@ def CaptureAccount(cancel: threading.Event, status: Callable[[str], None]) -> di
             url = _DevtoolsUrl(Path(profile), browser, cancel)
             if url is None:
                 return None
-            status("Browser open. Click Login, sign in and solve any captcha - "
+            status("Browser open. Click Login, sign in and solve any puzzle - "
                    "this closes by itself once you're in.")
             with connect(url, max_size=None) as cdp:
                 jar = _WaitForSession(cdp, cancel)

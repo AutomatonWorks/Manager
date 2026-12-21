@@ -3,11 +3,11 @@
      online PC whose Windows app has a newer release, and every automaton a PC has behind its latest release.
      "OK" hides it until the page is reloaded. */
   import { onMount } from 'svelte';
-  import { live, refreshAfterAction } from '../../lib/live.svelte';
+  import { live, refreshAfterAction } from '../../lib/dashboard/live.svelte';
   import {
     fetchAutomatonReleases, fetchServerUpdate, startClientUpdate, type AutomatonReleases, type ServerUpdate,
-  } from '../../lib/updateApi';
-  import { updateLines } from '../../lib/updates';
+  } from '../../lib/updates/updateApi';
+  import { updateLines } from '../../lib/updates/updates';
 
   const CHECK_MS = 30 * 60 * 1000;
 

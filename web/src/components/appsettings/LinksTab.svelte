@@ -3,12 +3,12 @@
      and the links with up / down / edit / delete. Everything edits a draft the modal's Save commits. */
   import NumberStepper from '../settings/NumberStepper.svelte';
   import Icon from '../icons/Icon.svelte';
-  import { calendar } from '../../lib/calendar.svelte';
-  import { askConfirm } from '../../lib/dialogs.svelte';
-  import { clampIconSize, iconSrc, MAX_ICON_SIZE, MIN_ICON_SIZE, sortGameKeys } from '../../lib/linkDisplay';
-  import { previewStyle } from '../../lib/links.svelte';
-  import type { IconSettings } from '../../lib/linksApi';
-  import { moveLink, removeLink, type DraftLink, type LinksDraft } from '../../lib/linksDraft';
+  import { calendar } from '../../lib/calendar/calendar.svelte';
+  import { askConfirm } from '../../lib/dialogs/dialogs.svelte';
+  import { clampIconSize, iconSrc, MAX_ICON_SIZE, MIN_ICON_SIZE, sortGameKeys } from '../../lib/links/linkDisplay';
+  import { previewStyle } from '../../lib/links/links.svelte';
+  import type { IconSettings } from '../../lib/links/linksApi';
+  import { moveLink, removeLink, type DraftLink, type LinksDraft } from '../../lib/links/linksDraft';
 
   interface Props {
     draft: LinksDraft;

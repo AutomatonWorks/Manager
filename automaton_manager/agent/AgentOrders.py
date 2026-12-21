@@ -34,11 +34,11 @@ from __future__ import annotations
 
 import logging
 
-from automaton_manager.agent import GameActions, GameMute, GamePresence
-from automaton_manager.agent.GachaExport import EXPORT
-from automaton_manager.agent.LocalAutomatons import RUN_KINDS, LocalAutomatons, OrderRefused
-from automaton_manager.agent.RunEngine import RunEngine
-from automaton_manager.agent.RunSteps import RunSettings, RunStep
+from automaton_manager.agent.accounts.GachaExport import EXPORT
+from automaton_manager.agent.automatons.LocalAutomatons import RUN_KINDS, LocalAutomatons, OrderRefused
+from automaton_manager.agent.games import GameActions, GameMute, GamePresence
+from automaton_manager.agent.runs.RunEngine import RunEngine
+from automaton_manager.agent.runs.RunSteps import RunSettings, RunStep
 from automaton_manager.shared import RunTimeouts, StagePick
 from automaton_manager.shared.WindowLog import SHOWN_IN_WINDOW
 

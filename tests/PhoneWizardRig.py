@@ -14,8 +14,8 @@ import pytest
 from FakeDesktop import FakeBackend
 from FakePhoneService import FAKE_LAN_IP, FakePhoneService, ServiceLoop
 
-from automaton_manager.agent import LanAddress
 from automaton_manager.agent.AgentConfig import AgentConfig
+from automaton_manager.agent.machine import LanAddress
 from automaton_manager.desktop.phoneaccess import NetworkChecks, WizardFlow
 from automaton_manager.desktop.phoneaccess.ServiceLink import LocalLink
 
@@ -44,7 +44,7 @@ def OpenRig(tmp_path: Path, monkeypatch) -> Iterator[SimpleNamespace]:
     from automaton_manager.desktop import Autostart
     from automaton_manager.desktop.LogBuffer import LogBuffer
     from automaton_manager.desktop.MainWindow import MainWindow
-    from automaton_manager.desktop.window import PhonePanel
+    from automaton_manager.desktop.window.connection import PhonePanel
 
     service = FakePhoneService()
     loop = ServiceLoop(service)

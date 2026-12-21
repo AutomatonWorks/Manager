@@ -19,7 +19,7 @@ from automaton_manager.backups import (
     SettingsSections,
 )
 from automaton_manager.backups.BundleFormat import KIND, SECTIONS, VERSION, NewerVersionWarnings, ValidateBundle
-from automaton_manager.eventcalendar import Games
+from automaton_manager.eventcalendar.sources import Games
 from automaton_manager.server.ServerConfig import ServerConfig
 from automaton_manager.server.ServerContext import ServerContext
 

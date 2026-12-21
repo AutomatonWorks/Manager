@@ -8,11 +8,11 @@
   import Modal from '../modal/Modal.svelte';
   import IconGrid from './IconGrid.svelte';
   import { errorText } from '../../lib/api';
-  import { fetchIconPacks, searchIcons, type PackMap } from '../../lib/iconsApi';
-  import { packIconsCached, randomIcons } from '../../lib/iconsBrowse';
-  import { RANDOM_COUNT, allPacksLabel, sortedPacks } from '../../lib/iconsPaging';
-  import { forgetIconSvgs } from '../../lib/iconsSvgCache';
-  import { cleanIcon, iconPack } from '../../lib/iconsValue';
+  import { fetchIconPacks, searchIcons, type PackMap } from '../../lib/icons/iconsApi';
+  import { packIconsCached, randomIcons } from '../../lib/icons/iconsBrowse';
+  import { RANDOM_COUNT, allPacksLabel, sortedPacks } from '../../lib/icons/iconsPaging';
+  import { forgetIconSvgs } from '../../lib/icons/iconsSvgCache';
+  import { cleanIcon, iconPack } from '../../lib/icons/iconsValue';
 
   interface Props {
     /** the stored value being replaced ("" for none) */

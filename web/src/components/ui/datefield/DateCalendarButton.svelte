@@ -1,8 +1,8 @@
 <script lang="ts">
   /* The calendar-month button: a popup that sets Day, Month and Year together. While it is open the arrow keys
      walk the date a day at a time, across month ends. */
-  import { ARROW_STEPS, MONTH_NAMES } from '../../../lib/datefieldGrid';
-  import { daysInMonth, shiftMonth, stepDate } from '../../../lib/datefieldParts';
+  import { ARROW_STEPS, MONTH_NAMES } from '../../../lib/dates/datefieldGrid';
+  import { daysInMonth, shiftMonth, stepDate } from '../../../lib/dates/datefieldParts';
   import DateMonthLead from './DateMonthLead.svelte';
   import DatePopup from './DatePopup.svelte';
 

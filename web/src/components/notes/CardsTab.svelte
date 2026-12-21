@@ -3,9 +3,9 @@
      the card shows; a hidden card is not fetched and sends no alerts. The arrows move a card within its game in
      the notes' card order (the one dragging the cards sets); hidden cards keep a place too. */
   import MoveButtons from '../controls/MoveButtons.svelte';
-  import { inOrder } from '../../lib/accountOrder';
-  import { choiceDetail, shownNow } from '../../lib/noteCardChoices';
-  import type { CardChange, CardChoiceGame } from '../../lib/notesTypes';
+  import { inOrder } from '../../lib/clients/accountOrder';
+  import { choiceDetail, shownNow } from '../../lib/notes/layout/noteCardChoices';
+  import type { CardChange, CardChoiceGame } from '../../lib/notes/notesTypes';
 
   interface Props {
     games: CardChoiceGame[] | null;

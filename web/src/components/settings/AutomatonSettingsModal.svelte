@@ -5,11 +5,11 @@
   import Modal from '../modal/Modal.svelte';
   import SettingsGroupPanel from './SettingsGroupPanel.svelte';
   import { errorText, type ClientInfo } from '../../lib/api';
-  import { versionLine } from '../../lib/clients';
-  import { showMessage, toast } from '../../lib/dialogs.svelte';
-  import { appliedNotice, changedValues, readSchema, settingsColumns, settingsTabs, type SettingValues } from '../../lib/settingsSchema';
-  import { loadAccounts, readAccount, writeAccount, type Account } from '../../lib/settingsSession';
-  import { forgetLocks, forgetValues } from '../../lib/automatonCache';
+  import { versionLine } from '../../lib/clients/clients';
+  import { showMessage, toast } from '../../lib/dialogs/dialogs.svelte';
+  import { appliedNotice, changedValues, readSchema, settingsColumns, settingsTabs, type SettingValues } from '../../lib/settings/settingsSchema';
+  import { loadAccounts, readAccount, writeAccount, type Account } from '../../lib/settings/settingsSession';
+  import { forgetLocks, forgetValues } from '../../lib/clients/automatonCache';
 
   interface Props {
     clientId: string;

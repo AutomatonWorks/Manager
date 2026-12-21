@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import logging
 
-from automaton_manager.eventcalendar.Levels import LEVEL_URGENT
+from automaton_manager.eventcalendar.items.Levels import LEVEL_URGENT
 from automaton_manager.hoyolab.Milestones import ActiveMilestones
 from automaton_manager.hoyolab.NoteLevels import EscalatedLines, LineLabel, LineLevels
 from automaton_manager.hoyolab.NoteLines import FormatLines

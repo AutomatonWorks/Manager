@@ -3,7 +3,7 @@
      typed. */
   import { onMount, untrack } from 'svelte';
   import Modal from './Modal.svelte';
-  import { closeInput, macTyped, type InputRequest } from '../../lib/dialogs.svelte';
+  import { closeInput, macTyped, type InputRequest } from '../../lib/dialogs/dialogs.svelte';
 
   let { request }: { request: InputRequest } = $props();
 

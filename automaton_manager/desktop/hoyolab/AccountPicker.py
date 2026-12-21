@@ -20,8 +20,8 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from automaton_manager.agent.HoyolabAccounts import AccountsWithGame, HoyolabAccounts
-from automaton_manager.eventcalendar.Games import GAME_LABELS
+from automaton_manager.agent.accounts.HoyolabAccounts import AccountsWithGame, HoyolabAccounts
+from automaton_manager.eventcalendar.sources.Games import GAME_LABELS
 from automaton_manager.shared.WindowLog import SHOWN_IN_WINDOW
 
 NOTE_OBJECT_NAMES = {"done": "noteDone", "warn": "noteWarn", "urgent": "noteUrgent", "error": "noteError"}

@@ -2,7 +2,7 @@
   /* "Close which game?" / "Start which automaton?" (Ultra's pick dialog): one button per choice, and pressing one is
      the confirmation; Cancel, Escape or the backdrop answer null. */
   import Modal from './Modal.svelte';
-  import { closePick, type PickRequest } from '../../lib/dialogs.svelte';
+  import { closePick, type PickRequest } from '../../lib/dialogs/dialogs.svelte';
 
   let { request }: { request: PickRequest } = $props();
 </script>

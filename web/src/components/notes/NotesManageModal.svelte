@@ -9,19 +9,19 @@
   import LineGroup from './LineGroup.svelte';
   import Modal from '../modal/Modal.svelte';
   import { errorText } from '../../lib/api';
-  import { calendar } from '../../lib/calendar.svelte';
-  import { toast } from '../../lib/dialogs.svelte';
-  import { movedCard } from '../../lib/accountOrder';
-  import { withCardChange } from '../../lib/noteCardChoices';
-  import { resetNoteWidths } from '../../lib/noteLayouts.svelte';
+  import { calendar } from '../../lib/calendar/calendar.svelte';
+  import { toast } from '../../lib/dialogs/dialogs.svelte';
+  import { movedCard } from '../../lib/clients/accountOrder';
+  import { withCardChange } from '../../lib/notes/layout/noteCardChoices';
+  import { resetNoteWidths } from '../../lib/notes/layout/noteLayouts.svelte';
   import {
     fetchHiddenLines, fetchNoteCards, refreshNotes, saveNotesColumns, saveNotesOrder, setHiddenLine, setNoteCard,
-  } from '../../lib/notesApi';
-  import { MAX_COLUMNS, MIN_COLUMNS, sortByOrder, withToggle } from '../../lib/notesLines';
-  import { loadNotesColumns, notes, reloadNotesAfterAction } from '../../lib/notes.svelte';
-  import type { CardChange, CardChoiceGame, HiddenLineChange, HiddenLines } from '../../lib/notesTypes';
-  import { resetRowHeights } from '../../lib/rowSize';
-  import { fetchThresholds, saveThresholds, type ThresholdData } from '../../lib/thresholdsApi';
+  } from '../../lib/notes/notesApi';
+  import { MAX_COLUMNS, MIN_COLUMNS, sortByOrder, withToggle } from '../../lib/notes/notesLines';
+  import { loadNotesColumns, notes, reloadNotesAfterAction } from '../../lib/notes/notes.svelte';
+  import type { CardChange, CardChoiceGame, HiddenLineChange, HiddenLines } from '../../lib/notes/notesTypes';
+  import { resetRowHeights } from '../../lib/dashboard/rowSize';
+  import { fetchThresholds, saveThresholds, type ThresholdData } from '../../lib/settings/thresholdsApi';
 
   let { onclose }: { onclose: () => void } = $props();
 

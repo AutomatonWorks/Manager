@@ -4,9 +4,9 @@
      the element while the page scrolls or reflows. Escape skips the tour, like closing a dialog.
 
      The multi-account tour starts the first time Game notes has cards from more than one account. */
-  import { registerDialog } from '../../lib/modalStack';
-  import { calendar } from '../../lib/calendar.svelte';
-  import { notes } from '../../lib/notes.svelte';
+  import { registerDialog } from '../../lib/dialogs/modalStack';
+  import { calendar } from '../../lib/calendar/calendar.svelte';
+  import { notes } from '../../lib/notes/notes.svelte';
   import {
     MULTI_ACCOUNT_STEPS,
     MULTI_ACCOUNT_TOUR,
@@ -16,8 +16,8 @@
     offerTour,
     previousStep,
     tour,
-  } from '../../lib/tour.svelte';
-  import { placePopover, type Box } from '../../lib/tourPlacement';
+  } from '../../lib/tour/tour.svelte';
+  import { placePopover, type Box } from '../../lib/tour/tourPlacement';
 
   // under the modals (styles/modals.css), so a Manage opened mid-tour shows on top
   const LAYER = 28;

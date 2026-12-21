@@ -14,10 +14,9 @@ from __future__ import annotations
 
 from automaton_manager.backups.BundleFormat import IsInt, IsNumber
 from automaton_manager.backups.CalendarAccountsSection import AccountsAreValid, ApplyChoices, CollectChoices
-from automaton_manager.eventcalendar import Games
-from automaton_manager.eventcalendar.AccountMigration import ItemToAccounts
+from automaton_manager.eventcalendar.accounts.AccountMigration import ItemToAccounts
 from automaton_manager.eventcalendar.CalendarStore import GameEntry
-from automaton_manager.eventcalendar.ItemShape import (
+from automaton_manager.eventcalendar.items.ItemShape import (
     CATEGORIES,
     ITEM_DEFAULTS,
     ORIGIN_USER,
@@ -25,6 +24,7 @@ from automaton_manager.eventcalendar.ItemShape import (
     STATE_DEFAULTS,
     NewItem,
 )
+from automaton_manager.eventcalendar.sources import Games
 from automaton_manager.icons.IconValue import CleanIcon
 from automaton_manager.server.ServerContext import ServerContext
 

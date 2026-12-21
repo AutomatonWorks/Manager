@@ -5,8 +5,8 @@
   import ForgotPassword from './ForgotPassword.svelte';
   import ThemeToggle from './ThemeToggle.svelte';
   import { ApiError } from '../../lib/api';
-  import { emailProblem, login, MIN_PASSWORD_LENGTH, newPasswordProblem, setupPassword } from '../../lib/authApi';
-  import { enter, session } from '../../lib/session.svelte';
+  import { emailProblem, login, MIN_PASSWORD_LENGTH, newPasswordProblem, setupPassword } from '../../lib/session/authApi';
+  import { enter, session } from '../../lib/session/session.svelte';
 
   let { setup }: { setup: boolean } = $props();
 

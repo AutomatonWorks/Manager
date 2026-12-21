@@ -6,12 +6,12 @@
   import { onMount, untrack } from 'svelte';
   import SoundButton from './SoundButton.svelte';
   import StreamStats from './StreamStats.svelte';
-  import { toast } from '../../lib/dialogs.svelte';
-  import { focusFirst, restoreFocus, trapTab } from '../../lib/focusTrap';
-  import { live } from '../../lib/live.svelte';
-  import { registerDialog } from '../../lib/modalStack';
+  import { toast } from '../../lib/dialogs/dialogs.svelte';
+  import { focusFirst, restoreFocus, trapTab } from '../../lib/dialogs/focusTrap';
+  import { live } from '../../lib/dashboard/live.svelte';
+  import { registerDialog } from '../../lib/dialogs/modalStack';
   import { storageGet, storageSet } from '../../lib/storage';
-  import { videoApi } from '../../lib/videoApi';
+  import { videoApi } from '../../lib/video/videoApi';
   import { createChromeIdle } from '../../lib/video/chromeIdle';
   import { closePlayer, toggleFullscreen } from '../../lib/video/player.svelte';
   import {

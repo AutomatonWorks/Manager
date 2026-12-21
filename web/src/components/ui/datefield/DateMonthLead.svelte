@@ -1,7 +1,7 @@
 <script lang="ts">
   /* The weekday names, then the blanks that put the 1st under its own (Monday-first) weekday. Renders straight
      into the grid it is placed in. */
-  import { WEEKDAYS, monthLeadBlanks } from '../../../lib/datefieldGrid';
+  import { WEEKDAYS, monthLeadBlanks } from '../../../lib/dates/datefieldGrid';
 
   interface Props {
     year: number;

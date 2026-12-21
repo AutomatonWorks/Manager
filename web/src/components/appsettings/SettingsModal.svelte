@@ -3,31 +3,31 @@
      calendar's source switches and filter rules). Tabs edit a draft; Save sends every loaded tab, Cancel drops
      them. Access and Debug act at once instead. "Hide events like this..." opens it on Sources with a rule. */
   import { onMount, untrack } from 'svelte';
-  import AccessTab from './AccessTab.svelte';
+  import AccessTab from './access/AccessTab.svelte';
   import DebugTab from './DebugTab.svelte';
   import GamesTab, { type GameDraft } from './GamesTab.svelte';
   import GeneralTab, { type GeneralDraft } from './GeneralTab.svelte';
   import LinksTab from './LinksTab.svelte';
-  import SourcesTab from './SourcesTab.svelte';
+  import SourcesTab from './sources/SourcesTab.svelte';
   import ThresholdsTab from './ThresholdsTab.svelte';
   import LinkEditorModal from '../links/LinkEditorModal.svelte';
   import Modal from '../modal/Modal.svelte';
   import { errorText } from '../../lib/api';
-  import { fetchPollHours, fetchSchedule, savePollHours, saveSchedule } from '../../lib/backupsApi';
-  import { reloadCalendar } from '../../lib/calendar.svelte';
-  import { fetchGames, setGameLayout } from '../../lib/calendarApi';
-  import { createRule, deleteRule, fetchRules, fetchSources, setSource, updateRule } from '../../lib/calendarFiltersApi';
-  import type { FilterRule, GameInfo, SourceReport } from '../../lib/calendarTypes';
-  import { toast } from '../../lib/dialogs.svelte';
-  import { fetchPollMinutes, savePollMinutes } from '../../lib/notesApi';
-  import { fetchRunTimeouts, saveRunTimeouts } from '../../lib/runTimeoutsApi';
-  import { logOut } from '../../lib/session.svelte';
-  import { loadStyle, reloadLinks, revertStyle, saveStyle } from '../../lib/links.svelte';
-  import { createLink, deleteLink, fetchLinks, orderLinks, updateLink, type IconSettings, type LinkFields } from '../../lib/linksApi';
-  import { applyDraft, beginDraft, putLink, type DraftLink, type LinksDraft, type LinksWriter } from '../../lib/linksDraft';
-  import type { SettingsTab } from '../../lib/settingsLaunch.svelte';
-  import { applySourcesDraft, beginSourcesDraft, type SourcesDraft, type SourcesWriter } from '../../lib/sourcesDraft';
-  import { clampedTable, fetchThresholds, saveThresholds, type ThresholdData } from '../../lib/thresholdsApi';
+  import { fetchPollHours, fetchSchedule, savePollHours, saveSchedule } from '../../lib/settings/backupsApi';
+  import { reloadCalendar } from '../../lib/calendar/calendar.svelte';
+  import { fetchGames, setGameLayout } from '../../lib/calendar/calendarApi';
+  import { createRule, deleteRule, fetchRules, fetchSources, setSource, updateRule } from '../../lib/calendar/editing/calendarFiltersApi';
+  import type { FilterRule, GameInfo, SourceReport } from '../../lib/calendar/calendarTypes';
+  import { toast } from '../../lib/dialogs/dialogs.svelte';
+  import { fetchPollMinutes, savePollMinutes } from '../../lib/notes/notesApi';
+  import { fetchRunTimeouts, saveRunTimeouts } from '../../lib/runs/commands/runTimeoutsApi';
+  import { logOut } from '../../lib/session/session.svelte';
+  import { loadStyle, reloadLinks, revertStyle, saveStyle } from '../../lib/links/links.svelte';
+  import { createLink, deleteLink, fetchLinks, orderLinks, updateLink, type IconSettings, type LinkFields } from '../../lib/links/linksApi';
+  import { applyDraft, beginDraft, putLink, type DraftLink, type LinksDraft, type LinksWriter } from '../../lib/links/linksDraft';
+  import type { SettingsTab } from '../../lib/settings/settingsLaunch.svelte';
+  import { applySourcesDraft, beginSourcesDraft, type SourcesDraft, type SourcesWriter } from '../../lib/settings/sourcesDraft';
+  import { clampedTable, fetchThresholds, saveThresholds, type ThresholdData } from '../../lib/settings/thresholdsApi';
 
   interface Props {
     /** the tab it opens on */

@@ -13,7 +13,7 @@ from fastapi import APIRouter, Request
 from pydantic import BaseModel
 
 from automaton_manager.server import ServerContext
-from automaton_manager.server.WakeOnLan import WakeClient
+from automaton_manager.server.clients.WakeOnLan import WakeClient
 
 log = logging.getLogger("automaton_manager.server")
 router = APIRouter()

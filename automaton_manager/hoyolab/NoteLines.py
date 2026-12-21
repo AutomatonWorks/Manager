@@ -6,7 +6,7 @@ from __future__ import annotations
 import time
 
 from automaton_manager.alerts import Thresholds
-from automaton_manager.eventcalendar.Levels import LEVEL_DONE, LEVEL_NORMAL, LEVEL_URGENT, LEVEL_WARN
+from automaton_manager.eventcalendar.items.Levels import LEVEL_DONE, LEVEL_NORMAL, LEVEL_URGENT, LEVEL_WARN
 from automaton_manager.hoyolab.GameServers import ServerUtcOffset
 from automaton_manager.hoyolab.NoteClock import (
     Check,

@@ -3,8 +3,8 @@
      one, a press AND release on the backdrop close it (selecting text and releasing past the edge does not),
      the first control gets focus, Tab stays inside, and focus goes back where it was on close. */
   import { onMount, type Snippet } from 'svelte';
-  import { focusFirst, restoreFocus, trapTab } from '../../lib/focusTrap';
-  import { registerDialog } from '../../lib/modalStack';
+  import { focusFirst, restoreFocus, trapTab } from '../../lib/dialogs/focusTrap';
+  import { registerDialog } from '../../lib/dialogs/modalStack';
 
   interface Props {
     id: string;

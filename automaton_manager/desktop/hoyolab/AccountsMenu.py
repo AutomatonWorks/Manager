@@ -21,12 +21,12 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from automaton_manager.agent.HoyolabAccounts import HoyolabAccounts
+from automaton_manager.agent.accounts.HoyolabAccounts import HoyolabAccounts
 from automaton_manager.desktop.hoyolab import HoyolabLogin
 from automaton_manager.desktop.hoyolab.AccountPicker import AccountPicker, CenterOver
 from automaton_manager.desktop.hoyolab.AccountPreview import PreviewAccount
 from automaton_manager.desktop.hoyolab.MainThreadCall import MainThreadCall, Quietly
-from automaton_manager.eventcalendar.Games import GAME_KEYS, GAME_LABELS
+from automaton_manager.eventcalendar.sources.Games import GAME_KEYS, GAME_LABELS
 from automaton_manager.hoyolab.AccountStore import EnabledGames
 from automaton_manager.shared.WindowLog import SHOWN_IN_WINDOW
 

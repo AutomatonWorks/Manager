@@ -1,5 +1,5 @@
 """The Core Audio COM plumbing shared by GameAudio (the volume mixer's per-app mute) and LoopbackCapture (what the
-speakers play), called through raw vtables with ctypes, as commons' utils/GameAudio does: no COM library needed.
+speakers play), called through raw vtables with ctypes, as commons' utils/audio/GameAudio does: no COM library needed.
 
 Interfaces and the vtable slots used (0-2 are IUnknown's QueryInterface, AddRef, Release):
   IMMDeviceEnumerator  3 EnumAudioEndpoints, 4 GetDefaultAudioEndpoint
