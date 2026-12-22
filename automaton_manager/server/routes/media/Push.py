@@ -98,7 +98,7 @@ def Unsubscribe(body: UnsubscribeBody, request: Request) -> dict:
 
 @router.post("/api/push/test")
 def SendTest(request: Request) -> dict:
-    sent = ServerContext.FromRequest(request).push.Notify("Automaton Manager", "Test notification - this works.")
+    sent = ServerContext.FromRequest(request).push.Notify("Automaton Manager test notification", "")
     if sent == 0:
         raise HTTPException(400, "no browser got it: turn on the bell first, or the browser's push service refused it")
     return {"ok": True, "sent": sent}

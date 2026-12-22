@@ -61,8 +61,7 @@ class ServerUpdates:
         with self._lock:
             self._latest = latest
         if (latest is not None) and Versions.IsNewer(latest, VERSION) and (latest != self._Notified()):
-            self._notify(f"Automaton Manager {latest} is available",
-                         f"This server runs {VERSION}. Pull the new image to update it.")
+            self._notify(f"Automaton Manager {latest} is available", "")
             self._SetNotified(latest)
 
     async def RunChecks(self) -> None:
