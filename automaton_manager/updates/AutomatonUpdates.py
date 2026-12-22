@@ -40,7 +40,7 @@ class _Installed:
 
     def __init__(self, app: str) -> None:
         self.app = app
-        self.versions: list[tuple[str, str]] = []
+        self.versions: list[str] = []
 
 
 def _InstalledByRepo(clients: list[dict]) -> dict[str, _Installed]:
@@ -52,7 +52,7 @@ def _InstalledByRepo(clients: list[dict]) -> dict[str, _Installed]:
             if not repo:
                 continue
             installed = found.setdefault(repo, _Installed(manifest.get("app", "")))
-            installed.versions.append((str(client.get("name", "")), str(manifest.get("appVersion", ""))))
+            installed.versions.append(str(manifest.get("appVersion", "")))
     return found
 
 
@@ -83,11 +83,9 @@ class AutomatonUpdates:
                 continue
             with self._lock:
                 self._releases[repo] = {"version": release.version, "url": release.pageUrl}
-            behind = [f"{name} has {version}" for name, version in installed.versions
-                      if Versions.IsNewer(release.version, version)]
+            behind = any(Versions.IsNewer(release.version, version) for version in installed.versions)
             if behind and (notified.get(repo) != release.version):
-                self._notify(f"{installed.app} {release.version} is available",
-                             f"{', '.join(behind)}. Open it by hand on that PC to update it.")
+                self._notify(f"{installed.app} {release.version} is available", "")
                 notified[repo] = release.version
                 self._SetNotified(notified)
 

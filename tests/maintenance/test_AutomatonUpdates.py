@@ -44,8 +44,7 @@ def test_ANewerReleaseIsAnnouncedOncePerVersion(tmp_path):
     AutomatonUpdates(tmp_path, lambda: clients, Latest, lambda title, body: pushes.append((title, body))).CheckOnce()
 
     assert asked[0] == (REPO, "Fake-Automaton.exe")
-    assert pushes == [("Fake-Automaton 1.3.0 is available",
-                       "Desk PC has 1.2.3. Open it by hand on that PC to update it.")]
+    assert pushes == [("Fake-Automaton 1.3.0 is available", "")]
     assert updates.Releases() == {REPO: {"version": "1.3.0", "url": "https://example.invalid/1.3.0"}}
 
 
