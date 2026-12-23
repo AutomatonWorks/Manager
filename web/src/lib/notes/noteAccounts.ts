@@ -1,7 +1,9 @@
 /* Game notes' Account filter: the options it offers, built from the cards on screen, and the cards it lets through.
    ALL_ACCOUNTS shows every card; a filter naming an account that no longer has cards shows every card too. */
 
+import { effectiveFilter, includesAccount } from '../accountFilter';
 import type { DropdownOption } from '../dialogs/dropdown';
+import { gameTag } from '../gameTags';
 import type { NoteCard } from './notesTypes';
 
 export const ALL_ACCOUNTS = '';
@@ -32,7 +34,7 @@ export function accountOptions(cards: NoteCard[]): DropdownOption[] {
   const accounts = accountsOf(cards).map((account) => ({
     id: account.id,
     label: account.name,
-    description: [...new Set(account.cards.map((card) => card.label))].join(', '),
+    badges: [...new Set(account.cards.map((card) => gameTag(card.game)))],
     count: cardsLabel(account.cards.length),
   }));
   return [all, ...accounts];
@@ -40,9 +42,9 @@ export function accountOptions(cards: NoteCard[]): DropdownOption[] {
 
 /** The filter in force: a remembered account without cards falls back to every account. */
 export function effectiveAccount(cards: NoteCard[], wanted: string): string {
-  return accountsOf(cards).some((account) => account.id === wanted) ? wanted : ALL_ACCOUNTS;
+  return effectiveFilter(accountsOf(cards).map((account) => account.id), wanted);
 }
 
 export function filterCards(cards: NoteCard[], account: string): NoteCard[] {
-  return (account === ALL_ACCOUNTS) ? cards : cards.filter((card) => card.account === account);
+  return (account === ALL_ACCOUNTS) ? cards : cards.filter((card) => includesAccount(account, card.account));
 }

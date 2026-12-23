@@ -17,7 +17,12 @@ export interface QueuedPreset {
 }
 
 /** One staged step: an automaton and a launch mode key (never a macro: those run only now). */
-export interface QueueStep {
+export interface RunAccount {
+  account?: string;
+  accountName?: string;
+}
+
+export interface QueueStep extends RunAccount {
   automaton: string;
   mode: string;
   onFinish: string;
@@ -27,7 +32,7 @@ export interface QueueStep {
 }
 
 /** The card's three dropdowns; mode is the picker value ('mode:<key>' or 'macro:<id>'). */
-export interface Selection {
+export interface Selection extends RunAccount {
   automaton?: string;
   mode?: string;
   onFinish?: string;

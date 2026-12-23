@@ -79,13 +79,17 @@ export interface StageAccounts {
 }
 
 /** The accounts and the one the modal starts on: the automaton's active account, the one its macros run on. */
-export async function loadStageAccounts(clientId: string, automaton: string): Promise<StageAccounts> {
+export async function loadStageAccounts(clientId: string, automaton: string, target?: string): Promise<StageAccounts> {
   const { accounts, active } = await cachedAccounts(clientId, automaton);
+  if (target && !accounts.some((option) => option.id === target)) {
+    throw new Error('The selected launch account is no longer available.');
+  }
   if (accounts.length === 0) {
     return { accounts, account: '', values: {} };
   }
-  const read = await cachedValues(clientId, automaton, active);
-  return { accounts, account: active, values: read.values };
+  const account = target ?? active;
+  const read = await cachedValues(clientId, automaton, account);
+  return { accounts, account, values: read.values };
 }
 
 /** Writes the account's max cards per run. Optimize can change it, and a macro reads it from the account. */
@@ -111,8 +115,10 @@ export async function runPreset(
   mode: string,
   extra: SettingValues = {},
   onFinish = 'none',
+  launchAccount?: string,
 ): Promise<boolean> {
   // the agent rewrites these settings: what is cached for the account goes stale
   forgetValues(clientId, automaton, account);
-  return dispatchRun(clientId, [{ automaton, mode, onFinish, preset: { account, values: { ...extra, [stageKey]: stage } } }]);
+  const target = launchAccount ? { account: launchAccount } : {};
+  return dispatchRun(clientId, [{ automaton, mode, onFinish, ...target, preset: { account, values: { ...extra, [stageKey]: stage } } }]);
 }

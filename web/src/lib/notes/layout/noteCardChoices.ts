@@ -1,15 +1,21 @@
-/* Manage > Cards: the switches' pending changes over the server's choices, and each row's second line. */
+/* Manage > Games & accounts: the switches' pending changes over the server's choices, and each row's second line. */
 
 import type { CardChange, CardChoice } from '../notesTypes';
 
-/** The pending changes with this one in, replacing an earlier change of the same card. */
+/** The pending changes with this one in, over an earlier change of the same card. */
 export function withCardChange(pending: CardChange[], change: CardChange): CardChange[] {
-  return [...pending.filter((entry) => entry.key !== change.key), change];
+  const earlier = pending.find((entry) => entry.key === change.key);
+  return [...pending.filter((entry) => entry.key !== change.key), { ...earlier, ...change }];
 }
 
-/** Whether the row's switch is on: the pending change, else the saved choice. */
+/** Whether the row's Show switch is on: the pending change, else the saved choice. */
 export function shownNow(choice: CardChoice, pending: CardChange[]): boolean {
   return pending.find((entry) => entry.key === choice.key)?.shown ?? choice.shown;
+}
+
+/** Whether the row's Notify switch is on: the pending change, else the saved choice. */
+export function notifiesNow(choice: CardChoice, pending: CardChange[]): boolean {
+  return pending.find((entry) => entry.key === choice.key)?.notify ?? choice.notify;
 }
 
 /** "Zelda Lv42 - UID 1500000003", or what of it is known. */

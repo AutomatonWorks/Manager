@@ -25,6 +25,8 @@ TIMEOUT = "timeout"
 EXITED = "exited"
 STALLED = "stalled"
 ABORTED = "aborted"
+# the automaton ended the whole queue, see StepResult.haltedBy
+HALT = "halt"
 
 
 @dataclass(frozen=True)
@@ -41,6 +43,7 @@ class RunStep:
     preset: dict | None = None
     # the automaton treats every lock as open for this step (the user chose "Run anyway")
     ignoreLocks: bool = False
+    account: str | None = None
 
 
 @dataclass(frozen=True)
@@ -60,6 +63,8 @@ class StepResult:
     step: RunStep
     outcome: str
     detail: str = ""
+    # who ended the whole queue on a HALT: "user" (the panic button at the PC) or "login_limit"
+    haltedBy: str = ""
 
 
 def _LaunchMode(step: RunStep, automaton: LocalAutomaton) -> LaunchMode | None:
@@ -92,6 +97,11 @@ def _StepProblem(step: RunStep, automatons: LocalAutomatons) -> str:
     if (step.kind == "launch") and (step.target in ("", LAUNCH_MENU)):
         return f"{name}: no launch mode chosen - pick a launch mode for this entry"
     mode = _LaunchMode(step, automaton)
+    if step.account is not None:
+        if (mode is None) or (step.target not in automaton.manifest.accountModes):
+            return f"{name}: verified account switching is unavailable for this mode"
+        if (step.preset is not None) and (step.preset.get("account") != step.account):
+            return f"{name}: preset and launch accounts differ"
     # without its preset the automaton would farm whatever stage the account last had
     if (mode is not None) and mode.needsStage and (step.preset is None):
         return f"{name}: {mode.label} needs a stage - pick one for this entry"
@@ -100,10 +110,46 @@ def _StepProblem(step: RunStep, automatons: LocalAutomatons) -> str:
     return ""
 
 
+def AccountProblem(automaton: str, targets: set[str], automatons: LocalAutomatons) -> str:
+    try:
+        reply = automatons.Settings(automaton, {"op": "accounts"})
+    except Exception as error:
+        return f"{automaton}: could not check launch accounts: {error}"
+    if not reply.get("ok"):
+        return f"{automaton}: could not check launch accounts"
+    ready = {item["id"] for item in reply.get("accounts", []) if item.get("canLogin") is True}
+    missing = targets - ready
+    if missing:
+        return f"{automaton}: check credentials and UID for account(s) {', '.join(sorted(missing))}"
+    return ""
+
+
+def _UnnamedAccountProblem(step: RunStep, automatons: LocalAutomatons) -> str:
+    """With several accounts a step has to name one: it would run on whoever is logged in, such as the queue's last alt."""
+    mode = _LaunchMode(step, automatons.Lookup(step.automaton))
+    if (step.account is not None) or (mode is None) or (mode.key not in automatons.Lookup(step.automaton).manifest.accountModes):
+        return ""
+    try:
+        reply = automatons.Settings(step.automaton, {"op": "accounts"})
+    except Exception as error:
+        return f"{step.automaton}: could not check launch accounts: {error}"
+    return f"{step.automaton}: choose an account for {mode.label}" if (len(reply.get("accounts", [])) > 1) else ""
+
+
 def Preflight(steps: list[RunStep], automatons: LocalAutomatons) -> list[str]:
     """The problems to fix before the run can start; none means it may."""
     problems = [problem for step in steps if (problem := _StepProblem(step, automatons))]
     # the automaton does not open the game for a macro, so nothing before or after it can be promised
     if (len(steps) > 1) and any(step.kind == "macro" for step in steps):
         problems.append("a macro runs on its own, never in a queue")
+    if problems:
+        return problems
+    problems = [problem for step in steps if (problem := _UnnamedAccountProblem(step, automatons))]
+    targets: dict[str, set[str]] = {}
+    for step in steps:
+        if step.account is not None:
+            targets.setdefault(step.automaton, set()).add(step.account)
+    for name, slots in targets.items():
+        if problem := AccountProblem(name, slots, automatons):
+            problems.append(problem)
     return problems

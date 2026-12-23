@@ -66,7 +66,8 @@ export function nextRunFor(schedules: Schedule[], automaton: string, now: Date =
 export function scheduleSummary(schedule: Schedule): string {
   const when = schedule.days.length > 0 ? schedule.days.map((day) => DAYS[day]).join(' ') : 'every day';
   const count = schedule.steps.length;
-  const what = count === 1 ? `run ${schedule.steps[0].automaton}` : `run ${count} steps`;
+  const name = schedule.steps[0]?.accountName;
+  const what = count === 1 ? `run ${schedule.steps[0].automaton}${name ? ' (' + name + ')' : ''}` : `run ${count} steps`;
   return `${when} - ${what}${schedule.wake ? ' - wake first' : ''}`;
 }
 

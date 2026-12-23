@@ -2,7 +2,7 @@
    the client took it, its own reason when it refused, and a dialog when the command itself failed. */
 
 import { errorText, refusalText, sendCommand } from '../../api';
-import { forgetLocks } from '../../clients/automatonCache';
+import { forgetAccounts, forgetLocks } from '../../clients/automatonCache';
 import { askConfirm, showMessage, toast } from '../../dialogs/dialogs.svelte';
 import { refreshAfterAction } from '../../dashboard/live.svelte';
 
@@ -36,6 +36,7 @@ export async function sendCmd(
 
 /** One step of a run as the manager's run command takes it (routes/Commands.py): a launch mode, or a macro. */
 export interface RunStepData {
+  account?: string;
   automaton: string;
   mode?: string;
   macro?: string;
@@ -52,6 +53,9 @@ export interface RunStepData {
 export function dispatchRun(clientId: string, steps: RunStepData[], confirmMessage = ''): Promise<boolean> {
   for (const step of steps) {
     forgetLocks(clientId, step.automaton);
+    if (step.account !== undefined) {
+      forgetAccounts(clientId, step.automaton);
+    }
   }
   return sendCmd(clientId, 'run', { steps }, confirmMessage);
 }

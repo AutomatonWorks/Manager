@@ -63,7 +63,13 @@
         <CardSections rows={section.rows} {onmonth} {onedit} />
       </div>
     {:else}
-      <div class="cal-account-empty">No accounts tracked. Turn one on in Manage.</div>
+      <div class="cal-account-empty">
+        {#if calendar.payload?.accounts[game.key]?.length}
+          Select an account to see events.
+        {:else}
+          No accounts tracked. Check Game Notes cards and event settings.
+        {/if}
+      </div>
     {/each}
   </div>
 </div>

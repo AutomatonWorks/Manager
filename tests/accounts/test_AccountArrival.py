@@ -78,8 +78,8 @@ def test_ASecondAccountIsShownAndTrackedWhenAdded(api):
 
 def test_AnAccountSwitchedOffDeletedAndAddedAgainComesBackOn(api):
     _Push(api, [ACCOUNT, SECOND], until=lambda: _Shown(api).get(SECOND_ZZZ) is True)
-    api.put("/api/note_cards", json={"key": SECOND_ZZZ, "shown": False})
     api.put("/api/calendar/accounts", json={"game": "zzz", "account": AccountId(SECOND), "tracked": False})
+    api.put("/api/note_cards", json={"key": SECOND_ZZZ, "shown": False})
     _Push(api, [ACCOUNT], saved=True, until=lambda: SECOND_ZZZ not in _Shown(api))
     _Push(api, [ACCOUNT, SECOND], until=lambda: _Shown(api).get(SECOND_ZZZ) is True)
     assert AccountId(SECOND) in _Tracked(api, "zzz")
@@ -101,8 +101,8 @@ def test_AGameTurnedOnInTheClientCountsAsNew(api):
 
 def test_ChoicesForAccountsAlreadyThereAreKept(api):
     _Push(api, [ACCOUNT, SECOND], until=lambda: _Shown(api).get(SECOND_ZZZ) is True)
-    api.put("/api/note_cards", json={"key": SECOND_ZZZ, "shown": False})
     api.put("/api/calendar/accounts", json={"game": "zzz", "account": AccountId(SECOND), "tracked": False})
+    api.put("/api/note_cards", json={"key": SECOND_ZZZ, "shown": False})
     _SetEnabled(api, hsr=False)
     renamed = SECOND | {"name": "Renamed"}
     _Push(api, [ACCOUNT, renamed], until=lambda: any(card["accountName"] == "Renamed"

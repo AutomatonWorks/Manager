@@ -34,10 +34,11 @@ class Accounts:
 
     def __init__(self) -> None:
         self.accounts: list[dict] = []
+        self.notesCards = {"zzz:1500000077": True}
         self.choices: dict[str, list] = {}
 
     def Tracking(self) -> CalendarAccounts.AccountTracking:
-        return CalendarAccounts.Track(self.accounts, self.choices)
+        return CalendarAccounts.Track(self.accounts, self.choices, notesCards=self.notesCards)
 
 
 class Pushes(list):
@@ -124,6 +125,17 @@ def test_APushForTheOnlyTrackedAccountHasThePlainTitle(service, accounts):
     assert pushes == [("Zenless Zone Zero event reminder", "Invented rerun")]
 
 
+def test_HidingANoteCardSilencesItsExistingReminder(service, accounts):
+    accounts.accounts = [MAIN, ALT]
+    accounts.choices = {"zzz": [MAIN_ID, ALT_ID]}
+    _Remind(service, ALT_ID, NOW - 1)
+    _Remind(service, MAIN_ID, NOW - 1)
+    accounts.notesCards = {}
+    pushes = Pushes()
+    TickAndPush(service, pushes)
+    assert pushes == [("Zenless Zone Zero event reminder", "Invented rerun")]
+
+
 def test_AReminderOfAnUntrackedAccountIsNotPushed(service, accounts):
     accounts.accounts = [MAIN, ALT]
     key = _Remind(service, ALT_ID, NOW - 1)
@@ -134,6 +146,7 @@ def test_AReminderOfAnUntrackedAccountIsNotPushed(service, accounts):
 
 @pytest.fixture(name="api")
 def ApiFixture(serverConfig, dataDir):
+    serverConfig.notesCards = {"zzz:1500000077": True}
     app = CreateApp(serverConfig, dataDir, webDir=dataDir / "no-web", calendarSources=OFFLINE_SOURCES,
                     iconFetcher=OfflineIcons, pageFetcher=OfflinePages, pushPost=OfflinePush,
                     hoyolabApi=FakeHoyolab().Api(), pollNotes=False)

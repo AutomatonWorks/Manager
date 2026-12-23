@@ -1,4 +1,4 @@
-"""One notes fetch over the shown note cards (the fetch half of Ultra's api/hoyo/notes.py), and the raw debug export.
+"""One notes fetch over the polled note cards (the fetch half of Ultra's api/hoyo/notes.py), and the raw debug export.
 
 The result: {"accounts": n, "pairs": {cardKey: NotePair.Describe()}, "cards": {cardKey: record card}, "notes":
 {cardKey: {"data"} | {"error"} | {"data", "stale": epoch}}}. Each good fetch is cached in hoyo_notes_cache.json in the
@@ -46,7 +46,7 @@ class _Fetcher:
         self.dirty = False
 
     def _CacheRecordCards(self, pair: NotePair) -> None:
-        """One record-card call answers for every game of the account, hidden cards included (the Cards tab shows
+        """One record-card call answers for every game of the account, hidden cards included (Manage shows
         their level)."""
         self.fetchedAccounts.add(pair.accountId)
         try:

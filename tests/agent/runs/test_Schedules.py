@@ -28,6 +28,14 @@ def _Stored(seeded):
     return seeded.get("/api/schedules").json()["schedules"]
 
 
+def test_ScheduledSlotsStayInOrderAndCannotUseAnotherSlotsPreset(seeded):
+    steps = [{**RUN, "account": slot} for slot in ("0", "4")]
+    assert _Add(seeded, steps=steps).status_code == 200
+    assert _Stored(seeded)[0]["steps"] == steps
+    steps[0]["preset"] = {"account": "4", "values": {}}
+    assert _Add(seeded, steps=steps).status_code == 422
+
+
 def test_AScheduleRunsOneOrMoreSteps(seeded):
     assert _Add(seeded).status_code == 200
     assert _Add(seeded, steps=[RUN, RUN]).status_code == 200

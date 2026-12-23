@@ -1,10 +1,12 @@
 <script lang="ts">
-  /* Game notes > Manage > Cards: one switch per HoYoLAB account and game the clients allow, grouped by game. ON =
-     the card shows; a hidden card is not fetched and sends no alerts. The arrows move a card within its game in
+  /* Game notes > Manage > Games & accounts: this browser's notifications, then two switches per HoYoLAB account and
+     game the clients allow, grouped by game: Show (the card, its events and reminders) and Notify (its alerts and
+     event reminders as pushes). Each works without the other. The arrows move a card within its game in
      the notes' card order (the one dragging the cards sets); hidden cards keep a place too. */
   import MoveButtons from '../controls/MoveButtons.svelte';
+  import PushRow from './PushRow.svelte';
   import { inOrder } from '../../lib/clients/accountOrder';
-  import { choiceDetail, shownNow } from '../../lib/notes/layout/noteCardChoices';
+  import { choiceDetail, notifiesNow, shownNow } from '../../lib/notes/layout/noteCardChoices';
   import type { CardChange, CardChoiceGame } from '../../lib/notes/notesTypes';
 
   interface Props {
@@ -21,6 +23,7 @@
   let { games, loadError, pending, order, ontoggle, onmove }: Props = $props();
 </script>
 
+<PushRow />
 {#if games === null}
   <div class="empty">{loadError || 'Loading...'}</div>
 {:else if games.length === 0}
@@ -30,25 +33,42 @@
     {@const cards = inOrder(game.cards, order)}
     {@const keys = cards.map((card) => card.key)}
     <div class="line-group" data-testid="card-group" data-game={game.key}>
-      <div class="line-group-head">{game.label}</div>
+      <div class="line-group-head">
+        <span class="choice-game">{game.label}</span>
+        <span class="choice-col">Show</span>
+        <span class="choice-col">Notify</span>
+      </div>
       <div class="line-group-body">
         {#each cards as choice, index (choice.key)}
-          <div class="settings-row" data-key={choice.key}>
+          <div class="settings-row choice-row" data-key={choice.key}>
             <div class="card-choice">
               <div class="card-choice-name">{choice.accountName}</div>
               <div class="desc">{choiceDetail(choice)}</div>
             </div>
             <div class="card-choice-actions">
               <MoveButtons label={choice.accountName} first={index === 0} last={index === cards.length - 1} onmove={(delta) => onmove(choice.key, keys, delta)} />
-              <label class="switch">
-                <input
-                  type="checkbox"
-                  aria-label={`${game.label}: ${choice.accountName}`}
-                  checked={shownNow(choice, pending)}
-                  onchange={(event) => ontoggle({ key: choice.key, shown: event.currentTarget.checked })}
-                />
-                <span class="track"></span>
-              </label>
+              <div class="choice-col">
+                <label class="switch">
+                  <input
+                    type="checkbox"
+                    aria-label={`${game.label}: show ${choice.accountName}`}
+                    checked={shownNow(choice, pending)}
+                    onchange={(event) => ontoggle({ key: choice.key, shown: event.currentTarget.checked })}
+                  />
+                  <span class="track"></span>
+                </label>
+              </div>
+              <div class="choice-col">
+                <label class="switch">
+                  <input
+                    type="checkbox"
+                    aria-label={`${game.label}: notify ${choice.accountName}`}
+                    checked={notifiesNow(choice, pending)}
+                    onchange={(event) => ontoggle({ key: choice.key, notify: event.currentTarget.checked })}
+                  />
+                  <span class="track"></span>
+                </label>
+              </div>
             </div>
           </div>
         {/each}
@@ -58,18 +78,52 @@
 {/if}
 
 <style>
+  .choice-game {
+    flex: 1;
+  }
+
+  /* the same width in the head and in the rows, so each switch sits under its title */
+  .choice-col {
+    display: flex;
+    justify-content: center;
+    flex: none;
+    width: 48px;
+  }
+
+  .line-group-head .choice-col {
+    color: var(--dim);
+    font-size: 12px;
+  }
+
   .card-choice {
     min-width: 0;
+  }
+
+  /* a row on phones too: the switches have to stay under their titles */
+  .settings-row.choice-row {
+    flex-direction: row;
+    align-items: center;
+  }
+
+  .choice-row > .card-choice-actions {
+    align-self: center;
   }
 
   .card-choice-actions {
     display: flex;
     align-items: center;
-    gap: 6px;
+    gap: 8px;
     flex: none;
   }
 
   .card-choice-name {
     font-weight: 600;
+  }
+
+  @media (max-width: 640px) {
+    .line-group-head,
+    .card-choice-actions {
+      gap: 0;
+    }
   }
 </style>

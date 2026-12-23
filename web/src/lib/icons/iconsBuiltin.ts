@@ -46,6 +46,7 @@ const GLYPHS = {
     body: '<path d="M21 5v6h-6"/><path d="M3 19v-6h6"/><path d="M19.4 11a7.5 7.5 0 0 0-12.6-3.3L3 11"/>'
       + '<path d="M4.6 13a7.5 7.5 0 0 0 12.6 3.3L21 13"/>',
   },
+  bell: { strokeWidth: 1.8, body: '<path d="M18 8a6 6 0 0 0-12 0c0 7-3 8-3 8h18s-3-1-3-8"/><path d="M13.7 20a2 2 0 0 1-3.4 0"/>' },
   // the empty state of the "choose an icon" button
   face: {
     strokeWidth: 1.7,

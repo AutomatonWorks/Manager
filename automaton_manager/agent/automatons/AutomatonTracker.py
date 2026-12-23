@@ -10,7 +10,7 @@ from __future__ import annotations
 
 from types import SimpleNamespace
 
-from automaton_manager.agent.runs.RunSteps import COMPLETED, ERROR, EXITED
+from automaton_manager.agent.runs.RunSteps import COMPLETED, ERROR, EXITED, HALT
 
 
 class AutomatonTracker:
@@ -51,18 +51,28 @@ class RunWatch:
         self.runId = runId
         self.tracker = tracker
         self.seen = False
+        self.haltedBy = ""
+        # the automaton is at the login form and asks whether its account may log in
+        self.waitingForLogin = False
+        # why it was told no
+        self.loginProblem = ""
         # the pids of an earlier instance that may have turned this launch away, set when the step exits
         self.olderSurvivors: set[int] = set()
 
     def Check(self, status: dict | None) -> tuple[dict | None, str] | None:
         """(lastEnd, outcome) once the step is over, else None. `status` is None when the automaton did not answer."""
+        self.waitingForLogin = False
         if status is None:
             return None
         run = status.get("run") or {}
         if (status.get("state") in ("idle", "running")) and (run.get("id") == self.runId):
             self.seen = True
+            self.waitingForLogin = run.get("waitingForLogin") is True
             if run.get("endedAt") is None:
                 return None
+            self.haltedBy = str(run.get("haltedBy") or "")
+            if self.haltedBy:
+                return None, HALT
             lastEnd = status.get("lastEnd") or {}
             if lastEnd.get("runId") != self.runId:
                 return None, EXITED
@@ -71,6 +81,11 @@ class RunWatch:
         if self.seen or (self.tracker is None):
             return None, EXITED
         return self._Exited()
+
+    def IsStarting(self) -> bool:
+        """Launched for this run and not seen running it yet."""
+        return (not self.seen) and (self.tracker is not None) and (
+            (not self.tracker.HasExited()) or self.tracker.FollowRelaunch())
 
     def _Exited(self) -> tuple[dict | None, str] | None:
         if self.tracker.HasExited() and (not self.tracker.FollowRelaunch()):

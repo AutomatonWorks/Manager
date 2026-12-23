@@ -1,6 +1,6 @@
 """What a HoYoLAB account brings when a client adds it, or turns one of its games on: each new (account, game) pair
-starts on everywhere the dashboard can switch it off. Its note card shows, the game's Events & Reminders card tracks
-it, and the game itself is switched on in Settings > Games. A choice made for the same pair before it was deleted does
+starts on everywhere the dashboard can switch it off. Its note card shows and notifies, the game's Events & Reminders
+card tracks it, and the game itself is switched on in Settings > Games. A choice made for the same pair before it was deleted does
 not survive its return.
 
 The accounts' merge and the turn-on run under one lock, so two clients pushing at once never see each other's pairs
@@ -37,7 +37,9 @@ def MergeFromClient(context: ServerContext, clientId: str, accounts: list, saved
 
 def _TurnOn(context: ServerContext, pairs: list[NotePair]) -> None:
     config = context.config
-    config.notesCards = {**config.notesCards, **{pair.key: True for pair in pairs}}
+    turnedOn = {pair.key: True for pair in pairs}
+    config.notesCards = {**config.notesCards, **turnedOn}
+    config.notesNotify = {**config.notesNotify, **turnedOn}
     for pair in pairs:
         # one at a time: each switch starts from the choices the previous one stored
         config.calendarAccounts = CalendarAccounts.SetTracked(context.calendar.Tracking(), config.calendarAccounts,

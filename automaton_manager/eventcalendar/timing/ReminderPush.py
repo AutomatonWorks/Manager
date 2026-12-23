@@ -1,6 +1,6 @@
 """Calendar reminders that came due, pushed to the subscribed browsers as "<Game> event reminder" with the item's
-name, one push per account: when the game tracks more than one account the title ends in " (<account name>)". A
-reminder of an account the game no longer tracks stays due on the item and is not pushed. One that no browser took
+name, one push per account: when the game has more than one account the title ends in " (<account name>)". A
+reminder of an account that does not notify (AccountTracking.Notifies) stays due on the item and is not pushed. One that no browser took
 is re-armed for the next tick until its event starts or, when it came due on an event already running, until that
 occurrence ends (Ultra's requeue). Runs on the calendar poller's worker thread."""
 
@@ -43,9 +43,8 @@ def _RetryDeadline(service: CalendarService, item: dict, game: str, now: float) 
 
 def _Title(service: CalendarService, tracking: AccountTracking, game: str, account: str) -> str:
     label = service.gameSettings.get(game, {}).get("label") or Games.GAME_LABELS.get(game, game)
-    if tracking.Several(game):
-        return f"{label} event reminder ({tracking.NameOf(game, account)})"
-    return f"{label} event reminder"
+    name = tracking.PushName(game, account)
+    return f"{label} event reminder ({name})" if name else f"{label} event reminder"
 
 
 def DueReminders(service: CalendarService, due: list[tuple[str, str]], now: float) -> list[DueReminder]:
@@ -58,7 +57,7 @@ def DueReminders(service: CalendarService, due: list[tuple[str, str]], now: floa
     for key, account in due:
         game = GameOfKey(key)
         item = data["games"].get(game, {}).get("items", {}).get(key)
-        if (item is None) or (account not in tracking.TrackedIds(game)) or not MayNotify(verdict(game, item)):
+        if (item is None) or (not tracking.Notifies(game, account)) or not MayNotify(verdict(game, item)):
             continue
         reminders.append(DueReminder(key, game, account, item.get("name", ""),
                                      _Title(service, tracking, game, account),
@@ -86,6 +85,8 @@ def Requeue(service: CalendarService, reminder: DueReminder) -> bool:
 
 def PushReminders(service: CalendarService, reminders: list[DueReminder], notify: Notify) -> None:
     for reminder in reminders:
+        if not service.Tracking().Notifies(reminder.game, reminder.account):
+            continue
         try:
             sent = notify(reminder.title, reminder.name or "event")
         except Exception as error:

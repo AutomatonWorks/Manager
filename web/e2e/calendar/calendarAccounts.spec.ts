@@ -108,7 +108,7 @@ test('a card with one tracked account shows its heading, and Manage turns a seco
   await expect(sections).toHaveCount(1);
   await expect(sections.first().getByTestId('cal-account-head')).toContainText('Main');
   await expect(sections.first().getByTestId('cal-account-head')).toContainText('Pilot');
-  await expect(page.getByRole('button', { name: /^Tracking/ })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: /^Account:/ })).toHaveCount(0);
 
   await zzzCard(page).getByRole('button', { name: 'Manage' }).click();
   const dialog = page.getByRole('dialog', { name: 'Zenless Zone Zero - tracked accounts' });
@@ -127,7 +127,7 @@ test('a card with one tracked account shows its heading, and Manage turns a seco
   await dialog.getByRole('button', { name: 'Done' }).click();
   await expect(dialog).toHaveCount(0);
   await expect(sections).toHaveCount(2);
-  await expect(page.getByRole('button', { name: 'Tracking: All accounts' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Account: All accounts' })).toBeVisible();
 });
 
 test('each account ticks the item off on its own, and the Tracking filter narrows the card', async ({ page }) => {
@@ -142,10 +142,10 @@ test('each account ticks the item off on its own, and the Tracking filter narrow
   await expect(sections.nth(1).getByTestId('cal-row')).toHaveCount(0);
   await expect(sections.nth(0).getByTestId('cal-row')).toHaveCount(1);
 
-  await page.getByRole('button', { name: 'Tracking: All accounts' }).click();
-  const list = page.getByRole('listbox', { name: 'Tracking' });
-  await expect(list.getByRole('option')).toHaveText([/All accounts\s*\d+ open/, /Main\s*1 open\s*Zenless Zone Zero/, /Alt\s*0 open\s*Zenless Zone Zero/]);
-  await list.getByRole('option', { name: /^Alt/ }).click();
+  await page.getByRole('button', { name: 'Account: All accounts' }).click();
+  const list = page.getByRole('listbox', { name: 'Account' });
+  await expect(list.getByRole('option')).toHaveText([/All accounts\s*\d+ open/, /Main\s*1 open\s*ZZZ/, /Alt\s*0 open\s*ZZZ/]);
+  await list.getByRole('option', { name: /^Main/ }).click();
   expect(mock.sent[1]).toEqual({ path: 'tracking', method: 'PUT', body: { account: ALT.id } });
   await expect(sections).toHaveCount(1);
   await expect(sections.first().getByTestId('cal-account-head')).toContainText('Alt');
@@ -173,13 +173,13 @@ test('with no game on two accounts, the cards say nothing about accounts', async
   await expect(zzzCard(page).getByTestId('cal-row')).toHaveCount(1);
   await expect(zzzCard(page).getByTestId('cal-account-head')).toHaveCount(0);
   await expect(zzzCard(page).getByRole('button', { name: 'Manage' })).toHaveCount(0);
-  await expect(page.getByRole('button', { name: /^Tracking/ })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: /^Account:/ })).toHaveCount(0);
 });
 
 test('a card with no account on says so', async ({ page }) => {
   await mockServer(page, newMock([]));
   await page.goto('/');
-  await expect(zzzCard(page)).toContainText('No accounts tracked. Turn one on in Manage.');
+  await expect(zzzCard(page)).toContainText('No accounts tracked.');
 });
 
 test('the item modal offers an account only where the game tracks several', async ({ page }) => {

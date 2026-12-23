@@ -14,6 +14,7 @@ import pytest
 from FakeAutomatons import FakePlatform, FakeWindow, InstallFake, ManifestJson, ScriptedAutomaton, SetGameExe
 
 from automaton_manager.agent.automatons.LocalAutomatons import LocalAutomatons
+from automaton_manager.agent.runs import StepRunner as StepRunnerModule
 from automaton_manager.agent.runs.RunEngine import RunEngine
 from automaton_manager.agent.runs.RunSteps import RunSettings, RunStep
 
@@ -49,6 +50,56 @@ def _Start(engine: RunEngine, steps: list[RunStep], **settings) -> dict:
     return engine.StartRemote(steps, "abc", RunSettings(**settings))
 
 
+def test_AnOlderAutomatonRefusesTheWholeTargetedQueueBeforeStarting(rig):
+    engine, platform = rig
+    _Start(engine, [_Step(), _Step(account="0")])
+    assert engine.State()["outcome"] == "halted"
+    assert "verified account switching" in engine.State()["reason"]
+    assert not [call for call in platform.calls if call[0] in ("pipe", "start")]
+
+
+def _InstallAccounts(tmp_path, platform) -> RunEngine:
+    """The fake automaton with verified switching between the slots 0 and 4."""
+    exe = InstallFake(tmp_path / "slots", {**ManifestJson(), "account_modes": ["dailies"]})
+    SetGameExe(exe, f"D:/Games/Fake/{GAME}")
+    platform.pipeReplies["accounts"] = {"ok": True, "accounts": [{"id": slot, "canLogin": True} for slot in ("0", "4")]}
+    return RunEngine(lambda: LocalAutomatons([{"exe": str(exe)}], platform), pollInterval=0)
+
+
+def test_AGameWithSeveralAccountsNeverRunsOnWhoeverIsLoggedIn(tmp_path):
+    platform = FakePlatform()
+    automaton = ScriptedAutomaton(platform, ["completed", "completed"])
+    engine = _InstallAccounts(tmp_path, platform)
+    _Start(engine, [_Step(account="4"), _Step()])
+    assert engine.State()["outcome"] == "halted"
+    assert "choose an account for" in engine.State()["reason"]
+    assert automaton.runs == []
+
+
+def test_AGameWithOneAccountOrAModeWithoutALoginNeedsNoneNamed(tmp_path):
+    platform = FakePlatform()
+    ScriptedAutomaton(platform, ["completed", "completed"])
+    engine = _InstallAccounts(tmp_path, platform)
+    _Start(engine, [_Step("open_game")])
+    assert _WaitIdle(engine)["outcome"] == "completed"
+    platform.pipeReplies["accounts"] = {"ok": True, "accounts": [{"id": "0", "canLogin": False}]}
+    _Start(engine, [_Step()])
+    assert _WaitIdle(engine)["outcome"] == "completed"
+
+
+def test_TwoLaunchesOfOneGameKeepTheirOwnAccounts(tmp_path):
+    platform = FakePlatform()
+    ScriptedAutomaton(platform, ["completed", "completed"])
+    engine = _InstallAccounts(tmp_path, platform)
+    _Start(engine, [_Step(account="0"), _Step(account="7")])
+    assert engine.State()["outcome"] == "halted"
+    assert not [call for call in platform.calls if (call[0] == "pipe") and (call[2]["op"] == "launch")]
+    _Start(engine, [_Step(account="4"), _Step(account="0")])
+    assert _WaitIdle(engine)["outcome"] == "completed"
+    launches = [call[2] for call in platform.calls if (call[0] == "pipe") and (call[2]["op"] == "launch")]
+    assert [request["account"] for request in launches] == ["4", "0"]
+
+
 def test_AQueueRunsEveryStepAndNeverTouchesThePcsPower(rig):
     engine, platform = rig
     automaton = ScriptedAutomaton(platform, ["completed", "completed"])
@@ -78,6 +129,23 @@ def test_AFailedStepSetToCloseHasItsGameClosed(rig):
     _Start(engine, [_Step(onFinish="close"), _Step()])
     assert _WaitIdle(engine)["outcome"] == "failed"
     assert GAME_PID not in platform.processes
+
+
+def test_AClosedGamesAutomatonIsGoneBeforeTheNextStep(rig, monkeypatch):
+    engine, platform = rig
+    monkeypatch.setattr(StepRunnerModule, "AUTOMATON_EXIT_SECONDS", 0)
+    platform.processes[950] = "Fake-Automaton.exe"
+    openAtLaunch = []
+    automaton = ScriptedAutomaton(platform, ["completed", "completed"])
+
+    def _Launch(request):
+        openAtLaunch.append(950 in platform.processes)
+        return automaton._Take(request)
+
+    platform.pipeReplies["launch"] = _Launch
+    _Start(engine, [_Step(onFinish="close"), _Step()])
+    assert _WaitIdle(engine)["outcome"] == "completed"
+    assert openAtLaunch == [True, False]
 
 
 def test_SleepIsOnlyTheQueuesEndAction(rig):
@@ -165,6 +233,31 @@ def test_StopHaltsAtTheCurrentStepAndNeverKillsTheAutomaton(rig):
     engine.Stop()
     assert _WaitIdle(engine) == {"state": "idle", "outcome": "halted", "reason": "aborted"}
     assert automaton.runs == ["abc-1"]
+    assert automaton.stops == ["abc-1"]
+    assert not [call for call in platform.calls if call[0] in ("close", "power")]
+
+
+def test_AStopAsksAgainUntilTheFightIsOver(rig):
+    engine, platform = rig
+    automaton = ScriptedAutomaton(platform, ["never"])
+    automaton.fights = ["Combat", "Combat"]
+    _Start(engine, [_Step()])
+    engine.Stop()
+    assert _WaitIdle(engine)["reason"] == "aborted"
+    assert automaton.stops in ([], ["abc-1"] * 3)
+
+
+@pytest.mark.parametrize(("haltedBy", "why"), [("user", "panic button"), ("login_limit", "too many requests")])
+def test_AnAutomatonCanHaltTheWholeQueueAndStaysOpen(rig, haltedBy, why):
+    engine, platform = rig
+    platform.processes[950] = "Fake-Automaton.exe"
+    automaton = ScriptedAutomaton(platform, [f"halt:{haltedBy}", "completed"])
+    _Start(engine, [_Step(), _Step(onFinish="sleep")])
+    state = _WaitIdle(engine)
+    assert (state["outcome"], state["haltedBy"]) == ("halted", haltedBy)
+    assert why in state["reason"]
+    assert automaton.runs == ["abc-1"]
+    assert 950 in platform.processes
     assert not [call for call in platform.calls if call[0] in ("close", "power")]
 
 

@@ -73,7 +73,7 @@
     {#if report === null}
       <div class="empty">{error || 'Loading...'}</div>
     {:else if (entry === null) || (entry.accounts.length === 0)}
-      <div class="empty">No HoYoLAB account allows this game. Log in from the client.</div>
+      <div class="empty">No accounts available. Enable a card for this game in Game Notes under Manage.</div>
     {:else}
       {#each entry.accounts as account, index (account.id)}
         <div class="settings-row" data-testid="cal-account-choice" data-account={account.id}>

@@ -2,7 +2,8 @@
   /* One item on a month-view day: coloured by kind, its game on the left edge, an end day as an outline, a
      projected cycle faded and one done by every account in scope struck through. One line, cut with an ellipsis;
      the full name is in its tooltip and the day panel. */
-  import { GAME_TAG, type DayChip } from '../../../lib/calendar/month/calendarMonth';
+  import type { DayChip } from '../../../lib/calendar/month/calendarMonth';
+  import { GAME_TAG } from '../../../lib/gameTags';
 
   interface Props {
     chip: DayChip;

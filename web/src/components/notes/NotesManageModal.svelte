@@ -1,15 +1,16 @@
 <script lang="ts">
-  /* Game notes > Manage (Ultra's #linesModal, with a Cards tab): Cards (which account and game pairs get a card),
+  /* Game notes > Manage (Ultra's #linesModal, with an accounts tab): Games & accounts (which account and game pairs
+     get a card and which notify),
      Lines (a switch per note line, per game) and Layout (Cards per row, applied as you pick and put back when the
      modal closes without Save; Reset layout). Nothing but the column preview reaches the server until Save is
-     pressed; a change of cards then asks for a poll, so the new set shows at once. The Cards arrows reorder the
+     pressed; a change of cards then asks for a poll, so the new set shows at once. That tab's arrows reorder the
      cards too, saved the same way as dragging them. */
   import { onMount } from 'svelte';
   import CardsTab from './CardsTab.svelte';
   import LineGroup from './LineGroup.svelte';
   import Modal from '../modal/Modal.svelte';
   import { errorText } from '../../lib/api';
-  import { calendar } from '../../lib/calendar/calendar.svelte';
+  import { calendar, reloadCalendar } from '../../lib/calendar/calendar.svelte';
   import { toast } from '../../lib/dialogs/dialogs.svelte';
   import { movedCard } from '../../lib/clients/accountOrder';
   import { withCardChange } from '../../lib/notes/layout/noteCardChoices';
@@ -27,7 +28,7 @@
 
   type Tab = 'cards' | 'lines' | 'layout';
   const TABS: [Tab, string][] = [
-    ['cards', 'Cards'],
+    ['cards', 'Games & accounts'],
     ['lines', 'Trackers'],
     ['layout', 'Layout'],
   ];
@@ -132,6 +133,7 @@
       await setNoteCard(change);
     }
     if (pendingCards.length > 0) {
+      void reloadCalendar();
       await refreshNotes();
     }
   }
@@ -223,9 +225,6 @@
     {/if}
   </div>
   {#snippet foot()}
-    {#if tab === 'cards'}
-      <span class="foot-note">Hidden cards are not fetched and send no alerts.</span>
-    {/if}
     <button class="primary" disabled={saving} onclick={() => void save()}>Save</button>
   {/snippet}
 </Modal>
@@ -237,12 +236,5 @@
 
   .seg {
     margin: 0;
-  }
-
-  .foot-note {
-    margin-right: auto;
-    align-self: center;
-    color: var(--faint);
-    font-size: 12px;
   }
 </style>

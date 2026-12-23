@@ -28,9 +28,11 @@ RUN --mount=from=ghcr.io/astral-sh/uv:0.13.10,source=/uv,target=/bin/uv \
     uv sync --locked --no-dev --no-install-project
 COPY automaton_manager/ automaton_manager/
 COPY --from=web /build/automaton_manager/webui automaton_manager/webui
+# Deploy can change Python and web assets without changing the package version.
+# Build the local wheel fresh. Dependencies are already installed in the cached layer above.
 RUN --mount=from=ghcr.io/astral-sh/uv:0.13.10,source=/uv,target=/bin/uv \
-    --mount=type=cache,target=/root/.cache/uv \
-    uv sync --locked --no-dev --no-editable
+    uv sync --locked --no-dev --no-editable --no-cache \
+    && diff -qr automaton_manager/webui .venv/lib/python*/site-packages/automaton_manager/webui
 
 # upgrade: Debian security fixes (openssl, zstd) land before the python base image is rebuilt
 # ping, for the host probe (server/HostProbe.py): tells a PC that is off from one on without its agent running

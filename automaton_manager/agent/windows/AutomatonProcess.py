@@ -16,13 +16,14 @@ import tempfile
 from pathlib import Path
 
 from automaton_manager.agent.windows import UnelevatedProcess
-from automaton_manager.shared import StagePick
+from automaton_manager.shared import RunAccount, StagePick
 
 SETTINGS_ARG = "--remote-settings"
 EXPORT_MANIFEST_ARG = "--export-manifest"
 RUN_ARGS = {"launch": "--remote-launch", "macro": "--remote-macro"}
 PICK_ARG = "--remote-pick"
 IGNORE_LOCKS_ARG = "--remote-ignore-locks"
+CONFIRM_LOGIN_ARG = "--remote-confirm-login"
 RUN_ID_PATTERN = re.compile(r"^[A-Za-z0-9_.-]{1,64}$")
 DEFAULT_TIMEOUT_SECONDS = 60
 
@@ -63,7 +64,7 @@ def ExportManifest(exe: str, timeoutSeconds: float = DEFAULT_TIMEOUT_SECONDS) ->
 
 
 def StartRun(exe: str, kind: str, target: str, runId: str, pick: dict[str, int] | None = None,
-             ignoreLocks: bool = False) -> int:
+             ignoreLocks: bool = False, account: str | None = None, confirmLogin: bool = False) -> int:
     """Starts the automaton detached for a launch mode or a macro; returns its pid. A stage pick rides after the
     macro's run id as --remote-pick; ignoreLocks adds --remote-ignore-locks last (every lock open for this run)."""
     exePath = _CheckedExe(exe)
@@ -77,6 +78,9 @@ def StartRun(exe: str, kind: str, target: str, runId: str, pick: dict[str, int] 
         if kind != "macro":
             raise ValueError("invalid pick: only a macro takes one")
         pickArgs = [PICK_ARG, StagePick.ToArgument(pick)]
+    if account is not None:
+        RunAccount.Target({"account": account}, kind == "launch")
+        pickArgs = ["--remote-account", account, *((CONFIRM_LOGIN_ARG,) if confirmLogin else ())]
     lockArgs = [IGNORE_LOCKS_ARG] if ignoreLocks else []
     process = subprocess.Popen(
         [str(exePath), RUN_ARGS[kind], target, runId, *pickArgs, *lockArgs], cwd=str(exePath.parent),

@@ -71,6 +71,11 @@ export function cachedHsrPrefill(): Promise<HsrPrefill> {
   return remember('hsr-prefill', fetchHsrPrefill, (reading) => reading.available);
 }
 
+/** A targeted run can change the active account while the dashboard stays open. */
+export function forgetAccounts(clientId: string, automaton: string): void {
+  kept.delete(automatonKey(clientId, automaton) + 'accounts');
+}
+
 /** After a write to the account: its next read must show what was written. */
 export function forgetValues(clientId: string, automaton: string, account: string): void {
   kept.delete(`${automatonKey(clientId, automaton)}values\u0000${account}`);

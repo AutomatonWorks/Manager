@@ -18,6 +18,7 @@ from automaton_manager.agent.Agent import Agent
 from automaton_manager.agent.AgentConfig import SERVER, AgentConfig
 from automaton_manager.agent.automatons.LocalAutomatons import LocalAutomatons
 from automaton_manager.agent.games import GamePresence
+from automaton_manager.agent.machine.AccountVpn import AccountVpn
 from automaton_manager.agent.runs.RunEngine import RunEngine
 from automaton_manager.server.ServerContext import ServerContext
 from automaton_manager.shared import UncaughtErrors
@@ -49,7 +50,7 @@ class Backend:
         # this PC's automatons and its run engine outlive the agent: a restart (new connection) keeps them
         config = AgentConfig.Load(dataDir)
         self.automatons = LocalAutomatons(config.automatons)
-        self.engine = RunEngine(lambda: self.automatons, config.pollInterval)
+        self.engine = RunEngine(lambda: self.automatons, config.pollInterval, AccountVpn(config.vpn))
         # the exe's own update: the window shows it, the agent reports it and takes the web card's Update
         self.updater = ExeUpdater(RunningExe())
         # the phone access address (the local service's or the remote server's health route), shown and opened instead

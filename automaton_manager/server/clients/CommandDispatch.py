@@ -20,7 +20,7 @@ from automaton_manager.server.clients.AgentLinks import ClientOffline
 from automaton_manager.server.clients.WakeOnLan import WakeClient
 from automaton_manager.server.ServerContext import ServerContext
 from automaton_manager.server.SettingsAudit import RecordWrite
-from automaton_manager.shared import StagePick, WireProtocol
+from automaton_manager.shared import RunAccount, StagePick, WireProtocol
 
 DEFAULT_TIMEOUT = 30.0
 DEFAULT_WAKE_TIMEOUT = 90
@@ -65,6 +65,13 @@ def _RunStep(raw: object) -> dict:
         step.update({"kind": "macro", "target": _Text(raw, "macro")})
         if "pick" in raw:
             step["pick"] = _Pick(raw)
+    try:
+        account = RunAccount.Target(raw, step["kind"] == "launch")
+    except ValueError as error:
+        raise HTTPException(422, str(error)) from error
+    if account is not None:
+        # Older agents reject unknown kinds instead of dropping the account and running on the wrong slot.
+        step.update(kind="accountLaunch", account=account)
     if raw.get("ignoreLocks") is True:
         step["ignoreLocks"] = True
     return step

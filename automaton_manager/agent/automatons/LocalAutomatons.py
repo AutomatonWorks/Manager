@@ -154,6 +154,17 @@ class LocalAutomatons:
             return ""
         return str(reply.get("busy") or "")
 
+    def Stop(self, automaton: LocalAutomaton, runId: str) -> dict | None:
+        """Stop: the running app ends that run ({ok, stopped, busy}); None when it is closed."""
+        return self._Ask(automaton, {"op": "stop", "runId": runId})
+
+    def AnswerLogin(self, automaton: LocalAutomaton, runId: str, allowed: bool) -> None:
+        self._Ask(automaton, {"op": "login", "runId": runId, "allowed": allowed})
+
+    def GameIsOpen(self, automaton: LocalAutomaton) -> bool:
+        image = GamePresence.GameImage(automaton)
+        return bool(image) and self.platform.AnyProcessByName(image)
+
     def Snapshot(self) -> list[dict]:
         """Every automaton with its status, its manifest and its game: open, stuck or closed, the exe it watches,
         and whether the game is open without the automaton (missing)."""
@@ -174,8 +185,9 @@ class LocalAutomatons:
         return snapshot
 
     def Run(self, automatonId: str, kind: str, target: str, runId: str, pick: dict[str, int] | None = None,
-            ignoreLocks: bool = False) -> dict:
-        """ignoreLocks: the automaton treats every lock as open for this run only."""
+            ignoreLocks: bool = False, account: str | None = None, confirmLogin: bool = False) -> dict:
+        """ignoreLocks: the automaton treats every lock as open for this run only. confirmLogin: with an account, it
+        waits at the login form for AnswerLogin."""
         if kind not in RUN_KINDS:
             raise OrderRefused(f"unknown run kind {kind}")
         if (pick is not None) and (kind != "macro"):
@@ -185,13 +197,22 @@ class LocalAutomatons:
         request = {"op": kind, field: target, "runId": runId}
         if pick is not None:
             request["pick"] = pick
+        if account is not None:
+            if (kind != "launch") or not automaton.manifest or (target not in automaton.manifest.accountModes):
+                raise OrderRefused("Unsupported account launch")
+            request["account"] = account
+            if confirmLogin:
+                request["confirmLogin"] = True
         if ignoreLocks:
             request["ignoreLocks"] = True
         reply = self._Ask(automaton, request)
         if reply is not None:
             return reply
         self._CheckClosedRun(automaton.manifest, kind, target, pick)
-        pid = self.platform.StartRun(str(automaton.exe), kind, target, runId, pick, ignoreLocks)
+        accountArgs = {"account": account} if account is not None else {}
+        if request.get("confirmLogin"):
+            accountArgs["confirmLogin"] = True
+        pid = self.platform.StartRun(str(automaton.exe), kind, target, runId, pick, ignoreLocks, **accountArgs)
         log.info("started %s for run %s (%s %s), pid %d", automaton.automatonId, runId, kind, target, pid)
         return {"ok": True, "runId": runId, "started": True, "pid": pid}
 

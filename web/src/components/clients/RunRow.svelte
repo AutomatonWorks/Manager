@@ -2,13 +2,15 @@
   /* The Run pane (Ultra's clients/pickers.js + run_row.js): Game, Launch mode / Macro, End action, the cogwheel for
      the automaton's settings, Run and + Queue. The picks are remembered on the manager (dashboardState), so the
      card reads the same on every device. The list is the macros while the game is open and the launch modes while it
-     is closed. Run needs the client online because it dispatches now; + Queue does not, since staging ahead for a
+     is closed, or both while a game that can switch accounts is open. Run needs the client online because it dispatches now; + Queue does not, since staging ahead for a
      machine about to be woken is the point. */
   import { type ClientInfo } from '../../lib/api';
+  import RunAccount from './RunAccount.svelte';
+  import { hasSeveralAccounts } from '../../lib/clients/accountCounts.svelte';
   import { automatonLabels, isMacroPick, modeKey, runData, settingsBlock, stageTarget, type StageOpen, type StageTarget } from '../../lib/clients/clients';
   import { board, queueOf, setQueue, setSelection, type QueueStep } from '../../lib/dashboard/dashboardState.svelte';
   import { finishConfirmation, finishOptions, inGameFinish } from '../../lib/runs/commands/finish';
-  import { MACRO_ONLY_NOW, QUEUE_TITLE } from '../../lib/runs/queue/queueSteps';
+  import { CHOOSE_ACCOUNT, MACRO_ONLY_NOW, QUEUE_TITLE } from '../../lib/runs/queue/queueSteps';
   import { type RunTarget } from '../../lib/locks/locks';
   import { runLockAnswer } from '../../lib/runs/commands/runLockCheck';
   import { dispatchRun } from '../../lib/runs/commands/runCommand';
@@ -40,13 +42,14 @@
   const problem = $derived(entry?.status.state === 'broken' ? entry.status.problem : '');
   const cogBlock = $derived(settingsBlock(client.online, entry));
   const macro = $derived(isMacroPick(pick));
+  const launchTarget = $derived(picked.usesAccount ? picked.target : {});
+  const needsAccount = $derived(picked.usesAccount && !picked.target.account && hasSeveralAccounts(client.clientId, automatonId));
   const host = $derived(client.name || client.clientId);
-  // the list is macros while the game is open and launch modes while it is closed: a fixed label would be wrong half
-  // the time
-  const modeLabel = $derived(gameOpen === true ? 'Macro' : gameOpen === false ? 'Launch mode' : isMacroPick(pick) ? 'Macro' : 'Launch mode');
+  // the list can hold launch modes, macros or both: a fixed label would be wrong half the time
+  const modeLabel = $derived(macro || ((pick === '') && (gameOpen === true)) ? 'Macro' : 'Launch mode');
 
   function save(automaton: string, mode: string, onFinish: string): void {
-    setSelection(client.clientId, { automaton, mode, onFinish });
+    setSelection(client.clientId, { ...(automaton === automatonId ? picked.target : {}), automaton, mode, onFinish });
   }
 
   function chooseMode(value: string): void {
@@ -58,7 +61,7 @@
     // a run that farms a stage asks which one first; the stage modal sends it
     const stage = stageTarget(entry?.manifest, pick);
     if (stage !== null) {
-      onstage(automatonId, stage, { onFinish: finish });
+      onstage(automatonId, stage, { onFinish: finish, launchAccount: launchTarget.account });
       return;
     }
     const data = runData(automatonId, pick);
@@ -69,12 +72,12 @@
     try {
       // a run its lock stops asks first; past that, only what cannot be taken back afterwards does
       const target: RunTarget = 'macro' in data ? { kind: 'macro', id: data.macro } : { kind: 'mode', id: data.mode };
-      const answer = entry !== undefined ? await runLockAnswer(client.clientId, entry, target) : 'run';
+      const answer = entry !== undefined ? await runLockAnswer(client.clientId, entry, target, launchTarget.account) : 'run';
       if (answer === 'cancel') {
         return;
       }
       const lockOverride = answer === 'runAnyway' ? { ignoreLocks: true } : {};
-      await dispatchRun(client.clientId, [{ ...data, ...lockOverride, onFinish: finish }], finishConfirmation([{ onFinish: finish }], host));
+      await dispatchRun(client.clientId, [{ ...data, ...launchTarget, ...lockOverride, onFinish: finish }], finishConfirmation([{ onFinish: finish }], host));
     } finally {
       sending = false;
     }
@@ -95,13 +98,14 @@
     if ((automatonId === '') || (mode === '')) {
       return;
     }
-    const step = { automaton: automatonId, mode, onFinish: finish };
+    const step: QueueStep = { ...launchTarget, automaton: automatonId, mode, onFinish: finish };
     const target = stageTarget(entry?.manifest, pick);
     if (target === null) {
       stage(step);
       return;
     }
     onstage(automatonId, target, {
+      launchAccount: step.account,
       onFinish: finish,
       queue: {
         initial: null,
@@ -126,6 +130,11 @@
       {/each}
     </select>
   </label>
+  {#if picked.usesAccount}
+    <RunAccount clientId={client.clientId} automaton={automatonId} selected={picked.target}
+      available={client.online && !!entry?.manifest?.remoteOps.includes('accounts')}
+      onchange={(target) => setSelection(client.clientId, { automaton: automatonId, mode: pick, onFinish: finish, ...target })} />
+  {/if}
   <label class="sel-field f-mode">
     <span>{modeLabel}</span>
     <select class="sel-mode" value={pick} onchange={(event) => chooseMode(event.currentTarget.value)}>
@@ -168,6 +177,7 @@
       /></svg
     >
   </button>
-  <button class="primary" disabled={!client.online || (pick === '') || sending} onclick={run}>Run</button>
-  <button disabled={(pick === '') || macro} title={macro ? MACRO_ONLY_NOW : QUEUE_TITLE} onclick={queue}>+ Queue</button>
+  <button class="primary" disabled={!client.online || (pick === '') || sending || needsAccount}
+    title={needsAccount ? CHOOSE_ACCOUNT : ''} onclick={run}>Run</button>
+  <button disabled={(pick === '') || macro || needsAccount} title={macro ? MACRO_ONLY_NOW : needsAccount ? CHOOSE_ACCOUNT : QUEUE_TITLE} onclick={queue}>+ Queue</button>
 </div>

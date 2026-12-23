@@ -1,9 +1,9 @@
 """The HoYoLAB notes as the server uses them (the notes half of Ultra's manager/poller.py and its NotesCache): the
 accounts, the last result, one refresh cycle at a time, and the escalation pushes.
 
-A cycle fetches the shown note cards (hoyolab.NoteCards: one per account and game the client allows) of the games
-enabled on the dashboard, less the muted ones (a muted game is not fetched, shown nor pushed). It keeps polling with no browser or client connected: this is
-what sends notifications while the gaming PCs are off. Run by RunPoller from the app's lifespan.
+A cycle fetches the note cards that show or notify (hoyolab.NoteCards: one per account and game the client allows) of
+the games enabled on the dashboard, less the muted ones (a muted game is not fetched, shown nor pushed). It keeps
+polling with no browser or client connected: this is what sends notifications while the gaming PCs are off. Run by RunPoller from the app's lifespan.
 """
 
 from __future__ import annotations
@@ -20,7 +20,7 @@ from automaton_manager.eventcalendar.sources import Games
 from automaton_manager.hoyolab import NotesFetch
 from automaton_manager.hoyolab.AccountStore import AccountStore
 from automaton_manager.hoyolab.HoyolabApi import HoyolabApi
-from automaton_manager.hoyolab.NoteCards import AllowedPairs, NotePair, ShownPairs
+from automaton_manager.hoyolab.NoteCards import AllowedPairs, IsNotified, NotePair, OnlyCards, ShownPairs
 from automaton_manager.hoyolab.NoteEscalations import EscalationWatch
 from automaton_manager.server.ServerConfig import MIN_POLL_SECONDS, ServerConfig
 
@@ -40,6 +40,7 @@ class NotesService:
         self._watch = EscalationWatch()
         self._stateLock = threading.Lock()
         self._result: dict = NotesFetch.EmptyResult()
+        self._shownKeys: set[str] = set()
         # epoch of the last good cycle, 0 = never
         self._updated = 0.0
         self._lastError = ""
@@ -49,16 +50,23 @@ class NotesService:
         self._lastCycle: tuple[int, dict | None] = (0, None)
 
     def Snapshot(self) -> tuple[dict, float, str]:
+        """The shown cards of the last result, when it was fetched, and the last error."""
         with self._stateLock:
-            return self._result, self._updated, self._lastError
+            return OnlyCards(self._result, self._shownKeys), self._updated, self._lastError
+
+    def PolledResult(self) -> dict:
+        """The last result whole, with the cards that only notify."""
+        with self._stateLock:
+            return self._result
 
     def SetError(self, message: str) -> None:
         with self._stateLock:
             self._lastError = message
 
-    def _Store(self, result: dict) -> None:
+    def _Store(self, result: dict, shownKeys: set[str]) -> None:
         with self._stateLock:
             self._result = result
+            self._shownKeys = shownKeys
             self._updated = time.time()
             self._lastError = ""
 
@@ -70,7 +78,16 @@ class NotesService:
 
     def PolledPairs(self, accounts: list[dict]) -> list[NotePair]:
         games = set(Games.VisibleGames(self.config.games)) - set(self.config.mutedGames)
-        return [pair for pair in ShownPairs(AllowedPairs(accounts), self.config.notesCards) if pair.game in games]
+        allowed = AllowedPairs(accounts)
+        wanted = self._ShownKeys(allowed) | self._NotifiedKeys(allowed)
+        return [pair for pair in allowed if (pair.game in games) and (pair.key in wanted)]
+
+    def _ShownKeys(self, allowed: list[NotePair]) -> set[str]:
+        return {pair.key for pair in ShownPairs(allowed, self.config.notesCards)}
+
+    def _NotifiedKeys(self, allowed: list[NotePair]) -> set[str]:
+        notified = IsNotified(allowed, self.config.notesCards, self.config.notesNotify)
+        return {key for key, notify in notified.items() if notify}
 
     def RefreshOnce(self) -> dict:
         """One poll cycle, returning the raw result. Callers queued behind a cycle share the next one, never one that
@@ -93,14 +110,18 @@ class NotesService:
             result = NotesFetch.Fetch(self._dataDir, pairs, self.api, len(accounts))
         else:
             result = NotesFetch.EmptyResult(len(accounts))
-        self._Store(result)
+        # read after the fetch: Manage can switch a card while its HoYoLAB request is in flight
+        allowed = AllowedPairs(self.accounts.Load())
+        self._Store(result, self._ShownKeys(allowed))
+        notified = self._NotifiedKeys(allowed)
         escalations = self._watch.Check(result, self.config.notesHidden, self.EffectiveThresholds())
         for key, lines in escalations.items():
-            self._Push(self._PushTitle(result["pairs"], key), lines)
+            if key in notified:
+                self._Push(self._PushTitle(result["pairs"], key), lines)
         return result
 
     def _PushTitle(self, pairs: dict, key: str) -> str:
-        """"<Game> notice", with the account's name when that game has more than one card."""
+        """"<Game> notice", with the account's name when that game polls more than one."""
         pair = pairs[key]
         label = self.Labels().get(pair["game"], pair["game"])
         if sum(1 for other in pairs.values() if other["game"] == pair["game"]) > 1:

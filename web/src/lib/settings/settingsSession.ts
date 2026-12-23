@@ -5,6 +5,7 @@ import { refusalText, sendCommand, type CommandResult } from '../api';
 import type { SettingValues } from './settingsSchema';
 
 export interface Account {
+  canLogin?: boolean;
   id: string;
   name: string;
 }

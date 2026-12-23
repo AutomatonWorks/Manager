@@ -34,10 +34,10 @@ describe('the Tracking filter', () => {
 
   it('lists All accounts, then each account with its games and open items', () => {
     const options = trackingOptions(twoAccounts(), NOW);
-    expect(options.map((option) => [option.id, option.label, option.description, option.count])).toEqual([
+    expect(options.map((option) => [option.id, option.label, option.badges, option.count])).toEqual([
       ['', 'All accounts', undefined, '2 open'],
-      ['one', 'Main', 'Zenless Zone Zero', '1 open'],
-      ['two', 'Alt', 'Zenless Zone Zero', '1 open'],
+      ['one', 'Main', ['ZZZ'], '1 open'],
+      ['two', 'Alt', ['ZZZ'], '1 open'],
     ]);
   });
 

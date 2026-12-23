@@ -1,6 +1,6 @@
 /* The notes routes, from Ultra: /api/notes (one card per account and game), /api/refresh, /api/hidden_lines,
-   /api/notes_columns and /api/poll_interval, plus /api/note_cards (which cards show). Every failure throws an
-   ApiError with the server's reason. */
+   /api/notes_columns and /api/poll_interval, plus /api/note_cards (which cards show and notify). Every failure
+   throws an ApiError with the server's reason. */
 
 import { request } from '../api';
 import type { CardChange, CardChoices, HiddenLineChange, HiddenLines, NoteCard, NotesPayload } from './notesTypes';

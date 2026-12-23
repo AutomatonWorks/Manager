@@ -72,11 +72,13 @@ class Manifest:
     locks: tuple[LockDef, ...] = ()
     # "owner/repo" on GitHub whose latest release carries <app>.exe; "" from an automaton older than the field
     releaseRepo: str = ""
+    accountModes: tuple[str, ...] = ()
 
     def ToJson(self) -> dict:
         return {
             "app": self.app, "appVersion": self.appVersion, "commonsVersion": self.commonsVersion,
             "releaseRepo": self.releaseRepo,
+            "accountModes": list(self.accountModes),
             "launchModes": [{"key": mode.key, "label": mode.label, "needsStage": mode.needsStage,
                              "endsInGame": mode.endsInGame} for mode in self.launchModes],
             "macros": [{"id": macro.macroId, "label": macro.label, "section": macro.section,
@@ -158,6 +160,7 @@ def _Manifest(raw: dict) -> Manifest:
         remoteSettings=settings if isinstance(settings, dict) else {},
         locks=tuple(_Lock(lock) for lock in _List(raw, "locks")),
         releaseRepo=str(raw.get("release_repo") or ""),
+        accountModes=tuple(_List(raw, "account_modes")) if "account_modes" in raw else (),
     )
 
 

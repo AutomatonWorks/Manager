@@ -105,6 +105,7 @@
       entry={stageEntry}
       target={stageModal.target}
       onFinish={stageModal.open.onFinish}
+      launchAccount={stageModal.open.launchAccount}
       queue={stageModal.open.queue}
       onclose={() => (stageModal = null)}
     />
@@ -115,6 +116,7 @@
       entry={stageEntry}
       target={stageModal.target}
       onFinish={stageModal.open.onFinish}
+      launchAccount={stageModal.open.launchAccount}
       queue={stageModal.open.queue}
       onclose={() => (stageModal = null)}
     />

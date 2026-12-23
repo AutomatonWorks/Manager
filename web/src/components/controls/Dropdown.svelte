@@ -3,6 +3,7 @@
      Game notes Account filter). The button opens a listbox: Up/Down/Home/End move, Enter picks, Escape and a click
      outside close it, and focus goes back to the button. */
   import { tick } from 'svelte';
+  import { includesAccount, toggleAccount } from '../../lib/accountFilter';
   import { moveHighlight, type DropdownOption } from '../../lib/dialogs/dropdown';
 
   interface Props {
@@ -13,9 +14,10 @@
     onchange: (id: string) => void;
     /** full width, on its own line */
     wide?: boolean;
+    multipleAccounts?: boolean;
   }
 
-  let { label, options, value, onchange, wide = false }: Props = $props();
+  let { label, options, value, onchange, wide = false, multipleAccounts = false }: Props = $props();
 
   const uid = $props.id();
   let open = $state(false);
@@ -24,7 +26,24 @@
   let button: HTMLButtonElement;
   let list = $state<HTMLUListElement>();
 
-  const selected = $derived(options.find((option) => option.id === value) ?? options[0]);
+  const ids = $derived(options.map((option) => option.id).filter(Boolean));
+  const checked = $derived(ids.filter((id) => includesAccount(value, id)));
+  const selected = $derived.by((): DropdownOption | undefined => {
+    if (!multipleAccounts || (checked.length === ids.length)) {
+      return multipleAccounts ? options[0] : (options.find((option) => option.id === value) ?? options[0]);
+    }
+    if (checked.length === 1) {
+      return options.find((option) => option.id === checked[0]);
+    }
+    return { id: value, label: checked.length ? `${checked.length} accounts` : 'No accounts' };
+  });
+
+  function isSelected(id: string): boolean {
+    if (!multipleAccounts) {
+      return id === value;
+    }
+    return (id === '') ? (checked.length === ids.length) : checked.includes(id);
+  }
 
   async function show(): Promise<void> {
     highlight = Math.max(0, options.findIndex((option) => option.id === value));
@@ -41,6 +60,10 @@
   }
 
   function pick(index: number): void {
+    if (multipleAccounts) {
+      onchange(toggleAccount(ids, value, options[index].id));
+      return;
+    }
     onchange(options[index].id);
     hide(true);
   }
@@ -94,8 +117,29 @@
     onkeydown={onButtonKey}
   >
     <span class="dropdown-label">{label}</span>
-    <span class="dropdown-value">{selected?.label ?? ''}</span>
-    {#if selected?.count}<span class="dropdown-count">{selected.count}</span>{/if}
+    {#if multipleAccounts && !wide}
+      <span class="account-width">
+        <span class="account-row">
+          <span class="dropdown-value">{selected?.label}</span>
+          {#if selected?.count}<span class="dropdown-count">{selected.count}</span>{/if}
+        </span>
+        {#each options as option (option.id)}
+          <span class="account-row measure" aria-hidden="true">
+            <span class="dropdown-value" data-text={option.label}></span>
+            {#if option.count}<span class="dropdown-count" data-text={option.count}></span>{/if}
+          </span>
+        {/each}
+        <span class="account-row measure" aria-hidden="true">
+          <span class="dropdown-value" data-text="No accounts"></span>
+        </span>
+        <span class="account-row measure" aria-hidden="true">
+          <span class="dropdown-value" data-text={`${ids.length} accounts`}></span>
+        </span>
+      </span>
+    {:else}
+      <span class="dropdown-value">{selected?.label ?? ''}</span>
+      {#if selected?.count}<span class="dropdown-count">{selected.count}</span>{/if}
+    {/if}
     <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d={open ? 'M2 8l4-4 4 4' : 'M2 4l4 4 4-4'} fill="none" stroke="currentColor" stroke-width="1.8" /></svg>
   </button>
   {#if open}
@@ -103,6 +147,7 @@
       class="dropdown-menu"
       id={`${uid}-list`}
       role="listbox"
+      aria-multiselectable={multipleAccounts || undefined}
       tabindex="-1"
       aria-label={label}
       aria-activedescendant={`${uid}-opt-${highlight}`}
@@ -113,15 +158,15 @@
         <li
           id={`${uid}-opt-${index}`}
           class="dropdown-option"
-          class:on={option.id === value}
+          class:on={isSelected(option.id)}
           class:hover={index === highlight}
           role="option"
-          aria-selected={option.id === value}
+          aria-selected={isSelected(option.id)}
           onpointerenter={() => (highlight = index)}
           onclick={() => pick(index)}
           onkeydown={onListKey}
         >
-          {#if option.id === value}
+          {#if isSelected(option.id)}
             <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path d="M2 7.5l3 3 7-7" fill="none" stroke="currentColor" stroke-width="2" /></svg>
           {:else}
             <span></span>
@@ -129,6 +174,13 @@
           <span class="dropdown-option-label">{option.label}</span>
           {#if option.count}<span class="dropdown-option-count">{option.count}</span>{/if}
           {#if option.description}<span class="dropdown-option-desc">{option.description}</span>{/if}
+          {#if option.badges}
+            <span class="game-badges">
+              {#each option.badges as badge (badge)}
+                <span>{badge}</span>
+              {/each}
+            </span>
+          {/if}
         </li>
         {#if option.separator}<li class="dropdown-sep" role="separator"></li>{/if}
       {/each}
@@ -181,6 +233,29 @@
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
+  }
+
+  /* Stack every possible selection in one grid cell so the widest sets the button width. */
+  .account-width {
+    display: grid;
+    min-width: 0;
+  }
+
+  .account-row {
+    grid-area: 1 / 1;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    min-width: 0;
+  }
+
+  .measure {
+    visibility: hidden;
+  }
+
+  .measure [data-text]::before {
+    content: attr(data-text);
   }
 
   .dropdown-count {
@@ -264,6 +339,24 @@
     font-size: 12px;
     overflow: hidden;
     text-overflow: ellipsis;
+  }
+
+  .game-badges {
+    grid-column: 2 / -1;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+  }
+
+  .game-badges span {
+    padding: 1px 5px;
+    border: 1px solid var(--accent-line);
+    border-radius: 3px;
+    background: var(--accent-bg);
+    color: var(--fg);
+    font-size: 11px;
+    font-weight: 600;
+    line-height: 14px;
   }
 
   .dropdown-sep {

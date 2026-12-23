@@ -52,11 +52,12 @@
     entry: AutomatonEntry;
     target: StageTarget;
     onFinish: string;
+    launchAccount?: string;
     queue?: StageQueue;
     onclose: () => void;
   }
 
-  let { clientId, hostname, entry, target, onFinish, queue, onclose }: Props = $props();
+  let { clientId, hostname, entry, target, onFinish, launchAccount, queue, onclose }: Props = $props();
 
   // what the modal was opened for does not change while it is open
   const { automaton, stageKey, cardsKey, coffeeKey, amountFlow } = untrack(() => {
@@ -118,10 +119,10 @@
 
   async function loadAccount(): Promise<SettingValues | null> {
     try {
-      const loaded = await loadStageAccounts(clientId, automaton);
+      const loaded = await loadStageAccounts(clientId, automaton, launchAccount);
       accounts = loaded.accounts;
       const staged = queue?.initial?.preset;
-      account = (staged !== undefined) && loaded.accounts.some((option) => option.id === staged.account) ? staged.account : loaded.account;
+      account = launchAccount ?? (((staged !== undefined) && loaded.accounts.some((option) => option.id === staged.account)) ? staged.account : loaded.account);
       cards = savedCards(loaded.values, cardsKey);
       if (amountFlow === null) {
         espresso = savedEspresso(staged?.values ?? loaded.values, coffeeKey);
@@ -313,7 +314,7 @@
     await persistCards();
     if (amountFlow === null) {
       const extra = coffeeKey === undefined ? {} : { [coffeeKey]: coffeeValue(espresso) };
-      return (stageKey !== undefined) && (await runPreset(clientId, automaton, account, stageKey, { type: pickedType, stage: pickedStage }, target.key, extra, onFinish));
+      return (stageKey !== undefined) && (await runPreset(clientId, automaton, account, stageKey, { type: pickedType, stage: pickedStage }, target.key, extra, onFinish, launchAccount));
     }
     const answer = await askPastLock(locks, entry, { kind: 'macro', id: target.key });
     if (answer === 'cancel') {
@@ -346,7 +347,7 @@
         preview={view}
         {previewError}
         {problem}
-        {accounts}
+        accounts={launchAccount ? accounts.filter((item) => item.id === launchAccount) : accounts}
         {account}
         onamount={setAmount}
         onespresso={(value) => (espresso = value)}

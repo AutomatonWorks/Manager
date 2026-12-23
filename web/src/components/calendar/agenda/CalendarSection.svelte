@@ -39,7 +39,7 @@
   const desktop = new MediaQuery(DESKTOP);
 
   const filtering = $derived((calendar.payload !== null) && calendar.payload.multiAccount && hasSeveralTracked(calendar.payload));
-  const tracking = $derived((calendar.payload === null) ? '' : effectiveTracking(calendar.payload));
+  const tracking = $derived((filtering && (calendar.payload !== null)) ? effectiveTracking(calendar.payload) : '');
   const scoped = $derived<CalendarPayload | null>((calendar.payload === null) ? null : scopedPayload(calendar.payload, tracking));
 
   function rowsOf(game: GameKey): CalendarRow[] {
@@ -70,7 +70,7 @@
 
 {#snippet trackingFilter(wide: boolean)}
   {#if calendar.payload !== null}
-    <Dropdown label="Tracking" options={trackingOptions(calendar.payload, clock.now)} value={tracking} onchange={(account) => void changeTracking(account)} {wide} />
+    <Dropdown multipleAccounts label="Account" options={trackingOptions(calendar.payload, clock.now)} value={tracking} onchange={(account) => void changeTracking(account)} {wide} />
   {/if}
 {/snippet}
 

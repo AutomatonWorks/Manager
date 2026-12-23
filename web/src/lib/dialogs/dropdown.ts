@@ -6,6 +6,7 @@ export interface DropdownOption {
   label: string;
   /** a second, dimmer line */
   description?: string;
+  badges?: string[];
   /** right-aligned, e.g. "2 cards" */
   count?: string;
   /** a rule after this option */

@@ -1,7 +1,8 @@
 """The game-note cards: one per (account, game) pair the client allows (a game it enabled, with a UID), keyed
 f"{game}:{uid}". Which ones show is the server's choice, ServerConfig.notesCards ({key: shown}); a pair with no stored
 choice shows only when its account is the first one with that game, so adding a second account changes nothing until
-the user turns its cards on. A hidden card is not fetched and sends no alerts.
+the user turns its cards on. Which ones notify is a separate choice, ServerConfig.notesNotify ({key: notify}); a pair
+with no stored choice notifies when its card shows. A pair with both off is not fetched.
 
 The browser knows an account by an opaque id (a hash of its ltuid) and a display name, never by its tokens or ltuid.
 """
@@ -73,6 +74,18 @@ def IsShown(pairs: list[NotePair], choices: dict[str, bool]) -> dict[str, bool]:
 def ShownPairs(pairs: list[NotePair], choices: dict[str, bool]) -> list[NotePair]:
     shown = IsShown(pairs, choices)
     return [pair for pair in pairs if shown[pair.key]]
+
+
+def IsNotified(pairs: list[NotePair], cardChoices: dict[str, bool], notifyChoices: dict[str, bool]) -> dict[str, bool]:
+    """{key: notify} for these pairs: the stored choice, else whether its card shows."""
+    shown = IsShown(pairs, cardChoices)
+    return {pair.key: notifyChoices.get(pair.key, shown[pair.key]) for pair in pairs}
+
+
+def OnlyCards(result: dict, keys: set[str]) -> dict:
+    """The raw result with these cards alone."""
+    return {**result, **{part: {key: value for key, value in result[part].items() if key in keys}
+                         for part in ("pairs", "cards", "notes")}}
 
 
 def OrderCards(cards: list[dict], order: list[str]) -> list[dict]:

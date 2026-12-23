@@ -19,8 +19,6 @@ export const KINDS: readonly [ChipKind, string][] = [
   ['no', 'Notice'],
 ];
 
-export const GAME_TAG: Record<GameKey, string> = { genshin: 'GI', zzz: 'ZZZ', hsr: 'HSR' };
-
 interface Cadence {
   monthlyDay?: number;
   everyDays?: number;

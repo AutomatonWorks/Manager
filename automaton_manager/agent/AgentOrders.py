@@ -1,6 +1,7 @@
 """The orders the manager sends this PC's agent (WireProtocol.COMMAND) and their replies.
 
-  {"order": "run", "runId": <id>, "steps": [{"automaton": <app>, "kind": "launch" | "macro", "target": <key or id>,
+  {"order": "run", "runId": <id>, "steps": [{"automaton": <app>, "kind": "launch" | "accountLaunch" | "macro",
+   "target": <key or id>, "account": <local slot id, required only for accountLaunch>,
    "onFinish": "none" | "minimize" | "close" | "sleep", "pick": {"typeId": 3, ...},
    "preset": {"account": <id>, "values": {...}}, "ignoreLocks": true}]}
                                                one run is a queue of steps; a single Run is a queue of one
@@ -39,7 +40,7 @@ from automaton_manager.agent.automatons.LocalAutomatons import RUN_KINDS, LocalA
 from automaton_manager.agent.games import GameActions, GameMute, GamePresence
 from automaton_manager.agent.runs.RunEngine import RunEngine
 from automaton_manager.agent.runs.RunSteps import RunSettings, RunStep
-from automaton_manager.shared import RunTimeouts, StagePick
+from automaton_manager.shared import RunAccount, RunTimeouts, StagePick
 from automaton_manager.shared.WindowLog import SHOWN_IN_WINDOW
 
 log = logging.getLogger("automaton_manager.agent")
@@ -74,6 +75,14 @@ def _RunStep(raw: object) -> RunStep:
     if not isinstance(raw, dict):
         raise OrderRefused("a run step is not an object")
     kind = _Text(raw, "kind")
+    try:
+        account = RunAccount.Target(raw, kind == "accountLaunch")
+    except ValueError as error:
+        raise OrderRefused(str(error)) from error
+    if kind == "accountLaunch":
+        if account is None:
+            raise OrderRefused("missing launch account")
+        kind = "launch"
     if kind not in RUN_KINDS:
         raise OrderRefused(f"unknown run kind {kind}")
     pick = _Pick(raw)
@@ -83,7 +92,7 @@ def _RunStep(raw: object) -> RunStep:
     if (preset is not None) and (kind != "launch"):
         raise OrderRefused("only a launch mode takes a preset")
     return RunStep(_Text(raw, "automaton"), kind, _Text(raw, "target"), _Finish(raw), pick=pick, preset=preset,
-                   ignoreLocks=_IgnoreLocks(raw))
+                   ignoreLocks=_IgnoreLocks(raw), account=account)
 
 
 def _RunSteps(order: dict) -> list[RunStep]:

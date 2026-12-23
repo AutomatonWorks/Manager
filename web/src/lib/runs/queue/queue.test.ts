@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { AutomatonEntry } from '../../api';
 import type { QueueStep } from '../../dashboard/dashboardState.svelte';
 import { effectiveFinish, finishConfirmation, finishOptions, finishShort, finishWarning } from '../commands/finish';
-import { moveStep, queueModeOptions, queueProblem, stepFinish, stepMode, stepStageTarget, stepsToSend, withMode } from './queueSteps';
+import { endsBlock, moveStep, queueModeOptions, queueProblem, removeStep, stepFinish, stepMode, stepStageTarget, stepsToSend, withMode } from './queueSteps';
 
 const ENTRY: AutomatonEntry = {
   id: 'Test-Automaton',
@@ -27,6 +27,25 @@ const ENTRY: AutomatonEntry = {
 function step(mode: string, extra: Partial<QueueStep> = {}): QueueStep {
   return { automaton: 'Test-Automaton', mode, onFinish: 'none', ...extra };
 }
+
+it('preserves independent account targets through edits and refuses unsupported modes', () => {
+  const alt = step('everything', { account: '4', accountName: 'Alt' });
+  const steps = [withMode(alt, 'dailies', ENTRY), step('dailies', { account: '0' })];
+  expect(queueProblem(steps, [ENTRY])).toContain('verified account switching');
+  const supported = { ...ENTRY, manifest: { ...ENTRY.manifest!, accountModes: ['dailies'] } };
+  expect(queueProblem(steps, [supported])).toBe('');
+  expect(stepsToSend(steps, [supported]).map((item) => item.account)).toEqual(['4', '0']);
+});
+
+it('never leaves the account open in a game with several', () => {
+  const entry = { ...ENTRY, manifest: { ...ENTRY.manifest!, accountModes: ['dailies'] } };
+  const afterAnAlt = [step('dailies', { account: '4' }), step('dailies')];
+  expect(queueProblem(afterAnAlt, [entry])).toBe('Step 2 needs an account: choose one first');
+  expect(queueProblem([step('dailies')], [entry], () => true)).toBe('Step 1 needs an account: choose one first');
+  expect(queueProblem([step('dailies')], [entry])).toBe('');
+  expect(queueProblem([step('open_game')], [entry], () => true)).toBe('');
+  expect(withMode(afterAnAlt[0], 'open_game', entry).account).toBeUndefined();
+});
 
 describe('the end action', () => {
   it('reads short in the queue and shows an unknown value as it is', () => {
@@ -102,6 +121,21 @@ describe('a queued step', () => {
   it('is sent with the end action it will really get', () => {
     const sent = stepsToSend([step('open_game', { onFinish: 'close' }), step('dailies', { onFinish: 'sleep' }), step('dailies', { onFinish: 'sleep' })], [ENTRY]);
     expect(sent.map((entry) => entry.onFinish)).toEqual(['none', 'none', 'sleep']);
+  });
+
+  it('leaves the end action to the last step of its game in a row', () => {
+    const other = step('dailies', { automaton: 'Other-Automaton', onFinish: 'minimize' });
+    const steps = [step('dailies', { onFinish: 'close' }), step('dailies', { onFinish: 'close' }), other, step('dailies', { onFinish: 'close' })];
+    expect(steps.map((_step, index) => endsBlock(steps, index))).toEqual([false, true, true, true]);
+    expect(stepsToSend(steps, [ENTRY]).map((item) => item.onFinish)).toEqual(['none', 'close', 'minimize', 'close']);
+  });
+
+  it('keeps the end action with the game when its last step moves or goes', () => {
+    const steps = [step('dailies', { account: '1' }), step('dailies', { account: '2', onFinish: 'close' })];
+    const moved = stepsToSend(moveStep(steps, 1, 0), [ENTRY]);
+    expect(moved.map((item) => [item.account, item.onFinish])).toEqual([['2', 'none'], ['1', 'close']]);
+    expect(removeStep(steps, 1).map((item) => [item.account, item.onFinish])).toEqual([['1', 'close']]);
+    expect(steps[0].onFinish).toBe('none');
   });
 
   it('moves without disturbing the others', () => {

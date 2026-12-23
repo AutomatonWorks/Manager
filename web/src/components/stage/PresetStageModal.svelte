@@ -30,11 +30,12 @@
     entry: AutomatonEntry;
     target: StageTarget;
     onFinish: string;
+    launchAccount?: string;
     queue?: StageQueue;
     onclose: () => void;
   }
 
-  let { clientId, hostname, entry, target, onFinish, queue, onclose }: Props = $props();
+  let { clientId, hostname, entry, target, onFinish, launchAccount, queue, onclose }: Props = $props();
 
   const { automaton, schema, stageKey, hsr } = untrack(() => {
     const parsed = entrySchema(entry);
@@ -79,13 +80,13 @@
     if (hsr) {
       void cachedHsrPrefill().then((reading) => (prefill = reading));
     }
-    loadStageAccounts(clientId, automaton)
+    loadStageAccounts(clientId, automaton, launchAccount)
       .then((found) => {
         if (seq !== readSeq) {
           return;
         }
         accounts = found.accounts;
-        account = stagedAccount(found.accounts, found.account);
+        account = launchAccount ?? stagedAccount(found.accounts, found.account);
         values = found.values;
         value = savedStage(queue?.initial?.preset?.values ?? found.values, stageKey, schema?.stages);
         message = found.accounts.length === 0 ? 'This automaton has no accounts yet.' : '';
@@ -150,7 +151,7 @@
       return;
     }
     working = true;
-    const accepted = await runPreset(clientId, automaton, account, stageKey, value, target.key, {}, onFinish);
+    const accepted = await runPreset(clientId, automaton, account, stageKey, value, target.key, {}, onFinish, launchAccount);
     working = false;
     if (accepted) {
       onclose();
@@ -169,7 +170,7 @@
       <div class="empty">{message}</div>
     {/if}
     {#if loaded}
-      {#if accounts.length > 1}
+      {#if !launchAccount && (accounts.length > 1)}
         <div class="settings-row">
           <div>Account</div>
           <select aria-label="Account" value={account} onchange={(event) => void chooseAccount(event.currentTarget.value)}>

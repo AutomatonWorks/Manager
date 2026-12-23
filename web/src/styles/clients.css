@@ -281,7 +281,7 @@
 .client-panes {
   position: relative;
   flex: 1 1 auto;
-  min-height: 88px;
+  min-height: 100px;
   margin-top: 12px;
 }
 
@@ -406,6 +406,31 @@
 /* every cell names its own column, so hiding one (the stage, on a narrow card) leaves the rest in place */
 .qs-num {
   grid-column: 1;
+}
+
+.queue-row > .qs-auto {
+  gap: 8px;
+}
+
+/* with an account beside it the tag keeps its own width, so the names line up */
+.qs-auto > .tag:not(:last-child) {
+  flex: none;
+}
+
+.qs-auto > .qs-sel,
+.qs-auto > .qs-account {
+  flex: 0 1 auto;
+  max-width: 110px;
+}
+
+.qs-account {
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
 }
 
 .qs-auto {
@@ -662,8 +687,18 @@
     grid-column: 1 / -1;
   }
 
+  /* the game and its account share a line, so the pane is no taller than without accounts */
+  .client-actions .f-auto:has(+ .run-account) {
+    grid-column: 1;
+  }
+
+  .client-actions .run-account {
+    grid-column: 2 / -1;
+  }
+
   .client-actions .btn-cog {
     grid-column: 1;
+    justify-self: start;
   }
 
   /* only Refresh lives there for now: it keeps its place at the right */

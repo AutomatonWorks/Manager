@@ -305,19 +305,22 @@ def test_TheBackupCarriesHiddenLinesCardsAndThePollInterval(api):
     api.put("/api/notes_order", json={"keys": [CardOf("zzz"), CardOf("genshin")]})
     bundle = api.get(f"/api/backups/{api.post('/api/backups').json()['name']}").json()
     assert bundle["sections"]["notes"] == {"notesHidden": {"zzz": ["Battery"]}, "notesCards": {CardOf("hsr"): False},
+                                           "notesNotify": {CardOf("hsr"): True},
                                            "notesOrder": [CardOf("zzz"), CardOf("genshin")]}
     assert bundle["sections"]["prefs"]["managerPollInterval"] == 600
     api.post("/api/backups/clear", json={"sections": ["notes", "prefs"]})
     assert api.get("/api/hidden_lines").json()["hidden"] == {}
-    assert all(card["shown"] for game in api.get("/api/note_cards").json()["games"] for card in game["cards"])
+    assert all(card["shown"] and card["notify"] for game in api.get("/api/note_cards").json()["games"] for card in game["cards"])
     assert api.get("/api/poll_interval").json() == {"seconds": 300}
     bad = {"kind": "automaton-manager-backup", "version": 2,
            "sections": {"notes": {"notesHidden": {"zzz": ["Battery"], "hsr": "Power"},
-                                  "notesCards": {CardOf("hsr"): False, CardOf("zzz"): "no"}},
+                                  "notesCards": {CardOf("hsr"): False, CardOf("zzz"): "no"},
+                                  "notesNotify": {CardOf("hsr"): True, CardOf("zzz"): 1}},
                         "prefs": {"managerPollInterval": 5}}}
     result = api.post("/api/backups/restore", json={"bundle": bad, "sections": ["notes", "prefs"]}).json()
     assert result["counts"]["notes"] == {"set": 1, "cards": 1}
     assert "hidden note lines of 'hsr' skipped" in result["warnings"][0]
     assert f"note card '{CardOf('zzz')}' skipped" in result["warnings"][1]
+    assert f"note card notification '{CardOf('zzz')}' skipped" in result["warnings"][2]
     assert api.get("/api/poll_interval").json() == {"seconds": 30}
     assert "accounts" not in json.dumps(bundle)

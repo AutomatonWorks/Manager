@@ -9,6 +9,7 @@ import { effectiveFinish, inGameFinish } from '../commands/finish';
 
 /** Why + Queue (and scheduling) refuses a macro: the automaton does not open the game for one. */
 export const MACRO_ONLY_NOW = 'Macros need the game already open, so they can only be run now';
+export const CHOOSE_ACCOUNT = 'Choose an account first';
 export const QUEUE_TITLE = 'Add this automaton+mode to a queue that runs back to back';
 
 export function entryOf(step: QueueStep, automatons: AutomatonEntry[]): AutomatonEntry | undefined {
@@ -23,6 +24,23 @@ export function stepMode(step: QueueStep, entry: AutomatonEntry | undefined): st
 /** A mode that leaves the player in the game on purpose: closing the game would undo it. */
 export function endsInGame(mode: string, entry: AutomatonEntry | undefined): boolean {
   return entry?.manifest?.launchModes.find((candidate) => candidate.key === mode)?.endsInGame ?? false;
+}
+
+/** Steps of one game in a row share its end action, and only the last of them takes it: the ones before leave the
+    game open for the next account or mode. */
+export function endsBlock(steps: QueueStep[], index: number): boolean {
+  return steps[index + 1]?.automaton !== steps[index].automaton;
+}
+
+/** Every step with its block's end action, so it stays with the game whichever step ends up last. */
+function withBlockFinish(steps: QueueStep[]): QueueStep[] {
+  const shared = [...steps];
+  for (let index = shared.length - 2; index >= 0; index -= 1) {
+    if (!endsBlock(shared, index)) {
+      shared[index] = { ...shared[index], onFinish: shared[index + 1].onFinish };
+    }
+  }
+  return shared;
 }
 
 /** What really happens to the game after this step: never a close for a mode that ends in the game, and sleep only
@@ -44,10 +62,17 @@ export function stepStageTarget(step: QueueStep, entry: AutomatonEntry | undefin
   return stageTarget(entry?.manifest, modeValue(step.mode));
 }
 
+/** The mode logs an account in and can be told which one. */
+export function usesAccountMode(mode: string, entry: AutomatonEntry | undefined): boolean {
+  return entry?.manifest?.accountModes?.includes(mode) ?? false;
+}
+
 /** A step pointed at another mode loses the stage picked for the old one, and a close when the new mode ends in the
     game. */
 export function withMode(step: QueueStep, mode: string, entry: AutomatonEntry | undefined): QueueStep {
-  return { automaton: step.automaton, mode, onFinish: inGameFinish(step.onFinish, endsInGame(mode, entry)) };
+  const dropsAccount = ((entry?.manifest?.accountModes?.length ?? 0) > 0) && !usesAccountMode(mode, entry);
+  const target = step.account && !dropsAccount ? { account: step.account, accountName: step.accountName } : {};
+  return { ...target, automaton: step.automaton, mode, onFinish: inGameFinish(step.onFinish, endsInGame(mode, entry)) };
 }
 
 /** A mode that farms a stage only runs with the stage picked for it: without one the automaton would spend the
@@ -56,20 +81,37 @@ export function missingStage(step: QueueStep, entry: AutomatonEntry | undefined)
   return (stepStageTarget(step, entry) !== null) && (step.preset === undefined);
 }
 
-/** Why the steps cannot run (or be scheduled) yet, '' when they can. */
-export function queueProblem(steps: QueueStep[], automatons: AutomatonEntry[]): string {
+/** Why the steps cannot run (or be scheduled) yet, '' when they can. `hasSeveral` tells whether an automaton has more
+    than one account: then a step without one would run on whoever happens to be logged in. */
+export function queueProblem(steps: QueueStep[], automatons: AutomatonEntry[], hasSeveral: (automaton: string) => boolean = () => false): string {
+  const unnamed = steps.findIndex((step) => !step.account && usesAccountMode(step.mode, entryOf(step, automatons))
+    && (hasSeveral(step.automaton) || steps.some((other) => (other.automaton === step.automaton) && !!other.account)));
+  if (unnamed >= 0) {
+    return `Step ${unnamed + 1} needs an account: choose one first`;
+  }
+  const unsupported = steps.findIndex((step) => step.account && !usesAccountMode(step.mode, entryOf(step, automatons)));
+  if (unsupported >= 0) {
+    return `Step ${unsupported + 1} needs verified account switching support for this launch mode`;
+  }
   const index = steps.findIndex((step) => missingStage(step, entryOf(step, automatons)));
   return index < 0 ? '' : `Step ${index + 1} needs a stage: pick one first`;
 }
 
 /** The steps as they are sent: each one with the end action it will really get. */
 export function stepsToSend(steps: QueueStep[], automatons: AutomatonEntry[]): QueueStep[] {
-  return steps.map((step, index) => ({ ...step, onFinish: stepFinish(step, entryOf(step, automatons), index === (steps.length - 1)) }));
+  return steps.map((step, index) => ({
+    ...step,
+    onFinish: endsBlock(steps, index) ? stepFinish(step, entryOf(step, automatons), index === (steps.length - 1)) : 'none',
+  }));
+}
+
+export function removeStep(steps: QueueStep[], index: number): QueueStep[] {
+  return withBlockFinish(steps).filter((_step, position) => position !== index);
 }
 
 /** Moves the step at `from` to `to` (both in range); the other steps keep their order. */
 export function moveStep(steps: QueueStep[], from: number, to: number): QueueStep[] {
-  const moved = [...steps];
+  const moved = withBlockFinish(steps);
   moved.splice(to, 0, moved.splice(from, 1)[0]);
   return moved;
 }

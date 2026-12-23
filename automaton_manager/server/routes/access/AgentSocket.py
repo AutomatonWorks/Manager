@@ -15,7 +15,7 @@ from fastapi import APIRouter, WebSocket, WebSocketDisconnect
 from automaton_manager import VERSION
 from automaton_manager.hoyolab import NotesService
 from automaton_manager.server import ServerContext
-from automaton_manager.server.clients import AccountArrival
+from automaton_manager.server.clients import AccountArrival, RunAlerts
 from automaton_manager.shared import WireProtocol
 
 HELLO_TIMEOUT_SECONDS = 10
@@ -84,12 +84,17 @@ def _Update(data: object) -> dict | None:
     return update
 
 
+async def _RunEvent(context: ServerContext.ServerContext, clientId: str, state: dict) -> None:
+    if context.registry.SetRunState(clientId, state):
+        await RunAlerts.RunEnded(context.push.Notify, context.registry.Name(clientId), state)
+
+
 async def _Received(context: ServerContext.ServerContext, clientId: str, message: WireProtocol.Message) -> None:
     context.registry.Touch(clientId)
     if message.verb == WireProtocol.AUTOMATONS:
         context.registry.SetAutomatons(clientId, message.data if isinstance(message.data, list) else [])
     elif message.verb == WireProtocol.RUN_EVENT:
-        context.registry.SetRunState(clientId, message.data if isinstance(message.data, dict) else {})
+        await _RunEvent(context, clientId, message.data if isinstance(message.data, dict) else {})
     elif message.verb == WireProtocol.UPDATE:
         context.registry.SetUpdate(clientId, _Update(message.data))
     elif message.verb in (WireProtocol.COMMAND_RESULT, WireProtocol.VIDEO_ANSWER):

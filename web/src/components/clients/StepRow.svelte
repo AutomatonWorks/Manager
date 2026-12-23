@@ -3,18 +3,23 @@
      the editor: the mode and the end action turn into a select in place, the stage re-opens its picker, and the
      number is a drag handle (Alt with the arrow keys moves it too). Escape or clicking away leaves a cell as it was. */
   import { tick } from 'svelte';
+  import RunAccount from './RunAccount.svelte';
   import type { AutomatonEntry } from '../../lib/api';
   import { shortAutomaton, type PickedStage, type StageOpen, type StageTarget } from '../../lib/clients/clients';
   import type { QueueStep } from '../../lib/dashboard/dashboardState.svelte';
   import { finishOptions, finishShort } from '../../lib/runs/commands/finish';
   import { startDrag } from '../../lib/runs/queue/queueDrag';
-  import { endsInGame, queueModeOptions, stepFinish, stepMode, stepStageTarget, withMode } from '../../lib/runs/queue/queueSteps';
+  import { endsInGame, queueModeOptions, stepFinish, stepMode, stepStageTarget, usesAccountMode, withMode } from '../../lib/runs/queue/queueSteps';
 
   interface Props {
+    clientId: string;
+    online: boolean;
     step: QueueStep;
     index: number;
     /** the queue's last step, the only one whose end action may sleep the PC */
     last: boolean;
+    /** false when the next step is the same game: it stays open, so there is no end action to pick */
+    endsBlock: boolean;
     entry: AutomatonEntry | undefined;
     onchange: (next: QueueStep) => void;
     /** absent in the schedule dialog, where the cell stays empty so both lists share columns */
@@ -23,7 +28,7 @@
     onstage: (automatonId: string, target: StageTarget, open: StageOpen) => void;
   }
 
-  let { step, index, last, entry, onchange, ondelete, onmove, onstage }: Props = $props();
+  let { clientId, online, step, index, last, endsBlock, entry, onchange, ondelete, onmove, onstage }: Props = $props();
 
   let editing = $state<'mode' | 'finish' | null>(null);
   let rowEl: HTMLDivElement;
@@ -31,6 +36,7 @@
   let selectEl: HTMLSelectElement | undefined = $state();
 
   const target = $derived(stepStageTarget(step, entry));
+  const usesAccount = $derived(!!step.account || usesAccountMode(step.mode, entry));
   const modeText = $derived(stepMode(step, entry));
   const stageText = $derived(step.label || (target !== null ? 'Pick a stage...' : ''));
   const modeGroups = $derived(queueModeOptions(entry));
@@ -44,7 +50,7 @@
     if (nextTarget === null) {
       return Promise.resolve(null);
     }
-    return new Promise((resolve) => onstage(next.automaton, nextTarget, { onFinish: next.onFinish, queue: { initial, resolve } }));
+    return new Promise((resolve) => onstage(next.automaton, nextTarget, { launchAccount: next.account, onFinish: next.onFinish, queue: { initial, resolve } }));
   }
 
   async function repick(): Promise<void> {
@@ -146,7 +152,14 @@
     onpointerdown={(event) => startDrag(event, gripEl, rowEl, onmove)}
     onkeydown={gripKey}><span class="queue-num">{index}</span></span
   >
-  <span class="qs-auto"><span class="tag">{shortAutomaton(step.automaton)}</span></span>
+  <span class="qs-auto">
+    <span class="tag">{shortAutomaton(step.automaton)}</span>
+    {#if usesAccount}
+      <RunAccount {clientId} automaton={step.automaton} selected={step} inRow
+        available={online && !!entry?.manifest?.remoteOps.includes('accounts')}
+        onchange={(target) => onchange({ automaton: step.automaton, mode: step.mode, onFinish: step.onFinish, ...target })} />
+    {/if}
+  </span>
   <span
     class="qs-mode qs-edit"
     tabindex="0"
@@ -188,20 +201,24 @@
   {:else}
     <span class="qs-stage" title={stageText || undefined}><span class="qs-txt">{stageText}</span></span>
   {/if}
-  <span
-    class="qs-finish qs-edit"
-    tabindex="0"
-    role="button"
-    title="{finishText} (change what happens to the game afterwards)"
-    onclick={() => void edit('finish')}
-    onkeydown={(event) => cellKey(event, () => void edit('finish'))}
-  >
-    {#if editing === 'finish'}
-      {@render editor(finish, [{ label: 'When it finishes', options: finishOptions(last, keepsGame).map(({ value, short }) => ({ value, label: short })) }])}
-    {:else}
-      <span class="qs-txt">{finishText}</span>
-    {/if}
-  </span>
+  {#if endsBlock}
+    <span
+      class="qs-finish qs-edit"
+      tabindex="0"
+      role="button"
+      title="{finishText} (change what happens to the game afterwards)"
+      onclick={() => void edit('finish')}
+      onkeydown={(event) => cellKey(event, () => void edit('finish'))}
+    >
+      {#if editing === 'finish'}
+        {@render editor(finish, [{ label: 'When it finishes', options: finishOptions(last, keepsGame).map(({ value, short }) => ({ value, label: short })) }])}
+      {:else}
+        <span class="qs-txt">{finishText}</span>
+      {/if}
+    </span>
+  {:else}
+    <span class="qs-finish" title="The game stays open for the next step"></span>
+  {/if}
   <span class="qs-del">
     {#if ondelete}
       <button class="icon quiet queue-del" title="Remove from the queue" aria-label="Remove from the queue" onclick={ondelete}>&times;</button>

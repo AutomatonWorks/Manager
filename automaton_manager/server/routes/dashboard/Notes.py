@@ -124,9 +124,9 @@ def GetNotes(request: Request) -> dict:
 @router.get("/api/hidden_lines")
 def GetHiddenLines(request: Request) -> dict:
     """Every line label per game that has a good note, and which are hidden. Lines are hidden per game, on every
-    account's card."""
+    account's card, and a hidden one never pushes: a game that only notifies is listed too."""
     context = ServerContext.FromRequest(request)
-    result, _updated, _error = context.notes.Snapshot()
+    result = context.notes.PolledResult()
     labels: dict[str, list[str]] = {}
     pairs = result.get("pairs", {})
     for key, note in result.get("notes", {}).items():

@@ -19,6 +19,7 @@ from pydantic import BaseModel
 
 from automaton_manager.schedules import ScheduleStore
 from automaton_manager.server import ServerContext
+from automaton_manager.shared import RunAccount
 
 ID_BYTES = 4
 
@@ -70,6 +71,11 @@ def AddSchedule(body: ScheduleBody, request: Request) -> dict:
         raise HTTPException(422, f"unknown client '{body.clientId}'")
     if not body.steps:
         raise HTTPException(422, "a schedule needs at least one step")
+    try:
+        for step in body.steps:
+            RunAccount.Target(step, "mode" in step)
+    except ValueError as error:
+        raise HTTPException(422, str(error)) from error
     macros = ScheduleStore.MacroModes(body.steps)
     if macros:
         raise HTTPException(400, f"{', '.join(macros)} needs the game already open, so it can only be run now - "

@@ -39,7 +39,7 @@
 </script>
 
 {#snippet accountFilter(wide: boolean)}
-  <Dropdown label="Account" options={accountOptions(allCards)} value={account} onchange={setNotesAccount} {wide} />
+  <Dropdown multipleAccounts label="Account" options={accountOptions(allCards)} value={account} onchange={setNotesAccount} {wide} />
 {/snippet}
 
 <section id="notesSection">
@@ -66,7 +66,9 @@
       {/if}
     {:else if cards.length === 0}
       <div class="empty notes-empty">
-        {#if notes.payload.accounts}
+        {#if allCards.length > 0}
+          <span class="notes-empty-text">Select an account to see game notes.</span>
+        {:else if notes.payload.accounts}
           <div class="spinner"></div><span class="notes-empty-text">No game notes yet.</span>
         {:else}
           <span class="notes-empty-text">No HoYoLAB account. Log in from the client.</span>

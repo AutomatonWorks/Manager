@@ -90,6 +90,7 @@ export interface StageQueue {
 
 /** How a card opens a stage modal: the run's end action, and the queue variant when it stages instead of running. */
 export interface StageOpen {
+  launchAccount?: string;
   onFinish: string;
   queue?: StageQueue;
 }

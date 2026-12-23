@@ -1,5 +1,5 @@
-"""Note cards per HoYoLAB account: one card per (account, game) pair a client allows, which of them show (a server
-choice, Manage > Cards), and what a hidden card means: not fetched, no alerts. HoYoLAB is the invented one in
+"""Note cards per HoYoLAB account: one card per (account, game) pair a client allows, which of them show and which
+notify (two server choices, Manage > Games & accounts), and that one with both off is not fetched. HoYoLAB is the invented one in
 FakeHoyolab."""
 
 from __future__ import annotations
@@ -105,8 +105,8 @@ def test_TheCardsRouteListsEveryAllowedPairAndSavesAChoice(api, dataDir):
     genshin = [game for game in api.get("/api/note_cards").json()["games"] if game["key"] == "genshin"]
     assert [card["accountName"] for card in genshin[0]["cards"]] == ["Main"]
 
-    assert api.put("/api/note_cards", json={"key": ALT_ZZZ, "shown": True}).json() == {"ok": True,
-                                                                                      "cards": {ALT_ZZZ: True}}
+    assert api.put("/api/note_cards", json={"key": ALT_ZZZ, "shown": True}).json() == {
+        "ok": True, "cards": {ALT_ZZZ: True}, "notify": {ALT_ZZZ: False}}
     assert ServerConfig.Load(dataDir).notesCards == {ALT_ZZZ: True}
     assert api.put("/api/note_cards", json={"key": f"genshin:{ALT_GENSHIN_UID}", "shown": True}).status_code == 404
 
@@ -152,3 +152,46 @@ def test_TheCardsListFollowsTheNotesOrderHiddenCardsIncluded(api):
     after = api.get("/api/note_cards").json()
     assert ZzzKeys(after) == [ALT_ZZZ, CardOf("zzz")]
     assert after["order"] == order
+
+
+def test_ACardWithNotifyOffIsFetchedAndSendsNoAlerts(service, hoyolab, pushes):
+    service.config.notesNotify = {CardOf("zzz"): False}
+    service.RefreshOnce()
+    hoyolab.notes["zzz"] = ZzzNote(restore=3600)
+    assert set(service.RefreshOnce()["notes"]) == {CardOf("zzz")}
+    assert pushes == []
+
+
+def test_AHiddenCardThatNotifiesSendsAlertsAndStaysOffTheDashboard(service, hoyolab, pushes):
+    service.config.notesCards = {CardOf("zzz"): False}
+    service.config.notesNotify = {CardOf("zzz"): True}
+    service.RefreshOnce()
+    hoyolab.notes["zzz"] = ZzzNote(restore=3600)
+    service.RefreshOnce()
+    assert [title for title, _body in pushes] == ["Zenless Zone Zero notice"]
+    snapshot, _updated, _error = service.Snapshot()
+    assert (snapshot["pairs"], snapshot["cards"], snapshot["notes"]) == ({}, {}, {})
+
+
+def test_ShowAndNotifyAreSavedApart(api, dataDir):
+    def Choices() -> dict[str, tuple[bool, bool]]:
+        return {card["key"]: (card["shown"], card["notify"]) for game in api.get("/api/note_cards").json()["games"]
+                for card in game["cards"]}
+
+    main = CardOf("zzz")
+    assert (Choices()[main], Choices()[ALT_ZZZ]) == ((True, True), (False, False))
+    # hiding a card leaves its notifications on, and showing one leaves them off
+    api.put("/api/note_cards", json={"key": main, "shown": False})
+    api.put("/api/note_cards", json={"key": ALT_ZZZ, "shown": True})
+    assert (Choices()[main], Choices()[ALT_ZZZ]) == ((False, True), (True, False))
+    api.put("/api/note_cards", json={"key": ALT_ZZZ, "notify": True})
+    assert Choices()[ALT_ZZZ] == (True, True)
+    assert ServerConfig.Load(dataDir).notesNotify == {main: True, ALT_ZZZ: True}
+
+
+def test_AGameThatOnlyNotifiesHasNoCardButKeepsItsTrackersListed(api):
+    api.put("/api/note_cards", json={"key": CardOf("zzz"), "shown": False, "notify": True})
+    api.post("/api/refresh")
+    assert "zzz" not in {card["game"] for card in api.get("/api/notes").json()["cards"]}
+    assert "zzz" in api.get("/api/hidden_lines").json()["labels"]
+    assert api.get("/api/zzz/prefill").json() == {"available": False}

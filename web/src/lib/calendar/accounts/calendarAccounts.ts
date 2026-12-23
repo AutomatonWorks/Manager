@@ -2,14 +2,16 @@
    sections. ALL_ACCOUNTS shows every tracked account; the server already turns a stored filter whose account is no
    longer tracked into ALL_ACCOUNTS, and so does effectiveTracking for a payload that moved on since. */
 
+import { effectiveFilter, includesAccount } from '../../accountFilter';
 import type { DropdownOption } from '../../dialogs/dropdown';
+import { GAME_TAG } from '../../gameTags';
 import type { AllowedAccount, CalendarPayload, CalendarRow, TrackedAccount } from '../calendarTypes';
 
 export const ALL_ACCOUNTS = '';
 
 export interface TrackedEverywhere {
   account: TrackedAccount;
-  /** the labels of the games that track it, in the payload's order */
+  /** Game tags in dashboard order. */
   games: string[];
 }
 
@@ -28,7 +30,7 @@ export function trackedAccounts(payload: CalendarPayload): TrackedEverywhere[] {
         continue;
       }
       const entry = byId.get(account.id) ?? { account, games: [] };
-      entry.games.push(game.label);
+      entry.games.push(GAME_TAG[game.key]);
       byId.set(account.id, entry);
     }
   }
@@ -41,7 +43,7 @@ export function hasSeveralTracked(payload: CalendarPayload): boolean {
 }
 
 export function effectiveTracking(payload: CalendarPayload): string {
-  return trackedAccounts(payload).some((entry) => entry.account.id === payload.tracking) ? payload.tracking : ALL_ACCOUNTS;
+  return effectiveFilter(trackedAccounts(payload).map((entry) => entry.account.id), payload.tracking);
 }
 
 /** What an account's section of the card shows: not done, soon, not ended, not hidden by a rule. */
@@ -67,7 +69,7 @@ export function trackingOptions(payload: CalendarPayload, now: number): Dropdown
   const accounts = trackedAccounts(payload).map((entry) => ({
     id: entry.account.id,
     label: entry.account.name,
-    description: entry.games.join(', '),
+    badges: entry.games,
     count: openLabel(openCount(payload, now, entry.account.id)),
   }));
   return [all, ...accounts];
@@ -78,11 +80,11 @@ export function scopedPayload(payload: CalendarPayload, tracking: string): Calen
   if (tracking === ALL_ACCOUNTS) {
     return payload;
   }
-  const keep = (rows: CalendarRow[]): CalendarRow[] => rows.filter((row) => row.account === tracking);
+  const keep = (rows: CalendarRow[]): CalendarRow[] => rows.filter((row) => includesAccount(tracking, row.account));
   return {
     ...payload,
     items: Object.fromEntries(Object.entries(payload.items).map(([game, rows]) => [game, keep(rows)])),
-    accounts: Object.fromEntries(Object.entries(payload.accounts).map(([game, accounts]) => [game, accounts.filter((account) => account.id === tracking)])),
+    accounts: Object.fromEntries(Object.entries(payload.accounts).map(([game, accounts]) => [game, accounts.filter((account) => includesAccount(tracking, account.id))])),
   };
 }
 

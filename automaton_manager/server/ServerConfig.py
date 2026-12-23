@@ -58,8 +58,10 @@ class ServerConfig:
     mutedGames: list[str] = field(default_factory=list)
     # {game: [line labels]} hidden from the notes pane (and silenced in its pushes)
     notesHidden: dict[str, list] = field(default_factory=dict)
-    # {cardKey: shown} the user chose in Manage > Cards; a card with no entry follows hoyolab.NoteCards.IsShown
+    # {cardKey: shown} the user chose in Game notes > Manage; a card with no entry follows hoyolab.NoteCards.IsShown
     notesCards: dict[str, bool] = field(default_factory=dict)
+    # {cardKey: notify} chosen there too, for its tracker alerts and event reminders; see hoyolab.NoteCards.IsNotified
+    notesNotify: dict[str, bool] = field(default_factory=dict)
     # the note cards' order the user dragged them into, as card keys; a card not listed goes after the listed ones
     notesOrder: list[str] = field(default_factory=list)
     # game-note cards per row on a wide screen (1-3)

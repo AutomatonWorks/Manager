@@ -10,6 +10,7 @@ from FakeAutomatons import FakePlatform, InstallFake
 
 from automaton_manager.agent.Agent import Agent
 from automaton_manager.agent.automatons.LocalAutomatons import LocalAutomatons
+from automaton_manager.agent.runs import StepRunner
 from automaton_manager.server import SettingsAudit
 
 
@@ -21,8 +22,10 @@ def _WaitFor(condition, seconds=5.0):
 
 
 @pytest.fixture
-def wired(liveServer, tmp_path):
+def wired(liveServer, tmp_path, monkeypatch):
     """A live server with one agent connected, whose PC has one closed fake automaton."""
+    # this automaton never answers its pipe, so a Stop has nothing to wait for
+    monkeypatch.setattr(StepRunner, "STOP_START_SECONDS", 0)
     platform = FakePlatform()
     automatons = LocalAutomatons([{"exe": str(InstallFake(tmp_path / "fake"))}], platform)
     agent = Agent(liveServer.agentUrl, FAKE_TOKEN, FAKE_CLIENT_ID, FAKE_CLIENT_NAME, automatons)
@@ -66,6 +69,17 @@ def _RunOf(*steps: dict) -> dict:
 
 def _Run(server):
     return server.Clients()[0]["run"] or {}
+
+
+def test_TargetCannotDisappearOnTheWayToAnOlderAutomaton(wired):
+    server, platform = wired
+    step = {"automaton": "Fake-Automaton", "mode": "dailies", "account": "4"}
+    assert _Command(server, _RunOf(step)).json()["result"]["ok"]
+    _WaitFor(lambda: _Run(server).get("outcome") == "halted")
+    assert "verified account switching" in _Run(server)["reason"]
+    assert not _Starts(platform)
+    assert _Command(server, _RunOf({**step, "account": ""})).status_code == 422
+    assert _Command(server, _RunOf({**step, "preset": {"account": "0", "values": {}}})).status_code == 422
 
 
 def test_ARunFromTheDashboardStartsTheClosedAutomatonAndShowsAsRunning(wired):

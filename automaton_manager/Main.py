@@ -25,6 +25,7 @@ from automaton_manager.agent.accounts.HoyolabAccounts import HoyolabAccounts
 from automaton_manager.agent.Agent import Agent
 from automaton_manager.agent.AgentConfig import SERVER, AgentConfig
 from automaton_manager.agent.automatons.LocalAutomatons import LocalAutomatons
+from automaton_manager.agent.machine.AccountVpn import AccountVpn
 from automaton_manager.agent.runs.RunEngine import RunEngine
 from automaton_manager.agent.Standalone import RunStandalone
 from automaton_manager.auth.Reset import ResetLogin
@@ -88,7 +89,7 @@ def _RunAgent(dataDir: Path) -> int:
     # video calls take inbound UDP in this process
     Firewall.EnsureInBackground()
     automatons = LocalAutomatons(config.automatons)
-    engine = RunEngine(lambda: automatons, config.pollInterval)
+    engine = RunEngine(lambda: automatons, config.pollInterval, AccountVpn(config.vpn))
     agent = Agent(config.managerUrl, config.agentToken, config.clientId, config.name, automatons,
                   HoyolabAccounts(dataDir), engine)
     asyncio.run(agent.Run())

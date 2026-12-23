@@ -26,6 +26,15 @@ def test_ASelectionAndAQueueAreKeptAndMergedApart(client):
     assert entry["queue"] == [step]
 
 
+def test_SeparateSlotsSurviveSavingAndReloadingOneGame(client):
+    steps = [{"automaton": "Fake-Automaton", "mode": "dailies", "onFinish": "none",
+              "account": slot, "accountName": name} for slot, name in (("4", "Alt"), ("0", "Main"))]
+    _Put(client, {"selection": steps[0], "queue": steps})
+    saved = client.get("/api/dashboard_state").json()["clients"][FAKE_CLIENT_ID]
+    assert saved["queue"] == steps
+    assert saved["selection"] == steps[0]
+
+
 def test_AStepKeepsOnlyWhatTheAgentReads(client):
     raw = [{"automaton": "Fake-Automaton", "mode": "dailies", "script": "format c:", "preset": {"values": {}}},
            {"mode": "dailies"}, "nonsense"]

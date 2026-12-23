@@ -131,9 +131,12 @@ def test_StartRunAppendsIgnoreLocksLast(monkeypatch) -> None:
     monkeypatch.setattr(subprocess, "Popen", FakePopen)
     AutomatonProcess.StartRun(FAKE_EXE, "macro", "farm", "run-1", {"typeId": 3}, ignoreLocks=True)
     AutomatonProcess.StartRun(FAKE_EXE, "launch", "dailies", "run-2", ignoreLocks=True)
+    AutomatonProcess.StartRun(FAKE_EXE, "launch", "dailies", "run-3", ignoreLocks=True, account="0")
     assert started == [[FAKE_EXE, "--remote-macro", "farm", "run-1", "--remote-pick", "typeId=3",
                         "--remote-ignore-locks"],
-                       [FAKE_EXE, "--remote-launch", "dailies", "run-2", "--remote-ignore-locks"]]
+                       [FAKE_EXE, "--remote-launch", "dailies", "run-2", "--remote-ignore-locks"],
+                       [FAKE_EXE, "--remote-launch", "dailies", "run-3", "--remote-account", "0",
+                        "--remote-ignore-locks"]]
 
 
 @pytest.mark.parametrize(("kind", "pick"), [

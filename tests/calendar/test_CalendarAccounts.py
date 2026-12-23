@@ -11,6 +11,8 @@ from conftest import OFFLINE_SOURCES, LogIn, OfflineIcons, OfflinePages, Offline
 from FakeHoyolab import ACCOUNT, FakeHoyolab
 from fastapi.testclient import TestClient
 
+from automaton_manager.eventcalendar.items import ItemEdits
+from automaton_manager.eventcalendar.timing import ReminderPush
 from automaton_manager.hoyolab.NoteCards import AccountId
 from automaton_manager.server.App import CreateApp
 from automaton_manager.server.ServerConfig import ServerConfig
@@ -26,6 +28,8 @@ ALT_ID = AccountId(ALT)
 
 @pytest.fixture(name="api")
 def ApiFixture(serverConfig, dataDir):
+    serverConfig.notesCards = {"zzz:1500000077": True}
+    serverConfig.notesNotify = {"zzz:1500000077": True}
     app = CreateApp(serverConfig, dataDir, webDir=dataDir / "no-web", calendarSources=OFFLINE_SOURCES,
                     iconFetcher=OfflineIcons, pageFetcher=OfflinePages, pushPost=OfflinePush,
                     hoyolabApi=FakeHoyolab().Api(), pollNotes=False)
@@ -56,6 +60,29 @@ def _RowsByAccount(api, game: str = "zzz") -> dict[str, dict[str, dict]]:
 def _Accounts(api, game: str) -> list[dict]:
     return next(entry["accounts"] for entry in api.get("/api/calendar/accounts").json()["games"]
                 if entry["key"] == game)
+
+
+def test_HidingANoteCardRemovesCalendarAccessAndRestoringItKeepsProgress(api):
+    _Track(api, "zzz", ALT_ID)
+    key = _Chore(api)
+    api.post("/api/calendar/done", json={"key": key, "account": ALT_ID, "done": True})
+    card = {"key": "zzz:1500000077", "shown": False}
+    assert api.put("/api/note_cards", json=card).status_code == 200
+    assert [row["id"] for row in _Accounts(api, "zzz")] == [MAIN_ID]
+    assert ALT_ID not in _RowsByAccount(api)
+    assert _Track(api, "zzz", ALT_ID).status_code == 404
+    _Track(api, "zzz", MAIN_ID, tracked=False)
+    assert api.put("/api/note_cards", json={**card, "shown": True}).status_code == 200
+    assert _RowsByAccount(api)[ALT_ID][key]["done"]
+
+
+def test_NoVisibleCardsDoesNotCreateAnAnonymousAccount(api):
+    for account in (MAIN, ALT):
+        card = {"key": f"zzz:{account['uids']['zzz']}", "shown": False}
+        assert api.put("/api/note_cards", json=card).status_code == 200
+    assert _Accounts(api, "zzz") == []
+    assert api.get("/api/calendar").json()["accounts"]["zzz"] == []
+    assert [row["id"] for row in _Accounts(api, "genshin")] == [MAIN_ID]
 
 
 def test_EachGameTracksItsFirstAllowedAccountUntilTheUserPicks(api):
@@ -150,6 +177,14 @@ def test_TheTrackingFilterIsSavedAndFallsBackWhenItsAccountStopsBeingTracked(api
     assert api.get("/api/calendar/accounts").json()["tracking"] == ""
 
 
+def test_AccountFilterKeepsMultipleSelectionsAndAllowsNone(api):
+    _Track(api, "zzz", ALT_ID)
+    for selection in (f"{MAIN_ID},{ALT_ID}", "-", ""):
+        assert api.put("/api/calendar/tracking", json={"account": selection}).status_code == 200
+        assert api.get("/api/calendar").json()["tracking"] == selection
+    assert api.put("/api/calendar/tracking", json={"account": f"{MAIN_ID},unknown"}).status_code == 404
+
+
 def test_TheTrackingFilterRefusesAnAccountNoGameTracks(api):
     assert api.put("/api/calendar/tracking", json={"account": ALT_ID}).status_code == 404
     assert api.put("/api/calendar/tracking", json={"account": ""}).json() == {"tracking": ""}
@@ -181,3 +216,48 @@ def test_TheOrderTravelsInTheBackup(api, serverConfig):
     serverConfig.calendarAccountOrder = {}
     api.post("/api/backups/restore", json={"bundle": bundle, "sections": ["calendar"]})
     assert serverConfig.calendarAccountOrder == {"zzz": [ALT_ID, MAIN_ID]}
+
+
+def _DueReminderTitles(api, account: str, key: str) -> list[str]:
+    """The titles pushed once this account's reminder on the item comes due."""
+    calendar = api.app.state.context.calendar
+    now = int(time.time())
+    calendar.Edit(lambda data: ItemEdits.SetReminder(data, key, account, 1, now - (2 * DAY)))
+    titles: list[str] = []
+
+    def Notify(title: str, _body: str) -> int:
+        titles.append(title)
+        return 1
+
+    ReminderPush.TickAndPush(calendar, Notify)
+    return titles
+
+
+def _SetCard(api, uid: str, **choice: bool) -> None:
+    assert api.put("/api/note_cards", json={"key": f"zzz:{uid}", **choice}).status_code == 200
+
+
+def test_AnAccountWithNotifyOffGetsNoReminderPush(api):
+    _Track(api, "zzz", ALT_ID)
+    key = _Chore(api)
+    assert _DueReminderTitles(api, ALT_ID, key) == ["Zenless Zone Zero event reminder (Proxy)"]
+    _SetCard(api, "1500000077", notify=False)
+    assert _DueReminderTitles(api, ALT_ID, key) == []
+
+
+def test_AHiddenAccountsRemindersFollowItsNotifyChoice(api):
+    _Track(api, "zzz", ALT_ID)
+    key = _Chore(api)
+    _SetCard(api, "1500000077", shown=False, notify=True)
+    assert _DueReminderTitles(api, ALT_ID, key) == ["Zenless Zone Zero event reminder (Proxy)"]
+    _SetCard(api, "1500000077", notify=False)
+    assert _DueReminderTitles(api, ALT_ID, key) == []
+
+
+def test_AnAccountManageStoppedTrackingGetsNoReminderPush(api):
+    _Track(api, "zzz", ALT_ID)
+    key = _Chore(api)
+    _Track(api, "zzz", ALT_ID, tracked=False)
+    assert _DueReminderTitles(api, ALT_ID, key) == []
+    _SetCard(api, "1500000077", shown=False, notify=True)
+    assert _DueReminderTitles(api, ALT_ID, key) == []

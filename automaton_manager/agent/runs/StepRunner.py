@@ -11,20 +11,24 @@ screen went.
 
 from __future__ import annotations
 
+import dataclasses
 import logging
 import threading
 import time
 
 from automaton_manager.agent.automatons.AutomatonTracker import AutomatonTracker, RunWatch
 from automaton_manager.agent.automatons.LocalAutomatons import LocalAutomaton, LocalAutomatons
-from automaton_manager.agent.games import GameActions
+from automaton_manager.agent.games import GameActions, GamePresence
+from automaton_manager.agent.machine.AccountVpn import AccountGame, AccountVpn
 from automaton_manager.agent.runs.RunSteps import (
     ABORTED,
     COMPLETED,
     ERROR,
     EXITED,
+    HALT,
     STALLED,
     TIMEOUT,
+    AccountProblem,
     RunSettings,
     RunStep,
     StepResult,
@@ -41,6 +45,14 @@ _FAILURE_LABELS = {ERROR: "Failed", EXITED: "Exited without an end screen", STAL
 KEEPS_GAME = ("none", "minimize")
 # how long a run past its time limit may take to finish the combat or Hollow Zero run it is in
 HOLD_GRACE_SECONDS = 300
+# an automaton ends with its game: how long the next step waits for it before it is closed
+AUTOMATON_EXIT_SECONDS = 15
+# how long a Stop waits for an automaton that is still starting, so it does not begin its run after the Stop
+STOP_START_SECONDS = 20
+HALT_REASONS = {
+    "user": "stopped at the PC with the panic button",
+    "login_limit": "the game is refusing logins (too many requests), wait a while before trying again",
+}
 
 log = logging.getLogger("automaton_manager.run")
 
@@ -63,31 +75,82 @@ def EndAction(step: RunStep, isLast: bool) -> str:
 
 
 class StepRunner:
-    def __init__(self, automatons: LocalAutomatons, settings: RunSettings, stopEvent: threading.Event) -> None:
+    def __init__(self, automatons: LocalAutomatons, settings: RunSettings, stopEvent: threading.Event,
+                 vpn: AccountVpn | None = None) -> None:
         self.automatons = automatons
         self.platform = automatons.platform
         self.settings = settings
         self.stopEvent = stopEvent
+        self.vpn = vpn if (vpn is not None) else AccountVpn()
 
     def Run(self, step: RunStep, runId: str, isLast: bool) -> StepResult:
         automaton = self.automatons.Lookup(step.automaton)
         if (automaton is None) or (not automaton.exe.is_file()):
             return StepResult(step, ERROR, f"executable not found: {step.automaton}")
-        problem = self._WritePreset(step)
+        if step.account is not None:
+            # A queued slot can disappear after preflight while an earlier step is running.
+            problem = AccountProblem(step.automaton, {step.account}, self.automatons)
+            if problem:
+                return StepResult(step, ERROR, problem)
+            if self.stopEvent.is_set():
+                return StepResult(step, ABORTED)
+        problem = self._WritePreset(step) or self._ConnectForSavedAccount(step, automaton)
         if problem:
             return StepResult(step, ERROR, problem)
         started = self._Start(step, automaton, runId)
         if isinstance(started, StepResult):
             return started
-        lastEnd, outcome = self._WaitForEnd(step, automaton, started)
+        return self._Follow(step, automaton, started, isLast)
+
+    def _Follow(self, step: RunStep, automaton: LocalAutomaton, watch: RunWatch, isLast: bool) -> StepResult:
+        lastEnd, outcome = self._WaitForEnd(step, automaton, watch)
         if outcome == ABORTED:
+            self._StopAutomaton(automaton, watch)
             return StepResult(step, ABORTED)
+        if outcome == HALT:
+            # its report stays on screen as the warning, so neither the automaton nor the game is closed
+            return StepResult(step, HALT, HALT_REASONS.get(watch.haltedBy, watch.haltedBy), haltedBy=watch.haltedBy)
         if outcome != COMPLETED:
-            return self._Failed(step, automaton, outcome, isLast)
-        problem = GameActions.FinishGame(self.platform, automaton, EndAction(step, isLast), lastEnd, log.info)
+            failed = self._Failed(step, automaton, outcome, isLast)
+            return dataclasses.replace(failed, detail=watch.loginProblem) if watch.loginProblem else failed
+        action = EndAction(step, isLast)
+        problem = GameActions.FinishGame(self.platform, automaton, action, lastEnd, log.info)
         if problem:
             return StepResult(step, ERROR, problem)
+        if (action == "close") and (not isLast):
+            self._WaitForAutomatonExit(automaton)
         return StepResult(step, COMPLETED)
+
+    def _StopAutomaton(self, automaton: LocalAutomaton, watch: RunWatch) -> None:
+        """Stop reaches the automaton too: its run ends at once, or after the fight it is in. It is never killed."""
+        fightDeadline = time.monotonic() + HOLD_GRACE_SECONDS
+        startDeadline = time.monotonic() + STOP_START_SECONDS
+        while time.monotonic() < fightDeadline:
+            try:
+                reply = self.automatons.Stop(automaton, watch.runId) or {"ok": True}
+            except Exception as error:
+                log.warning("could not stop %s: %s", automaton.automatonId, error)
+                return
+            if not reply.get("ok"):
+                log.warning("%s cannot be stopped from here; it finishes its step.", automaton.automatonId)
+                return
+            if reply.get("stopped") and (not reply.get("busy")):
+                return
+            if (not reply.get("stopped")) and ((not watch.IsStarting()) or (time.monotonic() >= startDeadline)):
+                return
+            time.sleep(MIN_POLL_SECONDS)
+
+    def _WaitForAutomatonExit(self, automaton: LocalAutomaton) -> None:
+        """An automaton whose game closed still answers its pipe while it exits, and would take the next step's run
+        and die with it."""
+        image = automaton.exe.name
+        deadline = time.monotonic() + AUTOMATON_EXIT_SECONDS
+        while self.platform.AnyProcessByName(image) and (not self.stopEvent.is_set()):
+            if time.monotonic() >= deadline:
+                log.warning("%s did not exit with its game; closing it.", image)
+                self.platform.KillProcessesByName(image)
+                return
+            self.stopEvent.wait(MIN_POLL_SECONDS)
 
     def EndQueueAfterFailure(self, last: StepResult) -> None:
         """The queue's last step failed, so its finish action never ran: the PC still goes to sleep when that was the
@@ -104,7 +167,8 @@ class StepRunner:
         alreadyRunning = self.platform.PidsByName(image)
         try:
             reply = self.automatons.Run(step.automaton, step.kind, step.target, runId, step.pick,
-                                         step.ignoreLocks)
+                                         step.ignoreLocks, account=step.account,
+                                         confirmLogin=self.vpn.Covers(step.automaton))
         except Exception as error:
             return StepResult(step, ERROR, f"failed to launch {image}: {error}")
         if not reply.get("ok"):
@@ -116,6 +180,29 @@ class StepRunner:
         else:
             log.info("%s took the run. Waiting for EndScreen...", step.automaton, extra=SHOWN_IN_WINDOW)
         return RunWatch(runId, tracker)
+
+    def _ConnectForSavedAccount(self, step: RunStep, automaton: LocalAutomaton) -> str:
+        """A closed game opens logged in as its last account, whatever account the step is for."""
+        if (not self.vpn.Covers(step.automaton)) or self.automatons.GameIsOpen(automaton):
+            return ""
+        try:
+            active = self.automatons.Settings(step.automaton, {"op": "accounts"}).get("active")
+        except Exception as error:
+            return f"could not ask which account is logged in ({error})"
+        return self.vpn.SwitchFor(step.automaton, str(active), self._AccountGame(automaton))
+
+    def _AccountGame(self, automaton: LocalAutomaton) -> AccountGame:
+        image = GamePresence.GameImage(automaton)
+        return AccountGame(lambda: self.automatons.GameIsOpen(automaton),
+                           lambda: GameActions.CloseGame(self.platform, image, log.info))
+
+    def _AnswerLoginIfAsked(self, step: RunStep, automaton: LocalAutomaton, watch: RunWatch) -> None:
+        if not watch.waitingForLogin:
+            return
+        watch.loginProblem = self.vpn.SwitchFor(step.automaton, str(step.account), self._AccountGame(automaton))
+        # a Stop during the switch: _StopAutomaton ends the run before it logs in
+        if not self.stopEvent.is_set():
+            self.automatons.AnswerLogin(automaton, watch.runId, allowed=(watch.loginProblem == ""))
 
     def _WritePreset(self, step: RunStep) -> str:
         """A queued preset step's stage goes to the account right before the step's turn, not up front for the whole
@@ -186,6 +273,7 @@ class StepRunner:
             verdict = watch.Check(status)
             if verdict is not None:
                 return self._Reached(verdict, watch)
+            self._AnswerLoginIfAsked(step, automaton, watch)
             if (deadline is not None) and (time.monotonic() >= deadline):
                 if holdUntil is None:
                     holdUntil = self._Hold(automaton)

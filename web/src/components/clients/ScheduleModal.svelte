@@ -10,7 +10,8 @@
   import type { StageOpen, StageTarget } from '../../lib/clients/clients';
   import type { QueueStep } from '../../lib/dashboard/dashboardState.svelte';
   import { showMessage, toast } from '../../lib/dialogs/dialogs.svelte';
-  import { entryOf, moveStep, queueProblem, stepsToSend } from '../../lib/runs/queue/queueSteps';
+  import { hasSeveralAccounts } from '../../lib/clients/accountCounts.svelte';
+  import { endsBlock, entryOf, moveStep, queueProblem, stepsToSend } from '../../lib/runs/queue/queueSteps';
   import { DAYS, scheduleBody } from '../../lib/schedule/scheduleRules';
   import { addSchedule } from '../../lib/schedule/schedules.svelte';
 
@@ -32,7 +33,7 @@
   let saving = $state(false);
 
   const host = $derived(client.name || client.clientId);
-  const problem = $derived(queueProblem(steps, client.automatons));
+  const problem = $derived(queueProblem(steps, client.automatons, (automaton) => hasSeveralAccounts(client.clientId, automaton)));
 
   function toggleDay(day: number): void {
     if (days.has(day)) {
@@ -78,9 +79,12 @@
       <div class="client-queue" id="schedModalWhat">
         {#each steps as step, index (index)}
           <StepRow
+            clientId={client.clientId}
+            online={client.online}
             {step}
             index={index + 1}
             last={index === (steps.length - 1)}
+            endsBlock={endsBlock(steps, index)}
             entry={entryOf(step, client.automatons)}
             onchange={(next) => (steps[index] = next)}
             onmove={move}
@@ -89,6 +93,7 @@
         {/each}
       </div>
     </div>
+    {#if problem}<p class="sub">{problem}</p>{/if}
     <label class="field" for="schedModalAt">
       <span>At</span>
       <input type="time" id="schedModalAt" bind:value={at} />

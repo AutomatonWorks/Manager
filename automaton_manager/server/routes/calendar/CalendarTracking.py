@@ -96,7 +96,9 @@ def SetTracking(body: TrackingBody, request: Request) -> dict:
     context = ServerContext.FromRequest(request)
     tracking = context.calendar.Tracking()
     known = {account for game in Games.GAME_KEYS for account in tracking.TrackedIds(game)}
-    if (body.account != CalendarAccounts.ALL_ACCOUNTS) and (body.account not in known):
+    known.discard(CalendarAccounts.ANONYMOUS)
+    special = (CalendarAccounts.ALL_ACCOUNTS, CalendarAccounts.NO_ACCOUNTS)
+    if (body.account not in special) and not set(body.account.split(",")).issubset(known):
         raise HTTPException(404, f"no game tracks account {body.account!r}")
     context.config.calendarTracking = body.account
     context.config.Save(context.dataDir)

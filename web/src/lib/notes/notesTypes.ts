@@ -42,7 +42,7 @@ export interface HiddenLines {
   gameLabels: Record<string, string>;
 }
 
-/** A row of Manage > Cards: one (account, game) pair the client allows. */
+/** A row of Manage > Games & accounts: one (account, game) pair the client allows. */
 export interface CardChoice {
   key: string;
   account: string;
@@ -52,6 +52,8 @@ export interface CardChoice {
   level: number | null;
   uid: string;
   shown: boolean;
+  /** its tracker alerts and event reminders are pushed */
+  notify: boolean;
 }
 
 export interface CardChoiceGame {
@@ -60,15 +62,17 @@ export interface CardChoiceGame {
   cards: CardChoice[];
 }
 
-/** Manage > Cards: each game's cards, and every card key in the order the notes show them. */
+/** Manage > Games & accounts: each game's cards, and every card key in the order the notes show them. */
 export interface CardChoices {
   games: CardChoiceGame[];
   order: string[];
 }
 
+/** A switch left out keeps its saved value. */
 export interface CardChange {
   key: string;
-  shown: boolean;
+  shown?: boolean;
+  notify?: boolean;
 }
 
 export interface HiddenLineChange {

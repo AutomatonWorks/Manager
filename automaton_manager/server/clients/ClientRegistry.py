@@ -130,9 +130,9 @@ class ClientRegistry:
         with self._lock:
             self._accountGames[clientId] = games
 
-    def SetRunState(self, clientId: str, state: dict) -> None:
+    def SetRunState(self, clientId: str, state: dict) -> bool:
         """The run engine's state as the agent reported it. Its start is stamped once per run, not per step, so the
-        dashboard shows how long the whole run has been going."""
+        dashboard shows how long the whole run has been going. True when this ends a run that was going."""
         with self._lock:
             previous = self._runs.get(clientId, {})
             wasRunning = (previous.get("run") or {}).get("state") == "running"
@@ -140,6 +140,12 @@ class ClientRegistry:
             if state.get("state") == "running":
                 startedAt = previous.get("runStartedAt") if wasRunning else time.time()
             self._runs[clientId] = {"run": state, "runStartedAt": startedAt}
+            return wasRunning and (state.get("state") == "idle")
+
+    def Name(self, clientId: str) -> str:
+        with self._lock:
+            record = self._clients.get(clientId)
+            return clientId if (record is None) else (record.name or clientId)
 
     def SetUpdate(self, clientId: str, update: dict | None) -> None:
         with self._lock:

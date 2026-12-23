@@ -32,7 +32,7 @@ export const MULTI_ACCOUNT_STEPS: TourStep[] = [
   {
     target: '#eventsSection .dropdown',
     title: 'Events for one account',
-    body: 'Tracking shows the events and reminders of one account, or of all of them. Done, snooze and reminders are kept for each account.',
+    body: 'Filter events by account. This only changes what you see. Use Manage to change which accounts send reminders.',
   },
   {
     target: '[data-tour="events-manage"]',

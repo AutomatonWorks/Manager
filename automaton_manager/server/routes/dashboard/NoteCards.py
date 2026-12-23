@@ -1,13 +1,14 @@
-"""Game notes > Manage > Cards: which (account, game) note cards show (hoyolab.NoteCards).
+"""Game notes > Manage > Games & accounts: which (account, game) note cards show and which notify (hoyolab.NoteCards).
 
-  GET /api/note_cards  -> {games: [{key, label, cards: [{key, account, accountName, nickname, level, uid, shown}]}],
-                          order: [cardKey]} for the games shown on the dashboard, in its order, each game's cards in
+  GET /api/note_cards  -> {games: [{key, label, cards: [{key, account, accountName, nickname, level, uid, shown,
+                          notify}]}], order: [cardKey]} for the games shown on the dashboard, in its order, each game's cards in
                           the order the notes show them (hidden ones too, where they would show); order is that order
                           for every card, what Manage's arrows send back to /api/notes_order; nickname and level are
                           null until known
-  PUT /api/note_cards  {key, shown} -> {ok, cards: {cardKey: shown}}; 404 for a card no client allows
+  PUT /api/note_cards  {key, shown?, notify?} -> {ok, cards: {cardKey: shown}, notify: {cardKey: notify}}; one left
+                          out keeps its value; 404 for a card no client allows
   PUT /api/notes_order {keys: [cardKey]} -> {ok, order}: the order the cards were dragged into (GET /api/notes)
-A hidden card is left out of the next poll cycle; the browser asks for one after a change.
+A card that neither shows nor notifies is left out of the next poll cycle; the browser asks for one after a change.
 """
 
 from __future__ import annotations
@@ -19,7 +20,7 @@ from pydantic import BaseModel
 
 from automaton_manager.eventcalendar.sources import Games
 from automaton_manager.hoyolab import NotesFetch
-from automaton_manager.hoyolab.NoteCards import AllowedPairs, IsShown, NotePair, OrderCards
+from automaton_manager.hoyolab.NoteCards import AllowedPairs, IsNotified, IsShown, NotePair, OrderCards
 from automaton_manager.server import ServerContext
 
 log = logging.getLogger("automaton_manager.notes")
@@ -28,7 +29,8 @@ router = APIRouter()
 
 class CardBody(BaseModel):
     key: str
-    shown: bool
+    shown: bool | None = None
+    notify: bool | None = None
 
 
 class OrderBody(BaseModel):
@@ -42,10 +44,10 @@ def _CardOrder(context: ServerContext.ServerContext, pairs: list[NotePair]) -> l
     return [card["key"] for card in OrderCards([{"key": key} for key in base], context.config.notesOrder)]
 
 
-def _Row(pair: NotePair, shown: bool, recordCard: dict) -> dict:
+def _Row(pair: NotePair, shown: bool, notify: bool, recordCard: dict) -> dict:
     return {"key": pair.key, "account": pair.accountId, "accountName": pair.accountName,
             "nickname": pair.nickname or recordCard.get("nickname"), "level": recordCard.get("level"),
-            "uid": pair.uid, "shown": shown}
+            "uid": pair.uid, "shown": shown, "notify": notify}
 
 
 @router.get("/api/note_cards")
@@ -53,13 +55,15 @@ def GetNoteCards(request: Request) -> dict:
     context = ServerContext.FromRequest(request)
     pairs = AllowedPairs(context.notes.accounts.Load())
     shown = IsShown(pairs, context.config.notesCards)
+    notified = IsNotified(pairs, context.config.notesCards, context.config.notesNotify)
     recordCards = NotesFetch.CachedRecordCards(context.dataDir)
     labels = context.notes.Labels()
     order = _CardOrder(context, pairs)
     byKey = {pair.key: pair for pair in pairs}
     games = []
     for game in Games.VisibleGames(context.config.games):
-        rows = [_Row(byKey[key], shown[key], recordCards.get(key, {})) for key in order if byKey[key].game == game]
+        rows = [_Row(byKey[key], shown[key], notified[key], recordCards.get(key, {})) for key in order
+                if byKey[key].game == game]
         if rows:
             games.append({"key": game, "label": labels.get(game, game), "cards": rows})
     return {"games": games, "order": order}
@@ -68,12 +72,18 @@ def GetNoteCards(request: Request) -> dict:
 @router.put("/api/note_cards")
 def SetNoteCard(body: CardBody, request: Request) -> dict:
     context = ServerContext.FromRequest(request)
-    if body.key not in {pair.key for pair in AllowedPairs(context.notes.accounts.Load())}:
+    config = context.config
+    notified = IsNotified(AllowedPairs(context.notes.accounts.Load()), config.notesCards, config.notesNotify)
+    if body.key not in notified:
         raise HTTPException(404, "no account allows this card")
-    context.config.notesCards = {**context.config.notesCards, body.key: body.shown}
-    context.config.Save(context.dataDir)
-    log.info("note card %s %s", body.key, "shown" if body.shown else "hidden")
-    return {"ok": True, "cards": context.config.notesCards}
+    # stored on every change: showing or hiding the card must not move a notify that only followed it
+    notify = notified[body.key] if (body.notify is None) else body.notify
+    config.notesNotify = {**config.notesNotify, body.key: notify}
+    if body.shown is not None:
+        config.notesCards = {**config.notesCards, body.key: body.shown}
+    config.Save(context.dataDir)
+    log.info("note card %s: shown %s, notify %s", body.key, "kept" if (body.shown is None) else body.shown, notify)
+    return {"ok": True, "cards": config.notesCards, "notify": config.notesNotify}
 
 
 @router.put("/api/notes_order")

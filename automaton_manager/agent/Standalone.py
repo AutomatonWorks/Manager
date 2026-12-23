@@ -15,6 +15,7 @@ from automaton_manager.agent.accounts.HoyolabAccounts import HoyolabAccounts
 from automaton_manager.agent.Agent import Agent
 from automaton_manager.agent.AgentConfig import AgentConfig
 from automaton_manager.agent.automatons.LocalAutomatons import LocalAutomatons
+from automaton_manager.agent.machine.AccountVpn import AccountVpn
 from automaton_manager.agent.runs.RunEngine import RunEngine
 from automaton_manager.server.App import CreateApp
 from automaton_manager.server.ServerConfig import ServerConfig
@@ -41,7 +42,7 @@ def Build(dataDir: Path, port: int | None = None, automatons: LocalAutomatons | 
                                            timeout_graceful_shutdown=SHUTDOWN_TIMEOUT_SECONDS))
     local = automatons if (automatons is not None) else LocalAutomatons(agentConfig.automatons)
     if engine is None:
-        engine = RunEngine(lambda: local, agentConfig.pollInterval)
+        engine = RunEngine(lambda: local, agentConfig.pollInterval, AccountVpn(agentConfig.vpn))
     agent = Agent(f"ws://{LOCAL_HOST}:{listenPort}/ws/agent", serverConfig.agentToken, agentConfig.clientId,
                   agentConfig.name, local, HoyolabAccounts(dataDir), engine, updates=updates)
     return server, agent

@@ -6,7 +6,8 @@
   import type { StageOpen, StageTarget } from '../../lib/clients/clients';
   import { queueOf, setQueue, type QueueStep } from '../../lib/dashboard/dashboardState.svelte';
   import { finishConfirmation } from '../../lib/runs/commands/finish';
-  import { entryOf, moveStep, queueProblem, stepsToSend } from '../../lib/runs/queue/queueSteps';
+  import { hasSeveralAccounts } from '../../lib/clients/accountCounts.svelte';
+  import { endsBlock, entryOf, moveStep, queueProblem, removeStep, stepsToSend } from '../../lib/runs/queue/queueSteps';
   import { dispatchRun } from '../../lib/runs/commands/runCommand';
 
   interface Props {
@@ -20,7 +21,7 @@
 
   const steps = $derived(queueOf(client.clientId));
   const host = $derived(client.name || client.clientId);
-  const problem = $derived(queueProblem(steps, client.automatons));
+  const problem = $derived(queueProblem(steps, client.automatons, (automaton) => hasSeveralAccounts(client.clientId, automaton)));
 
   // Always the LIVE queue: every poll replaces it, so a slow edit (the stage picker is a whole modal) would
   // otherwise be written into a list nothing reads any more.
@@ -31,7 +32,7 @@
   }
 
   function remove(index: number): void {
-    setQueue(client.clientId, queueOf(client.clientId).filter((_step, position) => position !== index));
+    setQueue(client.clientId, removeStep(queueOf(client.clientId), index));
   }
 
   function move(from: number, to: number): void {
@@ -59,9 +60,12 @@
   {:else}
     {#each steps as step, index (index)}
       <StepRow
+        clientId={client.clientId}
+        online={client.online}
         {step}
         index={index + 1}
         last={index === (steps.length - 1)}
+        endsBlock={endsBlock(steps, index)}
         entry={entryOf(step, client.automatons)}
         onchange={(next) => change(index, next)}
         ondelete={() => remove(index)}
@@ -74,6 +78,7 @@
         >Run queue ({steps.length})</button
       >
       <button class="quiet" onclick={() => setQueue(client.clientId, [])}>Clear</button>
+      {#if problem}<span class="sub">{problem}</span>{/if}
     </div>
   {/if}
 </div>

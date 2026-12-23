@@ -35,10 +35,17 @@ export const calendar = $state({
 
 let running: Promise<void> | null = null;
 let again = false;
+let pendingFilter: string | null = null;
+let savingFilter = false;
 
 async function pass(): Promise<void> {
   try {
-    calendar.payload = await fetchCalendar();
+    const previous = calendar.payload?.tracking;
+    const payload = await fetchCalendar();
+    if (savingFilter || (previous !== calendar.payload?.tracking)) {
+      payload.tracking = calendar.payload?.tracking ?? payload.tracking;
+    }
+    calendar.payload = payload;
     calendar.error = '';
   } catch (error) {
     calendar.error = errorText(error);
@@ -173,14 +180,26 @@ export async function changeTracking(account: string): Promise<void> {
   if (payload === null) {
     return;
   }
-  const was = payload.tracking;
+  pendingFilter = account;
   payload.tracking = account;
-  try {
-    await setTracking(account);
-  } catch (error) {
-    payload.tracking = was;
-    await showMessage("Couldn't change the Tracking filter", errorText(error));
+  if (savingFilter) {
+    return;
   }
+  savingFilter = true;
+  try {
+    while (pendingFilter !== null) {
+      const selection = pendingFilter;
+      pendingFilter = null;
+      await setTracking(selection);
+    }
+  } catch (error) {
+    pendingFilter = null;
+    savingFilter = false;
+    await reloadCalendar();
+    await showMessage("Couldn't change the Account filter", errorText(error));
+    return;
+  }
+  savingFilter = false;
 }
 
 

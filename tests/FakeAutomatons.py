@@ -56,8 +56,10 @@ class FakePlatform(SimpleNamespace):
     def ExportManifest(self, exe, timeoutSeconds=60):
         self.calls.append(("export", exe))
 
-    def StartRun(self, exe, kind, target, runId, pick=None, ignoreLocks=False):
-        self.calls.append(("start", exe, kind, target, runId, pick, *(("ignoreLocks",) if ignoreLocks else ())))
+    def StartRun(self, exe, kind, target, runId, pick=None, ignoreLocks=False, account=None, confirmLogin=False):
+        self.calls.append(("start", exe, kind, target, runId, pick, *(("ignoreLocks",) if ignoreLocks else ()),
+                           *(("account", account) if (account is not None) else ()),
+                           *(("confirmLogin",) if confirmLogin else ())))
         self.processes[self.nextPid] = Path(exe).name
         return self.nextPid
 
@@ -144,19 +146,40 @@ def SetGameExe(exe: Path, gameExe: str) -> None:
 
 class ScriptedAutomaton:
     """The open fake automaton taking runs through its pipe and ending each one as the endings say, in order:
-    "completed" or "error" (its end screen's status), "silent" (over without an end screen) or "never" (it keeps
-    running). asked is the end screen's action, which the manager must ignore."""
+    "completed" or "error" (its end screen's status), "silent" (over without an end screen), "never" (it keeps
+    running) or "halt:<who>" (it ended the whole queue).
+    asked is the end screen's action, which the manager must ignore."""
 
     def __init__(self, platform: FakePlatform, endings: list[str], asked: str = "") -> None:
         self.endings = list(endings)
         self.asked = asked
+        self.account: dict = {}
         self.runs: list[str] = []
         platform.running = True
         platform.pipeReplies["launch"] = self._Take
         platform.pipeReplies["status"] = self._Status
+        platform.pipeReplies["stop"] = self._Stop
+        # the fights a Stop still finds open, one per time it asks
+        self.fights: list[str] = []
+        self.stops: list[str] = []
+        # what the manager answered at the login form, None until it did
+        self.loginAnswer: bool | None = None
+        platform.pipeReplies["login"] = self._Login
+
+    def _Login(self, request: dict) -> dict:
+        self.loginAnswer = request["allowed"]
+        return {"ok": True}
+
+    def _Stop(self, request: dict) -> dict:
+        self.stops.append(request["runId"])
+        return {"ok": True, "stopped": True, "busy": self.fights.pop(0) if self.fights else None}
 
     def _Take(self, request: dict) -> dict:
         self.runs.append(request["runId"])
+        self.asksLogin = request.get("confirmLogin") is True
+        self.loginAnswer = None
+        account = request.get("account")
+        self.account = {} if (account is None) else {"account": account, "accountVerified": True}
         return {"ok": True, "runId": request["runId"]}
 
     def _Status(self, _request: dict) -> dict:
@@ -164,7 +187,15 @@ class ScriptedAutomaton:
             return {"ok": True, "state": "idle", "run": None, "lastEnd": None}
         runId = self.runs[-1]
         ending = self.endings[len(self.runs) - 1]
+        if self.asksLogin and (self.loginAnswer is None):
+            return {"ok": True, "state": "running", "lastEnd": None,
+                    "run": {"id": runId, "endedAt": None, "waitingForLogin": True, **self.account}}
+        if self.loginAnswer is False:
+            ending = "error"
         if ending == "never":
-            return {"ok": True, "state": "running", "run": {"id": runId, "endedAt": None}, "lastEnd": None}
+            return {"ok": True, "state": "running", "run": {"id": runId, "endedAt": None, **self.account}, "lastEnd": None}
+        if ending.startswith("halt:"):
+            return {"ok": True, "state": "idle", "lastEnd": None,
+                    "run": {"id": runId, "endedAt": 2.0, "haltedBy": ending.removeprefix("halt:"), **self.account}}
         lastEnd = None if (ending == "silent") else {"runId": runId, "status": ending, "action": self.asked, "at": 2.0}
-        return {"ok": True, "state": "idle", "run": {"id": runId, "endedAt": 2.0}, "lastEnd": lastEnd}
+        return {"ok": True, "state": "idle", "run": {"id": runId, "endedAt": 2.0, **self.account}, "lastEnd": lastEnd}

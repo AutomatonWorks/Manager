@@ -6,13 +6,13 @@ import { cachedAccounts, cachedLocks } from '../../clients/automatonCache';
 import { offersLocks, type RunTarget } from '../../locks/locks';
 import { askPastLock, type LockAnswer } from '../../locks/locksApi';
 
-export async function runLockAnswer(clientId: string, entry: AutomatonEntry, target: RunTarget): Promise<LockAnswer> {
+export async function runLockAnswer(clientId: string, entry: AutomatonEntry, target: RunTarget, selected?: string): Promise<LockAnswer> {
   if (!offersLocks(entry)) {
     return 'run';
   }
   let account: string;
   try {
-    account = (await cachedAccounts(clientId, entry.id)).active;
+    account = selected ?? (await cachedAccounts(clientId, entry.id)).active;
   } catch {
     return 'run';
   }

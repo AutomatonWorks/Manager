@@ -33,7 +33,7 @@
 
   // same contract as the desktop STOP: the run halts at the step it is on, a macro is never cut in half
   function stop(): void {
-    void sendCmd(client.clientId, 'stop', {}, `Stop the run on ${host}?\nIt finishes the step it is on first.`, 'Stop');
+    void sendCmd(client.clientId, 'stop', {}, `Stop the run on ${host}?\nA fight already going finishes first.`, 'Stop');
   }
 
   async function closeGame(): Promise<void> {

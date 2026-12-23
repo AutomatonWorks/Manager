@@ -45,7 +45,9 @@ def FinishGame(platform: SimpleNamespace, automaton: LocalAutomaton, action: str
     if not image:
         return "couldn't determine the game exe from the automaton's settings"
     if action == "close":
-        return _CloseGame(platform, image, info)
+        if not platform.AnyProcessByName(image):
+            return f"reached EndScreen but {image} is not running, nothing to close"
+        return CloseGame(platform, image, info)
     # by process: the window title need not match the exe ("Genshin Impact")
     windows = platform.WindowsByProcess(image)
     if not windows:
@@ -56,10 +58,9 @@ def FinishGame(platform: SimpleNamespace, automaton: LocalAutomaton, action: str
     return ""
 
 
-def _CloseGame(platform: SimpleNamespace, image: str, info: LogFn) -> str:
-    """Closes every window of the game, then kills what is left of it, a hung process without a window included."""
-    if not platform.AnyProcessByName(image):
-        return f"reached EndScreen but {image} is not running, nothing to close"
+def CloseGame(platform: SimpleNamespace, image: str, info: LogFn) -> str:
+    """Closes every window of the game, then kills what is left of it, a hung process without a window included. Why it
+    is still running, "" when it closed."""
     for window in platform.WindowsByProcess(image):
         info(f"Force-closing '{window.title}' (pid {window.pid})...")
         platform.ForceCloseGame(window)

@@ -31,6 +31,8 @@ class AgentConfig:
     automatons: list[dict] = field(default_factory=list)
     # seconds between the run engine's questions to a running automaton; the timeouts come with each run order
     pollInterval: float = 1.0
+    # which accounts log in through a VPN, only ever written by hand (machine/AccountVpn)
+    vpn: dict = field(default_factory=dict)
 
     @classmethod
     def Load(cls, dataDir: Path) -> AgentConfig:

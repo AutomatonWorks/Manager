@@ -54,6 +54,9 @@ def _CleanStep(raw: object) -> dict | None:
         step["mode"] = str(raw["mode"])[:MAX_TEXT]
     if isinstance(raw.get("label"), str):
         step["label"] = raw["label"][:MAX_LABEL]
+    for key in ("account", "accountName"):
+        if key in raw:
+            step[key] = str(raw[key])[:MAX_TEXT]
     preset = _Preset(raw.get("preset"))
     if preset is not None:
         step["preset"] = preset
@@ -63,7 +66,7 @@ def _CleanStep(raw: object) -> dict | None:
 def _CleanSelection(raw: object) -> dict:
     if not isinstance(raw, dict):
         return {}
-    return {key: value[:MAX_TEXT] for key in ("automaton", "mode", "onFinish")
+    return {key: value[:MAX_TEXT] for key in ("automaton", "mode", "onFinish", "account", "accountName")
             if isinstance(value := raw.get(key), str) and value}
 
 

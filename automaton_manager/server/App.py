@@ -114,7 +114,8 @@ def CreateApp(config: ServerConfig, dataDir: Path, webDir: Path = WEB_DIR,
                                sourceSwitches=config.calendarSources, pollHours=lambda: config.calendarPollHours,
                                tracking=lambda: CalendarAccounts.Track(notes.accounts.Load(), config.calendarAccounts,
                                                                        config.calendarTracking,
-                                                                       config.calendarAccountOrder))
+                                                                       config.calendarAccountOrder,
+                                                                       config.notesCards, config.notesNotify))
     sessions = SessionStore(dataDir)
     links = AgentLinks()
     # inContainer None: what the environment says (the image sets it); the tests set it themselves

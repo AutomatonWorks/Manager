@@ -23,6 +23,7 @@ interface CardChoice {
   level: number | null;
   uid: string;
   shown: boolean;
+  notify: boolean;
 }
 
 interface Mock {
@@ -412,12 +413,19 @@ test('the Account filter narrows the cards to one account and is remembered', as
   await page.reload();
   const filter = page.getByRole('button', { name: 'Account: All accounts' });
   await expect(filter).toContainText('3 cards');
+  const width = await filter.evaluate((button) => button.getBoundingClientRect().width);
   await filter.click();
   const list = page.getByRole('listbox', { name: 'Account' });
-  await expect(list.getByRole('option')).toHaveText([/All accounts\s*3 cards/, /Pilot\s*2 cards\s*Genshin Impact, Zenless Zone Zero/, /Reroll 2\s*1 card\s*Genshin Impact/]);
-  await page.keyboard.press('End');
+  const menuWidth = await list.evaluate((menu) => menu.getBoundingClientRect().width);
+  await expect(list.getByRole('option')).toHaveText([/All accounts\s*3 cards/, /Pilot\s*2 cards\s*GI\s*ZZZ/, /Reroll 2\s*1 card\s*GI/]);
+  await page.keyboard.press('Home');
+  await page.keyboard.press('ArrowDown');
   await page.keyboard.press('Enter');
-  await expect(list).toHaveCount(0);
+  await expect(list.getByRole('option', { name: /^Pilot/ })).toHaveAttribute('aria-selected', 'false');
+  await expect(list.getByRole('option', { name: /^Reroll/ })).toHaveAttribute('aria-selected', 'true');
+  expect(await list.evaluate((menu) => menu.getBoundingClientRect().width)).toBe(menuWidth);
+  expect(await page.getByRole('button', { name: 'Account: Reroll 2' }).evaluate((button) => button.getBoundingClientRect().width)).toBe(width);
+  await page.keyboard.press('Escape');
   await expect(page.getByRole('button', { name: 'Account: Reroll 2' })).toBeFocused();
   await expect(page.getByTestId('note-card')).toHaveCount(1);
   await expect(page.getByTestId('note-account')).toHaveText('Reroll 2');
@@ -444,13 +452,13 @@ test('at phone width the Account filter has its own line', async ({ page }) => {
   expect(box?.width ?? 0).toBeGreaterThan((head?.width ?? 0) - 8);
 });
 
-test('Manage > Cards switches a card per account and asks for a poll on Save', async ({ page }) => {
+test('Manage > Games & accounts switches a card per account and asks for a poll on Save', async ({ page }) => {
   mock.choices = [{
     key: 'zzz',
     label: 'Zenless Zone Zero',
     cards: [
-      { key: 'zzz:1500000003', account: 'a1', accountName: 'Pilot', nickname: 'Zelda', level: 42, uid: '1500000003', shown: true },
-      { key: 'zzz:1500000077', account: 'a2', accountName: 'Reroll 2', nickname: null, level: null, uid: '1500000077', shown: false },
+      { key: 'zzz:1500000003', account: 'a1', accountName: 'Pilot', nickname: 'Zelda', level: 42, uid: '1500000003', shown: true, notify: true },
+      { key: 'zzz:1500000077', account: 'a2', accountName: 'Reroll 2', nickname: null, level: null, uid: '1500000077', shown: false, notify: false },
     ],
   }];
   await open(page, mock);
@@ -459,9 +467,8 @@ test('Manage > Cards switches a card per account and asks for a poll on Save', a
   const group = dialog.getByTestId('card-group');
   await expect(group).toContainText('Zelda Lv42 - UID 1500000003');
   await expect(group).toContainText('UID 1500000077');
-  await expect(dialog).toContainText('Hidden cards are not fetched and send no alerts.');
-  await expect(dialog.getByLabel('Zenless Zone Zero: Reroll 2')).not.toBeChecked();
-  await dialog.locator('[data-key="zzz:1500000077"] .track').click();
+  await expect(dialog.getByLabel('Zenless Zone Zero: show Reroll 2')).not.toBeChecked();
+  await dialog.getByLabel('Zenless Zone Zero: show Reroll 2').locator('+ .track').click();
   await dialog.getByRole('button', { name: 'Save' }).click();
   await expect(dialog).toHaveCount(0);
   expect(mock.writes.filter((write) => write.path !== '/api/refresh')).toEqual([
@@ -470,13 +477,13 @@ test('Manage > Cards switches a card per account and asks for a poll on Save', a
   expect(mock.writes.some((write) => write.path === '/api/refresh')).toBe(true);
 });
 
-test('Manage > Cards arrows move a card within its game and Save sends the new card order', async ({ page }) => {
+test('Manage > Games & accounts arrows move a card within its game and Save sends the new card order', async ({ page }) => {
   mock.choices = [{
     key: 'zzz',
     label: 'Zenless Zone Zero',
     cards: [
-      { key: 'zzz:1500000003', account: 'a1', accountName: 'Pilot', nickname: 'Zelda', level: 42, uid: '1500000003', shown: true },
-      { key: 'zzz:1500000077', account: 'a2', accountName: 'Reroll 2', nickname: null, level: null, uid: '1500000077', shown: true },
+      { key: 'zzz:1500000003', account: 'a1', accountName: 'Pilot', nickname: 'Zelda', level: 42, uid: '1500000003', shown: true, notify: true },
+      { key: 'zzz:1500000077', account: 'a2', accountName: 'Reroll 2', nickname: null, level: null, uid: '1500000077', shown: true, notify: true },
     ],
   }];
   await open(page, mock);
@@ -492,6 +499,64 @@ test('Manage > Cards arrows move a card within its game and Save sends the new c
   expect(mock.writes.filter((write) => write.path === '/api/notes_order').map((write) => write.body)).toEqual([
     { keys: ['zzz:1500000077', 'zzz:1500000003'] },
   ]);
+});
+
+test('Manage > Games & accounts sends Show and Notify apart', async ({ page }) => {
+  mock.choices = [{
+    key: 'zzz',
+    label: 'Zenless Zone Zero',
+    cards: [
+      { key: 'zzz:1500000003', account: 'a1', accountName: 'Pilot', nickname: 'Zelda', level: 42, uid: '1500000003', shown: true, notify: true },
+      { key: 'zzz:1500000077', account: 'a2', accountName: 'Reroll 2', nickname: null, level: null, uid: '1500000077', shown: false, notify: false },
+    ],
+  }];
+  await open(page, mock);
+  await page.getByTitle('Choose which cards and trackers show').click();
+  const dialog = page.getByRole('dialog', { name: 'Game notes' });
+  await dialog.getByLabel('Zenless Zone Zero: notify Reroll 2').locator('+ .track').click();
+  await expect(dialog.getByLabel('Zenless Zone Zero: show Reroll 2')).not.toBeChecked();
+  await dialog.getByLabel('Zenless Zone Zero: show Pilot').locator('+ .track').click();
+  await expect(dialog.getByLabel('Zenless Zone Zero: notify Pilot')).toBeChecked();
+  await dialog.getByRole('button', { name: 'Save' }).click();
+  await expect(dialog).toHaveCount(0);
+  expect(mock.writes.filter((write) => write.path === '/api/note_cards').map((write) => write.body)).toEqual([
+    { key: 'zzz:1500000077', notify: true },
+    { key: 'zzz:1500000003', shown: false },
+  ]);
+});
+
+test('the notifications button in Manage says what it does and moves the header bell with it', async ({ page }) => {
+  // Chromium under test has no push service: the browser's side is a stand-in
+  await page.addInitScript(() => {
+    const subscription = {
+      endpoint: 'https://push.example/invented',
+      toJSON: () => ({ endpoint: 'https://push.example/invented', keys: {} }),
+      unsubscribe: () => {
+        current = null;
+        return Promise.resolve(true);
+      },
+    };
+    let current: typeof subscription | null = null;
+    Notification.requestPermission = () => Promise.resolve('granted');
+    Object.assign(PushManager.prototype, {
+      getSubscription: () => Promise.resolve(current),
+      subscribe: () => {
+        current = subscription;
+        return Promise.resolve(current);
+      },
+    });
+  });
+  await page.route('**/api/push/*', (route) => route.fulfill({ json: { ok: true, key: 'AAAA' } }));
+  await open(page, mock);
+  const bell = page.getByTestId('push-bell').first();
+  await page.getByTitle('Choose which cards and trackers show').click();
+  const row = page.getByRole('dialog', { name: 'Game notes' }).getByTestId('push-row');
+  await row.getByRole('button', { name: 'Enable notifications' }).click();
+  await expect(row.getByRole('button', { name: 'Disable notifications' })).toBeVisible();
+  await expect(bell).toHaveAttribute('aria-pressed', 'true');
+  await row.getByRole('button', { name: 'Disable notifications' }).click();
+  await expect(row.getByRole('button', { name: 'Enable notifications' })).toBeVisible();
+  await expect(bell).toHaveAttribute('aria-pressed', 'false');
 });
 
 test('Settings > Debug downloads the HoYoLAB export as a JSON file', async ({ page }) => {

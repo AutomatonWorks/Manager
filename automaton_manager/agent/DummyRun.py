@@ -62,6 +62,7 @@ class DummyStepRunner:
         if step.onFinish == "sleep":
             log.warning("Dummy mode: on_finish=sleep left out, the PC stays awake.", extra=SHOWN_IN_WINDOW)
         result = self.runner.Run(Step(step, self.dummyId), runId, isLast)
+        # the dummy has no accounts: its targeted steps count as verified, so the queue goes on as a real one would
         return StepResult(step, result.outcome, result.detail)
 
     def EndQueueAfterFailure(self, last: StepResult) -> None:

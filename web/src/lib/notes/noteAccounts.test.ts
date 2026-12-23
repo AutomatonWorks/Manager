@@ -21,8 +21,8 @@ describe('the Account filter', () => {
   it('offers every account first, then each account with its games and card count', () => {
     expect(accountOptions(CARDS)).toEqual([
       { id: ALL_ACCOUNTS, label: 'All accounts', count: '3 cards', separator: true },
-      { id: 'a1', label: 'Nirvash', description: 'Genshin Impact, Zenless Zone Zero', count: '2 cards' },
-      { id: 'a2', label: 'Reroll 2', description: 'Genshin Impact', count: '1 card' },
+      { id: 'a1', label: 'Nirvash', badges: ['GI', 'ZZZ'], count: '2 cards' },
+      { id: 'a2', label: 'Reroll 2', badges: ['GI'], count: '1 card' },
     ]);
   });
 

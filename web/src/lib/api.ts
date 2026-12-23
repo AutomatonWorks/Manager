@@ -23,6 +23,7 @@ export interface LockDef {
 }
 
 export interface Manifest {
+  accountModes?: string[];
   app: string;
   appVersion: string;
   commonsVersion: string;

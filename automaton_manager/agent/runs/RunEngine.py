@@ -19,11 +19,13 @@ from collections.abc import Callable
 
 from automaton_manager.agent import DummyRun
 from automaton_manager.agent.automatons.LocalAutomatons import LocalAutomatons
+from automaton_manager.agent.machine.AccountVpn import AccountVpn
 from automaton_manager.agent.runs.RunLog import RunLog
 from automaton_manager.agent.runs.RunMute import RunGameImages, RunMute
 from automaton_manager.agent.runs.RunSteps import (
     ABORTED,
     COMPLETED,
+    HALT,
     Preflight,
     RunSettings,
     RunStep,
@@ -46,8 +48,10 @@ log = logging.getLogger("automaton_manager.run")
 
 
 class RunEngine:
-    def __init__(self, automatons: Callable[[], LocalAutomatons], pollInterval: float = DEFAULT_POLL_SECONDS) -> None:
+    def __init__(self, automatons: Callable[[], LocalAutomatons], pollInterval: float = DEFAULT_POLL_SECONDS,
+                 vpn: AccountVpn | None = None) -> None:
         self._automatons = automatons
+        self._vpn = vpn if (vpn is not None) else AccountVpn()
         # agent.json's, not the manager's: how often the automaton is asked how the run goes
         self._pollInterval = pollInterval
         self._lock = threading.Lock()
@@ -57,6 +61,8 @@ class RunEngine:
         self.stopEvent = threading.Event()
         self._state: dict = {"state": IDLE}
         self.haltReason = ""
+        # who halted the queue from the automaton's side (StepResult.haltedBy), "" otherwise
+        self.haltedBy = ""
         # "<automaton>: <why>" for every step that failed
         self.failures: list[str] = []
         self.results: list[StepResult] = []
@@ -68,7 +74,7 @@ class RunEngine:
         return (self._thread is not None) and self._thread.is_alive()
 
     def State(self) -> dict:
-        """{state: running, automaton, step, total} while a run goes; {state: idle, outcome?, reason?} after."""
+        """{state: running, automaton, step, total} while a run goes; {state: idle, outcome?, reason?, haltedBy?} after."""
         with self._lock:
             return dict(self._state)
 
@@ -134,9 +140,9 @@ class RunEngine:
         self._Begin(dummies, steps, RunGameImages(dummies, dummySteps), runId, settings)
 
     def Stop(self) -> None:
-        """The run halts at the step it is on instead of the automaton being killed."""
+        """The run halts at the step it is on: its automaton is told to stop, never killed."""
         self.stopEvent.set()
-        log.warning("Stop requested; finishing the current step...")
+        log.warning("Stop requested.")
 
     def LogReply(self) -> dict:
         """The dashboard's Log: what the current (or last) run has logged so far, and whether it still goes."""
@@ -148,13 +154,14 @@ class RunEngine:
     def _Begin(self, automatons: LocalAutomatons, steps: list[RunStep], images: list[str], runId: str,
                settings: RunSettings) -> None:
         self.haltReason = ""
+        self.haltedBy = ""
         self.failures = []
         self.results = []
         self.runLog.Clear()
         self.runLog.Attach()
         self._SetState({"state": RUNNING, "automaton": steps[0].automaton, "step": 1, "total": len(steps)})
         runner = StepRunner(automatons, dataclasses.replace(settings, pollInterval=self._pollInterval),
-                            self.stopEvent)
+                            self.stopEvent, self._vpn)
         if settings.dummy:
             runner = DummyRun.DummyStepRunner(runner, automatons.automatons[0].automatonId)
         self._runDone = threading.Event()
@@ -170,13 +177,15 @@ class RunEngine:
             log.exception("run crashed")
             self.haltReason = f"Run crashed: {error}"
         finally:
+            self._vpn.Release()
             # Stop makes the run return without a halt reason; a queue with failed steps still ran to its end
             stopped = (not self.haltReason) and self.stopEvent.is_set()
             if self.haltReason or stopped:
                 outcome = HALTED
             else:
                 outcome = FAILED if self.failures else COMPLETED
-            self._SetState({"state": IDLE, "outcome": outcome, "reason": self._Reason(stopped)})
+            halted = {"haltedBy": self.haltedBy} if self.haltedBy else {}
+            self._SetState({"state": IDLE, "outcome": outcome, "reason": self._Reason(stopped), **halted})
             self.runLog.Detach()
             self._runDone.set()
 
@@ -198,7 +207,8 @@ class RunEngine:
             if self.stopEvent.is_set():
                 log.warning("Run aborted by user.")
                 return
-            log.info("=== [%d/%d] %s ===", index, total, step.automaton, extra=SHOWN_IN_WINDOW)
+            label = step.automaton if step.account is None else f"{step.automaton} (account {step.account})"
+            log.info("=== [%d/%d] %s ===", index, total, label, extra=SHOWN_IN_WINDOW)
             self._SetState({"state": RUNNING, "automaton": step.automaton, "step": index, "total": total})
             result = runner.Run(step, f"{runId}-{index}", isLast=(index == total))
             self.results.append(result)
@@ -208,7 +218,13 @@ class RunEngine:
             if result.outcome == ABORTED:
                 log.warning("Run aborted by user.")
                 return
-            self.failures.append(f"{step.automaton}: {result.detail or result.outcome}")
+            if result.outcome == HALT:
+                self.haltReason = "; ".join([*self.failures, f"{label}: {result.detail}"])
+                self.haltedBy = result.haltedBy
+                log.warning("Queue halted at step %d of %d. %s: %s.", index, total, label, result.detail,
+                            extra=SHOWN_IN_WINDOW)
+                return
+            self.failures.append(f"{label}: {result.detail or result.outcome}")
             log.warning("%s: failed (%s); moving on.", step.automaton, result.detail or result.outcome,
                         extra=SHOWN_IN_WINDOW)
         if (result is not None) and (result.outcome != COMPLETED):
