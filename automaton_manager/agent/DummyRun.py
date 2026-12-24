@@ -58,10 +58,10 @@ class DummyStepRunner:
         self.runner = runner
         self.dummyId = dummyId
 
-    def Run(self, step: RunStep, runId: str, isLast: bool) -> StepResult:
+    def Run(self, step: RunStep, runId: str, isLast: bool, isFollowed: bool = False) -> StepResult:
         if step.onFinish == "sleep":
             log.warning("Dummy mode: on_finish=sleep left out, the PC stays awake.", extra=SHOWN_IN_WINDOW)
-        result = self.runner.Run(Step(step, self.dummyId), runId, isLast)
+        result = self.runner.Run(Step(step, self.dummyId), runId, isLast, isFollowed)
         # the dummy has no accounts: its targeted steps count as verified, so the queue goes on as a real one would
         return StepResult(step, result.outcome, result.detail)
 

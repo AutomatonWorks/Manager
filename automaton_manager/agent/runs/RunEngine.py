@@ -221,7 +221,8 @@ class RunEngine:
             label = step.automaton if step.account is None else f"{step.automaton} (account {step.account})"
             log.info("=== [%d/%d] %s ===", index, total, label, extra=SHOWN_IN_WINDOW)
             self._SetState({"state": RUNNING, "automaton": step.automaton, "step": index, "total": total})
-            result = runner.Run(step, f"{runId}-{index}", isLast=(index == total))
+            isFollowed = (index < total) and (steps[index].automaton == step.automaton)
+            result = runner.Run(step, f"{runId}-{index}", isLast=(index == total), isFollowed=isFollowed)
             self.results.append(result)
             if result.outcome == COMPLETED:
                 log.info("%s: done.", step.automaton, extra=SHOWN_IN_WINDOW)

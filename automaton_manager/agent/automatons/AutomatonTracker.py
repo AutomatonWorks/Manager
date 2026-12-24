@@ -56,6 +56,8 @@ class RunWatch:
         self.waitingForLogin = False
         # why it was told no
         self.loginProblem = ""
+        # the queue goes on with this same game, and the automaton has not been told yet
+        self.isFollowed = False
         # the pids of an earlier instance that may have turned this launch away, set when the step exits
         self.olderSurvivors: set[int] = set()
 

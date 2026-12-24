@@ -83,7 +83,8 @@ class StepRunner:
         self.stopEvent = stopEvent
         self.vpn = vpn if (vpn is not None) else AccountVpn()
 
-    def Run(self, step: RunStep, runId: str, isLast: bool) -> StepResult:
+    def Run(self, step: RunStep, runId: str, isLast: bool, isFollowed: bool = False) -> StepResult:
+        """isFollowed: the next step plays this same game."""
         automaton = self.automatons.Lookup(step.automaton)
         if (automaton is None) or (not automaton.exe.is_file()):
             return StepResult(step, ERROR, f"executable not found: {step.automaton}")
@@ -100,6 +101,7 @@ class StepRunner:
         started = self._Start(step, automaton, runId)
         if isinstance(started, StepResult):
             return started
+        started.isFollowed = isFollowed
         return self._Follow(step, automaton, started, isLast)
 
     def _Follow(self, step: RunStep, automaton: LocalAutomaton, watch: RunWatch, isLast: bool) -> StepResult:
@@ -204,6 +206,16 @@ class StepRunner:
         if not self.stopEvent.is_set():
             self.automatons.AnswerLogin(automaton, watch.runId, allowed=(watch.loginProblem == ""))
 
+    def _SayItIsFollowed(self, automaton: LocalAutomaton, watch: RunWatch, status: dict | None) -> None:
+        """Said once the app answers: one started for this step has no pipe yet when its run begins."""
+        if (not watch.isFollowed) or (status is None):
+            return
+        watch.isFollowed = False
+        try:
+            self.automatons.Follow(automaton, watch.runId)
+        except Exception as error:
+            log.warning("could not tell %s that its game goes on: %s", automaton.automatonId, error)
+
     def _WritePreset(self, step: RunStep) -> str:
         """A queued preset step's stage goes to the account right before the step's turn, not up front for the whole
         queue: the same automaton may come twice with two different stages. Why it could not be written, else "": the
@@ -270,6 +282,7 @@ class StepRunner:
             if (status is not None) and (status != lastStatus):
                 log.debug("%s status: %s", automaton.automatonId, status)
                 lastStatus = status
+            self._SayItIsFollowed(automaton, watch, status)
             verdict = watch.Check(status)
             if verdict is not None:
                 return self._Reached(verdict, watch)

@@ -161,6 +161,11 @@ class LocalAutomatons:
     def AnswerLogin(self, automaton: LocalAutomaton, runId: str, allowed: bool) -> None:
         self._Ask(automaton, {"op": "login", "runId": runId, "allowed": allowed})
 
+    def Follow(self, automaton: LocalAutomaton, runId: str) -> None:
+        """The queue goes on with this same game after that run, so the app opens no end screen. An app older than the
+        op refuses it and opens its end screen as always."""
+        self._Ask(automaton, {"op": "follow", "runId": runId})
+
     def GameIsOpen(self, automaton: LocalAutomaton) -> bool:
         image = GamePresence.GameImage(automaton)
         return bool(image) and self.platform.AnyProcessByName(image)

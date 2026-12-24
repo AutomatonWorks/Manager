@@ -99,3 +99,22 @@ def test_AClosedGameOpensOnTheConnectionOfItsSavedAccount(pc):
     del pc.processes[GAME_PID]
     _Run(pc, ["completed"], "0", active="1")
     assert pc.windscribe.switches == [("connect", "Prado"), ("disconnect",)]
+
+
+def test_EveryRunButTheLastOfAGameIsToldAnotherOneFollows(pc):
+    automaton, state = _Run(pc, ["completed", "error", "completed"], "1", "2", "0")
+    assert automaton.followed == ["abc-1", "abc-2"]
+    assert len(automaton.runs) == 3
+    assert state["outcome"] == "failed"
+
+
+def test_AnAutomatonOlderThanTheFollowOpRunsAsAlways(pc):
+    automaton = ScriptedAutomaton(pc, ["completed"] * 2)
+    pc.pipeReplies["follow"] = {"ok": False, "error": "bad_request", "detail": "op"}
+    pc.engine.StartRemote([RunStep("Fake-Automaton", "launch", "dailies", "none") for _ in range(2)], "abc", RunSettings())
+    deadline = time.monotonic() + 5
+    while pc.engine.IsRunning():
+        assert time.monotonic() < deadline
+        time.sleep(0.02)
+    assert pc.engine.State()["outcome"] == "completed"
+    assert len(automaton.runs) == 2

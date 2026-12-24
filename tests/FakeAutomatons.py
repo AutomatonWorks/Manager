@@ -165,9 +165,16 @@ class ScriptedAutomaton:
         # what the manager answered at the login form, None until it did
         self.loginAnswer: bool | None = None
         platform.pipeReplies["login"] = self._Login
+        # the runs it was told another one of its game follows
+        self.followed: list[str] = []
+        platform.pipeReplies["follow"] = self._Follow
 
     def _Login(self, request: dict) -> dict:
         self.loginAnswer = request["allowed"]
+        return {"ok": True}
+
+    def _Follow(self, request: dict) -> dict:
+        self.followed.append(request["runId"])
         return {"ok": True}
 
     def _Stop(self, request: dict) -> dict:
