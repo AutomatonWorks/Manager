@@ -120,7 +120,7 @@
             class:hover={index === highlight}
             role="option"
             aria-selected={other.clientId === client.clientId}
-            onpointerenter={() => (highlight = index)}
+            onpointermove={() => (highlight = index)}
             onclick={() => pick(index)}
             onkeydown={onListKey}
           >

@@ -123,7 +123,7 @@ test('a card with one tracked account shows its heading, and Manage turns a seco
   // the switch's checkbox is visually hidden, so the click goes to its track
   await choices.nth(1).locator('.track').click();
   await expect(dialog.getByLabel('Zenless Zone Zero: Alt')).toBeChecked();
-  expect(mock.sent[0]).toEqual({ path: 'accounts', method: 'PUT', body: { game: 'zzz', account: ALT.id, tracked: true } });
+  await expect.poll(() => mock.sent[0]).toEqual({ path: 'accounts', method: 'PUT', body: { game: 'zzz', account: ALT.id, tracked: true } });
   await dialog.getByRole('button', { name: 'Done' }).click();
   await expect(dialog).toHaveCount(0);
   await expect(sections).toHaveCount(2);
@@ -138,7 +138,7 @@ test('each account ticks the item off on its own, and the Tracking filter narrow
   await expect(sections).toHaveCount(2);
 
   await sections.nth(1).getByRole('button', { name: 'Mark completed' }).click();
-  expect(mock.sent[0]).toMatchObject({ path: 'done', body: { account: ALT.id, done: true } });
+  await expect.poll(() => mock.sent[0]).toMatchObject({ path: 'done', body: { account: ALT.id, done: true } });
   await expect(sections.nth(1).getByTestId('cal-row')).toHaveCount(0);
   await expect(sections.nth(0).getByTestId('cal-row')).toHaveCount(1);
 
@@ -146,7 +146,7 @@ test('each account ticks the item off on its own, and the Tracking filter narrow
   const list = page.getByRole('listbox', { name: 'Account' });
   await expect(list.getByRole('option')).toHaveText([/All accounts\s*\d+ open/, /Main\s*1 open\s*ZZZ/, /Alt\s*0 open\s*ZZZ/]);
   await list.getByRole('option', { name: /^Main/ }).click();
-  expect(mock.sent[1]).toEqual({ path: 'tracking', method: 'PUT', body: { account: ALT.id } });
+  await expect.poll(() => mock.sent[1]).toEqual({ path: 'tracking', method: 'PUT', body: { account: ALT.id } });
   await expect(sections).toHaveCount(1);
   await expect(sections.first().getByTestId('cal-account-head')).toContainText('Alt');
 });
@@ -161,7 +161,7 @@ test('Manage arrows reorder the accounts at once, and the card follows', async (
   await expect(dialog.getByRole('button', { name: 'Move Main up' })).toBeDisabled();
   await dialog.getByRole('button', { name: 'Move Alt up' }).click();
   await expect(choices.first()).toHaveAttribute('data-account', ALT.id);
-  expect(mock.sent.at(-1)).toEqual({ path: 'order', method: 'PUT', body: { game: 'zzz', accounts: [ALT.id, MAIN.id] } });
+  await expect.poll(() => mock.sent.at(-1)).toEqual({ path: 'order', method: 'PUT', body: { game: 'zzz', accounts: [ALT.id, MAIN.id] } });
   await dialog.getByRole('button', { name: 'Done' }).click();
   await expect(zzzCard(page).getByTestId('cal-account-head').first()).toContainText('Alt');
 });

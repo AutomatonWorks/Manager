@@ -162,7 +162,7 @@
           class:hover={index === highlight}
           role="option"
           aria-selected={isSelected(option.id)}
-          onpointerenter={() => (highlight = index)}
+          onpointermove={() => (highlight = index)}
           onclick={() => pick(index)}
           onkeydown={onListKey}
         >

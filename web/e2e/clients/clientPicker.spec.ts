@@ -45,6 +45,26 @@ test('one PC shows at a time, and the pick survives a reload', async ({ page }) 
   await expect(card.locator('.client-name .hostname')).toHaveText('DESKTOP');
 });
 
+test('the list opening under a still mouse leaves the highlight to the keyboard', async ({ page }) => {
+  await withLaptop(page, { online: true, run: null });
+  await page.goto('/');
+  const card = page.getByTestId('client-card');
+  const button = card.getByRole('button', { name: 'Client: DESKTOP' });
+  const laptop = card.getByRole('option', { name: /LAPTOP/ });
+  const underMouse = () => laptop.evaluate((option) => option.matches(':hover'));
+  await button.click({ timeout: 15_000 });
+  await laptop.hover();
+  await expect(laptop).toHaveClass(/hover/);
+  await page.keyboard.press('Escape');
+  await expect(laptop).toHaveCount(0);
+
+  await button.press('ArrowDown');
+  await expect.poll(underMouse).toBe(true);
+  await expect(card.getByRole('option', { name: /DESKTOP/ })).toHaveClass(/hover/);
+  await page.keyboard.press('Enter');
+  await expect(card.locator('.client-name .hostname')).toHaveText('DESKTOP');
+});
+
 test('a run that failed on the other PC marks the picker until that PC is opened', async ({ page }) => {
   await withLaptop(page, { online: true, run: { state: 'idle', outcome: 'failed', reason: 'GI-Automaton: exited', endedAt: 5 } });
   await page.goto('/');
