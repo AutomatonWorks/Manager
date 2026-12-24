@@ -1,0 +1,285 @@
+/* The Clients heading and the title of the PC on screen, one line above its card and level with the Notes heading. */
+
+.client {
+  container-type: inline-size;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.client > .card {
+  flex: 1 1 auto;
+  padding: 6px 20px 18px;
+}
+
+/* above the card, so the menus and bubbles opened from here lie over it */
+.client-head {
+  position: relative;
+  z-index: 6;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 36px;
+  margin: 0 0 14px;
+  font-size: 16px;
+  font-weight: 650;
+}
+
+/* the PC itself, boxed apart from the heading; its contents are 28px tall so the box keeps the heading's 36px */
+.client-bar {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 3px;
+  background: var(--panel);
+  border: 1px solid var(--line2);
+  border-radius: var(--radius);
+}
+
+.client-bar .avatar {
+  width: 28px;
+  height: 28px;
+}
+
+.client-head .client-bar button.icon {
+  padding: 4.5px 8px;
+}
+
+.client-bar button.client-name .avatar {
+  width: 26px;
+  height: 26px;
+}
+
+.client-bar .state-pill {
+  padding: 3px 13px;
+}
+
+.client-bar .wake-btn {
+  padding: 3px 12px;
+}
+
+.client-head .clients-title {
+  flex: none;
+  margin: 0 4px 0 2px;
+  font-size: 12px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 1.2px;
+  color: var(--dim);
+  white-space: nowrap;
+}
+
+.client-head .clients-title .count {
+  margin-left: 4px;
+  font-weight: 400;
+  text-transform: none;
+  letter-spacing: 0;
+  color: var(--faint);
+}
+
+.client-head .meta {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-left: auto;
+  white-space: nowrap;
+}
+
+.client-picker {
+  position: relative;
+  min-width: 0;
+}
+
+.client-name {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+button.client-name {
+  max-width: 100%;
+  min-height: 0;
+  padding: 0 10px 0 0;
+  font-size: 16px;
+  font-weight: 650;
+}
+
+button.client-name svg {
+  flex: none;
+  color: var(--dim);
+}
+
+/* a run failed on a PC that is not on screen */
+button.client-name.failed {
+  border-color: var(--warn);
+  background: color-mix(in srgb, var(--warn) 14%, transparent);
+}
+
+button.client-name.failed svg {
+  color: var(--warn);
+}
+
+.client-menu {
+  position: absolute;
+  top: calc(100% + 4px);
+  left: 0;
+  z-index: 2;
+  min-width: max(100%, 270px);
+  max-width: calc(100vw - 32px);
+  margin: 0;
+  padding: 4px;
+  list-style: none;
+  background: var(--panel);
+  border: 1px solid var(--line2);
+  border-radius: var(--radius);
+  font-size: 13px;
+  font-weight: 400;
+  outline: none;
+}
+
+.client-option {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 8px 10px;
+  border-radius: 3px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.client-option.hover {
+  background: var(--panel2);
+}
+
+.client-option.on {
+  background: var(--accent-bg);
+}
+
+.client-option-name {
+  min-width: 0;
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.client-option-state {
+  margin-left: auto;
+  font-size: 12px;
+  color: var(--dim);
+}
+
+.client-option-state.online {
+  color: var(--ok);
+}
+
+.client-option-state:is(.running, .pc-on) {
+  color: var(--accent);
+}
+
+.client-option-state.failed {
+  color: var(--warn);
+  font-weight: 600;
+}
+
+/* The bubble is anchored to the badges as a group, not to the one badge, so it never starts further right than they do.
+   It opens downwards, because the page header lies right above. `width: max-content` because an absolute box
+   otherwise shrink-to-fits against the badges and breaks every line after one word. */
+.client-head .auto-badges {
+  position: relative;
+}
+
+.client-head .auto-badges .tag[data-tip] {
+  position: static;
+}
+
+.client-head .auto-badges .tag[data-tip]::after {
+  top: calc(100% + 7px);
+  bottom: auto;
+  left: 0;
+  right: auto;
+  width: max-content;
+  max-width: 260px;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+  text-align: left;
+}
+
+/* no left/right, so the arrow keeps its in-flow x over the badge */
+.client-head .auto-badges .tag[data-tip]::before {
+  top: calc(100% + 3px);
+  bottom: auto;
+  right: auto;
+  margin-left: 10px;
+  border: solid var(--line2);
+  border-width: 1px 0 0 1px;
+}
+
+/* On a phone or a narrow column the heading goes above the box, and the box has two rows: the PC, its buttons and its
+   state, then the badges. The
+   ::after is the line break; row-gap stays 0 because that zero-height line would get a gap on both sides. */
+@container (max-width: 640px) {
+  .client-head {
+    flex-wrap: wrap;
+    row-gap: 6px;
+  }
+
+  .client-head .clients-title {
+    flex: 1 0 100%;
+  }
+
+  .client-bar {
+    flex-wrap: wrap;
+    row-gap: 0;
+    padding: 5px;
+  }
+
+  .client-bar::after {
+    content: '';
+    order: 1;
+    flex-basis: 100%;
+  }
+
+  /* a zero basis so the first row never wraps on the name's account: it grows back to its own width and,
+     on a narrow phone, ellipsizes instead of pushing the pill down */
+  .client-head .client-picker {
+    flex: 1 1 0;
+    max-width: max-content;
+  }
+
+  .client-head .meta {
+    display: contents;
+  }
+
+  .client-head :is(.power-anchor, .state-pill) {
+    margin-left: auto;
+  }
+
+  .client-head .power-anchor ~ .state-pill {
+    margin-left: 0;
+  }
+
+  .client-head .state-pill {
+    font-size: 12.5px;
+    white-space: nowrap;
+  }
+
+  .client-head :is(.auto-badges, .wake-btn) {
+    order: 2;
+    margin-top: 6px;
+  }
+
+  .client-head .wake-btn {
+    order: 3;
+    margin-left: auto;
+  }
+}
+
+@media (max-width: 640px) {
+  .client > .card {
+    padding: 6px 16px 15px;
+  }
+}

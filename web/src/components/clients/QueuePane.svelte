@@ -1,13 +1,26 @@
 <script lang="ts">
   /* The card's Queue tab (Ultra's clients/queue.js): the staged steps and the two buttons under them. The queue is
      kept on the manager (dashboardState), so it is the same on every device. */
+  import QueueHead from './QueueHead.svelte';
   import StepRow from './StepRow.svelte';
   import type { ClientInfo } from '../../lib/api';
   import type { StageOpen, StageTarget } from '../../lib/clients/clients';
   import { queueOf, setQueue, type QueueStep } from '../../lib/dashboard/dashboardState.svelte';
   import { finishConfirmation } from '../../lib/runs/commands/finish';
   import { hasSeveralAccounts } from '../../lib/clients/accountCounts.svelte';
-  import { endsBlock, entryOf, moveStep, queueProblem, removeStep, stepsToSend } from '../../lib/runs/queue/queueSteps';
+  import {
+    activeSteps,
+    endsBlock,
+    entryOf,
+    isLastStep,
+    moveStep,
+    queueProblem,
+    removeStep,
+    replaceStep,
+    stepNumber,
+    stepsToSend,
+    toggleStep,
+  } from '../../lib/runs/queue/queueSteps';
   import { dispatchRun } from '../../lib/runs/commands/runCommand';
 
   interface Props {
@@ -26,9 +39,11 @@
   // Always the LIVE queue: every poll replaces it, so a slow edit (the stage picker is a whole modal) would
   // otherwise be written into a list nothing reads any more.
   function change(index: number, next: QueueStep): void {
-    const live = [...queueOf(client.clientId)];
-    live[index] = next;
-    setQueue(client.clientId, live);
+    setQueue(client.clientId, replaceStep(queueOf(client.clientId), index, next));
+  }
+
+  function toggle(index: number): void {
+    setQueue(client.clientId, toggleStep(queueOf(client.clientId), index));
   }
 
   function remove(index: number): void {
@@ -58,16 +73,19 @@
   {#if steps.length === 0}
     <div class="empty">Nothing queued. Stage runs with + Queue.</div>
   {:else}
+    <QueueHead switches />
     {#each steps as step, index (index)}
       <StepRow
         clientId={client.clientId}
         online={client.online}
         {step}
         index={index + 1}
-        last={index === (steps.length - 1)}
+        number={stepNumber(steps, index)}
+        last={isLastStep(steps, index)}
         endsBlock={endsBlock(steps, index)}
         entry={entryOf(step, client.automatons)}
         onchange={(next) => change(index, next)}
+        ontoggle={() => toggle(index)}
         ondelete={() => remove(index)}
         onmove={move}
         {onstage}
@@ -75,7 +93,7 @@
     {/each}
     <div class="queue-actions">
       <button class="primary" disabled={(!client.online) || (problem !== '')} title={problem || undefined} onclick={runQueue}
-        >Run queue ({steps.length})</button
+        >Run queue ({activeSteps(steps).length})</button
       >
       <button class="quiet" onclick={() => setQueue(client.clientId, [])}>Clear</button>
       {#if problem}<span class="sub">{problem}</span>{/if}

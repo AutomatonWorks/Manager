@@ -461,7 +461,6 @@ input:disabled {
 
   /* buttons whose size IS their design (square glyphs, steppers, underline tabs) */
   .num-btn,
-  .card-x,
   .tab-btn {
     min-height: 0;
   }

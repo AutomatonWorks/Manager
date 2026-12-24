@@ -6,7 +6,7 @@ queue staged on the phone has to be there on the desktop, and a reload must not 
 whole on every change.
 
   {"clients": {<clientId>: {"selection": {automaton, mode, onFinish}, "queue": [step], "updated": <epoch>}}}
-  step: {automaton, mode, onFinish, label?, preset?: {account, values}}
+  step: {automaton, mode, onFinish, label?, preset?: {account, values}, disabled?: true}
 """
 
 from __future__ import annotations
@@ -57,6 +57,8 @@ def _CleanStep(raw: object) -> dict | None:
     for key in ("account", "accountName"):
         if key in raw:
             step[key] = str(raw[key])[:MAX_TEXT]
+    if raw.get("disabled") is True:
+        step["disabled"] = True
     preset = _Preset(raw.get("preset"))
     if preset is not None:
         step["preset"] = preset

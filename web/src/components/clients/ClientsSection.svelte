@@ -1,13 +1,15 @@
 <script lang="ts">
-  /* The clients section: which cards exist and in what order. Keyed by clientId, so each card is built once
-     and only its changed fields are touched by a poll: an open <select> or a focused control survives. */
-  import ClientCard from './ClientCard.svelte';
+  /* The clients section: one PC at a time, picked in its title line (ClientPicker). Its card is built once and only its
+     changed fields are touched by a poll: an open <select> or a focused control survives. */
+  import ClientPanel from './ClientPanel.svelte';
   import ScheduleModal from './ScheduleModal.svelte';
   import PairNotice from './PairNotice.svelte';
   import AutomatonSettingsModal from '../settings/AutomatonSettingsModal.svelte';
   import PresetStageModal from '../stage/PresetStageModal.svelte';
   import StageSelectModal from '../stage/StageSelectModal.svelte';
-  import { clientsCount, type StageOpen, type StageTarget } from '../../lib/clients/clients';
+  import { chosenClient } from '../../lib/clients/clientChoice';
+  import { clientChoice, showClient } from '../../lib/clients/clientChoice.svelte';
+  import type { StageOpen, StageTarget } from '../../lib/clients/clients';
   import type { QueueStep } from '../../lib/dashboard/dashboardState.svelte';
   import { showMessage } from '../../lib/dialogs/dialogs.svelte';
   import { live } from '../../lib/dashboard/live.svelte';
@@ -26,6 +28,13 @@
   let stageModal = $state<StageModalTarget | null>(null);
   let scheduleTarget = $state<{ clientId: string; steps: QueueStep[] } | null>(null);
 
+  const current = $derived(chosenClient(live.clients, clientChoice.saved, clientChoice.pinned));
+  $effect(() => {
+    if (current !== undefined) {
+      showClient(current);
+    }
+  });
+
   // the modal follows the live client, so a PC going offline greys it out while it is open
   const settingsClient = $derived(
     settingsTarget === null ? undefined : live.clients.find((client) => client.clientId === settingsTarget?.clientId),
@@ -40,19 +49,18 @@
 </script>
 
 <section id="clientsSection">
-  <div class="section-head">
-    <h2>Clients</h2>
-    <span class="count" data-testid="clients-count">{clientsCount(live.clients)}</span>
-  </div>
   {#each live.pairs as pair (pair.id)}
     <PairNotice {pair} />
   {/each}
+  {#if current === undefined}
+    <div class="section-head"><h2>Clients</h2></div>
+  {/if}
   <div id="clients">
-    {#if live.clients.length === 0}
+    {#if current === undefined}
       <div class="empty clients-empty">No clients yet. Open the client on your PC.</div>
-    {/if}
-    {#each live.clients as client (client.clientId)}
-      <ClientCard
+    {:else}
+      {@const client = current}
+      <ClientPanel
         {client}
         onsettings={(automatonId) => (settingsTarget = { clientId: client.clientId, automatonId })}
         onstage={(automatonId, target, open) => {
@@ -69,7 +77,7 @@
           scheduleTarget = { clientId: client.clientId, steps };
         }}
       />
-    {/each}
+    {/if}
   </div>
 </section>
 

@@ -167,7 +167,7 @@ class Agent:
     async def _SendRunState(self, socket: ClientConnection) -> None:
         sent = None
         while True:
-            state = self.engine.State()
+            state = self.engine.Report()
             if state != sent:
                 log.debug("run state: %s", state)
                 await socket.send(WireProtocol.Encode(WireProtocol.RUN_EVENT, state))

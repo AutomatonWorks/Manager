@@ -1,5 +1,5 @@
 <script lang="ts">
-  /* One queued step, as columns: number, automaton, mode, stage, end action (Ultra's ui/steprow.js). The cells are
+  /* One queued step, as columns: number, automaton, mode, stage, end action, on/off (Ultra's ui/steprow.js). The cells are
      the editor: the mode and the end action turn into a select in place, the stage re-opens its picker, and the
      number is a drag handle (Alt with the arrow keys moves it too). Escape or clicking away leaves a cell as it was. */
   import { tick } from 'svelte';
@@ -16,19 +16,22 @@
     online: boolean;
     step: QueueStep;
     index: number;
+    /** its number in the run, null while it is switched off */
+    number: number | null;
     /** the queue's last step, the only one whose end action may sleep the PC */
     last: boolean;
     /** false when the next step is the same game: it stays open, so there is no end action to pick */
     endsBlock: boolean;
     entry: AutomatonEntry | undefined;
     onchange: (next: QueueStep) => void;
-    /** absent in the schedule dialog, where the cell stays empty so both lists share columns */
+    /** these two absent in the schedule dialog, where their cells stay empty so both lists share columns */
+    ontoggle?: () => void;
     ondelete?: () => void;
     onmove: (from: number, to: number) => void;
     onstage: (automatonId: string, target: StageTarget, open: StageOpen) => void;
   }
 
-  let { clientId, online, step, index, last, endsBlock, entry, onchange, ondelete, onmove, onstage }: Props = $props();
+  let { clientId, online, step, index, number, last, endsBlock, entry, onchange, ontoggle, ondelete, onmove, onstage }: Props = $props();
 
   let editing = $state<'mode' | 'finish' | null>(null);
   let rowEl: HTMLDivElement;
@@ -141,7 +144,7 @@
   </select>
 {/snippet}
 
-<div class="queue-row" bind:this={rowEl} data-testid="queue-row">
+<div class="queue-row" class:off={step.disabled} bind:this={rowEl} data-testid="queue-row">
   <span
     class="qs-num"
     bind:this={gripEl}
@@ -150,7 +153,7 @@
     aria-label="Step {index}. Drag, or Alt with the arrow keys, to reorder"
     title="Drag to reorder"
     onpointerdown={(event) => startDrag(event, gripEl, rowEl, onmove)}
-    onkeydown={gripKey}><span class="queue-num">{index}</span></span
+    onkeydown={gripKey}><span class="queue-num">{number ?? '-'}</span></span
   >
   <span class="qs-auto">
     <span class="tag">{shortAutomaton(step.automaton)}</span>
@@ -217,8 +220,16 @@
       {/if}
     </span>
   {:else}
-    <span class="qs-finish" title="The game stays open for the next step"></span>
+    <span class="qs-finish" title={step.disabled ? undefined : 'The game stays open for the next step'}></span>
   {/if}
+  <span class="qs-on">
+    {#if ontoggle}
+      <label class="switch" title={step.disabled ? 'Run this step again' : 'Skip this step, but keep it'}
+        ><input type="checkbox" aria-label="Run step {index}: {shortAutomaton(step.automaton)} {modeText}" checked={!step.disabled} onchange={ontoggle} /><span class="track"
+        ></span></label
+      >
+    {/if}
+  </span>
   <span class="qs-del">
     {#if ondelete}
       <button class="icon quiet queue-del" title="Remove from the queue" aria-label="Remove from the queue" onclick={ondelete}>&times;</button>

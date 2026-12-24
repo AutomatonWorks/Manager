@@ -5,7 +5,8 @@
   import { untrack } from 'svelte';
   import { SvelteSet } from 'svelte/reactivity';
   import Modal from '../modal/Modal.svelte';
-  import StepRow from '../clients/StepRow.svelte';
+  import QueueHead from './QueueHead.svelte';
+  import StepRow from './StepRow.svelte';
   import { errorText, type ClientInfo } from '../../lib/api';
   import type { StageOpen, StageTarget } from '../../lib/clients/clients';
   import type { QueueStep } from '../../lib/dashboard/dashboardState.svelte';
@@ -77,12 +78,14 @@
     <div class="field">
       <span>What runs</span>
       <div class="client-queue" id="schedModalWhat">
+        <QueueHead />
         {#each steps as step, index (index)}
           <StepRow
             clientId={client.clientId}
             online={client.online}
             {step}
             index={index + 1}
+            number={index + 1}
             last={index === (steps.length - 1)}
             endsBlock={endsBlock(steps, index)}
             entry={entryOf(step, client.automatons)}

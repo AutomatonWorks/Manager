@@ -148,7 +148,7 @@ test('the MAC button sets the MAC, and Wake PC wakes an offline PC and watches i
   // the standalone agent reports a MAC of its own, so Wake PC is there before one is set
   await card.getByRole('button', { name: 'Wake-on-LAN MAC' }).click();
   const input = page.locator('#inputModal');
-  await expect(input.getByRole('heading')).toHaveText(/^WoL MAC for /);
+  await expect(input.getByRole('heading')).toHaveText(/^Wake on LAN MAC address for /);
   await input.locator('input').fill('aa-bb-cc-00-11-22');
   await expect(input.locator('input')).toHaveValue(MAC);
   await input.getByRole('button', { name: 'Save' }).click();

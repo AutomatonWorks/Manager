@@ -15,6 +15,7 @@ from __future__ import annotations
 import dataclasses
 import logging
 import threading
+import time
 from collections.abc import Callable
 
 from automaton_manager.agent import DummyRun
@@ -60,8 +61,9 @@ class RunEngine:
         self._thread: threading.Thread | None = None
         self.stopEvent = threading.Event()
         self._state: dict = {"state": IDLE}
+        self._endedAt: float | None = None
         self.haltReason = ""
-        # who halted the queue from the automaton's side (StepResult.haltedBy), "" otherwise
+        # who halted the queue: "user" for Stop, or the automaton's own StepResult.haltedBy; "" otherwise
         self.haltedBy = ""
         # "<automaton>: <why>" for every step that failed
         self.failures: list[str] = []
@@ -78,9 +80,16 @@ class RunEngine:
         with self._lock:
             return dict(self._state)
 
+    def Report(self) -> dict:
+        """State() as the manager gets it: a finished run says when it ended, so two that ended alike still differ."""
+        with self._lock:
+            ended = {} if (self._endedAt is None) else {"endedAt": self._endedAt}
+            return {**self._state, **ended}
+
     def _SetState(self, state: dict) -> None:
         with self._lock:
             self._state = state
+            self._endedAt = time.time() if (state["state"] == IDLE) else None
 
     def _LoadedAutomatons(self) -> LocalAutomatons:
         automatons = self._automatons()
@@ -180,6 +189,8 @@ class RunEngine:
             self._vpn.Release()
             # Stop makes the run return without a halt reason; a queue with failed steps still ran to its end
             stopped = (not self.haltReason) and self.stopEvent.is_set()
+            if stopped:
+                self.haltedBy = "user"
             if self.haltReason or stopped:
                 outcome = HALTED
             else:

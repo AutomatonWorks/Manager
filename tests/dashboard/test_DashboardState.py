@@ -42,6 +42,12 @@ def test_AStepKeepsOnlyWhatTheAgentReads(client):
     assert step == {"automaton": "Fake-Automaton", "onFinish": "none", "mode": "dailies"}
 
 
+def test_ADisabledStepStaysDisabled(client):
+    step = {"automaton": "Fake-Automaton", "mode": "dailies", "onFinish": "none"}
+    queue = [{**step, "disabled": True}, {**step, "disabled": False}, {**step, "disabled": "yes"}]
+    assert _Put(client, {"queue": queue})["queue"] == [{**step, "disabled": True}, step, step]
+
+
 def test_AnOversizedQueueIsCut(client):
     queue = [{"automaton": "Fake-Automaton", "mode": "dailies"}] * 60
     assert len(_Put(client, {"queue": queue})["queue"]) == 50

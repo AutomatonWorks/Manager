@@ -26,19 +26,38 @@ export function endsInGame(mode: string, entry: AutomatonEntry | undefined): boo
   return entry?.manifest?.launchModes.find((candidate) => candidate.key === mode)?.endsInGame ?? false;
 }
 
+export function activeSteps(steps: QueueStep[]): QueueStep[] {
+  return steps.filter((step) => !step.disabled);
+}
+
+/** The step's number in the run that would be sent, or null when it is switched off. */
+export function stepNumber(steps: QueueStep[], index: number): number | null {
+  return steps[index].disabled ? null : activeSteps(steps.slice(0, index + 1)).length;
+}
+
+/** Whether this is the last step that runs, the only one whose end action may sleep the PC. */
+export function isLastStep(steps: QueueStep[], index: number): boolean {
+  return (!steps[index].disabled) && (activeSteps(steps.slice(index + 1)).length === 0);
+}
+
 /** Steps of one game in a row share its end action, and only the last of them takes it: the ones before leave the
-    game open for the next account or mode. */
+    game open for the next account or mode. A disabled step is not there at all. */
 export function endsBlock(steps: QueueStep[], index: number): boolean {
-  return steps[index + 1]?.automaton !== steps[index].automaton;
+  return (!steps[index].disabled) && (activeSteps(steps.slice(index + 1))[0]?.automaton !== steps[index].automaton);
 }
 
 /** Every step with its block's end action, so it stays with the game whichever step ends up last. */
 function withBlockFinish(steps: QueueStep[]): QueueStep[] {
   const shared = [...steps];
-  for (let index = shared.length - 2; index >= 0; index -= 1) {
-    if (!endsBlock(shared, index)) {
-      shared[index] = { ...shared[index], onFinish: shared[index + 1].onFinish };
+  let next: QueueStep | undefined;
+  for (let index = shared.length - 1; index >= 0; index -= 1) {
+    if (shared[index].disabled) {
+      continue;
     }
+    if (next?.automaton === shared[index].automaton) {
+      shared[index] = { ...shared[index], onFinish: next.onFinish };
+    }
+    next = shared[index];
   }
   return shared;
 }
@@ -81,9 +100,13 @@ export function missingStage(step: QueueStep, entry: AutomatonEntry | undefined)
   return (stepStageTarget(step, entry) !== null) && (step.preset === undefined);
 }
 
-/** Why the steps cannot run (or be scheduled) yet, '' when they can. `hasSeveral` tells whether an automaton has more
+/** Why the steps cannot run (or be scheduled) yet, '' when they can; a disabled step is no obstacle. `hasSeveral` tells whether an automaton has more
     than one account: then a step without one would run on whoever happens to be logged in. */
-export function queueProblem(steps: QueueStep[], automatons: AutomatonEntry[], hasSeveral: (automaton: string) => boolean = () => false): string {
+export function queueProblem(queue: QueueStep[], automatons: AutomatonEntry[], hasSeveral: (automaton: string) => boolean = () => false): string {
+  const steps = activeSteps(queue);
+  if ((steps.length === 0) && (queue.length > 0)) {
+    return 'Every step is off';
+  }
   const unnamed = steps.findIndex((step) => !step.account && usesAccountMode(step.mode, entryOf(step, automatons))
     && (hasSeveral(step.automaton) || steps.some((other) => (other.automaton === step.automaton) && !!other.account)));
   if (unnamed >= 0) {
@@ -97,12 +120,29 @@ export function queueProblem(steps: QueueStep[], automatons: AutomatonEntry[], h
   return index < 0 ? '' : `Step ${index + 1} needs a stage: pick one first`;
 }
 
-/** The steps as they are sent: each one with the end action it will really get. */
-export function stepsToSend(steps: QueueStep[], automatons: AutomatonEntry[]): QueueStep[] {
+/** The steps as they are sent: the active ones, each with the end action it will really get. */
+export function stepsToSend(queue: QueueStep[], automatons: AutomatonEntry[]): QueueStep[] {
+  const steps = activeSteps(queue);
   return steps.map((step, index) => ({
     ...step,
     onFinish: endsBlock(steps, index) ? stepFinish(step, entryOf(step, automatons), index === (steps.length - 1)) : 'none',
   }));
+}
+
+/** Switches a step off or back on. Switched off, its game's end action passes to the step before it, as when it is
+    removed; its own is kept for when it comes back. */
+export function toggleStep(steps: QueueStep[], index: number): QueueStep[] {
+  const { disabled, ...step } = steps[index];
+  const toggled = disabled ? [...steps] : withBlockFinish(steps);
+  toggled[index] = disabled ? step : { ...step, disabled: true };
+  return toggled;
+}
+
+/** An edited step in place of the old one, still switched off if the old one was. */
+export function replaceStep(steps: QueueStep[], index: number, next: QueueStep): QueueStep[] {
+  const replaced = [...steps];
+  replaced[index] = steps[index]?.disabled ? { ...next, disabled: true } : next;
+  return replaced;
 }
 
 export function removeStep(steps: QueueStep[], index: number): QueueStep[] {

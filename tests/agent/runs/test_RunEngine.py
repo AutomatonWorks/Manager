@@ -231,10 +231,22 @@ def test_StopHaltsAtTheCurrentStepAndNeverKillsTheAutomaton(rig):
         time.sleep(0.02)
     assert engine.State()["state"] == "running"
     engine.Stop()
-    assert _WaitIdle(engine) == {"state": "idle", "outcome": "halted", "reason": "aborted"}
+    assert _WaitIdle(engine) == {"state": "idle", "outcome": "halted", "reason": "aborted", "haltedBy": "user"}
     assert automaton.runs == ["abc-1"]
     assert automaton.stops == ["abc-1"]
     assert not [call for call in platform.calls if call[0] in ("close", "power")]
+
+
+def test_TwoRunsThatEndAlikeAreReportedApart(rig):
+    engine, _platform = rig
+    assert "endedAt" not in engine.Report()
+    _Start(engine, [RunStep("Nobody", "launch", "dailies")])
+    first = engine.Report()
+    time.sleep(0.05)
+    _Start(engine, [RunStep("Nobody", "launch", "dailies")])
+    second = engine.Report()
+    assert first["reason"] == second["reason"]
+    assert second["endedAt"] > first["endedAt"]
 
 
 def test_AStopAsksAgainUntilTheFightIsOver(rig):
@@ -464,7 +476,7 @@ def test_AStopSentWhileTheRunIsBeingPreparedStillStopsIt(rig):
 
     engine = RunEngine(StoppedWhileLoading, pollInterval=0)
     _Start(engine, [_Step()])
-    assert _WaitIdle(engine) == {"state": "idle", "outcome": "halted", "reason": "aborted"}
+    assert _WaitIdle(engine) == {"state": "idle", "outcome": "halted", "reason": "aborted", "haltedBy": "user"}
     assert automaton.runs == []
 
 
@@ -478,7 +490,8 @@ def test_AStoppedRunStillNamesTheStepsThatFailedBeforeTheStop(rig):
         time.sleep(0.02)
     engine.Stop()
     assert _WaitIdle(engine) == {"state": "idle", "outcome": "halted",
-                                 "reason": "aborted; Fake-Automaton: the automaton reported an error (status=error)"}
+                                 "reason": "aborted; Fake-Automaton: the automaton reported an error (status=error)",
+                                 "haltedBy": "user"}
 
 
 def test_TheRunLogKeepsWhatTheLastRunLoggedUntilTheNextOne(rig, caplog):

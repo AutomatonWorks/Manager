@@ -94,7 +94,9 @@ def test_ARunFromTheDashboardStartsTheClosedAutomatonAndShowsAsRunning(wired):
 
     assert _Command(server, {"action": "stop"}).json()["result"] == {"ok": True, "accepted": "stop"}
     _WaitFor(lambda: _Run(server).get("state") == "idle")
-    assert _Run(server) == {"state": "idle", "outcome": "halted", "reason": "aborted"}
+    ended = _Run(server)
+    assert ended.pop("endedAt") > 0
+    assert ended == {"state": "idle", "outcome": "halted", "reason": "aborted", "haltedBy": "user"}
     assert server.Clients()[0]["runAge"] is None
 
 

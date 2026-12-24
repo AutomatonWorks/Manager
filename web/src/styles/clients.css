@@ -40,36 +40,29 @@
   white-space: nowrap;
 }
 
-.mac-btn {
+button.icon.mac-btn {
   flex: none;
-  margin-left: -4px;
-  padding: 5px 7px;
+  padding: 6px 8px;
 }
 
 .mac-btn svg {
-  width: 16px;
-  height: 16px;
+  width: 17px;
+  height: 17px;
   display: block;
 }
 
-.card-x {
-  background: none;
-  border: none;
-  padding: 2px 4px;
-  margin-left: 4px;
-  margin-top: -3px;
-  color: var(--danger);
-  font-size: 24px;
-  font-weight: 700;
-  line-height: 1;
-  cursor: pointer;
+button.icon.card-x {
   flex: none;
-  opacity: 0.75;
+  min-width: 35px;
+  padding: 6px 8px;
+  color: var(--danger);
+  font-size: 22px;
+  font-weight: 700;
+  line-height: 17px;
 }
 
-.card-x:hover {
-  opacity: 1;
-  transform: scale(1.1);
+button.icon.card-x:hover {
+  border-color: var(--danger);
 }
 
 .avatar {
@@ -205,6 +198,62 @@
   margin: 5px 0 0;
 }
 
+/* the tabs with the run facts beside them; without room, or for a failure, the facts take a line above */
+.card-top {
+  display: flex;
+  flex-wrap: wrap;
+}
+
+.card-top .card-tabs {
+  flex: 1 0 auto;
+}
+
+.card-top .facts {
+  order: -1;
+  flex: 1 0 100%;
+  min-width: 0;
+  margin: 10px 0 2px;
+}
+
+@container (min-width: 560px) {
+  .card-top .card-tabs:not(:only-child) {
+    flex-grow: 0;
+  }
+
+  .card-top:has(.own-line) .card-tabs {
+    flex-grow: 1;
+  }
+
+  .card-top .facts:not(.own-line) {
+    order: 0;
+    flex: 1 1 0;
+    min-width: 200px;
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 8px;
+    margin: 0;
+    border-bottom: 1px solid var(--line);
+  }
+
+  .facts:not(.own-line) .run-now {
+    display: none;
+  }
+
+  .facts:not(.own-line) dd {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    white-space: nowrap;
+  }
+
+  .facts:not(.own-line) .meter {
+    flex: none;
+    width: 70px;
+    margin: 0 0 0 4px;
+  }
+}
+
 /* ---------- the automatons, beside the hostname ---------- */
 .auto-badges {
   display: flex;
@@ -222,37 +271,7 @@
   opacity: 0.55;
 }
 
-/* The bubble is anchored to the CARD's title row, not the badge (hence static): at the card's left edge and
-   capped at its width it can't spill off the card and widen the page. `width: max-content` because an
-   absolute box otherwise shrink-to-fits against a 40px badge and breaks every line after one word. */
-#clients .card h3 {
-  position: relative;
-}
-
-.auto-badges .tag[data-tip] {
-  position: static;
-}
-
-.auto-badges .tag[data-tip]::after {
-  left: 0;
-  right: auto;
-  width: max-content;
-  max-width: 100%;
-  white-space: pre-line;
-  text-align: left;
-}
-
-/* no left/right, so the arrow keeps its in-flow x over the badge while the bubble sits on the title row */
-.auto-badges .tag[data-tip]::before {
-  right: auto;
-  margin-left: 10px;
-}
-
 /* ---------- Run tab ---------- */
-.card-tabs {
-  margin-top: 14px;
-}
-
 .card-tab {
   font-size: 12.5px;
 }
@@ -281,8 +300,8 @@
 .client-panes {
   position: relative;
   flex: 1 1 auto;
-  min-height: 100px;
-  margin-top: 12px;
+  min-height: 140px;
+  margin-top: 8px;
 }
 
 .client-pane {
@@ -396,10 +415,11 @@
 .client-queue {
   display: grid;
   font-size: 12.5px;
-  grid-template-columns: auto auto minmax(90px, 1.4fr) minmax(0, 1fr) auto auto;
+  grid-template-columns: auto auto minmax(90px, 1.4fr) minmax(0, 1fr) auto auto auto;
 }
 
-.queue-row {
+.queue-row,
+.queue-head {
   display: contents;
 }
 
@@ -449,18 +469,55 @@
   grid-column: 5;
 }
 
-.qs-del {
+.qs-on {
   grid-column: 6;
 }
 
-.queue-row > * {
+.qs-del {
+  grid-column: 7;
+}
+
+.queue-row > *,
+.queue-head > * {
   display: flex;
   align-items: center;
   padding: 5px;
 }
 
-.queue-row > *:first-child {
+.queue-row > *:first-child,
+.queue-head > *:first-child {
   padding-left: 0;
+}
+
+/* it stays put while the steps scroll under it, like the buttons at the bottom */
+.client-queue .queue-head > * {
+  padding-top: 2px;
+  padding-bottom: 4px;
+  background: var(--panel);
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--faint);
+  white-space: nowrap;
+}
+
+.client-pane .queue-head > * {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+}
+
+.queue-head > .qs-num {
+  justify-content: center;
+}
+
+.queue-head > .qs-mode {
+  align-items: flex-start;
+}
+
+.queue-head > .qs-on {
+  justify-content: center;
 }
 
 .queue-row > *:last-child {
@@ -468,7 +525,7 @@
   justify-content: flex-end;
 }
 
-.queue-row + .queue-row > * {
+:is(.queue-head, .queue-row) + .queue-row > * {
   border-top: 1px solid var(--line);
 }
 
@@ -526,6 +583,37 @@
 
 .queue-del {
   padding: 2px 6px;
+}
+
+.qs-on .switch {
+  width: 30px;
+  height: 18px;
+}
+
+/* a finger's worth of target around the small switch */
+.qs-on .switch::after {
+  content: '';
+  position: absolute;
+  inset: -9px -5px;
+}
+
+.qs-on .track::before {
+  width: 12px;
+  height: 12px;
+}
+
+.qs-on .switch input:checked + .track::before {
+  transform: translateX(12px);
+}
+
+/* a disabled step: still there, still editable, not part of the run */
+.queue-row.off > :not(.qs-on, .qs-del) > * {
+  opacity: 0.45;
+}
+
+.queue-row.off .queue-num {
+  color: var(--fg);
+  background: var(--panel3);
 }
 
 .queue-del:hover {
@@ -618,59 +706,36 @@
     display: none;
   }
 
+  .qs-mode {
+    grid-column: 3 / 5;
+  }
+
   .qs-detail {
     display: block;
+  }
+
+  /* the account under its game: beside it, the switch leaves it one letter */
+  .queue-row > .qs-auto {
+    flex-direction: column;
+    align-items: stretch;
+    justify-content: center;
+    gap: 1px;
+    text-align: center;
+  }
+
+  .queue-row > .qs-auto > * {
+    flex: none;
+  }
+
+  .queue-row .qs-account {
+    min-height: 26px;
+    text-align: center;
   }
 }
 
 @media (max-width: 640px) {
   .card {
     padding: 15px 16px;
-  }
-
-  /* Two rows: hostname ... state pill, then Wake PC and the badges reading left to right. Beside the hostname,
-     two badges already pushed the pill onto a line by itself, and each automaton enabled pushed further. The
-     ::after is the line break (order 1, full width); row-gap stays 0 because the break is a zero-height line
-     that would get a gap on both sides, so the second row carries its own margin. */
-  #clients .card h3 {
-    flex-wrap: wrap;
-    row-gap: 0;
-  }
-
-  #clients .card h3::after {
-    content: '';
-    order: 1;
-    flex-basis: 100%;
-  }
-
-  /* a zero basis so the first row never wraps on the name's account: it grows back to its own width and,
-     on a narrow phone, ellipsizes instead of pushing the pill down */
-  #clients .card h3 .hostname {
-    flex: 1 1 0;
-    max-width: max-content;
-  }
-
-  #clients .card h3 .meta {
-    display: contents;
-  }
-
-  #clients .card h3 .state-pill {
-    margin-left: auto;
-    font-size: 12.5px;
-    padding: 5px 10px;
-    white-space: nowrap;
-  }
-
-  #clients .card h3 .wake-btn,
-  #clients .card h3 .auto-badges {
-    order: 2;
-    margin-top: 10px;
-  }
-
-  /* under the pill it answers, at the row's right end */
-  #clients .card h3 .wake-btn {
-    order: 3;
-    margin-left: auto;
   }
 
   /* the pickers stack full width, each with its label above it, and Run has to stay above the fold */

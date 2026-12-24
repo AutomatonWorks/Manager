@@ -9,13 +9,14 @@
   import { queueOf } from '../../lib/dashboard/dashboardState.svelte';
   import { nextRunFor } from '../../lib/schedule/scheduleRules';
   import { schedulesFor } from '../../lib/schedule/schedules.svelte';
+  import { activeSteps } from '../../lib/runs/queue/queueSteps';
   import { sendCmd } from '../../lib/runs/commands/runCommand';
 
   let { client }: { client: ClientInfo } = $props();
 
   const labels = $derived(automatonLabels(client.automatons));
   const missing = $derived(missingAutomatons(client));
-  const queue = $derived(queueOf(client.clientId));
+  const queue = $derived(activeSteps(queueOf(client.clientId)));
   const schedules = $derived(schedulesFor(client.clientId));
 
   function killStuck(name: string): void {

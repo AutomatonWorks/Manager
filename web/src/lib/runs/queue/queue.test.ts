@@ -2,7 +2,22 @@ import { describe, expect, it } from 'vitest';
 import type { AutomatonEntry } from '../../api';
 import type { QueueStep } from '../../dashboard/dashboardState.svelte';
 import { effectiveFinish, finishConfirmation, finishOptions, finishShort, finishWarning } from '../commands/finish';
-import { endsBlock, moveStep, queueModeOptions, queueProblem, removeStep, stepFinish, stepMode, stepStageTarget, stepsToSend, withMode } from './queueSteps';
+import {
+  endsBlock,
+  isLastStep,
+  moveStep,
+  queueModeOptions,
+  queueProblem,
+  removeStep,
+  replaceStep,
+  stepFinish,
+  stepMode,
+  stepNumber,
+  stepStageTarget,
+  stepsToSend,
+  toggleStep,
+  withMode,
+} from './queueSteps';
 
 const ENTRY: AutomatonEntry = {
   id: 'Test-Automaton',
@@ -143,5 +158,39 @@ describe('a queued step', () => {
     expect(moveStep(steps, 0, 2).map((entry) => entry.mode)).toEqual(['b', 'c', 'a']);
     expect(moveStep(steps, 2, 0).map((entry) => entry.mode)).toEqual(['c', 'a', 'b']);
     expect(steps.map((entry) => entry.mode)).toEqual(['a', 'b', 'c']);
+  });
+});
+
+describe('a disabled step', () => {
+  const other = step('dailies', { automaton: 'Other-Automaton', onFinish: 'minimize' });
+
+  it('is never sent, and the numbers and the last step count only the others', () => {
+    const steps = [step('dailies'), { ...other, disabled: true }, step('open_game'), step('dailies', { disabled: true })];
+    expect(steps.map((_step, index) => stepNumber(steps, index))).toEqual([1, null, 2, null]);
+    expect(steps.map((_step, index) => isLastStep(steps, index))).toEqual([false, false, true, false]);
+    expect(steps.map((_step, index) => endsBlock(steps, index))).toEqual([false, false, true, false]);
+    expect(stepsToSend(steps, [ENTRY]).map((item) => item.mode)).toEqual(['dailies', 'open_game']);
+  });
+
+  it('hands its end action to the step before it in the same game, and keeps its own for later', () => {
+    const steps = [step('dailies', { account: '1' }), step('dailies', { account: '2', onFinish: 'close' }), other];
+    const off = toggleStep(steps, 1);
+    expect(stepsToSend(off, [ENTRY]).map((item) => [item.account, item.onFinish])).toEqual([['1', 'close'], [undefined, 'minimize']]);
+    expect(off[1]).toEqual({ ...steps[1], disabled: true });
+    expect(stepsToSend(toggleStep(off, 1), [ENTRY])).toEqual(stepsToSend(steps, [ENTRY]));
+  });
+
+  it('is no obstacle for the others, but a queue with every step off cannot run', () => {
+    const noStage = step('everything', { disabled: true });
+    expect(queueProblem([noStage, step('dailies')], [ENTRY])).toBe('');
+    expect(queueProblem([noStage, step('dailies'), step('everything')], [ENTRY])).toBe('Step 2 needs a stage: pick one first');
+    expect(queueProblem([noStage], [ENTRY])).toBe('Every step is off');
+    expect(queueProblem([], [ENTRY])).toBe('');
+  });
+
+  it('stays off when it is edited or moved', () => {
+    const steps = [step('dailies', { disabled: true }), step('open_game')];
+    expect(replaceStep(steps, 0, withMode(steps[0], 'open_game', ENTRY))[0]).toEqual(step('open_game', { disabled: true }));
+    expect(moveStep(steps, 0, 1)[1].disabled).toBe(true);
   });
 });

@@ -85,7 +85,15 @@ export interface AutomatonEntry {
 /** The run engine of the PC: one step of how many while it runs, how the last run ended after. */
 export type RunState =
   | { state: 'running'; automaton: string; step: number; total: number }
-  | { state: 'idle'; outcome?: 'completed' | 'failed' | 'halted'; reason?: string };
+  | {
+      state: 'idle';
+      outcome?: 'completed' | 'failed' | 'halted';
+      reason?: string;
+      /** who ended a halted run: 'user' (Stop, the panic button) or 'login_limit' */
+      haltedBy?: string;
+      /** when it ended, on the PC's clock; absent from an older agent */
+      endedAt?: number;
+    };
 
 /** What the PC's Windows app reports about a newer release of itself. */
 export interface ClientUpdate {

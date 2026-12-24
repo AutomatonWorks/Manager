@@ -132,6 +132,10 @@
     overflow: visible;
   }
 
+  main[data-view='control'] .queue-head > * {
+    position: static;
+  }
+
   /* ---------- the drawer ---------- */
   .phone-scrim {
     display: block;

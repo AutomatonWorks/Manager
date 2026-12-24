@@ -71,7 +71,7 @@
 {#if actions.length > 0}
   <span class="power-anchor" bind:this={anchorEl}>
     <button
-      class="icon quiet power-btn"
+      class="icon power-btn"
       class:open
       bind:this={buttonEl}
       title="Power"

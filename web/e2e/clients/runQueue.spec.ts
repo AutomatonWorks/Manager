@@ -147,9 +147,10 @@ test('steps are staged with + Queue, kept on the manager, edited in place and ru
   await card.getByRole('tab', { name: /Queue/ }).click();
   await expect(queue.getByTestId('queue-row')).toHaveCount(2);
 
-  await queue.getByTestId('queue-row').first().locator('.qs-finish').click();
+  // two steps of one game share the end action, picked on the last of them
+  await queue.getByTestId('queue-row').nth(1).locator('.qs-finish').click();
   await queue.locator('select.qs-sel').selectOption({ label: 'Minimize' });
-  await expect(queue.getByTestId('queue-row').first().locator('.qs-finish')).toHaveText('Minimize');
+  await expect(queue.getByTestId('queue-row').nth(1).locator('.qs-finish')).toHaveText('Minimize');
   await queue.getByRole('button', { name: 'Step 2. Drag, or Alt with the arrow keys, to reorder' }).press('Alt+ArrowUp');
   await expect(queue.getByTestId('queue-row').first().locator('.qs-mode')).toContainText('Open the game');
 
@@ -164,6 +165,40 @@ test('steps are staged with + Queue, kept on the manager, edited in place and ru
 
   await queue.getByRole('button', { name: 'Clear' }).click();
   await expect(queue).toContainText('Nothing queued. Stage runs with + Queue.');
+});
+
+test('a step switched off keeps its place and is left out of the run and of a schedule', async ({ page }) => {
+  const commands: Command[] = [];
+  const card = await openCard(page, { automatons: [automaton('closed', false)], run: null, runAge: null }, commands);
+  for (const label of ['Do dailies', 'Open the game']) {
+    await card.getByRole('tab', { name: 'Run', exact: true }).click();
+    await card.locator('select.sel-mode').selectOption({ label });
+    await card.getByRole('button', { name: '+ Queue' }).click();
+  }
+  await card.getByRole('tab', { name: /Queue/ }).click();
+  const rows = card.getByTestId('queue-row');
+  await rows.first().locator('.switch').click();
+  await expect(rows).toHaveCount(2);
+  await expect(rows.locator('.queue-num')).toHaveText(['-', '1']);
+  await expect(card.getByRole('tab', { name: /Queue/ })).toContainText('1/2');
+
+  // the switch is the manager's, like the rest of the queue
+  await page.waitForTimeout(600);
+  await page.reload();
+  await card.getByRole('tab', { name: /Queue/ }).click();
+  await expect(rows.first().getByRole('checkbox')).not.toBeChecked();
+  await card.getByRole('button', { name: 'Run queue (1)' }).click();
+  await expect.poll(() => commands).toEqual([{ action: 'run', data: { steps: [{ automaton: 'Test-Automaton', mode: 'open_game', onFinish: 'none' }] } }]);
+
+  await card.getByRole('tab', { name: /Schedules/ }).click();
+  await card.getByRole('button', { name: 'Schedule queue' }).click();
+  await expect(page.locator('#schedModal').getByTestId('queue-row')).toHaveCount(1);
+  await page.keyboard.press('Escape');
+
+  await card.getByRole('tab', { name: /Queue/ }).click();
+  await rows.nth(1).locator('.switch').click();
+  await expect(card.getByRole('button', { name: 'Run queue (0)' })).toBeDisabled();
+  await expect(card.getByTestId('client-queue')).toContainText('Every step is off');
 });
 
 test('Log shows what the run has logged so far, and says when the client cannot be read', async ({ page }) => {
@@ -225,7 +260,7 @@ test('a run in progress shows its step and can be stopped; the last one says how
 
   await card.getByRole('button', { name: 'Stop', exact: true }).click();
   const dialog = page.getByRole('dialog', { name: 'Are you sure?' });
-  await expect(dialog).toContainText('It finishes the step it is on first.');
+  await expect(dialog).toContainText('A fight already going finishes first.');
   await dialog.getByRole('button', { name: 'Stop' }).click();
   await expect.poll(() => commands).toEqual([{ action: 'stop', data: {} }]);
 

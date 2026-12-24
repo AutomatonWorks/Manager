@@ -29,6 +29,8 @@ export interface QueueStep extends RunAccount {
   /** the stage picked for it, as the picker said it */
   label?: string;
   preset?: QueuedPreset;
+  /** switched off: it keeps its place in the queue and is never sent */
+  disabled?: boolean;
 }
 
 /** The card's three dropdowns; mode is the picker value ('mode:<key>' or 'macro:<id>'). */
