@@ -207,8 +207,9 @@ class StepRunner:
             self.automatons.AnswerLogin(automaton, watch.runId, allowed=(watch.loginProblem == ""))
 
     def _SayItIsFollowed(self, automaton: LocalAutomaton, watch: RunWatch, status: dict | None) -> None:
-        """Said once the app answers: one started for this step has no pipe yet when its run begins."""
-        if (not watch.isFollowed) or (status is None):
+        """Said once the app has this run: one started for this step has no pipe yet when its run begins."""
+        runId = ((status or {}).get("run") or {}).get("id")
+        if (not watch.isFollowed) or (runId != watch.runId):
             return
         watch.isFollowed = False
         try:

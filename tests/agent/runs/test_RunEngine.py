@@ -326,6 +326,31 @@ def test_AClosedAutomatonIsStartedAndFollowedUntilItExits(rig):
     assert _WaitIdle(engine)["reason"] == "Fake-Automaton: the automaton exited without signalling EndScreen"
 
 
+def test_AnAutomatonStillStartingIsToldItsGameGoesOnOnceItRuns(rig):
+    engine, platform = rig
+    automaton = ScriptedAutomaton(platform, ["completed"] * 2)
+    platform.running = False
+    sendRequest = platform.SendRequest
+    asked = []
+
+    # closed for the first polls, then open with the run it was started for
+    def SendRequest(pipeName, request, timeoutMs=5000):
+        started = any(call[0] == "start" for call in platform.calls)
+        if started and (not platform.running) and (request["op"] == "status"):
+            asked.append(request)
+            if len(asked) == 3:
+                platform.running = True
+                automaton.asksLogin = False
+                automaton.runs.append("abc-1")
+        return sendRequest(pipeName, request, timeoutMs)
+
+    platform.SendRequest = SendRequest
+    engine.StartRemote([_Step(), _Step()], "abc", RunSettings())
+    assert _WaitIdle(engine)["outcome"] == "completed"
+    assert automaton.runs == ["abc-1", "abc-2"]
+    assert automaton.followed == ["abc-1"]
+
+
 def test_AQueuedPresetIsWrittenRightBeforeItsStep(rig):
     engine, platform = rig
     ScriptedAutomaton(platform, ["completed"])
