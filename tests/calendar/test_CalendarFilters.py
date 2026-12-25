@@ -34,8 +34,11 @@ def _Sources(now):
                "end": {"utc": int(now + (10 * DAY))}, "post_id": "1"},
               {"id": "tcg-heated-battle", "title": "\"Genius TCG\" Heated Battle Mode", "start": {"utc": int(now - DAY)},
                "end": {"utc": int(now + (5 * DAY))}, "post_id": "3"}]
+    # AwDocument's own bounty has fixed dates, and an item long over is dropped
+    bounties = [{"id": "DataBounty", "title": "Data Bounty", "multiplier": 2, "start": {"utc": int(now - DAY)},
+                 "end": {"utc": int(now + (5 * DAY))}, "post_id": "2"}]
     return FakeSources(ennead={"zzz": ennead, "hsr": EnneadPayload(now)},
-                       automatonWorks={"zzz": AwDocument(now=now, events=events)})
+                       automatonWorks={"zzz": AwDocument(now=now, events=events, bounties=bounties)})
 
 
 @pytest.fixture(name="fakes")
