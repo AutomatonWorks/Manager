@@ -1,6 +1,6 @@
 """What keeps a DDNS setup working after the wizard: the certificate renewed with RENEW_DAYS left (a failure retried a
-day later, kept in renewError meanwhile), the record moved whenever this machine's LAN address changes (when the
-name follows it), and the address sent again once it is ADDRESS_REFRESH_DAYS old."""
+day later, kept in renewError meanwhile), the record moved whenever this machine's LAN address changes (LanFollower,
+when the name follows it), and the address sent again once it is ADDRESS_REFRESH_DAYS old."""
 
 from __future__ import annotations
 
@@ -16,6 +16,7 @@ from automaton_manager.phoneaccess.dns.DnsProvider import DnsProvider, ProviderF
 from automaton_manager.phoneaccess.HttpsListener import HttpsListener
 from automaton_manager.phoneaccess.PhoneAccessConfig import DDNS, TOKEN_SECRET, PhoneAccessConfig
 from automaton_manager.phoneaccess.PhoneAccessDeps import PhoneAccessDeps
+from automaton_manager.phoneaccess.setup.LanFollower import LanFollower
 from automaton_manager.phoneaccess.setup.SetupJob import ExpiryDate
 
 log = logging.getLogger("automaton_manager.phoneaccess")
@@ -40,6 +41,7 @@ class Upkeep:
         self._deps = deps
         self._dataDir = dataDir
         self._listener = listener
+        self._follower = LanFollower(deps)
 
     def _Provider(self, config: PhoneAccessConfig) -> DnsProvider:
         token = SecretStore(self._dataDir).Get(TOKEN_SECRET)
@@ -49,25 +51,17 @@ class Upkeep:
         """Returns whether config changed (the caller saves it)."""
         if config.mode != DDNS:
             return False
-        moved = await self._FollowLan(config)
+        moved = await self.FollowLan(config)
         refreshed = await self._KeepAlive(config)
         renewed = await self._Renew(config)
         return moved or refreshed or renewed
 
-    async def _FollowLan(self, config: PhoneAccessConfig) -> bool:
-        if config.ip != "":
+    async def FollowLan(self, config: PhoneAccessConfig) -> bool:
+        """Returns whether config changed (the caller saves it)."""
+        if config.mode != DDNS:
             return False
-        lanIp = self._deps.lanIp()
-        if (lanIp == "") or (lanIp == config.pointsAt):
-            return False
-        try:
-            await self._Provider(config).SetAddress(lanIp)
-        except ProviderFailed as error:
-            log.warning("phone access: could not move %s to %s: %s", config.name, lanIp, error)
-            return False
-        log.info("phone access: %s now points at %s", config.name, lanIp)
-        config.pointsAt, config.addressUpdated, config.addressFailedAt = lanIp, self._deps.clock(), 0.0
-        return True
+        lanIp = self._follower.NewAddress(config)
+        return (lanIp != "") and (await self._follower.Move(config, self._Provider(config), lanIp))
 
     async def _Renew(self, config: PhoneAccessConfig) -> bool:
         now = self._deps.clock()

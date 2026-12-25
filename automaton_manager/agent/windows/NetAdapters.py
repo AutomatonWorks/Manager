@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import ctypes
 import socket
+from collections.abc import Iterator
 from ctypes import wintypes
 
 AF_INET = 2
@@ -15,6 +16,10 @@ FIRST_BUFFER_BYTES = 16 * 1024
 MAX_ATTEMPTS = 3
 MAX_ADAPTER_ADDRESS_LENGTH = 8
 MAC_BYTES = 6
+# IANA interface types of VPN adapters: PPP (IKEv2, L2TP), proprietary virtual (Wintun: WireGuard, Windscribe), tunnel
+TUNNEL_TYPES = (23, 53, 131)
+# OpenVPN's TAP adapter calls itself Ethernet; its generated MACs start like this
+TAP_MAC_PREFIX = b"\x00\xff"
 
 
 class _SocketAddress(ctypes.Structure):
@@ -40,7 +45,8 @@ _AdapterAddresses._fields_ = [
     ("FirstAnycastAddress", ctypes.c_void_p), ("FirstMulticastAddress", ctypes.c_void_p),
     ("FirstDnsServerAddress", ctypes.c_void_p), ("DnsSuffix", ctypes.c_wchar_p), ("Description", ctypes.c_wchar_p),
     ("FriendlyName", ctypes.c_wchar_p), ("PhysicalAddress", ctypes.c_ubyte * MAX_ADAPTER_ADDRESS_LENGTH),
-    ("PhysicalAddressLength", wintypes.ULONG)]
+    ("PhysicalAddressLength", wintypes.ULONG), ("Flags", wintypes.ULONG), ("Mtu", wintypes.ULONG),
+    ("IfType", wintypes.ULONG)]
 
 
 def _Query() -> ctypes.Array:
@@ -68,15 +74,33 @@ def _Ipv4Addresses(adapter: _AdapterAddresses) -> list[str]:
     return addresses
 
 
-def Adapters() -> list[tuple[str, list[str]]]:
-    """[(MAC "AA:BB:CC:DD:EE:FF", [IPv4 addresses])], one per adapter with a six-byte hardware address."""
+def _Entries() -> Iterator[_AdapterAddresses]:
+    # the entries point into this buffer: it has to outlive the loop over them
     buffer = _Query()
-    adapters = []
     adapter = ctypes.cast(buffer, ctypes.POINTER(_AdapterAddresses))
     while adapter:
-        entry = adapter.contents
+        yield adapter.contents
+        adapter = adapter.contents.Next
+
+
+def Adapters() -> list[tuple[str, list[str]]]:
+    """[(MAC "AA:BB:CC:DD:EE:FF", [IPv4 addresses])], one per adapter with a six-byte hardware address."""
+    adapters = []
+    for entry in _Entries():
         if entry.PhysicalAddressLength == MAC_BYTES:
             mac = ":".join(f"{byte:02X}" for byte in entry.PhysicalAddress[:MAC_BYTES])
             adapters.append((mac, _Ipv4Addresses(entry)))
-        adapter = entry.Next
     return adapters
+
+
+def IsTunnelAdapter(ifType: int, mac: bytes) -> bool:
+    return (ifType in TUNNEL_TYPES) or mac.startswith(TAP_MAC_PREFIX)
+
+
+def TunnelAddresses() -> list[str]:
+    """The IPv4 addresses of the VPN adapters."""
+    addresses = []
+    for entry in _Entries():
+        if IsTunnelAdapter(entry.IfType, bytes(entry.PhysicalAddress[:entry.PhysicalAddressLength])):
+            addresses.extend(_Ipv4Addresses(entry))
+    return addresses

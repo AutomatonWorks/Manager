@@ -9,7 +9,7 @@ import time
 from collections.abc import Callable
 from dataclasses import dataclass, field
 
-from automaton_manager.agent.machine.LanAddress import LanIp
+from automaton_manager.agent.machine.LanAddress import IsTunnel, LanIp
 from automaton_manager.phoneaccess.certificates.AcmeClient import LETS_ENCRYPT
 from automaton_manager.phoneaccess.dns import Providers
 from automaton_manager.phoneaccess.dns.DnsProvider import DnsProvider
@@ -26,6 +26,8 @@ class PhoneAccessDeps:
     send: HttpSend = SendRequest
     sleep: Sleep = asyncio.sleep
     lanIp: Callable[[], str] = LanIp
+    # whether that address is a VPN's
+    isTunnel: Callable[[str], bool] = IsTunnel
     buildProvider: ProviderFactory = Providers.Build
     directoryUrl: str = LETS_ENCRYPT
     # epoch seconds, for the renewal dates

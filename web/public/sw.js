@@ -8,9 +8,11 @@
 // browser's own error page instead of the app.
 
 const CACHE = "am-shell-v1";
-// same-origin GETs that are safe to serve from cache first (Ultra's list, at the paths the Vite build and the
-// Manager's routes use: built JS and CSS under /assets/, link favicons and icon SVGs under /api)
-const SHELL_RE = /^\/(?:$|index\.html|assets\/|icon-|favicon|manifest\.json|api\/links\/[^/]+\/icon$|api\/icons\/svg\/)/;
+// built JS and CSS: Vite puts a content hash in the name, so a cached copy is never out of date
+const ASSET_RE = /^\/assets\//;
+const PAGE_RE = /^\/(?:index\.html)?$/;
+// other same-origin GETs worth keeping (Ultra's list, at the Manager's paths: link favicons and icon SVGs under /api)
+const SHELL_RE = /^\/(?:$|index\.html|icon-|favicon|manifest\.json|api\/links\/[^/]+\/icon$|api\/icons\/svg\/)/;
 
 self.addEventListener("install", () => self.skipWaiting());
 
@@ -23,9 +25,28 @@ self.addEventListener("activate", (event) => {
   })());
 });
 
-// Network first, cache only as the fallback: the page itself is always fetched
-// fresh, so a cached module beside it would run yesterday's JS against today's
-// HTML after a deploy. Offline still works; the online case stops being a bet.
+// Cache first: at a dead address the network takes longer to fail than the page waits for the app.
+async function cacheFirst(request) {
+  const cache = await caches.open(CACHE);
+  const cached = await cache.match(request);
+  if (cached) return cached;
+  const response = await fetch(request);
+  if (response.ok) await cache.put(request, response.clone());
+  return response;
+}
+
+// Keeps the page for offline use and drops the assets of older builds, which it no longer names.
+async function keepPage(response) {
+  const cache = await caches.open(CACHE);
+  const html = await response.clone().text();
+  await cache.put("/", response);
+  for (const request of await cache.keys()) {
+    const path = new URL(request.url).pathname;
+    if (ASSET_RE.test(path) && !html.includes(path)) await cache.delete(request);
+  }
+}
+
+// Network first, cache only as the fallback, for what can change under the same name.
 async function networkFirst(request) {
   const cache = await caches.open(CACHE);
   try {
@@ -49,8 +70,7 @@ self.addEventListener("fetch", (event) => {
     event.respondWith((async () => {
       try {
         const fresh = await fetch(request);
-        const cache = await caches.open(CACHE);
-        if (fresh.ok) { cache.put("/", fresh.clone()); }
+        if (fresh.ok && PAGE_RE.test(url.pathname)) event.waitUntil(keepPage(fresh.clone()));
         return fresh;
       } catch {
         return (await caches.match("/")) || new Response(
@@ -62,6 +82,11 @@ self.addEventListener("fetch", (event) => {
           { headers: { "Content-Type": "text/html; charset=utf-8" } });
       }
     })());
+    return;
+  }
+
+  if (ASSET_RE.test(url.pathname)) {
+    event.respondWith(cacheFirst(request));
     return;
   }
 

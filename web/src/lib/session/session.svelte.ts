@@ -5,8 +5,12 @@ import { onSessionLost } from '../api';
 import { fetchAuthState, logout } from './authApi';
 import { startCalendar } from '../calendar/calendar.svelte';
 import { startLinks } from '../links/links.svelte';
-import { startLive } from '../dashboard/live.svelte';
+import { startLive, startUnreachable } from '../dashboard/live.svelte';
+import { withDeadline } from '../deadline';
 import { startNotes } from '../notes/notes.svelte';
+
+// with the app's own loading it has to stay under the 12 s of index.html's watchdog
+const AUTH_TIMEOUT_MS = 4000;
 
 export type SessionView = 'checking' | 'login' | 'setup' | 'in';
 
@@ -63,7 +67,7 @@ export async function logOut(): Promise<void> {
 /** Asks the server first and starts the pollers only once logged in; returns the teardown. */
 export function bootSession(): () => void {
   onSessionLost(sessionLost);
-  fetchAuthState()
+  withDeadline(fetchAuthState(), AUTH_TIMEOUT_MS)
     .then((state) => {
       if (state.setupRequired) {
         session.view = 'setup';
@@ -75,6 +79,7 @@ export function bootSession(): () => void {
     })
     .catch(() => {
       // unreachable: the dashboard says so, and its first 401 once the manager answers brings the login
+      startUnreachable();
       enter();
     });
   return stopPollers;

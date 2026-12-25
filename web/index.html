@@ -79,7 +79,7 @@
         // Boot failure: nothing to preserve, and the stylesheet may be what failed - self-contained styles only.
         function bootFailure(what) {
           if (shown) {
-            return;
+            return null;
           }
           shown = true;
           var pre = document.createElement('pre');
@@ -92,6 +92,18 @@
             pre.remove();
           };
           (document.body || document.documentElement).appendChild(pre);
+          return pre;
+        }
+
+        // the app was only slow: the message goes once it starts
+        function removeOnceBooted(pre) {
+          var watch = new MutationObserver(function () {
+            if (document.body.classList.contains('booted')) {
+              watch.disconnect();
+              pre.remove();
+            }
+          });
+          watch.observe(document.body, { attributes: true, attributeFilter: ['class'] });
         }
 
         // After boot the same message twice running is swallowed: a throw inside the poll would reopen it forever.
@@ -183,7 +195,10 @@
         // a module can also fail without throwing anything the handlers above see
         setTimeout(function () {
           if (!document.body || !document.body.classList.contains('booted')) {
-            show('Timed out: the app never finished booting.');
+            var pre = bootFailure('Timed out: the app never finished booting.');
+            if (pre && document.body) {
+              removeOnceBooted(pre);
+            }
           }
         }, 12000);
       })();

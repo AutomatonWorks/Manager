@@ -8,6 +8,7 @@ from conftest import FAKE_CLIENT_ID, FAKE_CLIENT_NAME, FAKE_TOKEN
 
 from automaton_manager.agent.Agent import Agent
 from automaton_manager.agent.machine import LanAddress
+from automaton_manager.agent.windows import NetAdapters
 from automaton_manager.server.clients import HostProbe
 from automaton_manager.server.clients.ClientRegistry import ClientRegistry, ProbeableIp
 
@@ -92,3 +93,19 @@ def test_TheLanIpIsEmptyWithNoRoute():
 
     assert LanAddress.LanIp(Offline) == ""
     assert LanAddress.LanIp(lambda: LAN_IP) == LAN_IP
+
+
+def test_ATunnelAddressIsToldFromTheLanOnesAndUnreadableAdaptersMeanNone():
+    def Unreadable():
+        raise OSError("no adapters")
+
+    assert LanAddress.IsTunnel("10.8.0.2", lambda: ["10.8.0.2"])
+    assert not LanAddress.IsTunnel(LAN_IP, lambda: ["10.8.0.2"])
+    assert not LanAddress.IsTunnel(LAN_IP, Unreadable)
+
+
+@pytest.mark.parametrize(("ifType", "mac", "expected"), [
+    (6, b"\x02\x11\x22\x33\x44\x55", False), (71, b"\x02\x11\x22\x33\x44\x55", False),
+    (53, b"", True), (23, b"", True), (131, b"", True), (6, b"\x00\xff\x22\x33\x44\x55", True)])
+def test_VpnAdaptersAreToldByTypeOrTapMac(ifType, mac, expected):
+    assert NetAdapters.IsTunnelAdapter(ifType, mac) is expected

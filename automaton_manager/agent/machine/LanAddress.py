@@ -50,6 +50,22 @@ def SystemAdapters() -> list[tuple[str, list[str]]]:
     return NetAdapters.Adapters()
 
 
+def SystemTunnels() -> list[str]:
+    if sys.platform != "win32":
+        return []
+    from automaton_manager.agent.windows import NetAdapters
+
+    return NetAdapters.TunnelAddresses()
+
+
+def IsTunnel(address: str, tunnels: Callable[[], list[str]] = SystemTunnels) -> bool:
+    """Whether address belongs to a VPN adapter; False when the adapters cannot be read."""
+    try:
+        return address in tunnels()
+    except OSError:
+        return False
+
+
 def NodeMac(node: int) -> str:
     return ":".join(f"{(node >> shift) & 0xFF:02X}" for shift in range(MAC_BITS - 8, -8, -8))
 

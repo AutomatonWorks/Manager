@@ -6,6 +6,7 @@ from __future__ import annotations
 import asyncio
 import contextlib
 import logging
+import time
 from pathlib import Path
 from urllib.parse import urlsplit
 
@@ -25,6 +26,8 @@ from automaton_manager.phoneaccess.setup.Upkeep import Upkeep
 log = logging.getLogger("automaton_manager.phoneaccess")
 
 UPKEEP_SECONDS = 5 * 60
+# a local lookup: nothing goes out unless the address changed
+ADDRESS_CHECK_SECONDS = 5
 
 
 class BadAddress(ValueError):
@@ -157,15 +160,27 @@ class PhoneAccessService:
         if await self._upkeep.CheckOnce(self._config):
             self._config.Save(self._dataDir)
 
+    async def CheckAddress(self) -> None:
+        """Only the LAN address part of the upkeep; skipped while a setup runs."""
+        if self._SetupRunning():
+            return
+        if await self._upkeep.FollowLan(self._config):
+            self._config.Save(self._dataDir)
+
     async def Run(self) -> None:
-        """The lifespan's task: the saved listener, then the upkeep every UPKEEP_SECONDS."""
+        """The lifespan's task: the saved listener, then the upkeep and, more often, the LAN address."""
         await self._StartSaved()
+        nextUpkeep = time.monotonic()
         while True:
             try:
-                await self.CheckOnce()
+                if time.monotonic() >= nextUpkeep:
+                    nextUpkeep = time.monotonic() + UPKEEP_SECONDS
+                    await self.CheckOnce()
+                else:
+                    await self.CheckAddress()
             except Exception:
                 log.exception("phone access upkeep broke")
-            await asyncio.sleep(UPKEEP_SECONDS)
+            await asyncio.sleep(ADDRESS_CHECK_SECONDS)
 
     async def Shutdown(self) -> None:
         if self._SetupRunning() and (self._job is not None):

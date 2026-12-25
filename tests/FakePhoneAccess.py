@@ -82,9 +82,11 @@ class Rig:
         self.acme = FakeAcme()
         self.provider = ProviderLog(self.acme)
         self.lanIp = LAN_IP
+        self.tunnels: list[str] = []
         self.now = time.time()
         self.ports = ports or (FreePort(), FreePort())
         self.deps = PhoneAccessDeps(send=self.acme, sleep=NoSleep, lanIp=lambda: self.lanIp,
+                                    isTunnel=lambda address: address in self.tunnels,
                                     buildProvider=lambda provider, name, token, send: FakeProvider(self.provider,
                                                                                                    name, token),
                                     directoryUrl=DIRECTORY_URL, clock=lambda: self.now, httpsHost="127.0.0.1",
