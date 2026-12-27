@@ -2,6 +2,9 @@ import { expect, test, type BrowserContext, type Page } from '@playwright/test';
 
 // The manager's name still points at an address nobody answers on: requests hang instead of failing.
 
+// each test sits through a watchdog in a browser context of its own, so they need not wait for each other
+test.describe.configure({ mode: 'parallel' });
+
 const FAILURE = 'Dashboard failed to start';
 const WATCHDOG_MS = 12_000;
 const hang = (): Promise<void> => new Promise(() => {});
