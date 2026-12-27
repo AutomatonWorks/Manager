@@ -49,9 +49,6 @@
       <div class="update-line">
         <div class="update-text">
           <strong>{line.text}</strong>
-          {#if line.body}
-            <p>{line.body}</p>
-          {/if}
           {#if (line.clientId !== null) && (refusals[line.clientId] || line.error)}
             <p class="update-error">{refusals[line.clientId] || line.error}</p>
           {/if}

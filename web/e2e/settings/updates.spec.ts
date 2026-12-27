@@ -38,7 +38,6 @@ test('the card lists the server and a PC, and Update asks the PC to update itsel
   const card = page.getByTestId('update-card');
   await expect(card).toBeVisible({ timeout: 15_000 });
   await expect(card.getByText('Automaton Manager 0.66.160 is available', { exact: true })).toBeVisible();
-  await expect(card.getByText('This server runs 0.66.151.', { exact: false })).toBeVisible();
   await expect(card.getByText('is available (has 0.66.151)', { exact: false })).toBeVisible();
 
   // while the PC reports it is downloading, the button stays off

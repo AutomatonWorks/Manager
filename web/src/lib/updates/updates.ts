@@ -8,8 +8,6 @@ export interface UpdateLine {
   /** the key of the line; a client's id for a PC line */
   id: string;
   text: string;
-  /** the sentence under the title; '' for a PC or automaton line */
-  body: string;
   /** set on a PC line: the one that gets an Update button */
   clientId: string | null;
   downloading: boolean;
@@ -23,7 +21,6 @@ function serverLine(server: ServerUpdate | null): UpdateLine | null {
   return {
     id: 'server',
     text: `Automaton Manager ${server.latest} is available`,
-    body: `This server runs ${server.current}. Pull the new image and recreate the container, or let your container manager do it.`,
     clientId: null,
     downloading: false,
     error: '',
@@ -38,7 +35,6 @@ function clientLine(client: ClientInfo): UpdateLine | null {
   return {
     id: client.clientId,
     text: `${client.name}: ${update.available} is available (has ${client.version})`,
-    body: '',
     clientId: client.clientId,
     downloading: update.state === 'downloading',
     error: update.state === 'failed' ? (update.error ?? 'The update failed.') : '',
@@ -55,7 +51,6 @@ function automatonLine(client: ClientInfo, entry: AutomatonEntry, releases: Auto
   return {
     id: `${client.clientId}/${entry.id}`,
     text: `${entry.id} on ${client.name}: ${release.version} is available`,
-    body: '',
     clientId: null,
     downloading: false,
     error: '',

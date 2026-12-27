@@ -21,7 +21,6 @@ describe('updateLines', () => {
   it('says a container server is behind', () => {
     const [line] = updateLines(IMAGE, []);
     expect(line.text).toBe('Automaton Manager 0.66.160 is available');
-    expect(line.body).toContain('This server runs 0.66.151.');
     expect(line.clientId).toBeNull();
   });
 
@@ -71,7 +70,6 @@ describe('automaton lines', () => {
   it('lists an automaton behind its latest release, even on an offline PC, without an Update button', () => {
     const [line] = updateLines(null, [withAutomaton('3.4.53', REPO, false)], RELEASES);
     expect(line.text).toBe('ZZZ-Automaton on Desk PC: 3.4.60 is available');
-    expect(line.body).toBe('');
     expect(line.clientId).toBeNull();
   });
 
