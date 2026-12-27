@@ -93,7 +93,7 @@ jobs:
         run: pnpm build
 
   e2e:
-    # two shards, each with two workers and a server per worker
+    # one worker each, so the specs run one at a time; two shards, each with its own server, halve the wait
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     strategy:
