@@ -10,7 +10,7 @@
     "test": "vitest run",
     "e2e": "playwright test",
     "check": "svelte-check --tsconfig ./tsconfig.json",
-    "lint": "eslint ."
+    "lint": "eslint . --concurrency 4"
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",
