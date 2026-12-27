@@ -84,6 +84,30 @@ test('Escape closes the snooze picker before anything under it', async ({ page }
   await expect(cardRow(page)).toBeVisible();
 });
 
+test('the snooze picker stays while content loading above scrolls the page, and closes once its button moves', async ({ page }) => {
+  const button = cardRow(page).getByRole('button', { name: 'Snooze' });
+  await button.evaluate((element) => element.scrollIntoView({ block: 'center' }));
+  await button.click();
+  const picker = page.getByTestId('snooze-picker');
+  await expect(picker).toBeVisible();
+
+  // the browser scrolls by itself to keep what is on screen in place, and that sends a scroll event
+  const scrolled = await page.evaluate(async () => {
+    const before = window.scrollY;
+    const event = new Promise<void>((resolve) => window.addEventListener('scroll', () => resolve(), { once: true }));
+    const late = document.createElement('div');
+    late.style.height = '60px';
+    document.querySelector('#eventsSection')?.prepend(late);
+    await event;
+    return window.scrollY - before;
+  });
+  expect(scrolled).toBe(60);
+  await expect(picker).toBeVisible();
+
+  await page.evaluate(() => window.scrollBy(0, 40));
+  await expect(picker).toHaveCount(0);
+});
+
 test('the month view opens on this month and filters by game', async ({ page }) => {
   await page.getByRole('button', { name: 'Calendar', exact: true }).click();
   const dialog = page.getByRole('dialog', { name: 'Calendar' });

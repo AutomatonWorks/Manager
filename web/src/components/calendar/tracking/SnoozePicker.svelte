@@ -1,7 +1,7 @@
 <script lang="ts">
   /* Ultra's seelie-style one-line snooze picker: the stops are every server reset from the next one up to the
      row's snoozeMax, plus snoozeMax itself; < > step a day, << >> jump to either end. Escape (through the dialog
-     stack, above any modal), a press outside, a scroll or a resize close it. */
+     stack, above any modal), a press outside, a scroll that moves its button or a resize close it. */
   import { onMount } from 'svelte';
   import Icon from '../../icons/Icon.svelte';
   import { offsetHours, snooze } from '../../../lib/calendar/calendar.svelte';
@@ -23,6 +23,7 @@
   const LAYER = 50;
   const GAP = 4;
   const EDGE = 8;
+  const MOVED_PX = 1;
 
   const stops = $derived(snoozeStops(row.snoozeMax, offsetHours(row.game), Date.now() / 1000));
   let index = $state(0);
@@ -30,11 +31,13 @@
   let goButton: HTMLButtonElement;
   let top = $state(0);
   let left = $state(0);
+  let placedAt: DOMRect;
 
   /** Beside the button on a wide screen, centred on it; under it (or over it, short of room) on a phone, or when
       the right side has no room. */
   function place(): void {
     const at = anchor.getBoundingClientRect();
+    placedAt = at;
     const size = pop.getBoundingClientRect();
     const besideLeft = at.right + GAP;
     if (!window.matchMedia(PHONE).matches && ((besideLeft + size.width) <= (window.innerWidth - EDGE))) {
@@ -54,20 +57,26 @@
     }
   }
 
+  /** Scroll events also come from other boxes, from the browser holding the view still while content loads above, and
+      late from before the press: the picker still fits its button after those. */
+  function onScroll(): void {
+    const at = anchor.getBoundingClientRect();
+    if ((Math.abs(at.top - placedAt.top) >= MOVED_PX) || (Math.abs(at.left - placedAt.left) >= MOVED_PX)) {
+      closeSnoozePicker();
+    }
+  }
+
   onMount(() => {
     place();
     goButton.focus({ preventScroll: true });
     const unregister = registerDialog(LAYER, closeSnoozePicker);
     document.addEventListener('pointerdown', onOutside, true);
-    // a scroll that brought the button into view before the press is only dispatched on the next frame, ahead of
-    // its animation callbacks: listening from there on closes the picker on later scrolls only
-    const frame = requestAnimationFrame(() => window.addEventListener('scroll', closeSnoozePicker, true));
+    window.addEventListener('scroll', onScroll, true);
     window.addEventListener('resize', closeSnoozePicker);
     return () => {
       unregister();
-      cancelAnimationFrame(frame);
       document.removeEventListener('pointerdown', onOutside, true);
-      window.removeEventListener('scroll', closeSnoozePicker, true);
+      window.removeEventListener('scroll', onScroll, true);
       window.removeEventListener('resize', closeSnoozePicker);
     };
   });
