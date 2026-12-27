@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import importlib.util
+import os
 import socket
 import threading
 import time
@@ -19,6 +20,8 @@ from automaton_manager.eventcalendar.sources.SourceFetch import CalendarSources
 from automaton_manager.headerlinks.PageFetch import FetchedPage
 from automaton_manager.server.App import CreateApp
 from automaton_manager.server.ServerConfig import ServerConfig
+
+MAX_WORKERS = 8
 
 # the phone access modules import Qt at the top; the Linux runner has no PySide6
 if importlib.util.find_spec("PySide6") is None:
@@ -135,3 +138,9 @@ def liveServer(serverConfig: ServerConfig, tmp_path: Path) -> Iterator[LiveServe
     server.Start()
     yield server
     server.Stop()
+
+
+def pytest_xdist_auto_num_workers(config):
+    """Whole folders run on up to 8 processes; named files stay in one, where starting workers costs more than it saves."""
+    runsFolder = any(Path(argument).is_dir() for argument in config.args)
+    return min(os.cpu_count() or 1, MAX_WORKERS) if runsFolder else 0
