@@ -2,7 +2,7 @@
 
 Kept in sync by hand with HSR-Automaton (hsr_automaton/types/StageTypeDatabase.py StageType, hsr_automaton/types/StageDatabase.py
 GetEnergyStepByType, GetMaxAttemptsByType, GetMaxUnitsPerRun, GetEnergyRange, and commons' StageEnergyCore with
-RunSplit "fill"): the Manager never imports the automaton.
+RunSplit "even"): the Manager never imports the automaton.
 
 A preset run spends whatever the game holds, so the amount is the Trailblaze Power HoYoLAB last reported. Like
 Ultra's preset preview, an amount below one attempt spends nothing here, where the automaton would round it up
@@ -77,10 +77,14 @@ def Unavailable(typeID: int, echoLeft: int | None) -> str:
 def Preview(typeID: int, amount: int, accountCap: int, echoLeft: int | None) -> PowerPreview:
     step = Step(typeID)
     spent = 0 if (amount < step) else min(MaxAmount(typeID, echoLeft), amount - (amount % step))
-    return PowerPreview(spent, spent // step, _FillRuns(spent // step, AttemptsPerRun(typeID, accountCap), step))
+    return PowerPreview(spent, spent // step, _SplitRuns(spent // step, AttemptsPerRun(typeID, accountCap), step))
 
 
-def _FillRuns(attempts: int, perRun: int, step: int) -> list[int]:
+def _SplitRuns(attempts: int, perRun: int, step: int) -> list[int]:
+    """One size for every run when that costs no extra run, else full runs and the rest."""
+    count = -(-attempts // perRun)
+    if count and ((attempts % count) == 0):
+        return [(attempts // count) * step] * count
     runs = [perRun * step] * (attempts // perRun)
     if attempts % perRun:
         runs.append((attempts % perRun) * step)

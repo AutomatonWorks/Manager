@@ -21,11 +21,13 @@ def test_ANoteGivesThePowerAndTheEchoAttemptsLeft():
     (CALYX, 240, 24, 240, [240]),
     (CALYX, 245, 24, 240, [240]),
     (CALYX, 240, 6, 240, [60, 60, 60, 60]),
+    (CALYX, 300, 24, 300, [150, 150]),
+    (CALYX, 310, 24, 310, [240, 70]),
     (ORNAMENT, 300, 24, 280, [240, 40]),
-    (TrailblazePower.STAGNANT_SHADOW, 300, 24, 300, [240, 60]),
+    (TrailblazePower.STAGNANT_SHADOW, 300, 24, 300, [150, 150]),
     (ORNAMENT, 30, 24, 0, []),
 ])
-def test_ThePreviewFillsRunsOfTheMostAttempts(typeID, amount, cap, spent, runs):
+def test_ThePreviewSplitsLikeTheAutomaton(typeID, amount, cap, spent, runs):
     preview = TrailblazePower.Preview(typeID, amount, cap, None)
     assert (preview.spent, preview.runs) == (spent, runs)
     assert preview.attempts == spent // TrailblazePower.Step(typeID)
