@@ -53,6 +53,17 @@ def test_AnOversizedQueueIsCut(client):
     assert len(_Put(client, {"queue": queue})["queue"]) == 50
 
 
+def test_DismissedUpdatesAreKeptPerAutomatonAndLeaveTheQueueAlone(client):
+    step = {"automaton": "Fake-Automaton", "mode": "dailies", "onFinish": "none"}
+    _Put(client, {"queue": [step]})
+    _Put(client, {"dismissedUpdates": {"Fake-Automaton": "1.3.0"}})
+    _Put(client, {"dismissedUpdates": {"Other-Automaton": "2.0.0", "Broken-Automaton": 3}})
+    _Put(client, {"dismissedUpdates": {"Fake-Automaton": "1.4.0"}})
+    entry = client.get("/api/dashboard_state").json()["clients"][FAKE_CLIENT_ID]
+    assert entry["dismissedUpdates"] == {"Fake-Automaton": "1.4.0", "Other-Automaton": "2.0.0"}
+    assert entry["queue"] == [step]
+
+
 def test_ForgettingAClientDropsItsState(client):
     registry = client.app.state.context.registry
     registry.Disconnect(registry.Connect(FAKE_CLIENT_ID, FAKE_CLIENT_NAME, "1.0.0"))

@@ -13,6 +13,14 @@ interface Stub {
   clientUpdate: Record<string, unknown> | null;
 }
 
+/** Waits until the manager has what the click saves, so a reload reads it. */
+async function saved(page: Page, click: () => Promise<void>): Promise<void> {
+  const answer = page.waitForResponse((response) =>
+    response.url().includes('/api/dashboard_state/') && (response.request().method() === 'PUT'));
+  await click();
+  expect((await answer).ok()).toBe(true);
+}
+
 async function open(page: Page, stub: Stub): Promise<void> {
   await page.route('**/api/update', async (route: Route) => {
     await route.fulfill({ json: { current: '0.66.151', latest: '0.66.160', available: true, kind: 'image' } });
@@ -88,6 +96,51 @@ test('OK hides the card, and the page under it stays usable', async ({ page }) =
   await expect(card).toHaveCount(0);
   await page.reload();
   await expect(card).toBeVisible({ timeout: 15_000 });
+});
+
+async function openWithAutomatons(page: Page, version: string): Promise<void> {
+  const names = ['Genshin-Automaton', 'ZZZ-Automaton'];
+  await page.route('**/api/automaton-updates', async (route: Route) => {
+    const releases = Object.fromEntries(names.map((app) => [`AutomatonWorks/${app}`, { version, url: 'https://example.invalid' }]));
+    await route.fulfill({ json: { releases } });
+  });
+  await page.route('**/api/clients', async (route: Route) => {
+    const response = await route.fetch();
+    const body = await response.json();
+    body.clients[0].automatons = names.map((app) => ({
+      id: app,
+      status: { state: 'closed' },
+      manifest: {
+        app, appVersion: '1.0.0', commonsVersion: '2.79.0', releaseRepo: `AutomatonWorks/${app}`,
+        launchModes: [], macros: [], remoteOps: [], remoteSettings: {}, locks: [],
+      },
+    }));
+    await route.fulfill({ response, json: body });
+  });
+  await page.goto('/');
+}
+
+test('a dismissed automaton update stays away after a reload, until a newer version', async ({ page }) => {
+  await openWithAutomatons(page, '1.1.0');
+  const card = page.getByTestId('update-card');
+  await expect(card.locator('.update-line')).toHaveCount(2, { timeout: 15_000 });
+
+  await saved(page, () => card.getByRole('button', { name: /^Dismiss Genshin-Automaton/ }).click());
+  await expect(card.locator('.update-line')).toHaveCount(1);
+  await page.reload();
+  await expect(card.getByText('ZZZ-Automaton on', { exact: false })).toBeVisible({ timeout: 15_000 });
+  await expect(card.locator('.update-line')).toHaveCount(1);
+
+  await saved(page, () => card.getByRole('button', { name: 'OK', exact: true }).click());
+  await expect(card).toHaveCount(0);
+  await page.reload();
+  await expect(page.getByTestId('client-card')).toHaveCount(1, { timeout: 15_000 });
+  await page.waitForTimeout(500);
+  await expect(card).toHaveCount(0);
+
+  await page.unrouteAll({ behavior: 'ignoreErrors' });
+  await openWithAutomatons(page, '1.2.0');
+  await expect(card.locator('.update-line')).toHaveCount(2, { timeout: 15_000 });
 });
 
 test('no card when nothing is newer', async ({ page }) => {

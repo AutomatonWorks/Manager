@@ -73,6 +73,16 @@ describe('automaton lines', () => {
     expect(line.clientId).toBeNull();
   });
 
+  it('leaves out a dismissed version, on that PC only, until a newer one comes out', () => {
+    const behind = [withAutomaton('3.4.53')];
+    const [line] = updateLines(null, behind, RELEASES);
+    expect(line.automatonUpdate).toEqual({ clientId: 'pc1', automaton: 'ZZZ-Automaton', version: '3.4.60' });
+
+    expect(updateLines(null, behind, RELEASES, { pc1: { 'ZZZ-Automaton': '3.4.60' } })).toEqual([]);
+    expect(updateLines(null, behind, RELEASES, { pc1: { 'ZZZ-Automaton': '3.4.59' } })).toHaveLength(1);
+    expect(updateLines(null, behind, RELEASES, { pc2: { 'ZZZ-Automaton': '3.4.60' } })).toHaveLength(1);
+  });
+
   it('has nothing for an up-to-date automaton, no repo, an unknown repo or no releases', () => {
     expect(updateLines(null, [withAutomaton('3.4.60')], RELEASES)).toEqual([]);
     expect(updateLines(null, [withAutomaton('3.4.53', null)], RELEASES)).toEqual([]);

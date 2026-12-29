@@ -7,6 +7,7 @@
 import { request } from '../api';
 import { showMessage } from '../dialogs/dialogs.svelte';
 import type { SettingValues } from '../settings/settingsSchema';
+import type { DismissedUpdates } from '../updates/updates';
 
 const SAVE_DEBOUNCE_MS = 400;
 
@@ -41,12 +42,14 @@ export interface Selection extends RunAccount {
 }
 
 interface DashboardStateBody {
-  clients: Record<string, { selection?: Selection; queue?: QueueStep[] }>;
+  clients: Record<string, { selection?: Selection; queue?: QueueStep[]; dismissedUpdates?: Record<string, string> }>;
 }
 
 export const board = $state({
   selection: {} as Record<string, Selection>,
   queue: {} as Record<string, QueueStep[]>,
+  /** as the manager has it; written by dismissUpdate (lib/updates/updateApi.ts) */
+  dismissedUpdates: {} as DismissedUpdates,
 });
 
 // clients whose local edit has not landed yet, so the next poll does not overwrite it
@@ -84,6 +87,7 @@ export function saveClientState(clientId: string): void {
     trip cannot undo a local pick. A client that is gone takes its pick and its queue with it. */
 export function applyDashboardState(body: DashboardStateBody, keep: string[]): void {
   for (const [clientId, entry] of Object.entries(body.clients)) {
+    board.dismissedUpdates[clientId] = entry.dismissedUpdates ?? {};
     if (pending[clientId]) {
       continue;
     }
@@ -92,7 +96,7 @@ export function applyDashboardState(body: DashboardStateBody, keep: string[]): v
     }
     board.queue[clientId] = entry.queue ?? [];
   }
-  for (const store of [board.selection, board.queue]) {
+  for (const store of [board.selection, board.queue, board.dismissedUpdates]) {
     for (const clientId of Object.keys(store)) {
       if (!keep.includes(clientId)) {
         delete store[clientId];

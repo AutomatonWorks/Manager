@@ -35,6 +35,8 @@ class LocalAutomaton:
     dataDir: Path
     manifest: Manifest | None = None
     problem: str = ""
+    # the manifest file as it was last read
+    manifestStamp: tuple[Path, int] | None = None
 
     @property
     def automatonId(self) -> str:
@@ -89,6 +91,12 @@ class LocalAutomatons:
             self._Refresh(automaton)
         self._loaded = True
 
+    def RefreshChanged(self) -> None:
+        """Reads again only the manifests written since the last read: an updated automaton writes its own at start."""
+        for automaton in self.automatons:
+            if self._ManifestStamp(automaton) != automaton.manifestStamp:
+                self._Refresh(automaton)
+
     # A run started from the desktop window before the agent ever connected still needs the manifests.
     def EnsureLoaded(self) -> None:
         if not self._loaded:
@@ -102,6 +110,7 @@ class LocalAutomatons:
         try:
             if self._ManifestIsStale(automaton):
                 self.platform.ExportManifest(str(automaton.exe))
+            automaton.manifestStamp = self._ManifestStamp(automaton)
             automaton.manifest = AutomatonManifest.Load(AutomatonManifest.FindIn(automaton.dataDir))
             automaton.problem = ""
         except ManifestMissing as error:
@@ -110,6 +119,14 @@ class LocalAutomatons:
         except (ManifestError, OSError, TimeoutError) as error:
             automaton.problem = str(error)
             log.warning("automaton %s: %s", automaton.exe.name, error)
+
+    @staticmethod
+    def _ManifestStamp(automaton: LocalAutomaton) -> tuple[Path, int] | None:
+        try:
+            manifestPath = AutomatonManifest.FindIn(automaton.dataDir)
+            return manifestPath, manifestPath.stat().st_mtime_ns
+        except (ManifestError, OSError):
+            return None
 
     @staticmethod
     def _ManifestIsStale(automaton: LocalAutomaton) -> bool:

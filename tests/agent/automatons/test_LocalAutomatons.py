@@ -1,3 +1,4 @@
+import json
 import os
 
 import pytest
@@ -78,6 +79,17 @@ def test_AnExeNewerThanItsManifestRewritesIt(tmp_path):
     platform = FakePlatform()
     LocalAutomatons([{"exe": str(exe)}], platform).Refresh()
     assert platform.calls == [("export", str(exe))]
+
+
+def test_AManifestRewrittenByAnUpdateIsReadAgain(tmp_path):
+    automatons, _platform, exe = _Automatons(tmp_path)
+    manifestPath = exe.with_name("Fake-Automaton.manifest.json")
+    writtenAt = os.path.getmtime(manifestPath)
+    manifestPath.write_text(json.dumps({**ManifestJson(), "app_version": "1.3.0"}), encoding="utf-8")
+    os.utime(manifestPath, (writtenAt + 10, writtenAt + 10))
+    automatons.RefreshChanged()
+    [entry] = automatons.Snapshot()
+    assert entry["manifest"]["appVersion"] == "1.3.0"
 
 
 def test_ABrokenManifestIsReportedNotHidden(tmp_path):

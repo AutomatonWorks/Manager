@@ -1,11 +1,13 @@
 """What the dashboard remembers per client (Ultra's manager/dashboard_state.py): the automaton, mode and end action
-picked in its dropdowns, and the run queue staged but not sent yet, in dashboard_state.json in the data folder.
+picked in its dropdowns, the run queue staged but not sent yet, and the automaton updates dismissed from the update
+card, in dashboard_state.json in the data folder.
 
 It lives on the manager, not in each browser, because the dashboard is opened from whichever device is to hand: a
 queue staged on the phone has to be there on the desktop, and a reload must not lose it. Small enough to rewrite
 whole on every change.
 
-  {"clients": {<clientId>: {"selection": {automaton, mode, onFinish}, "queue": [step], "updated": <epoch>}}}
+  {"clients": {<clientId>: {"selection": {automaton, mode, onFinish}, "queue": [step],
+                             "dismissedUpdates": {<automaton>: <version>}, "updated": <epoch>}}}
   step: {automaton, mode, onFinish, label?, preset?: {account, values}, disabled?: true}
 """
 
@@ -25,6 +27,7 @@ MAX_QUEUE = 50
 MAX_TEXT = 120
 MAX_LABEL = 200
 MAX_FINISH = 20
+MAX_DISMISSED = 50
 # a preset is a few account settings (the stage, the coffee): never a place to park arbitrary data
 MAX_PRESET_JSON = 1000
 
@@ -72,6 +75,13 @@ def _CleanSelection(raw: object) -> dict:
             if isinstance(value := raw.get(key), str) and value}
 
 
+def _CleanDismissed(raw: object) -> dict[str, str]:
+    if not isinstance(raw, dict):
+        return {}
+    return {str(automaton)[:MAX_TEXT]: version[:MAX_TEXT] for automaton, version in raw.items()
+            if isinstance(version, str) and version}
+
+
 class DashboardState:
     def __init__(self, dataDir: Path) -> None:
         self._path = dataDir / FILE_NAME
@@ -89,9 +99,10 @@ class DashboardState:
     def _Save(self, data: dict) -> None:
         WriteTextAtomic(self._path, json.dumps(data, ensure_ascii=False, indent=1) + "\n")
 
-    def Update(self, clientId: str, selection: object = None, queue: object = None) -> dict:
+    def Update(self, clientId: str, selection: object = None, queue: object = None,
+               dismissedUpdates: object = None) -> dict:
         """Merges one client's slice. Absent keys are left alone, so the browser can save a dropdown change without
-        sending the queue back with it."""
+        sending the queue back with it. dismissedUpdates is merged per automaton."""
         with self._lock:
             data = self.Load()
             entry = data["clients"].get(clientId) or {}
@@ -100,6 +111,9 @@ class DashboardState:
             if queue is not None:
                 steps = [step for raw in (queue if isinstance(queue, list) else []) if (step := _CleanStep(raw))]
                 entry["queue"] = steps[:MAX_QUEUE]
+            if dismissedUpdates is not None:
+                dismissed = {**(entry.get("dismissedUpdates") or {}), **_CleanDismissed(dismissedUpdates)}
+                entry["dismissedUpdates"] = dict(list(dismissed.items())[-MAX_DISMISSED:])
             entry["updated"] = time.time()
             data["clients"][clientId] = entry
             self._Save(data)

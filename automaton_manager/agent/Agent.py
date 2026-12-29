@@ -137,6 +137,7 @@ class Agent:
         await asyncio.to_thread(self.automatons.Refresh)
         sent = None
         while True:
+            await asyncio.to_thread(self.automatons.RefreshChanged)
             snapshot = await asyncio.to_thread(self.automatons.Snapshot)
             if snapshot != sent:
                 _LogSnapshotChange(sent, snapshot)

@@ -2,8 +2,8 @@
 
   GET    /api/clients                        -> {clients: [...]}
   DELETE /api/clients/{clientId}             forgets the client and its staged queue
-  GET    /api/dashboard_state                -> {clients: {<clientId>: {selection, queue, updated}}}
-  PUT    /api/dashboard_state/{clientId}     {selection?, queue?} -> that client's slice, merged
+  GET    /api/dashboard_state                -> {clients: {<clientId>: {selection, queue, dismissedUpdates, updated}}}
+  PUT    /api/dashboard_state/{clientId}     {selection?, queue?, dismissedUpdates?} -> that client's slice, merged
 
 The dropdowns and the staged queue live on the manager on purpose: the same queue has to be visible from the phone
 that staged it and the desktop that runs it (server.DashboardState).
@@ -22,6 +22,8 @@ router = APIRouter()
 class DashboardStateRequest(BaseModel):
     selection: dict | None = None
     queue: list | None = None
+    # {automaton: version}: its update line is not shown again for that version
+    dismissedUpdates: dict | None = None
 
 
 @router.get("/api/clients")
@@ -45,4 +47,5 @@ def GetDashboardState(request: Request) -> dict:
 
 @router.put("/api/dashboard_state/{clientId}")
 def PutDashboardState(clientId: str, body: DashboardStateRequest, request: Request) -> dict:
-    return ServerContext.FromRequest(request).dashboard.Update(clientId, selection=body.selection, queue=body.queue)
+    return ServerContext.FromRequest(request).dashboard.Update(clientId, selection=body.selection, queue=body.queue,
+                                                               dismissedUpdates=body.dismissedUpdates)

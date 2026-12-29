@@ -1,7 +1,8 @@
-/* The update routes the corner card uses: the server's own check, the automatons' latest releases, and the "update
-   yourself" command for a PC. */
+/* The update routes the corner card uses: the server's own check, the automatons' latest releases, dismissing one of
+   those, and the "update yourself" command for a PC. */
 
 import { errorText, request, sendCommand } from '../api';
+import type { AutomatonUpdate } from './updates';
 
 export interface ServerUpdate {
   current: string;
@@ -34,6 +35,15 @@ export async function fetchAutomatonReleases(): Promise<AutomatonReleases | null
   } catch {
     return null;
   }
+}
+
+/** Kept on the manager with the rest of the dashboard's state, so every device stops showing it. */
+export async function dismissUpdate(update: AutomatonUpdate): Promise<void> {
+  await request(`/api/dashboard_state/${encodeURIComponent(update.clientId)}`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ dismissedUpdates: { [update.automaton]: update.version } }),
+  });
 }
 
 /** null when the PC took it, else the reason to show under its line. */

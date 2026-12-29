@@ -1,13 +1,18 @@
 <script lang="ts">
   /* The "update available" card in the corner: the server's own image (when it runs in a container), every
      online PC whose Windows app has a newer release, and every automaton a PC has behind its latest release.
-     "OK" hides it until the page is reloaded. */
+     An automaton's line stays until it is dismissed, by its own button or by "OK", and then never shows that version
+     again. "OK" hides the other lines until the page is reloaded. */
   import { onMount } from 'svelte';
+  import { errorText } from '../../lib/api';
+  import { board } from '../../lib/dashboard/dashboardState.svelte';
   import { live, refreshAfterAction } from '../../lib/dashboard/live.svelte';
+  import { showMessage } from '../../lib/dialogs/dialogs.svelte';
   import {
-    fetchAutomatonReleases, fetchServerUpdate, startClientUpdate, type AutomatonReleases, type ServerUpdate,
+    dismissUpdate, fetchAutomatonReleases, fetchServerUpdate, startClientUpdate, type AutomatonReleases,
+    type ServerUpdate,
   } from '../../lib/updates/updateApi';
-  import { updateLines } from '../../lib/updates/updates';
+  import { updateLines, type UpdateLine } from '../../lib/updates/updates';
 
   const CHECK_MS = 30 * 60 * 1000;
 
@@ -17,8 +22,11 @@
   // PCs just told to update, until the next poll says how it is going; and what a PC answered when it refused
   let sent = $state<string[]>([]);
   let refusals = $state<Record<string, string>>({});
+  // dismissed here, by text (it names the version): gone at once, whatever a poll already on its way still says
+  let dismissedHere = $state<string[]>([]);
 
-  const lines = $derived(updateLines(server, live.clients, releases));
+  const lines = $derived(updateLines(server, live.clients, releases, board.dismissedUpdates)
+    .filter((line) => !dismissedHere.includes(line.text)));
 
   async function check(): Promise<void> {
     [server, releases] = await Promise.all([fetchServerUpdate(), fetchAutomatonReleases()]);
@@ -33,6 +41,23 @@
     }
     await refreshAfterAction();
     sent = sent.filter((id) => id !== clientId);
+  }
+
+  async function dismiss(dismissed: UpdateLine[]): Promise<void> {
+    const texts = dismissed.map((line) => line.text);
+    const updates = dismissed.flatMap((line) => line.automatonUpdate ?? []);
+    dismissedHere = [...dismissedHere, ...texts];
+    try {
+      await Promise.all(updates.map(dismissUpdate));
+    } catch (error) {
+      dismissedHere = dismissedHere.filter((text) => !texts.includes(text));
+      await showMessage("Couldn't dismiss the update", errorText(error));
+    }
+  }
+
+  function acknowledge(): void {
+    hidden = lines.some((line) => line.automatonUpdate === null);
+    void dismiss(lines.filter((line) => line.automatonUpdate !== null));
   }
 
   onMount(() => {
@@ -60,10 +85,13 @@
             {working ? 'Updating...' : 'Update'}
           </button>
         {/if}
+        {#if line.automatonUpdate !== null}
+          <button type="button" class="icon quiet" aria-label="Dismiss {line.text}" title="Dismiss" onclick={() => void dismiss([line])}>&times;</button>
+        {/if}
       </div>
     {/each}
     <div class="update-actions">
-      <button type="button" onclick={() => (hidden = true)}>OK</button>
+      <button type="button" onclick={acknowledge}>OK</button>
     </div>
   </aside>
 {/if}
