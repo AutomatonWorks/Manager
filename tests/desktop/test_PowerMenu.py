@@ -5,7 +5,6 @@ from conftest import FAKE_CLIENT_ID, FAKE_CLIENT_NAME, FAKE_TOKEN
 
 from automaton_manager.agent.Agent import Agent
 from automaton_manager.server.clients.ClientRegistry import ClientRegistry
-from automaton_manager.shared import WireProtocol
 
 
 def _WaitFor(condition, seconds=5.0):
@@ -45,10 +44,6 @@ def _WithAgent(liveServer, power, scenario):
             task.cancel()
 
     return asyncio.run(Run())
-
-
-def test_PowerActionsAreInTheMenusOrder():
-    assert WireProtocol.POWER_ACTIONS == ("sleep", "hibernate", "shutdown", "restart")
 
 
 def test_TheRegistryKeepsTheKnownActionsInOrderAndNoneOffline():

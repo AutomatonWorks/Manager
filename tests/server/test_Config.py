@@ -1,9 +1,13 @@
 import json
+from concurrent.futures import ThreadPoolExecutor
+from threading import Event
 
 import pytest
 
 from automaton_manager.agent.AgentConfig import AgentConfig
+from automaton_manager.server import ServerConfig as ServerModule
 from automaton_manager.server.ServerConfig import DEFAULT_PORT, ServerConfig
+from automaton_manager.shared import JsonConfig
 from automaton_manager.shared.DataDir import DATA_DIR_VARIABLE, DefaultDataDir
 from automaton_manager.shared.JsonConfig import ConfigUnreadable
 
@@ -46,3 +50,41 @@ def test_TheDataDirVariableWins(monkeypatch, tmp_path):
     assert DefaultDataDir() == tmp_path
     monkeypatch.delenv(DATA_DIR_VARIABLE)
     assert DefaultDataDir() != tmp_path
+
+
+def test_ABackgroundSaveCannotOverwriteANewerMuteChange(dataDir, monkeypatch):
+    config = ServerConfig.Load(dataDir)
+    snapshot = Event()
+    resume = Event()
+    write = JsonConfig.WriteTextAtomic
+    lock = ServerModule._SAVE_LOCK
+
+    class ObservedLock:
+        def __enter__(self):
+            if snapshot.is_set():
+                resume.set()
+            return lock.__enter__()
+
+        def __exit__(self, *args):
+            return lock.__exit__(*args)
+
+    def Write(path, text):
+        if not snapshot.is_set():
+            snapshot.set()
+            assert resume.wait(10)
+        write(path, text)
+
+    monkeypatch.setattr(ServerModule, "_SAVE_LOCK", ObservedLock())
+    monkeypatch.setattr(JsonConfig, "WriteTextAtomic", Write)
+    with ThreadPoolExecutor(max_workers=1) as pool:
+        pending = pool.submit(config.Save, dataDir)
+        try:
+            assert snapshot.wait(10)
+            config.mutedGames = ["zzz"]
+            config.Save(dataDir)
+        finally:
+            # Without serialization the newer write finishes before the old one.
+            resume.set()
+        pending.result()
+
+    assert ServerConfig.Load(dataDir).mutedGames == ["zzz"]

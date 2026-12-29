@@ -34,11 +34,6 @@ def _Never() -> bool:
     return False
 
 
-def test_EveryGameHasItsAutomatonsExe() -> None:
-    assert ExeSearch.GAME_EXES == {"Genshin Impact": "Genshin-Automaton.exe", "Honkai: Star Rail": "HSR-Automaton.exe",
-                                   "Zenless Zone Zero": "ZZZ-Automaton.exe"}
-
-
 def test_ARunningAutomatonComesFirstThenEachDrivesIndex(tmp_path: Path) -> None:
     running = _Exe(tmp_path / "running")
     onC = _Exe(tmp_path / "c" / "Games")

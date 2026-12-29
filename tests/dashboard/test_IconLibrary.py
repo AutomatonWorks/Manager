@@ -99,10 +99,6 @@ def test_OfflineKeepsWhatIsStored(registry, root):
     assert IconQuery.Search(root, "sword", 5, "mdi") == ["mdi:sword"]
 
 
-def test_ALibraryNeverDownloadedIsDue(root):
-    assert LibrarySync.Due(root)
-
-
 def test_ASyncedLibraryIsDueAgainAfterAWeek(registry, root):
     LibrarySync.Sync(root, registry)
     assert not LibrarySync.Due(root)

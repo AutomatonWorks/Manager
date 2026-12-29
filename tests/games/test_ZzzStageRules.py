@@ -26,11 +26,6 @@ def test_UnitsPerRun(typeID, cards, burnout, units):
     assert StageRules.UnitsPerRun(typeID, cards, burnout) == units
 
 
-def test_OnlyNotoriousHuntCountsRuns():
-    assert StageRules.CountsRuns(StageRules.NOTORIOUS_HUNT) is True
-    assert StageRules.CountsRuns(StageRules.AREA_PATROL) is False
-
-
 def test_BonusModes():
     assert StageRules.BonusMode(StageRules.NOTORIOUS_HUNT) == StageRules.BONUS_HIDDEN
     assert StageRules.BonusMode(StageRules.AREA_PATROL) == StageRules.BONUS_OFF

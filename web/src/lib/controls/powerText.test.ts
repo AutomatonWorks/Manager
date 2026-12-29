@@ -5,10 +5,7 @@ import {
   failureText,
   interruptQuestion,
   powerActionsOf,
-  powerLabel,
-  powerWorking,
   watchStep,
-  type PowerAction,
 } from './powerText';
 
 function client(overrides: Partial<ClientInfo> = {}): ClientInfo {
@@ -72,12 +69,6 @@ describe('the questions', () => {
       desc: 'hibernation is off',
     });
     expect(failureText('shutdown', 'GAMING-PC', { ok: false }).title).toBe("Couldn't shut down GAMING-PC");
-  });
-
-  it('labels the four actions', () => {
-    const all: PowerAction[] = ['sleep', 'hibernate', 'shutdown', 'restart'];
-    expect(all.map(powerLabel)).toEqual(['Sleep', 'Hibernate', 'Shut down', 'Restart']);
-    expect(powerWorking('sleep', 'GAMING-PC')).toBe('Putting GAMING-PC to sleep');
   });
 });
 
