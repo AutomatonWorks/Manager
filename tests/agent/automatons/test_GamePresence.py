@@ -42,6 +42,18 @@ def test_AGameWithAWindowIsOpenAndItsAutomatonMissing(pc):
     assert _Game(automatons)[1] is False
 
 
+def test_AnAutomatonRunFromSourceIsNotMissingNorStartedAgain(pc):
+    automatons, platform, engine, _exe = pc
+    platform.processes[GAME_PID] = GAME
+    platform.windows.append(FakeWindow(1, "Fake Game", GAME_PID))
+    platform.processes[5] = "pythonw.exe"
+    platform.running = True
+    assert _Game(automatons)[1] is False
+    order = {"order": "startAutomaton", "automaton": "Fake-Automaton"}
+    assert AgentOrders.Handle(automatons, engine, order)["detail"] == "Fake-Automaton is already running"
+    assert "plain" not in [call[0] for call in platform.calls]
+
+
 def test_AGameProcessWithoutAWindowIsStuckAndNeverMissing(pc):
     automatons, platform, _engine, _exe = pc
     platform.processes[GAME_PID] = GAME

@@ -54,11 +54,19 @@ def GameStates(platform: SimpleNamespace, automatons: list[LocalAutomaton]) -> d
     return states
 
 
+def _AnswersItsPipe(platform: SimpleNamespace, automaton: LocalAutomaton) -> bool:
+    """An automaton run from source is a python process, not its exe, but it opens the same pipe."""
+    if automaton.manifest is None:
+        return False
+    return platform.SendRequest(automaton.manifest.remoteApi.pipe, {"v": 1, "op": "status"}) is not None
+
+
 def MissingAutomatons(platform: SimpleNamespace, automatons: list[LocalAutomaton], states: dict[str, str]) -> list[str]:
     """The automatons whose game is open (not stuck) while the automaton itself is not running."""
     openOnes = [automaton for automaton in automatons if states.get(automaton.automatonId) == OPEN]
     running = platform.RunningImageNames(automaton.exe.name for automaton in openOnes)
-    return [automaton.automatonId for automaton in openOnes if automaton.exe.name.casefold() not in running]
+    return [automaton.automatonId for automaton in openOnes
+            if (automaton.exe.name.casefold() not in running) and (not _AnswersItsPipe(platform, automaton))]
 
 
 def StartAutomaton(platform: SimpleNamespace, automaton: LocalAutomaton) -> str:
