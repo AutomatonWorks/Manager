@@ -1,6 +1,6 @@
 <script lang="ts">
   /* One group of the automaton's account form, as a boxed panel with a header strip (none for an untitled group).
-     Rows tied to a choice (shown_when) hide; rows tied to a switch (disabled_by) grey out, as in the automaton's own
+     Rows tied to a choice (shown_when) hide; rows tied to a switch (disabled_by, enabled_by) grey out, as in the automaton's own
      form. A group's toggle is a switch in its header that greys out the rest of the group while it is off. */
   import SettingRow from './SettingRow.svelte';
   import { isDisabled, isShown, isToggledOff, type SettingValues, type SettingsGroup, type StageCatalog } from '../../lib/settings/settingsSchema';

@@ -55,6 +55,13 @@ describe('row rules', () => {
     expect(isDisabled(perRun, { Lock: true })).toBe(true);
     expect(isDisabled(perRun, { Lock: false })).toBe(false);
   });
+
+  it('greys an enabled_by row while its switch is off, or its lock is on', () => {
+    const runs: FieldDef = { ...perRun, enabled_by: 'Outposts' };
+    expect(isDisabled(runs, { Outposts: false, Lock: false })).toBe(true);
+    expect(isDisabled(runs, { Outposts: true, Lock: true })).toBe(true);
+    expect(isDisabled(runs, { Outposts: true, Lock: false })).toBe(false);
+  });
 });
 
 describe('changedValues', () => {

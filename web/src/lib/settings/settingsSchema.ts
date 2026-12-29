@@ -3,7 +3,7 @@
 
    {"version": 1, "groups": [group, ...], "stages"?: {"types": [{id, name, stages: [{id, name}]}]}}
    group: {"title", "fields": [field, ...], "tab"?: the tab by its shown name, "toggle"?: key of a bool field shown in the header}
-   field: {"key", "type", "label", "default", "help"?, "disabled_by"?, "shown_when"?: [key, value]}
+   field: {"key", "type", "label", "default", "help"?, "disabled_by"?, "enabled_by"?, "shown_when"?: [key, value]}
      bool         true / false
      number       an int, "min" and "max" (null = no bound)
      choice       one of "choices": [{"value", "label"}] (ints or strings, sent back with their own type)
@@ -28,6 +28,7 @@ export interface FieldDef {
   max?: number | null;
   choices?: Choice[];
   disabled_by?: string;
+  enabled_by?: string;
   shown_when?: [string, unknown];
 }
 
@@ -105,9 +106,10 @@ export function isShown(field: FieldDef, values: SettingValues): boolean {
   return sameValue(values[key], wanted);
 }
 
-/** A row tied to a switch (disabled_by) is greyed out while that switch is on. */
+/** A row tied to a switch is greyed out while that switch is on (disabled_by) or off (enabled_by). */
 export function isDisabled(field: FieldDef, values: SettingValues): boolean {
-  return (field.disabled_by !== undefined) && (values[field.disabled_by] === true);
+  return ((field.disabled_by !== undefined) && (values[field.disabled_by] === true))
+    || ((field.enabled_by !== undefined) && (values[field.enabled_by] === false));
 }
 
 /** Only what the user changed goes out: the write is all or nothing on the automaton's side. */
