@@ -68,6 +68,8 @@ async function openCard(page: Page, scene: Scene, commands: Command[]): Promise<
 // the picks and the queue live on the manager and every spec shares it: each test leaves them empty
 test.afterEach(async ({ page }) => {
   await page.unrouteAll({ behavior: 'ignoreErrors' });
+  // a queue save still waiting in the page would land after the reset
+  await page.goto('about:blank');
   const clients = (await (await page.request.get('/api/clients')).json()).clients as { clientId: string }[];
   for (const client of clients) {
     await page.request.put(`/api/dashboard_state/${client.clientId}`, { data: { selection: {}, queue: [] } });

@@ -52,6 +52,8 @@ async function clientId(page: Page): Promise<string> {
 // every spec shares the manager: each test leaves no schedule, pick, queue or MAC behind
 test.afterEach(async ({ page }) => {
   await page.unrouteAll({ behavior: 'ignoreErrors' });
+  // a pick or queue save still waiting in the page would land after the reset
+  await page.goto('about:blank');
   const id = await clientId(page);
   for (const schedule of (await (await page.request.get('/api/schedules')).json()).schedules as { id: string }[]) {
     await page.request.delete(`/api/schedules/${schedule.id}`);
