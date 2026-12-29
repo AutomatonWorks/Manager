@@ -121,8 +121,8 @@
     await saveThresholds(table);
   }
 
-  function moveCard(key: string, gameKeys: string[], delta: number): void {
-    cardOrder = movedCard(cardOrder, gameKeys, key, delta);
+  function moveCard(gameKeys: string[], from: number, to: number): void {
+    cardOrder = movedCard(cardOrder, gameKeys, from, to);
     orderChanged = true;
   }
 

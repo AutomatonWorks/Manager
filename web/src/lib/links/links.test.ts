@@ -48,17 +48,16 @@ describe('the links draft', () => {
     removeLink(draft, 'b');
     putLink(draft, null, fields('D'));
     putLink(draft, 'c', fields('C2'));
-    moveLink(draft, 2, -1);
+    moveLink(draft, 2, 1);
     const writer = new FakeWriter();
     await applyDraft(draft, writer);
     expect(writer.calls).toEqual(['delete b', 'create D', 'update c', 'order a,new1,c']);
   });
 
-  it('never sends a delete for a link that was never saved, nor moves past the ends', async () => {
+  it('never sends a delete for a link that was never saved', async () => {
     const draft = beginDraft([link('a')]);
     putLink(draft, null, fields('Temp'));
     removeLink(draft, draft.links[1].id);
-    moveLink(draft, 0, -1);
     const writer = new FakeWriter();
     await applyDraft(draft, writer);
     expect(writer.calls).toEqual(['order a']);

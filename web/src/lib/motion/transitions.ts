@@ -1,12 +1,13 @@
 /* The Svelte transitions the page shares. Svelte runs them as Web Animations, which the reduced-motion rule in
    styles/tokens.css does not reach, so every duration goes through motionMs. */
 
-import { cubicOut } from 'svelte/easing';
+import { cubicInOut, cubicOut } from 'svelte/easing';
 import type { TransitionConfig } from 'svelte/transition';
 
 const POP_MS = 120;
 const POP_FROM = 0.88;
 const LEAVE_MS = 280;
+const OPEN_MS = 240;
 const TOAST_MS = 180;
 const TOAST_RISE_PX = 10;
 
@@ -30,6 +31,16 @@ export const toastRise: (node: Element) => TransitionConfig = () => ({
   easing: cubicOut,
   css: (t, u) => `opacity: ${t}; transform: translateY(${u * TOAST_RISE_PX}px)`,
 });
+
+/** A row opening its own space in a list, and closing it when it goes. */
+export function openRow(node: HTMLElement): TransitionConfig {
+  const height = node.offsetHeight;
+  return {
+    duration: motionMs(OPEN_MS),
+    easing: cubicInOut,
+    css: (t) => `opacity: ${t}; overflow: hidden; height: ${height * t}px`,
+  };
+}
 
 function smooth(part: number): number {
   const within = Math.min(1, Math.max(0, part));

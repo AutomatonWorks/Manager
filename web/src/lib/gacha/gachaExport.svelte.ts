@@ -5,6 +5,7 @@
 
 import { errorText, fetchClients, refusalText, sendCommand, type ClientInfo } from '../api';
 import { alertUpdate, closeDialog, dialog, openAlert, showMessage, type DialogRequest } from '../dialogs/dialogs.svelte';
+import { snapshotWindow, type WindowSnapshot } from '../motion/windowGrow';
 import { exportClient } from './gachaClients';
 
 export const GACHA_TERM: Record<string, string> = { genshin: 'wish', zzz: 'signal', hsr: 'warp' };
@@ -25,6 +26,8 @@ export interface GachaResult {
   title: string;
   url: string;
   game: string;
+  /** the please-wait dialog, which the popup grows out of */
+  from: WindowSnapshot | null;
 }
 
 /** The result popup with the URL; null while none shows. */
@@ -42,10 +45,13 @@ function fail(alert: DialogRequest, title: string, message: string): void {
 
 function report(alert: DialogRequest, state: GachaState, term: string, game: string): void {
   if (state.ok && state.url) {
+    let from: WindowSnapshot | null = null;
     if (dialog.current === alert) {
+      const waiting = document.querySelector<HTMLElement>('#confirmModal .modal');
+      from = (waiting === null) ? null : snapshotWindow(waiting);
       closeDialog(false);
     }
-    gachaResult.current = { title: `${capitalised(term)} history`, url: state.url, game };
+    gachaResult.current = { title: `${capitalised(term)} history`, url: state.url, game, from };
     return;
   }
   const hint = state.hint ? ` ${state.hint}` : '';

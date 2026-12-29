@@ -405,18 +405,24 @@ button.icon.card-x:hover {
 }
 
 /* ---------- the staged run queue (Ultra's .client-queue) ----------
-   One grid for the whole list, each row display:contents: a grid per row would size its columns alone. The
-   separator lives on the cells, since a row with no box cannot carry one. Mode and stage share the leftover,
-   biased to the mode. */
+   One grid for the whole list, each row a subgrid of it: a grid per row would size its columns alone. Mode and stage
+   share the leftover, biased to the mode. */
 .client-queue {
   display: grid;
   font-size: 12.5px;
   grid-template-columns: auto auto minmax(90px, 1.4fr) minmax(0, 1fr) auto auto auto;
 }
 
-.queue-row,
+/* no box of its own, so each cell can stick to the pane's top */
 .queue-head {
   display: contents;
+}
+
+.queue-row {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
+  position: relative;
 }
 
 /* every cell names its own column, so hiding one (the stage, on a narrow card) leaves the rest in place */
@@ -498,14 +504,17 @@ button.icon.card-x:hover {
   white-space: nowrap;
 }
 
+/* over a dragged step, as over the ones that scroll */
 .client-pane .queue-head > * {
   position: sticky;
   top: 0;
-  z-index: 1;
+  z-index: 4;
 }
 
+/* over the number, clear of the dots before it */
 .queue-head > .qs-num {
-  justify-content: center;
+  justify-content: flex-end;
+  padding-right: 10px;
 }
 
 .queue-head > .qs-mode {
@@ -653,7 +662,8 @@ button.icon.card-x:hover {
   touch-action: none;
 }
 
-.qs-num > .queue-num {
+.queue-row > .qs-num {
+  gap: 6px;
   cursor: grab;
 }
 
@@ -666,16 +676,13 @@ button.icon.card-x:hover {
   outline-offset: 1px;
 }
 
-.queue-row.dragging > * {
-  opacity: 0.45;
+/* clear of the column names and the buttons, which cover the pane's edges */
+.client-pane .queue-row {
+  scroll-margin: 28px 0 54px;
 }
 
-.queue-row > .drop-before {
-  box-shadow: inset 0 2px 0 var(--accent);
-}
-
-.queue-row > .drop-after {
-  box-shadow: inset 0 -2px 0 var(--accent);
+.queue-row.dragging > .qs-num {
+  cursor: grabbing;
 }
 
 /* the queue's own actions stay put while its rows scroll under them: a fixed-height pane would otherwise hide them
@@ -691,6 +698,7 @@ button.icon.card-x:hover {
 .client-pane .queue-actions {
   position: sticky;
   bottom: 0;
+  z-index: 4;
   background: var(--panel);
   margin-top: 0;
   padding: 8px 0 0;
@@ -698,6 +706,21 @@ button.icon.card-x:hover {
 
 /* one row taller beats two columns of three ellipsed characters each */
 @container (max-width: 430px) {
+  /* closer columns, or the column names lose their last letters */
+  .client-queue {
+    grid-template-columns: auto auto minmax(80px, 1.4fr) minmax(0, 1fr) auto auto auto;
+  }
+
+  .queue-row > *,
+  .queue-head > * {
+    padding-left: 3px;
+    padding-right: 3px;
+  }
+
+  .queue-head > .qs-num {
+    padding-right: 8px;
+  }
+
   .qs-stage {
     display: none;
   }

@@ -13,21 +13,47 @@
   import { gachaResult, type GachaResult } from '../../../lib/gacha/gachaExport.svelte';
   import { pullTrackers } from '../../../lib/links/linkDisplay';
   import { addLinkNow, headerLinks } from '../../../lib/links/links.svelte';
+  import { fadeIn, fadeInText, growWindow } from '../../../lib/motion/windowGrow';
 
   let { result }: { result: GachaResult } = $props();
 
   // after the modal's own first-control focus, as Ultra focuses the text box once the popup shows
   const FOCUS_DELAY_MS = 50;
+  // in the order they show while the window grows: the title, Add tracker, the box, the link in it, the copy buttons
+  const TITLE_IN = { duration: 180, delay: 90 };
+  const ADD_IN = { duration: 180, delay: 160 };
+  const BOX_IN = { duration: 240, delay: 140 };
+  const TEXT_IN = { duration: 280, delay: 260 };
+  const FOOT_IN = { duration: 200, delay: 340 };
 
   const trackers = $derived(pullTrackers(headerLinks.links, result.game));
   const canCopy = window.isSecureContext;
   let box: HTMLTextAreaElement;
+  let body: HTMLDivElement;
+  let heading: HTMLHeadingElement;
+  let addButton: HTMLButtonElement;
+  let foot = $state<HTMLDivElement>();
   let addingTracker = $state(false);
 
   onMount(() => {
-    const timer = setTimeout(() => box.focus(), FOCUS_DELAY_MS);
+    growFromWaiting();
+    // the window is still growing: scrolling to the box would push the title out of it
+    const timer = setTimeout(() => box.focus({ preventScroll: true }), FOCUS_DELAY_MS);
     return () => clearTimeout(timer);
   });
+
+  function growFromWaiting(): void {
+    const modal = body.closest<HTMLElement>('.modal');
+    if ((result.from === null) || (modal === null)) {
+      return;
+    }
+    growWindow(modal, body, result.from);
+    fadeIn(heading, TITLE_IN);
+    fadeIn(addButton, ADD_IN);
+    fadeIn(box, BOX_IN);
+    fadeInText(box, TEXT_IN);
+    fadeIn(foot, FOOT_IN);
+  }
 
   function close(): void {
     gachaResult.current = null;
@@ -52,15 +78,15 @@
 
 <Modal id="gachaModal" titleId="gachaModalTitle" onclose={close}>
   {#snippet head()}
-    <h2 id="gachaModalTitle">{result.title}</h2>
+    <h2 id="gachaModalTitle" bind:this={heading}>{result.title}</h2>
     <span class="spacer"></span>
-    <button class="quiet" title="Add a pull tracker to the header links" onclick={() => (addingTracker = true)}>Add tracker</button>
+    <button class="quiet" title="Add a pull tracker to the header links" bind:this={addButton} onclick={() => (addingTracker = true)}>Add tracker</button>
     <button class="icon quiet" aria-label="Close" onclick={close}>&times;</button>
   {/snippet}
-  <div class="modal-body">
+  <div class="modal-body" bind:this={body}>
     <textarea aria-label={result.title} spellcheck="false" readonly value={result.url} bind:this={box}></textarea>
     {#if canCopy}
-      <div class="json-foot">
+      <div class="json-foot" bind:this={foot}>
         {#each trackers as tracker (tracker.name)}
           <CopyButton label="Copy and open {tracker.name}" oncopy={() => copyAndOpen(tracker.url)} />
         {/each}

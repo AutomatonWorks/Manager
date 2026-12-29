@@ -1,4 +1,5 @@
 import { expect, test, type Page, type Route } from '@playwright/test';
+import { dragRow } from '../dragRow';
 
 // Events & Reminders per HoYoLAB account. The test manager has no HoYoLAB login, so /api/calendar, the accounts
 // routes and the done route are answered by page.route: two accounts on the ZZZ card, each with its own copy of
@@ -164,6 +165,23 @@ test('Manage arrows reorder the accounts at once, and the card follows', async (
   await expect.poll(() => mock.sent.at(-1)).toEqual({ path: 'order', method: 'PUT', body: { game: 'zzz', accounts: [ALT.id, MAIN.id] } });
   await dialog.getByRole('button', { name: 'Done' }).click();
   await expect(zzzCard(page).getByTestId('cal-account-head').first()).toContainText('Alt');
+});
+
+test('Manage drags an account by its name, and puts it back when the order cannot be saved', async ({ page }) => {
+  const mock = newMock([MAIN.id, ALT.id]);
+  await mockServer(page, mock);
+  await page.goto('/');
+  await zzzCard(page).getByRole('button', { name: 'Manage' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Zenless Zone Zero - tracked accounts' });
+  const choices = dialog.getByTestId('cal-account-choice');
+  await dragRow(page, choices.nth(0).getByTestId('drag-grip'), choices.nth(1));
+  await expect(choices.first()).toHaveAttribute('data-account', ALT.id);
+  await expect.poll(() => mock.sent.at(-1)).toEqual({ path: 'order', method: 'PUT', body: { game: 'zzz', accounts: [ALT.id, MAIN.id] } });
+
+  await page.route('**/api/calendar/accounts/order', (route: Route) => route.fulfill({ status: 500, json: { detail: 'disk full' } }));
+  await dragRow(page, choices.nth(0).getByTestId('drag-grip'), choices.nth(1));
+  await expect(dialog.getByRole('alert')).toContainText("Couldn't save: disk full");
+  await expect(choices.first()).toHaveAttribute('data-account', ALT.id);
 });
 
 test('with no game on two accounts, the cards say nothing about accounts', async ({ page }) => {

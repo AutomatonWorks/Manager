@@ -78,6 +78,55 @@ test('the export runs on the PC with the game open and shows the URL to copy', a
   expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(URL_FOUND);
 });
 
+interface PopupFrame {
+  width: number;
+  scrolled: number;
+}
+
+/** The result popup on every frame it shows, from the first. */
+async function recordFrames(page: Page): Promise<void> {
+  await page.evaluate(() => {
+    const frames: { width: number; scrolled: number }[] = [];
+    Object.assign(window, { popupFrames: frames });
+    const sample = (): void => {
+      const modal = document.querySelector<HTMLElement>('#gachaModal .modal');
+      if (modal !== null) {
+        frames.push({ width: modal.offsetWidth, scrolled: modal.scrollTop + modal.scrollLeft });
+      }
+      requestAnimationFrame(sample);
+    };
+    sample();
+  });
+}
+
+function popupFrames(page: Page): Promise<PopupFrame[]> {
+  return page.evaluate(() => (window as unknown as { popupFrames: PopupFrame[] }).popupFrames);
+}
+
+for (const reducedMotion of ['no-preference', 'reduce'] as const) {
+  test(`the result ${reducedMotion === 'reduce' ? 'shows at full size with reduced motion' : 'grows out of the waiting dialog'}`, async ({ page }) => {
+    await page.emulateMedia({ reducedMotion });
+    const agent: Agent = { sent: [], result: { running: false, ok: true, url: URL_FOUND, output: '', error: '', hint: '', recognized: false } };
+    await open(page, agent);
+    await exportButton(page).click();
+    const waiting = await page.locator('#confirmModal .modal').evaluate((modal: HTMLElement) => modal.offsetWidth);
+    await recordFrames(page);
+    const popup = page.getByRole('dialog', { name: 'Warp history', exact: true });
+    await expect(popup).toHaveCSS('width', '650px', { timeout: 10_000 });
+    await expect(popup.locator('.modal-ghost')).toHaveCount(0);
+    const frames = await popupFrames(page);
+    const first = frames[0].width;
+    // focusing the box mid-growth must not scroll the title out of the window
+    expect(frames.filter((frame) => frame.scrolled !== 0)).toEqual([]);
+    if (reducedMotion === 'reduce') {
+      expect(first).toBe(650);
+    } else {
+      expect(first).toBeGreaterThanOrEqual(waiting);
+      expect(first).toBeLessThan(600);
+    }
+  });
+}
+
 test('Add tracker adds a pull tracker for this game and its button shows at once', async ({ page }) => {
   const agent: Agent = { sent: [], result: { running: false, ok: true, url: URL_FOUND, output: '', error: '', hint: '', recognized: false } };
   const links = await open(page, agent);

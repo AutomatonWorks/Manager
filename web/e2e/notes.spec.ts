@@ -1,4 +1,5 @@
 import { expect, test, type Locator, type Page, type Request } from '@playwright/test';
+import { dragRow } from './dragRow';
 
 // The Game notes panel with the notes routes mocked: the data is invented, the manager's own calendar and clients
 // stay real. Every PUT / POST the panel makes is recorded.
@@ -494,6 +495,18 @@ test('Manage > Games & accounts arrows move a card within its game and Save send
   await dialog.getByRole('button', { name: 'Move Reroll 2 up' }).click();
   await expect(rows.first()).toHaveAttribute('data-key', 'zzz:1500000077');
   await expect(dialog.getByRole('button', { name: 'Move Reroll 2 up' })).toBeDisabled();
+  await dialog.getByRole('button', { name: 'Save' }).click();
+  await expect(dialog).toHaveCount(0);
+  expect(mock.writes.filter((write) => write.path === '/api/notes_order').map((write) => write.body)).toEqual([
+    { keys: ['zzz:1500000077', 'zzz:1500000003'] },
+  ]);
+});
+
+test('Manage > Games & accounts drags a card by its account name, and Save sends the new card order', async ({ page }) => {
+  const dialog = await openTwoCards(page, { shown: true, notify: true });
+  const rows = dialog.locator('[data-testid="card-group"] .settings-row');
+  await dragRow(page, rows.nth(0).getByTestId('drag-grip'), rows.nth(1));
+  await expect(rows.first()).toHaveAttribute('data-key', 'zzz:1500000077');
   await dialog.getByRole('button', { name: 'Save' }).click();
   await expect(dialog).toHaveCount(0);
   expect(mock.writes.filter((write) => write.path === '/api/notes_order').map((write) => write.body)).toEqual([

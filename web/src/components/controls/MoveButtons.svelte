@@ -1,5 +1,7 @@
 <script lang="ts">
-  /* Up / down for one row of a reorderable list, as Settings > Games has them. */
+  /* Up / down for one row of a list that is also reordered by dragging (lib/motion/listDrag.ts). */
+  import { slideList } from '../../lib/motion/listDrag';
+
   interface Props {
     /** what moves, for the buttons' labels */
     label: string;
@@ -9,7 +11,11 @@
   }
 
   let { label, first, last, onmove }: Props = $props();
+
+  function move(event: MouseEvent, delta: number): void {
+    slideList(event.currentTarget as HTMLElement, () => onmove(delta));
+  }
 </script>
 
-<button class="icon quiet" title="Move up" aria-label={`Move ${label} up`} disabled={first} onclick={() => onmove(-1)}>&#9650;</button>
-<button class="icon quiet" title="Move down" aria-label={`Move ${label} down`} disabled={last} onclick={() => onmove(1)}>&#9660;</button>
+<button class="icon quiet" title="Move up" aria-label={`Move ${label} up`} disabled={first} onclick={(event) => move(event, -1)}>&#9650;</button>
+<button class="icon quiet" title="Move down" aria-label={`Move ${label} down`} disabled={last} onclick={(event) => move(event, 1)}>&#9660;</button>

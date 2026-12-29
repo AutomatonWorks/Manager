@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { dragRow } from '../dragRow';
 
 // Settings > Games against the real manager. The other specs expect every game card, so every game is enabled
 // again whatever happens here.
@@ -33,6 +34,22 @@ test('disabling a game in Settings removes its cards', async ({ page }) => {
   await expect(cards.nth(0)).toHaveAttribute('data-game', 'genshin');
   await expect(cards.nth(1)).toHaveAttribute('data-game', 'hsr');
   await expect(page.getByTestId('banner-card')).toHaveCount(2);
+});
+
+test('dragging a game by its name in Settings reorders its cards on Save', async ({ page }) => {
+  await page.goto('/');
+  const cards = page.getByTestId('event-card');
+  await expect(cards).toHaveCount(3, { timeout: 15_000 });
+  await page.getByRole('button', { name: 'Settings', exact: true }).click();
+  const dialog = page.locator('#settingsModal');
+  await dialog.getByRole('tab', { name: 'Games' }).click();
+  const rows = dialog.locator('[data-game]');
+  await dragRow(page, rows.nth(0).getByTestId('drag-grip'), rows.nth(2));
+  await expect(rows.nth(2)).toHaveAttribute('data-game', 'genshin');
+  await expect(rows.nth(0)).toHaveAttribute('data-game', 'zzz');
+  await dialog.getByRole('button', { name: 'Save' }).click();
+  await expect(dialog).toHaveCount(0);
+  await expect(cards.nth(2)).toHaveAttribute('data-game', 'genshin');
 });
 
 test('Alert thresholds saves a changed field and a blank item field shows it', async ({ page }) => {

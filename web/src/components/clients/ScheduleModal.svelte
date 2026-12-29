@@ -14,6 +14,7 @@
   import { shake } from '../../lib/motion/feedback';
   import { hasSeveralAccounts } from '../../lib/clients/accountCounts.svelte';
   import { endsBlock, entryOf, moveStep, queueProblem, stepsToSend } from '../../lib/runs/queue/queueSteps';
+  import { StepKeys } from '../../lib/runs/queue/stepKeys';
   import { DAYS, scheduleBody } from '../../lib/schedule/scheduleRules';
   import { addSchedule } from '../../lib/schedule/schedules.svelte';
 
@@ -29,6 +30,8 @@
   const DEFAULT_TIME = '05:00';
 
   let steps = $state(untrack(() => initialSteps.slice()));
+  const stepKeys = new StepKeys();
+  const keys = $derived(stepKeys.of(steps));
   let at = $state(DEFAULT_TIME);
   const days = new SvelteSet<number>();
   let wake = $state(true);
@@ -49,6 +52,7 @@
 
   function move(from: number, to: number): void {
     if ((to >= 0) && (to < steps.length)) {
+      stepKeys.move(from, to);
       steps = moveStep(steps, from, to);
     }
   }
@@ -84,10 +88,11 @@
       <span>What runs</span>
       <div class="client-queue" id="schedModalWhat">
         <QueueHead />
-        {#each steps as step, index (index)}
+        {#each steps as step, index (keys[index])}
           <StepRow
             clientId={client.clientId}
             online={client.online}
+            rowKey={keys[index]}
             {step}
             index={index + 1}
             number={index + 1}

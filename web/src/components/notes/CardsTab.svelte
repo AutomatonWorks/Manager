@@ -1,8 +1,10 @@
 <script lang="ts">
   /* Game notes > Manage > Games & accounts: this browser's notifications, then two switches per HoYoLAB account and
      game the clients allow, grouped by game: Show (the card, its events and reminders) and Notify (its alerts and
-     event reminders as pushes). Each works without the other. The arrows move a card within its game in
+     event reminders as pushes). Each works without the other. Dragging a card by its name, or its arrows, moves it within its game in
      the notes' card order (the one dragging the cards sets); hidden cards keep a place too. */
+  import DragGrip from '../controls/DragGrip.svelte';
+  import DragName from '../controls/DragName.svelte';
   import MoveButtons from '../controls/MoveButtons.svelte';
   import PushRow from './PushRow.svelte';
   import SkeletonRows from '../ui/loading/SkeletonRows.svelte';
@@ -17,8 +19,8 @@
     /** every card key, in the order the notes show them */
     order: string[];
     ontoggle: (change: CardChange) => void;
-    /** the card and its game's card keys in order, moved by delta (-1 up, 1 down) */
-    onmove: (key: string, gameKeys: string[], delta: number) => void;
+    /** a game's card keys in order, and which of them moves where */
+    onmove: (gameKeys: string[], from: number, to: number) => void;
   }
 
   let { games, loadError, pending, order, ontoggle, onmove }: Props = $props();
@@ -45,13 +47,14 @@
       </div>
       <div class="line-group-body">
         {#each cards as choice, index (choice.key)}
-          <div class="settings-row choice-row" data-key={choice.key}>
+          <div class="settings-row choice-row drag-row" data-key={choice.key}>
+            <DragGrip onmove={(from, to) => onmove(keys, from, to)} />
             <div class="card-choice">
-              <div class="card-choice-name">{choice.accountName}</div>
+              <div class="card-choice-name"><DragName name={choice.accountName} onmove={(from, to) => onmove(keys, from, to)} /></div>
               <div class="desc">{choiceDetail(choice)}</div>
             </div>
             <div class="card-choice-actions">
-              <MoveButtons label={choice.accountName} first={index === 0} last={index === cards.length - 1} onmove={(delta) => onmove(choice.key, keys, delta)} />
+              <MoveButtons label={choice.accountName} first={index === 0} last={index === cards.length - 1} onmove={(delta) => onmove(keys, index, index + delta)} />
               <div class="choice-col">
                 <label class="switch">
                   <input

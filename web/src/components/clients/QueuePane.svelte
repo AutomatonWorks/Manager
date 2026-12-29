@@ -21,6 +21,7 @@
     stepsToSend,
     toggleStep,
   } from '../../lib/runs/queue/queueSteps';
+  import { StepKeys } from '../../lib/runs/queue/stepKeys';
   import { dispatchRun } from '../../lib/runs/commands/runCommand';
 
   interface Props {
@@ -31,8 +32,10 @@
   let { client, onstage }: Props = $props();
 
   let boxEl: HTMLDivElement;
+  const stepKeys = new StepKeys();
 
   const steps = $derived(queueOf(client.clientId));
+  const keys = $derived(stepKeys.of(steps));
   const host = $derived(client.name || client.clientId);
   const problem = $derived(queueProblem(steps, client.automatons, (automaton) => hasSeveralAccounts(client.clientId, automaton)));
 
@@ -47,6 +50,7 @@
   }
 
   function remove(index: number): void {
+    stepKeys.remove(index);
     setQueue(client.clientId, removeStep(queueOf(client.clientId), index));
   }
 
@@ -55,10 +59,11 @@
     if ((to < 0) || (to >= live.length)) {
       return;
     }
+    stepKeys.move(from, to);
     setQueue(client.clientId, moveStep(live, from, to));
     // so the keyboard follows the step it just moved
     requestAnimationFrame(() => {
-      const row = boxEl.querySelectorAll(':scope > .queue-row')[to];
+      const row = boxEl.querySelectorAll(':scope > .queue-row:not([inert])')[to];
       (row?.firstElementChild as HTMLElement | null)?.focus();
     });
   }
@@ -74,10 +79,11 @@
     <div class="empty">Nothing queued. Stage runs with + Queue.</div>
   {:else}
     <QueueHead switches />
-    {#each steps as step, index (index)}
+    {#each steps as step, index (keys[index])}
       <StepRow
         clientId={client.clientId}
         online={client.online}
+        rowKey={keys[index]}
         {step}
         index={index + 1}
         number={stepNumber(steps, index)}

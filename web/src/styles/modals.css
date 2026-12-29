@@ -116,6 +116,25 @@
   max-width: 440px;
 }
 
+/* the modal this one grew out of (lib/motion/windowGrow.ts), its border lying on the new one's */
+.modal:has(> .modal-ghost) {
+  position: relative;
+}
+
+.modal-ghost {
+  position: absolute;
+  top: -1px;
+  left: -1px;
+  max-width: none;
+  background: none;
+  border-color: transparent;
+  animation: none;
+}
+
+.modal-ghost button {
+  visibility: hidden;
+}
+
 .pick-desc {
   margin: 0 0 12px;
   white-space: pre-line;
