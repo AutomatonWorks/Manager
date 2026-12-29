@@ -94,15 +94,18 @@ test.afterEach(async ({ page }) => {
 });
 
 test('the power button shows only for an online PC with something to offer', async ({ page }) => {
+  await page.clock.install();
   const current = scene({ power: [] });
   const card = await openCard(page, current, []);
   await expect(card.locator('.state-pill')).toHaveText('online');
   await expect(card.getByRole('button', { name: 'Power' })).toHaveCount(0);
 
   current.power = ['sleep'];
+  await page.clock.runFor(8_000);
   await expect(card.getByRole('button', { name: 'Power' })).toBeVisible({ timeout: 15_000 });
 
   current.online = false;
+  await page.clock.runFor(8_000);
   await expect(card.locator('.state-pill')).toHaveText(/^offline/, { timeout: 15_000 });
   await expect(card.getByRole('button', { name: 'Power' })).toHaveCount(0);
 });

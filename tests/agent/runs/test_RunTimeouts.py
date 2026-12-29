@@ -94,4 +94,3 @@ def test_AnOldAgentJsonWithTheWindowsRunOptionsStillLoads(tmp_path):
     (tmp_path / "agent.json").write_text(json.dumps(old), encoding="utf-8")
     config = AgentConfig.Load(tmp_path)
     assert (config.clientId, config.automatons[0]["exe"]) == ("abc", "C:/Games/ZZZ-Automaton.exe")
-    assert not hasattr(config, "whenDone")

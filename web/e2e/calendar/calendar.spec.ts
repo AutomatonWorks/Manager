@@ -93,9 +93,10 @@ test('marking it done shows before the server answers, and a refusal brings it b
 });
 
 test('a Restore right after a slow done is the one that counts', async ({ page }) => {
+  const pending = Promise.withResolvers<void>();
   await page.route('**/api/calendar/done', async (route) => {
     if (route.request().postDataJSON().done) {
-      await new Promise((resolve) => setTimeout(resolve, 1500));
+      await pending.promise;
     }
     await route.continue();
   });
@@ -107,6 +108,7 @@ test('a Restore right after a slow done is the one that counts', async ({ page }
   const completed = page.waitForResponse((response) => response.url().endsWith('/api/calendar/done')
     && response.request().postDataJSON().done);
   await row.getByRole('button', { name: 'Restore' }).click();
+  pending.resolve();
   await Promise.all([restored, completed]);
   await page.reload();
   await expect(cardRow(page)).toBeVisible();

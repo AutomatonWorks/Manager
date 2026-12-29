@@ -39,10 +39,11 @@ async function goDead(context: BrowserContext): Promise<void> {
 
 test('a dead address opens the saved app as unreachable, with no startup failure', async ({ page, context }) => {
   await fillCache(page);
+  await page.clock.install();
   await goDead(context);
   await page.reload({ waitUntil: 'commit' });
   await expect(page.getByText('Manager unreachable', { exact: true })).toBeVisible({ timeout: 10_000 });
-  await page.waitForTimeout(WATCHDOG_MS);
+  await page.clock.fastForward(WATCHDOG_MS);
   await expect(page.getByText(FAILURE)).toHaveCount(0);
   await context.unrouteAll({ behavior: 'ignoreErrors' });
 });
@@ -62,6 +63,7 @@ test('the startup failure goes away by itself once a late app starts', async ({ 
   // no service worker: the script itself is what arrives late
   const context = await browser.newContext({ serviceWorkers: 'block' });
   const page = await context.newPage();
+  await page.clock.install();
   let release: () => void = () => {};
   const released = new Promise<void>((resolve) => {
     release = resolve;
@@ -71,7 +73,9 @@ test('the startup failure goes away by itself once a late app starts', async ({ 
     await route.continue();
   });
   await page.goto('/', { waitUntil: 'commit' });
-  await expect(page.getByText(FAILURE)).toBeVisible({ timeout: WATCHDOG_MS + 5_000 });
+  await page.locator('#app').waitFor({ state: 'attached' });
+  await page.clock.fastForward(WATCHDOG_MS);
+  await expect(page.getByText(FAILURE)).toBeVisible();
   release();
   await expect(page.locator('body.booted')).toBeVisible({ timeout: 10_000 });
   await expect(page.getByText(FAILURE)).toHaveCount(0);

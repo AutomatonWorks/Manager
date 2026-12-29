@@ -6,6 +6,7 @@ from __future__ import annotations
 import secrets
 from dataclasses import dataclass, field
 from pathlib import Path
+from threading import Lock
 
 from automaton_manager.alerts import Thresholds
 from automaton_manager.eventcalendar.sources import CalendarRefresh, Games, SourceSwitches
@@ -15,6 +16,8 @@ from automaton_manager.shared.JsonConfig import ConfigUnreadable, ReadConfig, Wr
 FILE_NAME = "server.json"
 DEFAULT_PORT = 8420
 MIN_POLL_SECONDS = 30
+
+_SAVE_LOCK = Lock()
 
 
 @dataclass
@@ -103,4 +106,6 @@ class ServerConfig:
         return config
 
     def Save(self, dataDir: Path) -> None:
-        WriteConfig(self, dataDir / FILE_NAME)
+        # A background save must not replace a newer route save with its older snapshot.
+        with _SAVE_LOCK:
+            WriteConfig(self, dataDir / FILE_NAME)

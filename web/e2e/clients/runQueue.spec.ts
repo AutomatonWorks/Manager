@@ -5,6 +5,17 @@ import { expect, test, type Locator, type Page, type Route } from '@playwright/t
 // no automatons, so the automaton, its game and the run state are invented by page.route; the staged queue and the
 // picks go to the real manager.
 
+function queueSaved(page: Page, disabled: boolean) {
+  return page.waitForResponse((response) => {
+    const request = response.request();
+    if (!response.url().includes('/api/dashboard_state/') || (request.method() !== 'PUT')) {
+      return false;
+    }
+    const { queue } = request.postDataJSON() as { queue: { disabled?: boolean }[] };
+    return (queue.length === 2) && (Boolean(queue[0].disabled) === disabled);
+  });
+}
+
 interface Command {
   action: string;
   data: Record<string, unknown>;
@@ -138,11 +149,12 @@ test('steps are staged with + Queue, kept on the manager, edited in place and ru
   await expect(queue).toBeVisible();
   await card.getByRole('tab', { name: 'Run', exact: true }).click();
   await card.locator('select.sel-mode').selectOption({ label: 'Open the game' });
+  const saved = queueSaved(page, false);
   await card.getByRole('button', { name: '+ Queue' }).click();
   await expect(card.getByRole('tab', { name: /Queue/ })).toContainText('2');
 
   // the queue is the manager's: a reload keeps it
-  await page.waitForTimeout(600);
+  expect((await saved).ok()).toBe(true);
   await page.reload();
   await card.getByRole('tab', { name: /Queue/ }).click();
   await expect(queue.getByTestId('queue-row')).toHaveCount(2);
@@ -177,13 +189,14 @@ test('a step switched off keeps its place and is left out of the run and of a sc
   }
   await card.getByRole('tab', { name: /Queue/ }).click();
   const rows = card.getByTestId('queue-row');
+  const saved = queueSaved(page, true);
   await rows.first().locator('.switch').click();
   await expect(rows).toHaveCount(2);
   await expect(rows.locator('.queue-num')).toHaveText(['-', '1']);
   await expect(card.getByRole('tab', { name: /Queue/ })).toContainText('1/2');
 
   // the switch is the manager's, like the rest of the queue
-  await page.waitForTimeout(600);
+  expect((await saved).ok()).toBe(true);
   await page.reload();
   await card.getByRole('tab', { name: /Queue/ }).click();
   await expect(rows.first().getByRole('checkbox')).not.toBeChecked();

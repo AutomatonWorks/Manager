@@ -268,7 +268,14 @@ test('interactive: the Dailies lock keeps the coffee claimed while the client li
   await expect(modal.getByText('Coffee already claimed')).toBeVisible();
 
   // every poll hands the modal a new automaton entry; that alone must not ask for the locks again
-  await page.clock.runFor(25_000);
+  // The requests use real time. Advancing past their deadline mid-poll would simulate an outage.
+  for (let poll = 0; poll < 3; poll++) {
+    const clients = page.waitForResponse('**/api/clients');
+    await page.clock.runFor(8_000);
+    const response = await clients;
+    expect(response.ok()).toBe(true);
+    await response.finished();
+  }
   await expect(modal.getByText('Coffee already claimed')).toBeVisible();
   await expect(modal.getByText('Coffee selection')).toHaveCount(0);
   expect(seen.commands.filter((command) => command.data.request?.op === 'locks')).toHaveLength(1);

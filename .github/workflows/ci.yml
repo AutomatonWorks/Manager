@@ -93,13 +93,13 @@ jobs:
         run: pnpm build
 
   e2e:
-    # one worker each, so the specs run one at a time; two shards, each with its own server, halve the wait
+    # one worker each, so the specs run one at a time; each shard gets its own server
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2]
+        shard: [1, 2, 3, 4]
     defaults:
       run:
         working-directory: web
@@ -138,7 +138,7 @@ jobs:
         run: pnpm exec playwright install --with-deps chromium
 
       - name: End to end
-        run: pnpm e2e --shard=${{ matrix.shard }}/2
+        run: pnpm e2e --shard=${{ matrix.shard }}/4
 
       - name: Keep the Playwright traces
         if: failure()

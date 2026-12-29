@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import json
 import threading
+from unittest.mock import Mock
 
 import pytest
 from conftest import FAKE_CLIENT_ID, FAKE_CLIENT_NAME
@@ -204,7 +205,8 @@ def test_AskingAgainFromTheSamePcReplacesItsOpenRequest():
     assert requests.Poll(first.pollId) is None
 
 
-def test_RequestPairingRaisesWhenTheServerIsUnreachable():
+def test_RequestPairingRaisesWhenTheServerIsUnreachable(monkeypatch):
+    monkeypatch.setattr("urllib.request.urlopen", Mock(side_effect=ConnectionRefusedError()))
     with pytest.raises(Pairing.PairingFailed, match="Cannot reach"):
         Pairing.RequestPairing("http://127.0.0.1:9", FAKE_CLIENT_ID, FAKE_CLIENT_NAME, lambda pin: None,
                                threading.Event())

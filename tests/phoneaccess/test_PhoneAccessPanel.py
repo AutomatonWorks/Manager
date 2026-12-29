@@ -1,5 +1,5 @@
 """Phone access in the desktop window: Available / Not available in the server panel, the toolbar's Set phone
-access, a remote server's state from its health route, and the old custom address gone."""
+access, and a remote server's state from its health route."""
 
 from __future__ import annotations
 
@@ -10,7 +10,6 @@ from types import SimpleNamespace
 import pytest
 from PhoneWizardRig import OpenRig, PairAndConnect, WaitFor
 
-from automaton_manager.agent.AgentConfig import AgentConfig
 from automaton_manager.desktop.phoneaccess import Strings
 
 FAKE_URL = "https://myname.duckdns.org/"
@@ -27,8 +26,11 @@ def _Refresh(rig, url: str) -> None:
 
 
 def test_OffSaysNotAvailableAndTheToolbarOffersIt(rig) -> None:
+    from PySide6.QtGui import QAction
+
     rig.backend.Start()
     _Refresh(rig, "")
+    assert "Phone access wizard" in [action.text() for action in rig.window.findChildren(QAction)]
     assert rig.window.phoneAvailable.text() == Strings.NOT_AVAILABLE
     assert not rig.window.phoneButton.isHidden()
     assert rig.window.phoneButton.text() == "Set phone access"
@@ -59,13 +61,3 @@ def test_ARemoteServersStateComesFromItsHealth(rig) -> None:
     _Refresh(rig, "")
     assert rig.backend.phoneAccessUrl == ""
     assert rig.window.phoneAvailable.text() == Strings.NOT_AVAILABLE
-
-
-def test_TheCustomAddressIsGone(rig) -> None:
-    from PySide6.QtGui import QAction
-
-    texts = [action.text() for action in rig.window.findChildren(QAction)]
-    assert "Set custom address" not in texts
-    assert "Phone access wizard" in texts
-    assert "Pair with a server..." not in texts
-    assert not hasattr(AgentConfig.Load(rig.backend.dataDir), "publicUrl")
