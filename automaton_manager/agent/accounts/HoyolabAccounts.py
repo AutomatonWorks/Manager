@@ -106,6 +106,16 @@ class HoyolabAccounts:
                 account["name"] = name
             self._Save(accounts)
 
+    def RenewLogin(self, login: dict) -> None:
+        """A fresh login of an account already saved replaces its token; its games and name stay."""
+        with _lock:
+            accounts = self.Load()
+            account = next((entry for entry in accounts if entry.get("ltuid_v2") == login["ltuid_v2"]), None)
+            if (account is None) or (account.get("ltoken_v2") == login["ltoken_v2"]):
+                return
+            account["ltoken_v2"] = login["ltoken_v2"]
+            self._Save(accounts)
+
     def SetName(self, ltuid: str, name: str) -> None:
         """The name the user gave the account, which names it in the window."""
         with _lock:

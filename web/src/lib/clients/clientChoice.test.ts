@@ -1,23 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import type { ClientInfo, RunState } from '../api';
 import { chosenClient, failureKey, pickerStatus, unseenFailure } from './clientChoice';
+import { testClient } from './testClient';
 
 function client(clientId: string, overrides: Partial<ClientInfo> = {}): ClientInfo {
-  return {
-    clientId,
-    name: clientId,
-    version: '0.66.3',
-    online: true,
-    connectedAt: 100,
-    lastSeen: 100,
-    automatons: [],
-    mac: '',
-    ip: '',
-    hostReachable: null,
-    run: null,
-    runAge: null,
-    ...overrides,
-  };
+  return testClient({ clientId, name: clientId, ...overrides });
 }
 
 function ended(outcome: 'completed' | 'failed' | 'halted', extra: Partial<Extract<RunState, { state: 'idle' }>> = {}): RunState {

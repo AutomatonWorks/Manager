@@ -1,37 +1,25 @@
 /* The power menu's flow: ask, send, then watch the PC go down (or, for a restart, go down and come back) in a dialog
    that stays, the way Wake PC does. The words and the decisions are in powerText.ts. */
 
-import { errorText, fetchClients, sendCommand, type ClientInfo } from '../api';
+import { errorText, sendCommand, type ClientInfo } from '../api';
 import { alertUpdate, askConfirm, dialog, openAlert } from '../dialogs/dialogs.svelte';
 import { refreshAll } from '../dashboard/live.svelte';
 import {
   confirmQuestion,
   failureText,
+  giveUpMs,
   interruptQuestion,
   powerWorking,
   watchStep,
   type PowerAction,
   type WatchPhase,
 } from './powerText';
-import { elapsed } from './wake';
+import { elapsed, pause, stateOf, tellNoAnswer } from './wake';
 
 const POLL_MS = 2000;
 
 // one power action at a time owns the dialog; a later one takes it over
 let run = 0;
-
-function pause(ms: number): Promise<void> {
-  return new Promise((resolve) => setTimeout(resolve, ms));
-}
-
-async function stateOf(clientId: string): Promise<Partial<ClientInfo> | null> {
-  try {
-    return (await fetchClients()).find((client) => client.clientId === clientId) ?? {};
-  } catch {
-    // a blip: keep waiting
-    return null;
-  }
-}
 
 async function watch(clientId: string, name: string, action: PowerAction, mine: number, shown: object): Promise<void> {
   const started = Date.now();
@@ -46,6 +34,10 @@ async function watch(clientId: string, name: string, action: PowerAction, mine: 
       return;
     }
     if (state === null) {
+      if (tookMs > giveUpMs(action)) {
+        tellNoAnswer(name, elapsed(tookMs));
+        return;
+      }
       continue;
     }
     const step = watchStep(action, phase, state, name, tookMs, elapsed(tookMs));

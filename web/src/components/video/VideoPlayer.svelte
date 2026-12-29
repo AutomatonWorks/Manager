@@ -25,7 +25,6 @@
     fpsFor,
     qualityFor,
     savedPick,
-    savePick,
     STATS_KEY,
   } from '../../lib/video/quality';
   import { VideoSession, type VideoTarget } from '../../lib/video/session';
@@ -83,13 +82,13 @@
 
   function pickFps(value: string): void {
     fps = value;
-    savePick(FPS_KEY, value);
+    storageSet(FPS_KEY, value);
     void connect();
   }
 
   function pickBitrate(value: string): void {
     bitrate = value;
-    savePick(BITRATE_KEY, value);
+    storageSet(BITRATE_KEY, value);
     void connect();
   }
 

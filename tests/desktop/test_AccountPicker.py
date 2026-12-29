@@ -53,3 +53,7 @@ def test_AGameCanOnlyBeAddedOnceTheAccountHasAName(window, tmp_path: Path) -> No
     [saved] = store.Load()
     assert (saved["name"], saved["enabled"]) == ("Main", ["genshin"])
     dialog.close()
+
+    # every game is already added, so nothing in the picker would save the new token
+    picker.Open({**ACCOUNT, "ltoken_v2": "invented-fresh"}, preview)
+    assert store.Load()[0]["ltoken_v2"] == "invented-fresh"

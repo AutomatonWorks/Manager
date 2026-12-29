@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { ClientInfo } from '../api';
+import { testClient } from '../clients/testClient';
 import {
   confirmQuestion,
   failureText,
@@ -12,22 +13,8 @@ import {
 } from './powerText';
 
 function client(overrides: Partial<ClientInfo> = {}): ClientInfo {
-  return {
-    clientId: 'gaming',
-    name: 'GAMING-PC',
-    version: '1.0.0',
-    online: true,
-    connectedAt: 1,
-    lastSeen: 1,
-    automatons: [],
-    mac: '',
-    ip: '',
-    hostReachable: null,
-    run: null,
-    runAge: null,
-    power: ['sleep', 'hibernate', 'shutdown', 'restart'],
-    ...overrides,
-  };
+  const gamingPc = { clientId: 'gaming', name: 'GAMING-PC', version: '1.0.0', connectedAt: 1, lastSeen: 1 };
+  return testClient({ ...gamingPc, power: ['sleep', 'hibernate', 'shutdown', 'restart'], ...overrides });
 }
 
 const TOOK = '00m 06s';

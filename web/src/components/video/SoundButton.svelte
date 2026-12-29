@@ -24,8 +24,8 @@
 
   let soundOn = $state(false);
   let switching = $state(false);
-  // closing the player while the game is being unmuted must still mute it again
-  let turningOn = false;
+  // the game is (or is being) unmuted from here, even when the sound then fails to play: closing must mute it again
+  let unmutedHere = false;
 
   function hearHere(on: boolean): void {
     if (video === undefined) {
@@ -37,6 +37,9 @@
       // a browser that still refuses unmuted playback keeps the picture going, silent
       element.muted = true;
       soundOn = false;
+      if (on) {
+        void setGameMuted(true).catch(() => {});
+      }
       void element.play().catch(() => {});
     });
   }
@@ -49,22 +52,23 @@
   });
 
   async function setGameMuted(mute: boolean): Promise<void> {
+    unmutedHere = unmutedHere || !mute;
     await gameMuted(target.clientId, target.automaton, mute);
+    unmutedHere = !mute;
   }
 
   async function toggle(): Promise<void> {
     const on = !soundOn;
     switching = true;
-    turningOn = on;
     try {
       await setGameMuted(!on);
       soundOn = on;
       hearHere(on);
     } catch (error) {
+      unmutedHere = !on;
       toast(`could not change the game's sound: ${errorText(error)}`);
     } finally {
       switching = false;
-      turningOn = false;
     }
   }
 
@@ -76,6 +80,7 @@
     try {
       if ((await gameMuted(target.clientId, target.automaton)) === true) {
         soundOn = false;
+        unmutedHere = false;
         hearHere(false);
       }
     } catch {
@@ -87,7 +92,7 @@
     const timer = setInterval(() => void followPc(), MUTE_POLL_MS);
     return () => {
       clearInterval(timer);
-      if (soundOn || turningOn) {
+      if (unmutedHere) {
         void setGameMuted(true).catch(() => {});
       }
     };

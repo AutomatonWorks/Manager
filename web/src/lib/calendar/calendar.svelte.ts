@@ -21,6 +21,7 @@ import { currentWeekStart } from './calendarReset';
 import type { CalendarPayload, CalendarRow, GameInfo, GameKey } from './calendarTypes';
 import { askConfirm, showMessage, toast } from '../dialogs/dialogs.svelte';
 import { live } from '../dashboard/live.svelte';
+import { onePassAtATime } from '../dashboard/onePassAtATime';
 
 const POLL_MS = 8000;
 
@@ -36,8 +37,6 @@ export const calendar = $state({
   showHidden: false,
 });
 
-let running: Promise<void> | null = null;
-let again = false;
 let pendingFilter: string | null = null;
 let savingFilter = false;
 // edits on their way to the server, and how many have started or landed: a poll that overlaps one carries the old row
@@ -76,26 +75,7 @@ async function pass(): Promise<void> {
   }
 }
 
-/** One pass at a time; a call that arrives mid-pass queues exactly one more, so a change is never dropped. */
-export function reloadCalendar(): Promise<void> {
-  if (running !== null) {
-    again = true;
-    return running;
-  }
-  running = (async () => {
-    try {
-      await pass();
-      while (again) {
-        again = false;
-        await pass();
-      }
-    } finally {
-      running = null;
-      again = false;
-    }
-  })();
-  return running;
-}
+export const reloadCalendar = onePassAtATime(pass);
 
 async function reloadAfterAction(): Promise<void> {
   live.busy = true;

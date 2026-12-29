@@ -181,10 +181,6 @@ button.icon.card-x:hover {
   color: var(--urgent);
 }
 
-.run-live .run-step {
-  font-weight: 600;
-}
-
 .run-elapsed {
   color: var(--dim);
   font-weight: 500;

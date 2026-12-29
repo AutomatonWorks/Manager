@@ -34,8 +34,8 @@ CACHE_FIELDS = ("upstream", "server_fields", "superseded_by")
 IDENTITY_FIELDS = ("key", "game", "origin")
 
 _NUMBER_FIELDS = ("start_time", "end_time", "remind_at", "reminder_due_at", "snoozed_until", "done_occurrence",
-                  "red_h", "amber_h", "lead_h")
-_INT_FIELDS = ("repeat_days", "repeat_monthly_day", "days_per_week", "done_count", "multiplier")
+                  "red_h", "amber_h", "lead_h", "repeat_days")
+_INT_FIELDS = ("repeat_monthly_day", "days_per_week", "done_count", "multiplier")
 _BOOL_FIELDS = ("done", "user_edited")
 _TEXT_FIELDS = ("name", "icon")
 
@@ -83,6 +83,11 @@ def ItemIsValid(item: object) -> bool:
     if (game not in Games.GAME_KEYS) or (not isinstance(key, str)) or (not key.startswith(f"{game}:")):
         return False
     return _HasValidFields(item)
+
+
+def _BundleKeys(rawItems: list) -> set[str]:
+    """Every key the bundle names, a rejected row's too: that row is skipped, not an order to delete the item."""
+    return {raw["key"] for raw in rawItems if isinstance(raw, dict) and isinstance(raw.get("key"), str)}
 
 
 def _Sanitized(raw: dict, owner: str) -> dict:
@@ -142,7 +147,7 @@ def Apply(context: ServerContext, section: dict, dryRun: bool) -> tuple[dict, li
         warnings.append(f"{len(rawItems) - len(items)} calendar item(s) skipped: missing or malformed key, game or "
                         f"field types")
     with calendar.store.Transaction() as (data, mark):
-        removed, reset = _DropUserContentNotIn(data, {item["key"] for item in items}, dryRun)
+        removed, reset = _DropUserContentNotIn(data, _BundleKeys(rawItems), dryRun)
         if not dryRun:
             for item in items:
                 _Put(data, item)

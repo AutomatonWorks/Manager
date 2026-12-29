@@ -4,7 +4,13 @@
 import { request } from '../api';
 import type { Schedule, ScheduleBody } from './scheduleRules';
 
-export const scheduleStore = $state({ list: [] as Schedule[] });
+/** now: the manager's clock at the last read, "YYYY-MM-DDTHH:MM:SS" with no zone: the clock a schedule's "at" is on */
+export const scheduleStore = $state({ list: [] as Schedule[], now: '' });
+
+interface SchedulesBody {
+  schedules: Schedule[];
+  now: string;
+}
 
 const JSON_HEADERS = { 'Content-Type': 'application/json' };
 
@@ -12,12 +18,17 @@ export function schedulesFor(clientId: string): Schedule[] {
   return scheduleStore.list.filter((schedule) => schedule.clientId === clientId);
 }
 
-export async function fetchSchedules(): Promise<Schedule[]> {
-  return (await request<{ schedules: Schedule[] }>('/api/schedules')).schedules ?? [];
+export function fetchSchedules(): Promise<SchedulesBody> {
+  return request<SchedulesBody>('/api/schedules');
+}
+
+export function applySchedules(body: SchedulesBody): void {
+  scheduleStore.list = body.schedules ?? [];
+  scheduleStore.now = body.now;
 }
 
 export async function loadSchedules(): Promise<void> {
-  scheduleStore.list = await fetchSchedules();
+  applySchedules(await fetchSchedules());
 }
 
 export async function addSchedule(body: ScheduleBody): Promise<void> {

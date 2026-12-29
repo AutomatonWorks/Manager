@@ -6,7 +6,6 @@ from __future__ import annotations
 import logging
 import webbrowser
 
-from PySide6.QtCore import Qt
 from PySide6.QtGui import QActionGroup, QFont
 from PySide6.QtWidgets import (
     QApplication,
@@ -229,19 +228,6 @@ class LayoutMixin:
         self.webStatus.setObjectName("dim")
         self.webStatus.mousePressEvent = self._OpenServerUrl
         webGrid.addWidget(self.webStatus, 0, 1)
-        # Only shown while hosting locally: the LAN link above is what phones/other devices need, but a browser on
-        # THIS pc gets a secure context (clipboard, push notifications) only via loopback/localhost, never a bare LAN
-        # IP. The new system's standalone server listens on loopback only, so the pair stays hidden there.
-        self.webLocalLabel = QLabel("This PC:")
-        self.webLocalLabel.setObjectName("dim")
-        webGrid.addWidget(self.webLocalLabel, 0, 2)
-        self.webStatusLocal = QLabel("")
-        self.webStatusLocal.setObjectName("link")
-        self.webStatusLocal.setCursor(Qt.CursorShape.PointingHandCursor)
-        self.webStatusLocal.mousePressEvent = self._OpenServerUrlLocal
-        webGrid.addWidget(self.webStatusLocal, 0, 3)
-        self.webLocalLabel.hide()
-        self.webStatusLocal.hide()
         self.webFind = QPushButton("Find server")
         self.webFind.clicked.connect(self._FindServer)
         webGrid.addWidget(self.webFind, 0, 4)

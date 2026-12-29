@@ -1,7 +1,7 @@
 /* Settings > Links and the header strip (server/routes/HeaderLinks.py). Every failure throws an ApiError with the
    server's reason. */
 
-import { request } from '../api';
+import { request, sendJson } from '../api';
 
 /** What the editor sends for a link. type '' is untyped. */
 export interface LinkFields {
@@ -34,24 +34,16 @@ export interface IconSettings {
   restyle: boolean;
 }
 
-function send<T>(path: string, method: string, body: unknown): Promise<T> {
-  return request<T>(path, {
-    method,
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(body),
-  });
-}
-
 export function fetchLinks(): Promise<LinksPayload> {
   return request<LinksPayload>('/api/links');
 }
 
 export function createLink(fields: LinkFields): Promise<HeaderLink> {
-  return send<HeaderLink>('/api/links', 'POST', fields);
+  return sendJson<HeaderLink>('/api/links', 'POST', fields);
 }
 
 export function updateLink(id: string, fields: LinkFields): Promise<HeaderLink> {
-  return send<HeaderLink>(`/api/links/${encodeURIComponent(id)}`, 'PUT', fields);
+  return sendJson<HeaderLink>(`/api/links/${encodeURIComponent(id)}`, 'PUT', fields);
 }
 
 export async function deleteLink(id: string): Promise<void> {
@@ -59,7 +51,7 @@ export async function deleteLink(id: string): Promise<void> {
 }
 
 export async function orderLinks(order: string[]): Promise<void> {
-  await send<{ links: HeaderLink[] }>('/api/links/order', 'PUT', { order });
+  await sendJson<{ links: HeaderLink[] }>('/api/links/order', 'PUT', { order });
 }
 
 export function fetchIconSettings(): Promise<IconSettings> {
@@ -67,5 +59,5 @@ export function fetchIconSettings(): Promise<IconSettings> {
 }
 
 export function saveIconSettings(settings: IconSettings): Promise<IconSettings> {
-  return send<IconSettings>('/api/links/settings', 'PUT', settings);
+  return sendJson<IconSettings>('/api/links/settings', 'PUT', settings);
 }

@@ -92,7 +92,7 @@ test('OK hides the card, and the page under it stays usable', async ({ page }) =
   await card.getByRole('button', { name: 'OK', exact: true }).click();
   await expect(card).toHaveCount(0);
   // the next poll still reports the update; the card stays away until the page reloads
-  await page.waitForTimeout(500);
+  await page.waitForResponse((response) => new URL(response.url()).pathname === '/api/clients', { timeout: 15_000 });
   await expect(card).toHaveCount(0);
   await page.reload();
   await expect(card).toBeVisible({ timeout: 15_000 });
@@ -135,7 +135,7 @@ test('a dismissed automaton update stays away after a reload, until a newer vers
   await expect(card).toHaveCount(0);
   await page.reload();
   await expect(page.getByTestId('client-card')).toHaveCount(1, { timeout: 15_000 });
-  await page.waitForTimeout(500);
+  await page.waitForResponse((response) => new URL(response.url()).pathname === '/api/clients', { timeout: 15_000 });
   await expect(card).toHaveCount(0);
 
   await page.unrouteAll({ behavior: 'ignoreErrors' });

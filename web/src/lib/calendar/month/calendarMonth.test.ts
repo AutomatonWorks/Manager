@@ -64,6 +64,16 @@ describe('monthOccurrences', () => {
     expect(filterOccurrences([occurrence], { ...all, kind: 'ev' })).toEqual([]);
   });
 
+  it("keeps the user's own items of one name apart, and a source's cycles together", () => {
+    const start = local(2026, 11, 10, 12);
+    const chips = (origin: 'user' | 'api'): number => {
+      const rows = ['zzz:a', 'zzz:b'].map((key) => makeRow({ key, origin, startTime: start, endTime: start + HOUR }));
+      return dayChips(monthOccurrences(makePayload(rows), ...december), local(2026, 11, 10) * 1000, local(2026, 11, 11) * 1000, true).length;
+    };
+    expect(chips('user')).toBe(2);
+    expect(chips('api')).toBe(1);
+  });
+
   it('maps categories to chip kinds', () => {
     expect(['challenge', 'banner', 'notice', 'reminder', 'event'].map(kindOf)).toEqual(['ch', 'bn', 'no', 'rm', 'ev']);
   });

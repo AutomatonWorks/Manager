@@ -215,6 +215,13 @@ def test_AnUnreadableStoreIsNeverSavedOver(service):
     assert service.store.path.read_text(encoding="utf-8") == "{ truncated"
 
 
+def test_AStoreThatIsNotUtf8IsUnreadable(service):
+    service.store.path.parent.mkdir(parents=True, exist_ok=True)
+    service.store.path.write_bytes(b'{"games": "\xff"}')
+    with pytest.raises(StoreUnreadable):
+        service.store.Load()
+
+
 def test_AMissingStoreIsAFreshInstall(service):
     assert service.store.Load()["games"] == {}
 

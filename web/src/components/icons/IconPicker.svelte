@@ -116,6 +116,7 @@
 
   // re-roll: drops any pack or query filter so there is a fresh random spread to land on
   function shuffle(): void {
+    clearTimeout(debounce);
     pack = '';
     query = '';
     if (searchBox) {

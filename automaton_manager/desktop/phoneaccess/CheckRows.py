@@ -126,6 +126,3 @@ class CheckList(QWidget):
 
     def AllDone(self) -> bool:
         return all(row.state == DONE for row in self.rows)
-
-    def AnyFailed(self) -> bool:
-        return any(row.state == FAILED for row in self.rows)

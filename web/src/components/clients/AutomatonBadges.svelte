@@ -8,7 +8,7 @@
   import { automatonLabels } from '../../lib/clients/clients';
   import { queueOf } from '../../lib/dashboard/dashboardState.svelte';
   import { nextRunFor } from '../../lib/schedule/scheduleRules';
-  import { schedulesFor } from '../../lib/schedule/schedules.svelte';
+  import { schedulesFor, scheduleStore } from '../../lib/schedule/schedules.svelte';
   import { activeSteps } from '../../lib/runs/queue/queueSteps';
   import { sendCmd } from '../../lib/runs/commands/runCommand';
 
@@ -34,7 +34,7 @@
 <span class="auto-badges" class:stale={!client.online}>
   {#each client.automatons as entry (entry.id)}
     {@const cls = badgeClass(entry, client.online)}
-    {@const tip = badgeTip(entry, client, queue.filter((step) => step.automaton === entry.id).length, nextRunFor(schedules, entry.id))}
+    {@const tip = badgeTip(entry, client, queue.filter((step) => step.automaton === entry.id).length, nextRunFor(schedules, entry.id, new Date(scheduleStore.now)))}
     {#if cls === 'stuck'}
       <span class="tag stuck" tabindex="0" role="button" data-tip={tip} onclick={() => killStuck(entry.id)} onkeydown={(event) => onKey(event, entry.id)}
         >{labels.get(entry.id)}</span

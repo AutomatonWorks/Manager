@@ -36,7 +36,9 @@ test('General saves its fields, and a backup restores a link deleted after it', 
   // turning automatic backups on makes one at once, in the same second as this one: pick the manual row by name
   const newest = list.locator('.sched-row').filter({ has: page.locator('.link-name', { hasText: 'Manual' }) }).first();
   await expect(newest).toBeVisible();
-  await page.request.delete(`/api/links/${linkId}`);
+  expect((await page.request.delete(`/api/links/${linkId}`)).ok()).toBe(true);
+  const { links } = (await (await page.request.get('/api/links')).json()) as { links: { id: string }[] };
+  expect(links.map((link) => link.id)).not.toContain(linkId);
 
   await newest.getByRole('button', { name: 'Restore' }).click();
   const apply = page.locator('#backupApplyModal');

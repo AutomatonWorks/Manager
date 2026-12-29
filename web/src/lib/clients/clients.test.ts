@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import type { AutomatonEntry, ClientInfo, Manifest } from '../api';
+import type { AutomatonEntry, Manifest } from '../api';
 import { badgeClass, badgeTip, closeGameTitle, liveGames, missingAutomatons } from './clientBadges';
 import { automatonLabels, canPick, clientsCount, gameOpenOf, runData, runOptions, settingsBlock, stageTarget, statePill } from './clients';
+import { testClient as client } from './testClient';
 import { runFacts } from '../runs/commands/runFacts';
 
 function manifest(overrides: Partial<Manifest> = {}): Manifest {
@@ -37,24 +38,6 @@ function idle(id: string, lastEnd: { status: 'completed' | 'error'; action: stri
 
 function withGame(id: string, state: 'open' | 'stuck' | 'closed', missing = false): AutomatonEntry {
   return { ...idle(id), game: { state, exe: 'D:/Games/Test/TestGame.exe', image: 'TestGame.exe' }, missing };
-}
-
-function client(overrides: Partial<ClientInfo> = {}): ClientInfo {
-  return {
-    clientId: 'c1',
-    name: 'Desk',
-    version: '0.66.3',
-    online: true,
-    connectedAt: 100,
-    lastSeen: 100,
-    automatons: [],
-    mac: '',
-    ip: '',
-    hostReachable: null,
-    run: null,
-    runAge: null,
-    ...overrides,
-  };
 }
 
 describe('the state pill and the count', () => {

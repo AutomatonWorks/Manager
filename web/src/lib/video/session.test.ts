@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { IceServer, OfferBody, OfferReply, VideoApi } from './videoApi';
-import { BITRATE_CHOICES, BITRATE_KEY, DEFAULT_BITRATE, DEFAULT_FPS, FPS_CHOICES, FPS_KEY, fpsFor, qualityFor, savedPick, savePick } from './quality';
+import { BITRATE_CHOICES, BITRATE_KEY, DEFAULT_BITRATE, DEFAULT_FPS, FPS_CHOICES, FPS_KEY, fpsFor, qualityFor, savedPick } from './quality';
+import { storageSet } from '../storage';
 import { VideoSession, type VideoTarget } from './session';
 
 const TARGET: VideoTarget = { clientId: 'pc-1', label: 'Gaming PC', automaton: 'zzz' };
@@ -45,15 +46,15 @@ describe('preference persistence', () => {
   });
 
   it('restores a valid saved value', () => {
-    savePick(FPS_KEY, '60');
-    savePick(BITRATE_KEY, 'high');
+    storageSet(FPS_KEY, '60');
+    storageSet(BITRATE_KEY, 'high');
     expect(savedPick(FPS_KEY, FPS_CHOICES, DEFAULT_FPS)).toBe('60');
     expect(savedPick(BITRATE_KEY, BITRATE_CHOICES, DEFAULT_BITRATE)).toBe('high');
   });
 
   it('ignores a saved value that is not a choice', () => {
-    savePick(FPS_KEY, '144');
-    savePick(BITRATE_KEY, 'insane');
+    storageSet(FPS_KEY, '144');
+    storageSet(BITRATE_KEY, 'insane');
     expect(savedPick(FPS_KEY, FPS_CHOICES, DEFAULT_FPS)).toBe('30');
     expect(savedPick(BITRATE_KEY, BITRATE_CHOICES, DEFAULT_BITRATE)).toBe('normal');
   });
@@ -191,6 +192,19 @@ describe('VideoSession', () => {
     await failing.connect(TARGET, '30', 'normal');
     expect(r.toasts).toEqual(['watch failed: client not connected']);
     expect(r.states.at(-1)).toBe('failed');
+  });
+
+  it('frees the stream when its answer cannot be applied', async () => {
+    const r = rig(true);
+    const failing = r.session.connect(TARGET, '30', 'normal');
+    await settle();
+    r.pcs[0].setRemoteDescription = () => Promise.reject(new Error('bad answer'));
+    r.answer({ streamId: 's1', sdp: 'answer-sdp', type: 'answer', iceServers: [] });
+    await failing;
+    expect(r.stops).toEqual(['s1']);
+    expect(r.pcs[0].closed).toBe(true);
+    expect(r.states.at(-1)).toBe('failed');
+    expect(r.toasts).toEqual(['watch failed: bad answer']);
   });
 
   it('ends the stream once with the offline toast', async () => {

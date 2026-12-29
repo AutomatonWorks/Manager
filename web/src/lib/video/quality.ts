@@ -2,7 +2,7 @@
    Bitrate (data saver / normal / high). Bitrate maps to a capture width plus a bitrate ceiling; the browser's
    bandwidth estimate moves the bitrate below that ceiling. Both are remembered per device. */
 
-import { storageGet, storageSet } from '../storage';
+import { storageGet } from '../storage';
 
 export interface QualityChoice {
   value: string;
@@ -56,8 +56,4 @@ export function fpsFor(fps: string): number {
 export function savedPick(key: string, choices: QualityChoice[], fallback: string): string {
   const saved = storageGet(key);
   return ((saved !== null) && choices.some((choice) => choice.value === saved)) ? saved : fallback;
-}
-
-export function savePick(key: string, value: string): void {
-  storageSet(key, value);
 }

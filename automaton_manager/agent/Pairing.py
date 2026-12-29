@@ -48,7 +48,7 @@ def _AgentUrl(serverUrl: str, agentPath: str) -> str:
     return f"{scheme}://{parts.netloc}{agentPath}"
 
 
-def _Detail(error: urllib.error.HTTPError) -> str:
+def ErrorDetail(error: urllib.error.HTTPError) -> str:
     try:
         detail = json.loads(error.read().decode()).get("detail")
     except (ValueError, AttributeError, OSError):
@@ -68,7 +68,7 @@ def _Ask(serverUrl: str, clientId: str, name: str) -> dict:
     try:
         return _Call(f"{serverUrl}/api/pair/request", {"clientId": clientId, "name": name})
     except urllib.error.HTTPError as error:
-        raise PairingFailed(f"The server refused: {_Detail(error)}") from None
+        raise PairingFailed(f"The server refused: {ErrorDetail(error)}") from None
     except (OSError, ValueError) as error:
         raise PairingFailed(f"Cannot reach {serverUrl}: {error}") from None
 
@@ -80,7 +80,7 @@ def _PollOnce(pollUrl: str, failures: int) -> tuple[dict | None, int]:
     except urllib.error.HTTPError as error:
         if error.code == 404:
             raise PairingFailed("The server forgot this request. Ask again.") from None
-        raise PairingFailed(f"The server refused: {_Detail(error)}") from None
+        raise PairingFailed(f"The server refused: {ErrorDetail(error)}") from None
     except (OSError, ValueError) as error:
         if (failures + 1) >= MAX_POLL_FAILURES:
             raise PairingFailed(f"Lost the server while waiting: {error}") from None

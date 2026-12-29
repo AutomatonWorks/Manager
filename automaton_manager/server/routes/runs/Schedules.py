@@ -1,6 +1,6 @@
 """The stored daily schedules (Ultra's routes/schedules.py). Firing them is schedules.Scheduler's job.
 
-  GET    /api/schedules         -> {schedules: [...]}
+  GET    /api/schedules         -> {schedules: [...], now}; now: the manager's local time, which "at" is in
   POST   /api/schedules         ScheduleBody -> {ok, schedule}
   PATCH  /api/schedules/{id}    ScheduleUpdate -> {ok, schedule}; only the fields given change
   DELETE /api/schedules/{id}    -> {ok}
@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import logging
 import secrets
+from datetime import datetime
 
 from fastapi import APIRouter, HTTPException, Request
 from pydantic import BaseModel
@@ -61,7 +62,8 @@ def _CheckedDays(days: object) -> list[int]:
 
 @router.get("/api/schedules")
 def ListSchedules(request: Request) -> dict:
-    return {"schedules": ScheduleStore.Load(ServerContext.FromRequest(request).dataDir)}
+    return {"schedules": ScheduleStore.Load(ServerContext.FromRequest(request).dataDir),
+            "now": datetime.now().isoformat(timespec="seconds")}
 
 
 @router.post("/api/schedules")

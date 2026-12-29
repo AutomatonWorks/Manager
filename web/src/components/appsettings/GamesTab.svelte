@@ -11,6 +11,8 @@
 <script lang="ts">
   /* Settings > Games (Ultra's Games tab): the three games in dashboard order with up / down, and a switch each.
      Every game starts enabled; only the enabled ones show. Edits a draft the modal saves. */
+  import MoveButtons from '../controls/MoveButtons.svelte';
+
   let { games = $bindable() }: { games: GameDraft[] } = $props();
 
   function move(index: number, delta: number): void {
@@ -27,10 +29,7 @@
   <div class="settings-row" data-game={game.key}>
     <div>{game.label}</div>
     <div class="game-row-actions">
-      <button class="icon quiet" title="Move up" aria-label={`Move ${game.label} up`} disabled={index === 0} onclick={() => move(index, -1)}>&#9650;</button>
-      <button class="icon quiet" title="Move down" aria-label={`Move ${game.label} down`} disabled={index === games.length - 1} onclick={() => move(index, 1)}
-        >&#9660;</button
-      >
+      <MoveButtons label={game.label} first={index === 0} last={index === games.length - 1} onmove={(delta) => move(index, delta)} />
       <label class="switch"
         ><input type="checkbox" aria-label={`Enable ${game.label}`} bind:checked={game.enabled} /><span class="track"></span></label
       >

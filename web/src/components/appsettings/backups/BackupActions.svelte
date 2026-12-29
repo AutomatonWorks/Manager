@@ -14,6 +14,7 @@
   let listing = $state(false);
   let applying = $state<Applying | null>(null);
   let fileInput: HTMLInputElement;
+  let latestPick = 0;
 
   async function backUp(): Promise<void> {
     busy = true;
@@ -26,11 +27,19 @@
     }
   }
 
+  // the last backup picked wins, and none replaces the one already being previewed
+  function offerRestore(pick: number, bundle: unknown): void {
+    if ((pick !== latestPick) || (applying !== null)) {
+      return;
+    }
+    listing = false;
+    applying = { mode: 'restore', bundle };
+  }
+
   async function pickStored(name: string): Promise<void> {
+    const pick = ++latestPick;
     try {
-      const bundle = await readBackup(name);
-      listing = false;
-      applying = { mode: 'restore', bundle };
+      offerRestore(pick, await readBackup(name));
     } catch (failure) {
       await showMessage('Restore failed', errorText(failure));
     }
@@ -44,6 +53,7 @@
     if (!file) {
       return;
     }
+    const pick = ++latestPick;
     let bundle: unknown;
     try {
       bundle = JSON.parse(await file.text());
@@ -51,8 +61,7 @@
       await showMessage('Not valid JSON', errorText(failure));
       return;
     }
-    listing = false;
-    applying = { mode: 'restore', bundle };
+    offerRestore(pick, bundle);
   }
 </script>
 

@@ -198,6 +198,10 @@ export async function request<T>(path: string, init?: RequestInit): Promise<T> {
   return (await response.json()) as T;
 }
 
+export function sendJson<T>(path: string, method: string, body: unknown): Promise<T> {
+  return request<T>(path, { method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+}
+
 export async function fetchClients(): Promise<ClientInfo[]> {
   const body = await request<{ clients: ClientInfo[] }>('/api/clients');
   return body.clients;

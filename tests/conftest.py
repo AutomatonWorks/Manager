@@ -96,15 +96,22 @@ def client(serverConfig: ServerConfig, tmp_path: Path) -> Iterator[TestClient]:
         yield LogIn(testClient)
 
 
-def _FreePort() -> int:
+def FreePort() -> int:
     with socket.socket() as probe:
         probe.bind(("127.0.0.1", 0))
         return probe.getsockname()[1]
 
 
+def WaitFor(condition, seconds=5.0):
+    deadline = time.monotonic() + seconds
+    while not condition():
+        assert time.monotonic() < deadline, "condition never became true"
+        time.sleep(0.05)
+
+
 class LiveServer:
     def __init__(self, config: ServerConfig, dataDir: Path, webDir: Path) -> None:
-        self.port = _FreePort()
+        self.port = FreePort()
         self.baseUrl = f"http://127.0.0.1:{self.port}"
         self.agentUrl = f"ws://127.0.0.1:{self.port}/ws/agent"
         self._server = uvicorn.Server(uvicorn.Config(CreateApp(config, dataDir, webDir=webDir,

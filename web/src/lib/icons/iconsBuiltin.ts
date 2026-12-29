@@ -59,8 +59,6 @@ const GLYPHS = {
 
 export type BuiltinName = keyof typeof GLYPHS;
 
-export const BUILTIN_NAMES = Object.keys(GLYPHS) as BuiltinName[];
-
 export function builtinGlyph(name: BuiltinName): BuiltinGlyph {
   return GLYPHS[name];
 }

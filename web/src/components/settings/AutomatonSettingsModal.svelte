@@ -102,11 +102,12 @@
       onclose();
       return;
     }
+    const saved = account;
     saving = true;
     try {
-      const applied = await writeAccount(clientId, automatonId, account, changes);
+      const applied = await writeAccount(clientId, automatonId, saved, changes);
       // a setting can turn a lock check on or off (OutpostLockWeekly), so the kept locks go with the kept values
-      forgetValues(clientId, automatonId, account);
+      forgetValues(clientId, automatonId, saved);
       forgetLocks(clientId, automatonId);
       onclose();
       const notice = appliedNotice(applied);
@@ -145,7 +146,7 @@
           {#if accounts.length > 0}
             <label class="settings-account">
               <span>Account</span>
-              <select value={account} disabled={!online} onchange={(event) => void showAccount(event.currentTarget.value)}>
+              <select value={account} disabled={!online || saving} onchange={(event) => void showAccount(event.currentTarget.value)}>
                 {#each accounts as option (option.id)}
                   <option value={option.id}>{option.name}</option>
                 {/each}

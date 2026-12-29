@@ -11,7 +11,7 @@ import threading
 import time
 
 import pytest
-from FakeAutomatons import FakePlatform, FakeWindow, InstallFake, ManifestJson, ScriptedAutomaton, SetGameExe
+from FakeAutomatons import FakePlatform, FakeWindow, InstallFake, ManifestJson, ScriptedAutomaton, SetGameExe, WaitIdle
 
 from automaton_manager.agent.automatons.LocalAutomatons import LocalAutomatons
 from automaton_manager.agent.runs import StepRunner as StepRunnerModule
@@ -21,14 +21,6 @@ from automaton_manager.agent.runs.RunSteps import RunSettings, RunStep
 GAME = "FakeGame.exe"
 GAME_PID = 900
 GAME_HWND = 77
-
-
-def _WaitIdle(engine: RunEngine, seconds: float = 5.0) -> dict:
-    deadline = time.monotonic() + seconds
-    while engine.IsRunning():
-        assert time.monotonic() < deadline, "the run never ended"
-        time.sleep(0.02)
-    return engine.State()
 
 
 @pytest.fixture
@@ -81,10 +73,10 @@ def test_AGameWithOneAccountOrAModeWithoutALoginNeedsNoneNamed(tmp_path):
     ScriptedAutomaton(platform, ["completed", "completed"])
     engine = _InstallAccounts(tmp_path, platform)
     _Start(engine, [_Step("open_game")])
-    assert _WaitIdle(engine)["outcome"] == "completed"
+    assert WaitIdle(engine)["outcome"] == "completed"
     platform.pipeReplies["accounts"] = {"ok": True, "accounts": [{"id": "0", "canLogin": False}]}
     _Start(engine, [_Step()])
-    assert _WaitIdle(engine)["outcome"] == "completed"
+    assert WaitIdle(engine)["outcome"] == "completed"
 
 
 def test_TwoLaunchesOfOneGameKeepTheirOwnAccounts(tmp_path):
@@ -95,7 +87,7 @@ def test_TwoLaunchesOfOneGameKeepTheirOwnAccounts(tmp_path):
     assert engine.State()["outcome"] == "halted"
     assert not [call for call in platform.calls if (call[0] == "pipe") and (call[2]["op"] == "launch")]
     _Start(engine, [_Step(account="4"), _Step(account="0")])
-    assert _WaitIdle(engine)["outcome"] == "completed"
+    assert WaitIdle(engine)["outcome"] == "completed"
     launches = [call[2] for call in platform.calls if (call[0] == "pipe") and (call[2]["op"] == "launch")]
     assert [request["account"] for request in launches] == ["4", "0"]
 
@@ -104,7 +96,7 @@ def test_AQueueRunsEveryStepAndNeverTouchesThePcsPower(rig):
     engine, platform = rig
     automaton = ScriptedAutomaton(platform, ["completed", "completed"])
     assert _Start(engine, [_Step(onFinish="minimize"), _Step("open_game")]) == {"ok": True, "accepted": "run"}
-    assert _WaitIdle(engine) == {"state": "idle", "outcome": "completed", "reason": ""}
+    assert WaitIdle(engine) == {"state": "idle", "outcome": "completed", "reason": ""}
     assert len(automaton.runs) == 2
     assert ("minimize", GAME_HWND) in platform.calls
     assert not [call for call in platform.calls if call[0] == "power"]
@@ -114,7 +106,7 @@ def test_AFailedStepSetToMinimizeKeepsItsGameAndTheQueueGoesOn(rig):
     engine, platform = rig
     automaton = ScriptedAutomaton(platform, ["error", "completed"])
     _Start(engine, [_Step(onFinish="minimize"), _Step()])
-    state = _WaitIdle(engine)
+    state = WaitIdle(engine)
     assert state == {"state": "idle", "outcome": "failed",
                      "reason": "Fake-Automaton: the automaton reported an error (status=error)"}
     assert automaton.runs == ["abc-1", "abc-2"]
@@ -127,7 +119,7 @@ def test_AFailedStepSetToCloseHasItsGameClosed(rig):
     engine, platform = rig
     ScriptedAutomaton(platform, ["error", "completed"])
     _Start(engine, [_Step(onFinish="close"), _Step()])
-    assert _WaitIdle(engine)["outcome"] == "failed"
+    assert WaitIdle(engine)["outcome"] == "failed"
     assert GAME_PID not in platform.processes
 
 
@@ -144,7 +136,7 @@ def test_AClosedGamesAutomatonIsGoneBeforeTheNextStep(rig, monkeypatch):
 
     platform.pipeReplies["launch"] = _Launch
     _Start(engine, [_Step(onFinish="close"), _Step()])
-    assert _WaitIdle(engine)["outcome"] == "completed"
+    assert WaitIdle(engine)["outcome"] == "completed"
     assert openAtLaunch == [True, False]
 
 
@@ -152,7 +144,7 @@ def test_SleepIsOnlyTheQueuesEndAction(rig):
     engine, platform = rig
     ScriptedAutomaton(platform, ["completed", "completed"])
     _Start(engine, [_Step(onFinish="sleep"), _Step()])
-    assert _WaitIdle(engine)["outcome"] == "completed"
+    assert WaitIdle(engine)["outcome"] == "completed"
     assert not [call for call in platform.calls if call[0] == "power"]
 
 
@@ -160,7 +152,7 @@ def test_AFailedLastStepStillSleepsThePc(rig):
     engine, platform = rig
     ScriptedAutomaton(platform, ["completed", "error"])
     _Start(engine, [_Step(), _Step(onFinish="sleep")])
-    assert _WaitIdle(engine)["outcome"] == "failed"
+    assert WaitIdle(engine)["outcome"] == "failed"
     assert ("close", GAME_HWND) in platform.calls
     assert ("power", "sleep") in platform.calls
 
@@ -169,7 +161,7 @@ def test_ASingleRunIsAQueueOfOne(rig):
     engine, platform = rig
     automaton = ScriptedAutomaton(platform, ["silent"])
     assert _Start(engine, [_Step(onFinish="sleep")]) == {"ok": True, "accepted": "run"}
-    assert _WaitIdle(engine) == {"state": "idle", "outcome": "failed",
+    assert WaitIdle(engine) == {"state": "idle", "outcome": "failed",
                                  "reason": "Fake-Automaton: the automaton exited without signalling EndScreen"}
     assert automaton.runs == ["abc-1"]
     assert ("power", "sleep") in platform.calls
@@ -180,7 +172,7 @@ def test_TheConfiguredFinishWinsOverTheOneTheAutomatonAskedFor(rig, caplog):
     caplog.set_level("INFO")
     ScriptedAutomaton(platform, ["completed"], asked="close")
     _Start(engine, [_Step(onFinish="none")])
-    assert _WaitIdle(engine)["outcome"] == "completed"
+    assert WaitIdle(engine)["outcome"] == "completed"
     assert GAME_PID in platform.processes
     assert "the automaton asked for close in its status file - ignored" in caplog.text
 
@@ -190,7 +182,7 @@ def test_ClosingAGameThatSurvivesTheKillFailsTheStep(rig):
     platform.unkillable.add(GAME_PID)
     ScriptedAutomaton(platform, ["completed"])
     _Start(engine, [_Step(onFinish="close")])
-    state = _WaitIdle(engine)
+    state = WaitIdle(engine)
     assert state["outcome"] == "failed"
     assert "still running after a hard kill" in state["reason"]
 
@@ -200,7 +192,7 @@ def test_AFinishActionWithoutAGameWindowFailsTheStep(rig):
     platform.windows.clear()
     ScriptedAutomaton(platform, ["completed"])
     _Start(engine, [_Step(onFinish="minimize")])
-    assert _WaitIdle(engine)["reason"] == f"Fake-Automaton: reached EndScreen but found no window of {GAME} to minimize"
+    assert WaitIdle(engine)["reason"] == f"Fake-Automaton: reached EndScreen but found no window of {GAME} to minimize"
 
 
 def test_PreflightProblemsStopTheRunBeforeAnythingStarts(rig):
@@ -231,7 +223,7 @@ def test_StopHaltsAtTheCurrentStepAndNeverKillsTheAutomaton(rig):
         time.sleep(0.02)
     assert engine.State()["state"] == "running"
     engine.Stop()
-    assert _WaitIdle(engine) == {"state": "idle", "outcome": "halted", "reason": "aborted", "haltedBy": "user"}
+    assert WaitIdle(engine) == {"state": "idle", "outcome": "halted", "reason": "aborted", "haltedBy": "user"}
     assert automaton.runs == ["abc-1"]
     assert automaton.stops == ["abc-1"]
     assert not [call for call in platform.calls if call[0] in ("close", "power")]
@@ -254,9 +246,13 @@ def test_AStopAsksAgainUntilTheFightIsOver(rig):
     automaton = ScriptedAutomaton(platform, ["never"])
     automaton.fights = ["Combat", "Combat"]
     _Start(engine, [_Step()])
+    deadline = time.monotonic() + 5
+    while not automaton.runs:
+        assert time.monotonic() < deadline
+        time.sleep(0.02)
     engine.Stop()
-    assert _WaitIdle(engine)["reason"] == "aborted"
-    assert automaton.stops in ([], ["abc-1"] * 3)
+    assert WaitIdle(engine)["reason"] == "aborted"
+    assert automaton.stops == ["abc-1"] * 3
 
 
 @pytest.mark.parametrize(("haltedBy", "why"), [("user", "panic button"), ("login_limit", "too many requests")])
@@ -265,7 +261,7 @@ def test_AnAutomatonCanHaltTheWholeQueueAndStaysOpen(rig, haltedBy, why):
     platform.processes[950] = "Fake-Automaton.exe"
     automaton = ScriptedAutomaton(platform, [f"halt:{haltedBy}", "completed"])
     _Start(engine, [_Step(), _Step(onFinish="sleep")])
-    state = _WaitIdle(engine)
+    state = WaitIdle(engine)
     assert (state["outcome"], state["haltedBy"]) == ("halted", haltedBy)
     assert why in state["reason"]
     assert automaton.runs == ["abc-1"]
@@ -277,7 +273,7 @@ def test_AQuietLogClosesTheAutomatonButNotAGameSetToDoNothing(rig):
     engine, platform = rig
     automaton = ScriptedAutomaton(platform, ["never", "completed"])
     _Start(engine, [_Step(), _Step()], stallTimeout=1)
-    state = _WaitIdle(engine)
+    state = WaitIdle(engine)
     assert state == {"state": "idle", "outcome": "failed", "reason": "Fake-Automaton: no log activity for 1s"}
     assert automaton.runs == ["abc-1", "abc-2"]
     assert GAME_PID in platform.processes
@@ -288,7 +284,7 @@ def test_ARunPastItsTimeLimitKeepsAGameSetToDoNothingAndTheLastStepStillSleeps(r
     engine, platform = rig
     automaton = ScriptedAutomaton(platform, ["never", "completed"])
     _Start(engine, [_Step(), _Step(onFinish="sleep")], launchTimeout=1, stallTimeout=0)
-    state = _WaitIdle(engine)
+    state = WaitIdle(engine)
     assert state["outcome"] == "failed"
     assert state["reason"] == "Fake-Automaton: still running after the run time limit of 1s"
     assert automaton.runs == ["abc-1", "abc-2"]
@@ -300,7 +296,7 @@ def test_ASingleRunPastItsTimeLimitSleepsWhenItsEndActionIsSleep(rig):
     engine, platform = rig
     ScriptedAutomaton(platform, ["never"])
     _Start(engine, [_Step(onFinish="sleep")], launchTimeout=1, stallTimeout=0)
-    assert _WaitIdle(engine)["reason"] == "Fake-Automaton: still running after the run time limit of 1s"
+    assert WaitIdle(engine)["reason"] == "Fake-Automaton: still running after the run time limit of 1s"
     assert ("power", "sleep") in platform.calls
 
 
@@ -311,7 +307,7 @@ def test_ARunTimeLimitOfZeroNeverEndsARun(rig):
     time.sleep(0.5)
     assert engine.IsRunning()
     engine.Stop()
-    assert _WaitIdle(engine)["reason"] == "aborted"
+    assert WaitIdle(engine)["reason"] == "aborted"
 
 
 def test_AClosedAutomatonIsStartedAndFollowedUntilItExits(rig):
@@ -323,7 +319,7 @@ def test_AClosedAutomatonIsStartedAndFollowedUntilItExits(rig):
         time.sleep(0.02)
     [pid] = [pid for pid, name in platform.processes.items() if name == "Fake-Automaton.exe"]
     del platform.processes[pid]
-    assert _WaitIdle(engine)["reason"] == "Fake-Automaton: the automaton exited without signalling EndScreen"
+    assert WaitIdle(engine)["reason"] == "Fake-Automaton: the automaton exited without signalling EndScreen"
 
 
 def test_AnAutomatonStillStartingIsToldItsGameGoesOnOnceItRuns(rig):
@@ -346,7 +342,7 @@ def test_AnAutomatonStillStartingIsToldItsGameGoesOnOnceItRuns(rig):
 
     platform.SendRequest = SendRequest
     engine.StartRemote([_Step(), _Step()], "abc", RunSettings())
-    assert _WaitIdle(engine)["outcome"] == "completed"
+    assert WaitIdle(engine)["outcome"] == "completed"
     assert automaton.runs == ["abc-1", "abc-2"]
     assert automaton.followed == ["abc-1"]
 
@@ -356,7 +352,7 @@ def test_AQueuedPresetIsWrittenRightBeforeItsStep(rig):
     ScriptedAutomaton(platform, ["completed"])
     preset = {"account": "0", "values": {"PresetStage": {"type": 2, "stage": 1}}}
     _Start(engine, [_Step(preset=preset)])
-    _WaitIdle(engine)
+    WaitIdle(engine)
     ops = [call[2]["op"] for call in platform.calls if call[0] == "pipe"]
     assert ops.index("write") < ops.index("launch")
     [write] = [call[2] for call in platform.calls if (call[0] == "pipe") and (call[2]["op"] == "write")]
@@ -369,7 +365,7 @@ def test_APresetThatCannotBeWrittenFailsItsStepBeforeItRuns(rig):
     platform.pipeReplies["write"] = {"ok": False, "error": "refused", "detail": "unknown account"}
     preset = {"account": "9", "values": {"PresetStage": {"type": 2, "stage": 1}}}
     _Start(engine, [_Step(preset=preset), _Step()])
-    state = _WaitIdle(engine)
+    state = WaitIdle(engine)
     assert state["outcome"] == "failed"
     assert state["reason"] == "Fake-Automaton: could not write the preset stage (refused: unknown account)"
     assert automaton.runs == ["abc-2"]
@@ -399,7 +395,7 @@ def test_AModeThatNeedsAStageRunsWithItsPreset(rig, tmp_path):
     engine = _InstallStageMode(tmp_path, platform)
     automaton = ScriptedAutomaton(platform, ["completed"])
     _Start(engine, [_Step("battery", preset={"account": "0", "values": {"PresetStage": {"type": 2, "stage": 1}}})])
-    assert _WaitIdle(engine)["outcome"] == "completed"
+    assert WaitIdle(engine)["outcome"] == "completed"
     assert automaton.runs == ["abc-1"]
 
 
@@ -414,7 +410,7 @@ def test_AModeThatEndsInTheGameNeverClosesItButStillMinimizes(rig):
     engine, platform = rig
     ScriptedAutomaton(platform, ["completed", "completed"])
     _Start(engine, [_Step("open_game", onFinish="minimize"), _Step("open_game", onFinish="close")])
-    assert _WaitIdle(engine)["outcome"] == "completed"
+    assert WaitIdle(engine)["outcome"] == "completed"
     assert GAME_PID in platform.processes
     assert ("minimize", GAME_HWND) in platform.calls
     assert ("close", GAME_HWND) not in platform.calls
@@ -424,7 +420,7 @@ def test_AModeThatEndsInTheGameCanSleepWithTheGameOpen(rig):
     engine, platform = rig
     ScriptedAutomaton(platform, ["completed"])
     _Start(engine, [_Step("open_game", onFinish="sleep")])
-    assert _WaitIdle(engine)["outcome"] == "completed"
+    assert WaitIdle(engine)["outcome"] == "completed"
     assert GAME_PID in platform.processes
     assert ("power", "sleep") in platform.calls
 
@@ -434,7 +430,7 @@ def test_CloseKillsAHungGameThatHasNoWindow(rig):
     platform.windows.clear()
     ScriptedAutomaton(platform, ["completed"])
     _Start(engine, [_Step(onFinish="close")])
-    assert _WaitIdle(engine) == {"state": "idle", "outcome": "completed", "reason": ""}
+    assert WaitIdle(engine) == {"state": "idle", "outcome": "completed", "reason": ""}
     assert GAME_PID not in platform.processes
 
 
@@ -444,7 +440,7 @@ def test_CloseFailsWhenTheGameIsNotRunning(rig):
     del platform.processes[GAME_PID]
     ScriptedAutomaton(platform, ["completed"])
     _Start(engine, [_Step(onFinish="close")])
-    assert _WaitIdle(engine)["reason"] == f"Fake-Automaton: reached EndScreen but {GAME} is not running, nothing to close"
+    assert WaitIdle(engine)["reason"] == f"Fake-Automaton: reached EndScreen but {GAME} is not running, nothing to close"
 
 
 def test_AFailedStepSaysWhenItsAutomatonSurvivedTheKill(rig):
@@ -453,7 +449,7 @@ def test_AFailedStepSaysWhenItsAutomatonSurvivedTheKill(rig):
     platform.unkillable.add(950)
     ScriptedAutomaton(platform, ["error"])
     _Start(engine, [_Step()])
-    assert _WaitIdle(engine)["reason"] == ("Fake-Automaton: the automaton reported an error (status=error); "
+    assert WaitIdle(engine)["reason"] == ("Fake-Automaton: the automaton reported an error (status=error); "
                                            "couldn't close Fake-Automaton.exe (pid 950): it is still running after a "
                                            "hard kill")
 
@@ -464,7 +460,7 @@ def test_ARunSentWhileAnotherGoesIsRefused(rig):
     assert _Start(engine, [_Step()]) == {"ok": True, "accepted": "run"}
     assert _Start(engine, [_Step()]) == {"ok": False, "error": "refused", "detail": "a run is already active"}
     engine.Stop()
-    _WaitIdle(engine)
+    WaitIdle(engine)
     assert automaton.runs == ["abc-1"]
 
 
@@ -486,7 +482,7 @@ def test_TwoRunsSentTogetherStartOneEngine(rig):
         thread.join()
     assert sorted(reply["ok"] for reply in replies) == [False, True]
     engine.Stop()
-    _WaitIdle(engine)
+    WaitIdle(engine)
     assert automaton.runs == ["abc-1"]
 
 
@@ -501,7 +497,7 @@ def test_AStopSentWhileTheRunIsBeingPreparedStillStopsIt(rig):
 
     engine = RunEngine(StoppedWhileLoading, pollInterval=0)
     _Start(engine, [_Step()])
-    assert _WaitIdle(engine) == {"state": "idle", "outcome": "halted", "reason": "aborted", "haltedBy": "user"}
+    assert WaitIdle(engine) == {"state": "idle", "outcome": "halted", "reason": "aborted", "haltedBy": "user"}
     assert automaton.runs == []
 
 
@@ -514,7 +510,7 @@ def test_AStoppedRunStillNamesTheStepsThatFailedBeforeTheStop(rig):
         assert time.monotonic() < deadline
         time.sleep(0.02)
     engine.Stop()
-    assert _WaitIdle(engine) == {"state": "idle", "outcome": "halted",
+    assert WaitIdle(engine) == {"state": "idle", "outcome": "halted",
                                  "reason": "aborted; Fake-Automaton: the automaton reported an error (status=error)",
                                  "haltedBy": "user"}
 
@@ -524,7 +520,7 @@ def test_TheRunLogKeepsWhatTheLastRunLoggedUntilTheNextOne(rig, caplog):
     caplog.set_level("INFO")
     ScriptedAutomaton(platform, ["completed", "error"])
     _Start(engine, [_Step()])
-    _WaitIdle(engine)
+    WaitIdle(engine)
     reply = engine.LogReply()
     assert (reply["ok"], reply["running"]) == (True, False)
     messages = [line["msg"] for line in reply["lines"]]
@@ -532,7 +528,7 @@ def test_TheRunLogKeepsWhatTheLastRunLoggedUntilTheNextOne(rig, caplog):
     assert messages[-1] == "Run finished."
     assert all(isinstance(line["t"], float) and (line["level"] == "INFO") for line in reply["lines"])
     _Start(engine, [_Step()])
-    _WaitIdle(engine)
+    WaitIdle(engine)
     lines = engine.LogReply()["lines"]
     assert lines[0]["msg"] == "Starting run: 1 automaton(s) queued."
     failed = "Fake-Automaton: failed (the automaton reported an error (status=error)); moving on."

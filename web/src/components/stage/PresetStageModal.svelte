@@ -52,6 +52,8 @@
   let message = $state(untrack(() => (stageKey === undefined ? 'This automaton has no preset stage setting.' : `Reading settings from ${hostname}...`)));
   let loaded = $state(false);
   let working = $state(false);
+  // another account's settings are on their way: the stage shown is still the previous one's
+  let reading = $state(false);
   let readSeq = 0;
   let previewSeq = 0;
 
@@ -105,14 +107,21 @@
   async function chooseAccount(id: string): Promise<void> {
     const seq = ++readSeq;
     account = id;
+    reading = true;
     try {
       const read = await cachedValues(clientId, automaton, id);
       if ((seq === readSeq) && (stageKey !== undefined)) {
         values = read.values;
         value = savedStage(read.values, stageKey, schema?.stages);
+        reading = false;
       }
     } catch (error) {
-      await showMessage("Couldn't read the account", errorText(error));
+      if (seq === readSeq) {
+        values = {};
+        value = null;
+        reading = false;
+        await showMessage("Couldn't read the account", errorText(error));
+      }
     }
   }
 
@@ -182,7 +191,7 @@
       {/if}
       <div class="settings-row">
         <div><label for="presetStage">{presetStageField(schema)?.label}</label></div>
-        <StageSelect id="presetStage" stages={schema?.stages} {value} disabled={working} onchange={(next) => (value = next)} />
+        <StageSelect id="presetStage" stages={schema?.stages} {value} disabled={working || reading} onchange={(next) => (value = next)} />
       </div>
       {#if hsr}
         <p class="zzz-prefill-note">Spends all available Trailblaze Power.</p>
@@ -197,7 +206,7 @@
   </div>
   {#snippet foot()}
     <button class="quiet" onclick={() => close()}>Cancel</button>
-    <button class="primary" disabled={!loaded || (value === null) || working || ((queue === undefined) && view.blocked)} onclick={start}
+    <button class="primary" disabled={!loaded || (value === null) || working || reading || ((queue === undefined) && view.blocked)} onclick={start}
       >{queue === undefined ? 'Run' : 'Add to Queue'}</button
     >
   {/snippet}

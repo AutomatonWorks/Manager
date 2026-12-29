@@ -69,6 +69,8 @@ export class VideoSession {
       if (seq !== this.seq) {
         return;
       }
+      // the PC may already be streaming to a call that never came up
+      this.close();
       this.hooks.onState('failed');
       this.hooks.onToast(`watch failed: ${errorText(error)}`);
     }

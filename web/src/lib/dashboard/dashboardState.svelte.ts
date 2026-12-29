@@ -10,6 +10,8 @@ import type { SettingValues } from '../settings/settingsSchema';
 import type { DismissedUpdates } from '../updates/updates';
 
 const SAVE_DEBOUNCE_MS = 400;
+// a request can hang with no error, and the client's next save waits for this one
+const SAVE_TIMEOUT_MS = 10000;
 
 /** A preset stage for the step's account, written by the agent right before the step runs. */
 export interface QueuedPreset {
@@ -57,6 +59,31 @@ const pending: Record<string, boolean> = {};
 const timers: Record<string, ReturnType<typeof setTimeout>> = {};
 // clientId -> edit counter, so a finished save only clears its own edit
 const editSeq: Record<string, number> = {};
+// clientId -> its last save: one at a time, or a slow one landing last would put older picks back
+const saves: Record<string, Promise<void>> = {};
+
+async function save(clientId: string, seq: number): Promise<void> {
+  if (editSeq[clientId] !== seq) {
+    // a later edit has its own save coming, with this one in it
+    return;
+  }
+  try {
+    await request(`/api/dashboard_state/${encodeURIComponent(clientId)}`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ selection: $state.snapshot(board.selection[clientId] ?? {}), queue: $state.snapshot(board.queue[clientId] ?? []) }),
+      signal: AbortSignal.timeout(SAVE_TIMEOUT_MS),
+    });
+    if (editSeq[clientId] === seq) {
+      delete pending[clientId];
+    }
+  } catch (error) {
+    // stays pending: the next poll must not overwrite the edit this device still holds
+    if (editSeq[clientId] === seq) {
+      void showMessage("Couldn't save", `The queue/selection for this client stayed on this device only: ${error instanceof Error ? error.message : String(error)}`);
+    }
+  }
+}
 
 export function saveClientState(clientId: string): void {
   pending[clientId] = true;
@@ -65,21 +92,7 @@ export function saveClientState(clientId: string): void {
   clearTimeout(timers[clientId]);
   // debounced: picking through three dropdowns is one save, not three
   timers[clientId] = setTimeout(() => {
-    void (async () => {
-      try {
-        await request(`/api/dashboard_state/${encodeURIComponent(clientId)}`, {
-          method: 'PUT',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ selection: $state.snapshot(board.selection[clientId] ?? {}), queue: $state.snapshot(board.queue[clientId] ?? []) }),
-        });
-        if (editSeq[clientId] === seq) {
-          delete pending[clientId];
-        }
-      } catch (error) {
-        // stays pending: the next poll must not overwrite the edit this device still holds
-        await showMessage("Couldn't save", `The queue/selection for this client stayed on this device only: ${error instanceof Error ? error.message : String(error)}`);
-      }
-    })();
+    saves[clientId] = (saves[clientId] ?? Promise.resolve()).then(() => save(clientId, seq));
   }, SAVE_DEBOUNCE_MS);
 }
 

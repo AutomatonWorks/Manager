@@ -59,7 +59,6 @@ describe('grids', () => {
   });
 
   it('keeps an off-grid current value in the touch lists', () => {
-    expect(selectValues('mi', 31, 2026, 7)).toContain(7);
     expect(selectValues('mi', 31, 2026, 7)).toEqual([0, 5, 7, 10, 15, 20, 25, 30, 35, 40, 45, 50, 55]);
     expect(selectValues('y', 31, 2026, 2040)).toEqual([2025, 2026, 2027, 2028, 2029, 2030, 2031, 2040]);
     expect(selectValues('y', 31, 2026, null)[0]).toBe(2025);

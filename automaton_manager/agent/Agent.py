@@ -150,17 +150,17 @@ class Agent:
     # a login or a Delete in the window.
     async def _SendAccounts(self, socket: ClientConnection) -> None:
         stamp: tuple[int, int] | None = None
-        sent: list[dict] | None = None
+        sent: dict | None = None
         while True:
             current = self.accounts.Stamp()
             if (sent is None) or (current != stamp):
                 stamp = current
                 accounts, saved = await asyncio.to_thread(self.accounts.Read)
-                if accounts != sent:
-                    payload = {"accounts": accounts, "saved": saved}
+                payload = {"accounts": accounts, "saved": saved}
+                if payload != sent:
                     await socket.send(WireProtocol.Encode(WireProtocol.ACCOUNTS, payload))
                     log.debug("pushed %d account(s)", len(accounts))
-                    sent = accounts
+                    sent = payload
             await asyncio.sleep(STATUS_SECONDS)
 
     # Ultra pushed every run change as it happened; here the engine's state is checked twice a second and only a change

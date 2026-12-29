@@ -132,7 +132,7 @@ def ReorderLinks(body: OrderBody, request: Request) -> dict:
     links = ServerContext.FromRequest(request).config.customLinks
     byId = {link["id"]: link for link in links}
     # unknown ids are ignored; a link the request left out goes last instead of being dropped
-    reordered = [byId[linkId] for linkId in body.order if linkId in byId]
+    reordered = [byId[linkId] for linkId in dict.fromkeys(body.order) if linkId in byId]
     reordered += [link for link in links if link["id"] not in body.order]
     _SaveLinks(request, reordered)
     return {"links": [_WithIcon(request, link) for link in reordered]}

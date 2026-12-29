@@ -61,7 +61,7 @@
   {/if}
   <div id="notes" data-cols={cols} bind:this={notesBox}>
     {#snippet card(note: NoteCardData, grip: boolean)}
-      <NoteCard card={note} box={notesBox} {stale} share={shareOf(note.key)} {grip} ongrip={(event) => beginWidthDrag(event, notesBox, cols, note.key)} ondrop={(target) => void reorderNotes(note.key, target)} />
+      <NoteCard card={note} box={notesBox} {stale} share={shareOf(note.key)} {grip} ongrip={(event) => beginWidthDrag(event, notesBox, cols, note.key)} ondrop={(target) => void reorderNotes(note.key, target, cards.map((each) => each.key))} />
     {/snippet}
     {#if notes.payload === null}
       {#if notes.loaded}

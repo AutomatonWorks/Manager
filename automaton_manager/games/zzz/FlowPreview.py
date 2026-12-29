@@ -12,8 +12,6 @@ from typing import NamedTuple
 
 from automaton_manager.games.zzz import Battery, StageCatalog, StageRules
 
-FLOWS = ("combat", "interactive", "preset")
-
 
 class UnknownStage(LookupError):
     pass

@@ -60,6 +60,12 @@ def test_AScheduleIsStoredEnabledWithAWakeByDefault(seeded):
     assert _Stored(seeded) == [schedule]
 
 
+def test_TheListSaysTheManagersLocalTime(seeded):
+    before = datetime.now().replace(microsecond=0)
+    now = datetime.fromisoformat(seeded.get("/api/schedules").json()["now"])
+    assert (now.tzinfo is None) and (before <= now <= datetime.now())
+
+
 def test_AnUnknownClientIsRefusedButAnOfflineOneIsNot(seeded):
     assert _Add(seeded, clientId=OTHER_CLIENT).status_code == 422
     assert _Add(seeded).status_code == 200

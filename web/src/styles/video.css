@@ -235,10 +235,6 @@
     padding-right: max(16px, env(safe-area-inset-right));
   }
 
-  .video-bottom label {
-    font-size: 12px;
-  }
-
   .video-bottom select {
     max-width: 46vw;
   }

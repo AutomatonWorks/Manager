@@ -56,25 +56,14 @@
     }
   }
 
-  function setSegment(key: SegmentKey, n: number, advance: boolean): void {
+  function enterSegment(key: SegmentKey, n: number, advance: boolean, halfTyped = false): void {
     parts[key] = clampSegment(key, n, monthLength);
-    if ((key === 'm') || (key === 'y')) {
+    // a half-typed year ("202" of 2028) must not knock 29 Feb down to 28
+    if ((key === 'm') || ((key === 'y') && !halfTyped)) {
       fitDay(parts, monthLength);
     }
     emit();
     if (advance) {
-      focusNext(key);
-    }
-  }
-
-  function typeSegment(key: SegmentKey, n: number, complete: boolean): void {
-    parts[key] = clampSegment(key, n, monthLength);
-    // a half-typed year ("202" of 2028) must not knock 29 Feb down to 28
-    if ((key === 'm') || ((key === 'y') && complete)) {
-      fitDay(parts, monthLength);
-    }
-    emit();
-    if (complete) {
       focusNext(key);
     }
   }
@@ -104,8 +93,8 @@
     refMonth={month.m}
     {desktop}
     {disabled}
-    onset={(n, advance) => setSegment(key, n, advance)}
-    ontype={(n, complete) => typeSegment(key, n, complete)}
+    onset={(n, advance) => enterSegment(key, n, advance)}
+    ontype={(n, complete) => enterSegment(key, n, complete, !complete)}
     onsettle={settleYear}
   />
 {/snippet}

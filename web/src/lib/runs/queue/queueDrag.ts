@@ -39,8 +39,9 @@ export function startDrag(event: PointerEvent, grip: HTMLElement, row: HTMLEleme
     slot = slotAt(rects, moveEvent.clientY);
     markDrop(rows, slot);
   };
-  // lostpointercapture too, so a drag whose element goes away still cleans up; it also fires on every release
-  const end = (): void => {
+  // lostpointercapture too, so a drag whose element goes away still cleans up; it also fires on every release,
+  // after pointerup. Only pointerup drops the step.
+  const end = (endEvent: PointerEvent): void => {
     if (done) {
       return;
     }
@@ -53,7 +54,7 @@ export function startDrag(event: PointerEvent, grip: HTMLElement, row: HTMLEleme
     markDrop(rows, -1);
     // an insertion slot past its own position counts the row itself
     const to = slot > from ? slot - 1 : slot;
-    if (to !== from) {
+    if ((endEvent.type === 'pointerup') && (to !== from)) {
       onMove(from, to);
     }
   };

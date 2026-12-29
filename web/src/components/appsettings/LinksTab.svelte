@@ -3,6 +3,7 @@
      and the links with up / down / edit / delete. Everything edits a draft the modal's Save commits. */
   import NumberStepper from '../settings/NumberStepper.svelte';
   import Icon from '../icons/Icon.svelte';
+  import MoveButtons from '../controls/MoveButtons.svelte';
   import { calendar } from '../../lib/calendar/calendar.svelte';
   import { askConfirm } from '../../lib/dialogs/dialogs.svelte';
   import { clampIconSize, iconSrc, MAX_ICON_SIZE, MIN_ICON_SIZE, sortGameKeys } from '../../lib/links/linkDisplay';
@@ -43,10 +44,6 @@
   function setRestyle(restyle: boolean): void {
     style.restyle = restyle;
     preview();
-  }
-
-  function move(index: number, delta: number): void {
-    moveLink(draft, index, delta);
   }
 
   async function remove(link: DraftLink): Promise<void> {
@@ -99,10 +96,7 @@
         {/if}
       </span>
       <span class="link-type">{types[link.type] ?? ''}</span>
-      <button class="icon quiet" title="Move up" aria-label={`Move ${link.name} up`} disabled={index === 0} onclick={() => move(index, -1)}>&#9650;</button>
-      <button class="icon quiet" title="Move down" aria-label={`Move ${link.name} down`} disabled={index === draft.links.length - 1} onclick={() => move(index, 1)}
-        >&#9660;</button
-      >
+      <MoveButtons label={link.name} first={index === 0} last={index === draft.links.length - 1} onmove={(delta) => moveLink(draft, index, delta)} />
       <button class="icon cal-edit" title="Edit link" aria-label={`Edit ${link.name}`} onclick={() => onedit(link)}><Icon glyph="pencil" size="14px" /></button>
       <button class="icon cal-del" title="Delete" aria-label={`Delete ${link.name}`} onclick={() => void remove(link)}><Icon glyph="trash" size="14px" /></button>
     </div>

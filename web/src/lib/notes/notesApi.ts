@@ -2,7 +2,7 @@
    /api/notes_columns and /api/poll_interval, plus /api/note_cards (which cards show and notify). Every failure
    throws an ApiError with the server's reason. */
 
-import { request } from '../api';
+import { request, sendJson } from '../api';
 import type { CardChange, CardChoices, HiddenLineChange, HiddenLines, NoteCard, NotesPayload } from './notesTypes';
 
 interface RawNotes {
@@ -17,14 +17,6 @@ interface RawHiddenLines {
   labels: Record<string, string[]>;
   hidden: Record<string, string[]>;
   game_labels: Record<string, string>;
-}
-
-function sendJson<T>(path: string, body: unknown): Promise<T> {
-  return request<T>(path, {
-    method: 'PUT',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(body),
-  });
 }
 
 export async function fetchNotes(): Promise<NotesPayload> {
@@ -49,7 +41,7 @@ export async function fetchHiddenLines(): Promise<HiddenLines> {
 }
 
 export async function setHiddenLine(change: HiddenLineChange): Promise<void> {
-  await sendJson<{ ok: boolean }>('/api/hidden_lines', change);
+  await sendJson<{ ok: boolean }>('/api/hidden_lines', 'PUT', change);
 }
 
 export function fetchNoteCards(): Promise<CardChoices> {
@@ -57,12 +49,12 @@ export function fetchNoteCards(): Promise<CardChoices> {
 }
 
 export async function setNoteCard(change: CardChange): Promise<void> {
-  await sendJson<{ ok: boolean }>('/api/note_cards', change);
+  await sendJson<{ ok: boolean }>('/api/note_cards', 'PUT', change);
 }
 
 /** Saves the order the cards were dragged into, as card keys. */
 export async function saveNotesOrder(keys: string[]): Promise<void> {
-  await sendJson<{ ok: boolean }>('/api/notes_order', { keys });
+  await sendJson<{ ok: boolean }>('/api/notes_order', 'PUT', { keys });
 }
 
 export async function fetchNotesColumns(): Promise<number> {
@@ -70,7 +62,7 @@ export async function fetchNotesColumns(): Promise<number> {
 }
 
 export async function saveNotesColumns(columns: number): Promise<void> {
-  await sendJson<{ columns: number }>('/api/notes_columns', { columns });
+  await sendJson<{ columns: number }>('/api/notes_columns', 'PUT', { columns });
 }
 
 /** The notes refresh interval in minutes (the route speaks seconds). */
@@ -80,5 +72,5 @@ export async function fetchPollMinutes(): Promise<number> {
 }
 
 export async function savePollMinutes(minutes: number): Promise<void> {
-  await sendJson<{ seconds: number }>('/api/poll_interval', { seconds: minutes * 60 });
+  await sendJson<{ seconds: number }>('/api/poll_interval', 'PUT', { seconds: minutes * 60 });
 }

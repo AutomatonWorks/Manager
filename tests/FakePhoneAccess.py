@@ -11,7 +11,7 @@ import time
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from conftest import OFFLINE_SOURCES, NoPing, OfflineIcons, OfflinePages, OfflinePush
+from conftest import OFFLINE_SOURCES, FreePort, NoPing, OfflineIcons, OfflinePages, OfflinePush
 from cryptography import x509
 from FakeAcme import DIRECTORY_URL, FakeAcme
 from fastapi.testclient import TestClient
@@ -25,12 +25,6 @@ NAME = "invented-name.duckdns.org"
 TOKEN = "invented-token"
 LAN_IP = "192.0.2.40"
 SETUP_TIMEOUT_SECONDS = 20
-
-
-def FreePort() -> int:
-    with socket.socket() as probe:
-        probe.bind(("127.0.0.1", 0))
-        return probe.getsockname()[1]
 
 
 async def NoSleep(seconds: float) -> None:

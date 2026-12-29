@@ -84,6 +84,8 @@
   let accounts = $state<Account[]>([]);
   let account = $state('');
   let accountProblem = $state('');
+  // another account's settings are on their way: what is picked is still the previous one's
+  let reading = $state(false);
   let preview = $state<PreviewReply | null>(null);
   let previewError = $state('');
   let working = $state(false);
@@ -91,6 +93,7 @@
   let locks = $state<AccountLocks | null>(null);
   let previewSeq = 0;
   let locksSeq = 0;
+  let readSeq = 0;
 
   const types = $derived(amountFlow === null ? allTypes.filter((type) => type.presetAllowed) : allTypes);
   const type = $derived(types.find((candidate) => candidate.id === typeId));
@@ -165,6 +168,7 @@
       });
     return () => {
       closed = true;
+      readSeq += 1;
     };
   });
 
@@ -276,14 +280,31 @@
   }
 
   async function chooseAccount(id: string): Promise<void> {
+    const seq = ++readSeq;
     account = id;
+    reading = true;
     try {
       const read = await cachedValues(clientId, automaton, id);
-      placeStage(stageKey === undefined ? null : savedStage(read.values, stageKey));
-      espresso = savedEspresso(read.values, coffeeKey);
+      if (seq === readSeq) {
+        placeStage(stageKey === undefined ? null : savedStage(read.values, stageKey));
+        placeExtras(read.values);
+        reading = false;
+      }
     } catch (error) {
-      await showMessage("Couldn't read the account", errorText(error));
+      if (seq === readSeq) {
+        typeId = null;
+        stageId = null;
+        placeExtras({});
+        reading = false;
+        await showMessage("Couldn't read the account", errorText(error));
+      }
     }
+  }
+
+  function placeExtras(values: SettingValues): void {
+    espresso = savedEspresso(values, coffeeKey);
+    cards = savedCards(values, cardsKey);
+    cardsOptimized = false;
   }
 
   async function start(): Promise<void> {
@@ -291,8 +312,9 @@
       return;
     }
     if ((queue !== undefined) && (stageKey !== undefined)) {
+      const picked = queuedStage(stageKey, typeId, stageId);
       await persistCards();
-      close(queuedStage(stageKey, typeId, stageId));
+      close(picked);
       return;
     }
     working = true;
@@ -311,10 +333,11 @@
   }
 
   async function sendStage(pickedType: number, pickedStage: number): Promise<boolean> {
+    const owner = account;
+    const extra = coffeeKey === undefined ? {} : { [coffeeKey]: coffeeValue(espresso) };
     await persistCards();
     if (amountFlow === null) {
-      const extra = coffeeKey === undefined ? {} : { [coffeeKey]: coffeeValue(espresso) };
-      return (stageKey !== undefined) && (await runPreset(clientId, automaton, account, stageKey, { type: pickedType, stage: pickedStage }, target.key, extra, onFinish, launchAccount));
+      return (stageKey !== undefined) && (await runPreset(clientId, automaton, owner, stageKey, { type: pickedType, stage: pickedStage }, target.key, extra, onFinish, launchAccount));
     }
     const answer = await askPastLock(locks, entry, { kind: 'macro', id: target.key });
     if (answer === 'cancel') {
@@ -347,7 +370,7 @@
         preview={view}
         {previewError}
         {problem}
-        accounts={launchAccount ? accounts.filter((item) => item.id === launchAccount) : accounts}
+        accounts={loading ? [] : (launchAccount ? accounts.filter((item) => item.id === launchAccount) : accounts)}
         {account}
         onamount={setAmount}
         onespresso={(value) => (espresso = value)}
@@ -358,11 +381,11 @@
   {#snippet foot()}
     <button class="quiet" onclick={() => close()}>Cancel</button>
     <button
-      disabled={working || (stageId === null) || (type?.unit === 'runs')}
+      disabled={working || reading || (stageId === null) || (type?.unit === 'runs')}
       title={type?.unit === 'runs' ? 'Notorious Hunt does not spend battery' : 'Pick the coffee and card count that need the fewest runs'}
       onclick={optimize}>Optimize runs</button
     >
-    <button class="primary" disabled={working || loading || (stageId === null) || (problem !== '')} onclick={start}>
+    <button class="primary" disabled={working || loading || reading || (stageId === null) || (problem !== '')} onclick={start}>
       {queue === undefined ? confirmLabel(view.insufficient) : 'Add to Queue'}
     </button>
   {/snippet}

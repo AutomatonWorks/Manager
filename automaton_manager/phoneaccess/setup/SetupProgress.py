@@ -38,8 +38,5 @@ class SetupProgress:
     def Finish(self) -> None:
         self.running = False
 
-    def Succeeded(self) -> bool:
-        return bool(self._steps) and all(step["state"] == DONE for step in self._steps)
-
     def AsJson(self) -> dict:
         return {"running": self.running, "name": self.name, "steps": [dict(step) for step in self._steps]}

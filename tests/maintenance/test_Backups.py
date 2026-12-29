@@ -208,6 +208,22 @@ def test_UnsafeAndMalformedRowsAreDroppedWithWarnings(api):
         assert text in warnings
 
 
+@pytest.mark.parametrize("repeatDays", [7.0, 1.5])
+def test_ARepeatTheApiAcceptsIsRestored(api, repeatDays):
+    now = int(time.time())
+    item = {"key": USER_KEY, "game": "zzz", "name": "Fine", "start_time": now, "end_time": now + DAY,
+            "repeat_days": repeatDays}
+    assert _Restore(api, _Bundle(calendar={"items": [item]})).json()["counts"]["calendar"]["set"] == 1
+    assert _Rows(api)[USER_KEY]["repeatDays"] == repeatDays
+
+
+def test_ARejectedRowDoesNotDeleteTheStoredItem(api):
+    _AddUserItem(api)
+    result = _Restore(api, _Bundle(calendar={"items": [{"key": USER_KEY, "game": "zzz", "repeat_days": "3"}]})).json()
+    assert result["counts"]["calendar"] == {"set": 0, "removed": 0, "reset": 0}
+    assert _Rows(api)[USER_KEY]["name"] == "Invented chore"
+
+
 def test_ANewerBundleIsRestoredWithAWarning(api):
     result = _Restore(api, {**_Bundle(prefs={"calendarPollHours": 2}), "version": 3}).json()
     assert "newer than this manager supports" in result["warnings"][0]

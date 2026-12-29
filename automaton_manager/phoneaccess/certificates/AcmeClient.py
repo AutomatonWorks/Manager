@@ -1,6 +1,6 @@
 """A certificate for one name from Let's Encrypt (ACME v2, RFC 8555) through the DNS-01 challenge: account, order,
 TXT record, challenge, finalize with a fresh P-256 key, download. The TXT goes through the caller's DNS provider and
-is removed again whatever happens."""
+is removed again whatever happens; with none set, nothing is cleared."""
 
 from __future__ import annotations
 
@@ -116,11 +116,14 @@ class AcmeClient:
         if challenge is None:
             raise AcmeError(ACME_FAILED, "no dns-01 challenge offered")
         value = AcmeJws.DnsTxtValue(challenge["token"], self._key)
-        await txt.set(value)
-        if not await txt.visible(f"_acme-challenge.{name}", value):
-            raise AcmeError(ACME_FAILED, "the TXT record never showed on public DNS")
-        await self._Post(challenge["url"], {})
-        result = await self._PollStatus(authorizationUrl, ("pending", "processing"))
+        try:
+            await txt.set(value)
+            if not await txt.visible(f"_acme-challenge.{name}", value):
+                raise AcmeError(ACME_FAILED, "the TXT record never showed on public DNS")
+            await self._Post(challenge["url"], {})
+            result = await self._PollStatus(authorizationUrl, ("pending", "processing"))
+        finally:
+            await txt.clear()
         if result.get("status") != "valid":
             raise AcmeError(ACME_FAILED, f"challenge {result.get('status')}: {_ChallengeError(result)}")
 
@@ -130,11 +133,8 @@ class AcmeClient:
         order, orderUrl = reply.Json(), reply.headers.get("location", "")
         if (not isinstance(order, dict)) or (orderUrl == ""):
             raise AcmeError(ACME_FAILED, "newOrder gave no order")
-        try:
-            for authorizationUrl in order.get("authorizations", []):
-                await self._Authorize(name, authorizationUrl, txt)
-        finally:
-            await txt.clear()
+        for authorizationUrl in order.get("authorizations", []):
+            await self._Authorize(name, authorizationUrl, txt)
         certKey = CertFiles.NewKey()
         await self._Post(order["finalize"], {"csr": Base64Url.Encode(CertFiles.Csr(name, certKey))})
         order = await self._PollStatus(orderUrl, ("pending", "ready", "processing"))
