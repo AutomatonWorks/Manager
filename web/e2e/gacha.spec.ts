@@ -160,6 +160,21 @@ for (const reducedMotion of ['no-preference', 'reduce'] as const) {
   });
 }
 
+test('pressing a button under the link brings up no scrollbar', async ({ page }) => {
+  const agent: Agent = { sent: [], result: { running: false, ok: true, url: URL_FOUND, output: '', error: '', hint: '', recognized: false } };
+  await open(page, agent);
+  await exportButton(page).click();
+  const copy = page.getByRole('dialog', { name: 'Warp history', exact: true }).getByRole('button', { name: 'Copy link' });
+  await expect(copy).toBeVisible({ timeout: 10_000 });
+  await copy.hover();
+  await page.mouse.down();
+  await expect(copy).toHaveCSS('transform', 'matrix(1, 0, 0, 1, 0, 1)');
+  // the headless browser draws no scrollbars, so what is checked is that there is nothing to scroll
+  const spare = await page.locator('#gachaModal .json-foot').evaluate((foot) => foot.scrollHeight - foot.clientHeight);
+  await page.mouse.up();
+  expect(spare).toBe(0);
+});
+
 test('Add tracker adds a pull tracker for this game and its button shows at once', async ({ page }) => {
   const agent: Agent = { sent: [], result: { running: false, ok: true, url: URL_FOUND, output: '', error: '', hint: '', recognized: false } };
   const links = await open(page, agent);

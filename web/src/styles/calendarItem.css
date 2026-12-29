@@ -176,7 +176,9 @@ button.danger:hover {
   gap: 8px;
   justify-content: flex-end;
   margin-top: 16px;
-  overflow-x: auto;
+  /* room for the 1px a pressed button moves down, or a vertical scrollbar pops in */
+  padding-bottom: 1px;
+  overflow: auto hidden;
 }
 
 .json-foot button {
