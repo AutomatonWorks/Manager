@@ -118,7 +118,6 @@ button.banner-export:hover {
   white-space: nowrap;
   text-transform: none;
   letter-spacing: 0;
-  font-variant-numeric: tabular-nums;
 }
 
 /* each countdown sits right of its banner's heading: the limited banners', then the special one's */

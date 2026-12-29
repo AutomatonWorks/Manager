@@ -2,6 +2,7 @@
   /* The two lists of the stage modal (Ultra's zzzTypeList and zzzStageList): a stage type, then one of its stages.
      Each list is one Tab stop (its picked option, else its first); the arrows, Home and End pick inside it. */
   import { tick } from 'svelte';
+  import SkeletonRows from '../ui/loading/SkeletonRows.svelte';
   import type { StageTypeInfo } from '../../lib/stages/stageApi';
 
   interface Props {
@@ -55,7 +56,7 @@
   <div class="zzz-col-head">Stage Type</div>
   <div class="zzz-list" role="listbox" aria-label="Stage type" bind:this={typeList}>
     {#if loading}
-      <div class="zzz-item empty">Loading...</div>
+      <div class="zzz-item empty loading"><SkeletonRows rows={4} /></div>
     {/if}
     {#each types as type (type.id)}
       <div

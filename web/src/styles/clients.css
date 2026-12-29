@@ -808,7 +808,6 @@ button.icon.card-x:hover {
   width: 5.5em;
   text-align: center;
   letter-spacing: 3px;
-  font-variant-numeric: tabular-nums;
 }
 
 .pair-error {

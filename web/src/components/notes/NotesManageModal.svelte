@@ -9,7 +9,9 @@
   import CardsTab from './CardsTab.svelte';
   import LineGroup from './LineGroup.svelte';
   import Modal from '../modal/Modal.svelte';
+  import SkeletonRows from '../ui/loading/SkeletonRows.svelte';
   import { errorText } from '../../lib/api';
+  import { slidingTabs } from '../../lib/motion/slidingTabs';
   import { calendar, reloadCalendar } from '../../lib/calendar/calendar.svelte';
   import { toast } from '../../lib/dialogs/dialogs.svelte';
   import { movedCard } from '../../lib/clients/accountOrder';
@@ -169,7 +171,7 @@
     <span class="spacer"></span>
     <button class="icon quiet" aria-label="Close" onclick={close}>&times;</button>
   {/snippet}
-  <div class="tabs settings-tabs" role="tablist">
+  <div class="tabs settings-tabs" role="tablist" {@attach slidingTabs}>
     {#each TABS as [key, label] (key)}
       <button type="button" class="tab-btn" class:active={tab === key} role="tab" aria-selected={tab === key} onclick={() => (tab = key)}>{label}</button>
     {/each}
@@ -187,7 +189,11 @@
     {:else if tab === 'lines'}
       <p class="sub hidden-note">Hidden trackers disappear from the dashboard and never trigger push notifications.</p>
       {#if lines === null}
-        <div class="empty">{loadError || 'Loading...'}</div>
+        {#if loadError}
+          <div class="empty">{loadError}</div>
+        {:else}
+          <SkeletonRows rows={6} />
+        {/if}
       {:else if games.length === 0}
         <div class="empty">No note data yet. Refresh notes first.</div>
       {:else}

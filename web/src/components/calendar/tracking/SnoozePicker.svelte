@@ -1,7 +1,8 @@
 <script lang="ts">
   /* Ultra's seelie-style one-line snooze picker: the stops are every server reset from the next one up to the
      row's snoozeMax, plus snoozeMax itself; < > step a day, << >> jump to either end. Escape (through the dialog
-     stack, above any modal), a press outside, a scroll that moves its button or a resize close it. */
+     stack, above any modal), a press outside, a scroll that moves its button or a resize close it. It grows out of
+     its button and shrinks back into it. */
   import { onMount } from 'svelte';
   import Icon from '../../icons/Icon.svelte';
   import { offsetHours, snooze } from '../../../lib/calendar/calendar.svelte';
@@ -11,6 +12,7 @@
   import { registerDialog } from '../../../lib/dialogs/modalStack';
   import { closeSnoozePicker } from '../../../lib/calendar/reminders/snoozePicker.svelte';
   import { PHONE } from '../../../lib/mobile/phoneNav.svelte';
+  import { pop as popTransition } from '../../../lib/motion/transitions';
 
   interface Props {
     row: CalendarRow;
@@ -31,6 +33,7 @@
   let goButton: HTMLButtonElement;
   let top = $state(0);
   let left = $state(0);
+  let origin = $state('');
   let placedAt: DOMRect;
 
   /** Beside the button on a wide screen, centred on it; under it (or over it, short of room) on a phone, or when
@@ -38,16 +41,23 @@
   function place(): void {
     const at = anchor.getBoundingClientRect();
     placedAt = at;
-    const size = pop.getBoundingClientRect();
+    // the laid-out size: the box on screen is still growing
+    const size = { width: pop.offsetWidth, height: pop.offsetHeight };
     const besideLeft = at.right + GAP;
     if (!window.matchMedia(PHONE).matches && ((besideLeft + size.width) <= (window.innerWidth - EDGE))) {
       left = besideLeft;
       top = Math.max(EDGE, Math.min(at.top + ((at.height - size.height) / 2), window.innerHeight - size.height - EDGE));
+      growFrom(at);
       return;
     }
     const below = (window.innerHeight - at.bottom) >= (size.height + EDGE);
     top = Math.max(EDGE, below ? (at.bottom + GAP) : (at.top - size.height - GAP));
     left = Math.max(EDGE, Math.min(at.left, window.innerWidth - size.width - EDGE));
+    growFrom(at);
+  }
+
+  function growFrom(at: DOMRect): void {
+    origin = `${at.left + (at.width / 2) - left}px ${at.top + (at.height / 2) - top}px`;
   }
 
   function onOutside(event: PointerEvent): void {
@@ -94,7 +104,7 @@
   }
 </script>
 
-<div class="snooze-pop" bind:this={pop} style:top="{top}px" style:left="{left}px" style:z-index={LAYER} data-testid="snooze-picker">
+<div class="snooze-pop" bind:this={pop} style:top="{top}px" style:left="{left}px" style:z-index={LAYER} style:transform-origin={origin} transition:popTransition|global data-testid="snooze-picker">
   <button type="button" class="snooze-go" bind:this={goButton} onclick={pick}><Icon glyph="snooze" size="15px" /><span>Snooze</span></button>
   <button type="button" class="snooze-nav" title="Soonest" disabled={index === 0} onclick={() => step(0)}>&lt;&lt;</button>
   <button type="button" class="snooze-nav" title="One day less" disabled={index === 0} onclick={() => step(index - 1)}>&lt;</button>

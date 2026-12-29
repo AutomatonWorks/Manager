@@ -7,6 +7,7 @@
   import { MediaQuery } from 'svelte/reactivity';
   import Dropdown from '../../controls/Dropdown.svelte';
   import Icon from '../../icons/Icon.svelte';
+  import SkeletonCards from '../../ui/loading/SkeletonCards.svelte';
   import AccountsModal from '../accounts/AccountsModal.svelte';
   import CompletedModal from '../tracking/CompletedModal.svelte';
   import EventCard from './EventCard.svelte';
@@ -91,7 +92,11 @@
   {/if}
   <div id="events">
     {#if (calendar.payload === null) || (scoped === null)}
-      <div class="empty">{calendar.loaded ? `Couldn't load the calendar: ${calendar.error}` : 'Loading...'}</div>
+      {#if calendar.loaded}
+        <div class="empty">Couldn't load the calendar: {calendar.error}</div>
+      {:else}
+        <SkeletonCards count={3} lines={5} />
+      {/if}
     {:else}
       {#each calendar.payload.games as game (game.key)}
         <EventCard

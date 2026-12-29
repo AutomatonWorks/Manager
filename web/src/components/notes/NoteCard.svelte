@@ -20,16 +20,18 @@
     ongrip: (event: PointerEvent) => void;
     /** the card was dragged by its title and dropped on the card with `targetKey` */
     ondrop: (targetKey: string) => void;
+    /** the element holding every note card */
+    box: HTMLElement;
   }
 
-  let { card, stale, share, grip, ongrip, ondrop }: Props = $props();
+  let { card, stale, share, grip, ongrip, ondrop, box }: Props = $props();
   let cardEl: HTMLDivElement;
 </script>
 
 <div class="card" data-testid="note-card" data-key={card.key} data-game={card.game} style:--note-share={share} bind:this={cardEl}>
   <div class="note-head">
     <div class="note-head-text">
-      <h3 class="note-drag" title="Drag to reorder" onpointerdown={(event) => startCardDrag(event, event.currentTarget, cardEl, ondrop)}>
+      <h3 class="note-drag" title="Drag to reorder" onpointerdown={(event) => startCardDrag(event, event.currentTarget, cardEl, box, ondrop)}>
         <span class="note-title">{card.label || card.game}</span>
         <span class="note-account" data-testid="note-account">{card.accountName}</span>
         {#if card.stale}<span class="meta">as of {card.stale}</span>{/if}

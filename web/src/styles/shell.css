@@ -1,4 +1,4 @@
-/* The page shell, from Ultra's header.css and base.css: header, boot loader, stale bar, layout, error banner. */
+/* The page shell, from Ultra's header.css and base.css: header, stale bar, layout, error banner. */
 
 /* ---------- header ---------- */
 header {
@@ -152,26 +152,6 @@ header .icon {
   .brand .ver {
     display: none;
   }
-}
-
-/* ---------- first paint ----------
-   Covers the content (never the header) until the first answer lands, success or failure. */
-#bootLoader {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 12px;
-  padding: 90px 20px;
-  color: var(--dim);
-  font-size: 14px;
-}
-
-body.booted #bootLoader {
-  display: none;
-}
-
-body:not(.booted) main {
-  display: none;
 }
 
 /* ---------- stale data ---------- */

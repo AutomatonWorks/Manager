@@ -6,6 +6,7 @@
   import Modal from '../modal/Modal.svelte';
   import { calendar } from '../../lib/calendar/calendar.svelte';
   import { toast } from '../../lib/dialogs/dialogs.svelte';
+  import { shake } from '../../lib/motion/feedback';
   import { buildLinkFields, hasGameUrls, linkForm, typeChoices } from '../../lib/links/linkForm';
   import type { LinkFields } from '../../lib/links/linksApi';
 
@@ -24,6 +25,11 @@
   const games = $derived(calendar.payload?.games ?? []);
   let form = $state(untrack(() => linkForm(link, defaultType, (calendar.payload?.games ?? []).map((game) => game.key))));
   let saving = $state(false);
+  let refused = $state(false);
+  let nameInput: HTMLInputElement;
+  let urlInput: HTMLInputElement;
+  const noName = $derived(form.name.trim() === '');
+  const noUrl = $derived((form.url.trim() === '') && !hasGameUrls(form));
   const choices = $derived(typeChoices(types, form.type));
 
   function gameLabel(key: string): string {
@@ -34,6 +40,8 @@
     const fields = buildLinkFields(form);
     if (typeof fields === 'string') {
       toast(fields);
+      refused = true;
+      shake(noName ? nameInput : null, noUrl ? urlInput : null);
       return;
     }
     saving = true;
@@ -56,11 +64,11 @@
   <div class="modal-body">
     <label class="field" for="linkModalName"
       ><span>Name</span>
-      <input type="text" id="linkModalName" placeholder="e.g. Paimon.moe" bind:value={form.name} /></label
+      <input type="text" id="linkModalName" placeholder="e.g. Paimon.moe" aria-invalid={refused && noName} bind:this={nameInput} bind:value={form.name} /></label
     >
     <label class="field" for="linkModalUrl"
       ><span>URL</span>
-      <input type="text" id="linkModalUrl" placeholder="https://..." disabled={hasGameUrls(form)} bind:value={form.url} /></label
+      <input type="text" id="linkModalUrl" placeholder="https://..." aria-invalid={refused && noUrl} bind:this={urlInput} disabled={hasGameUrls(form)} bind:value={form.url} /></label
     >
     <label class="field" for="linkModalFavicon"
       ><span>Favicon URL</span>

@@ -76,6 +76,58 @@ test('snoozing moves it to Upcoming, and Unsnooze brings it back', async ({ page
   await expect(cardRow(page)).toBeVisible();
 });
 
+test('marking it done shows before the server answers, and a refusal brings it back', async ({ page }) => {
+  let refuse: () => void = () => {};
+  const refused = new Promise<void>((resolve) => {
+    refuse = resolve;
+  });
+  await page.route('**/api/calendar/done', async (route) => {
+    await refused;
+    await route.fulfill({ status: 500, json: { detail: 'refused' } });
+  });
+  await cardRow(page).getByRole('button', { name: 'Mark completed' }).click();
+  await expect(cardRow(page)).toHaveCount(0);
+  refuse();
+  await expect(page.locator('#confirmModal')).toContainText('refused');
+  await expect(cardRow(page)).toBeVisible();
+});
+
+test('a Restore right after a slow done is the one that counts', async ({ page }) => {
+  await page.route('**/api/calendar/done', async (route) => {
+    if (route.request().postDataJSON().done) {
+      await new Promise((resolve) => setTimeout(resolve, 1500));
+    }
+    await route.continue();
+  });
+  await cardRow(page).getByRole('button', { name: 'Mark completed' }).click();
+  await zzzCard(page).getByRole('button', { name: 'Completed', exact: true }).click();
+  const row = page.locator(`#completedModal [data-testid="cal-modal-row"][data-key="${KEY}"]`);
+  const restored = page.waitForResponse((response) => response.url().endsWith('/api/calendar/done')
+    && !response.request().postDataJSON().done);
+  const completed = page.waitForResponse((response) => response.url().endsWith('/api/calendar/done')
+    && response.request().postDataJSON().done);
+  await row.getByRole('button', { name: 'Restore' }).click();
+  await Promise.all([restored, completed]);
+  await page.reload();
+  await expect(cardRow(page)).toBeVisible();
+});
+
+test('a question over the item modal dims the modal, and the page only once', async ({ page }) => {
+  const scrim = page.locator('.modal-scrim');
+  const item = page.locator('#reminderModal .modal');
+  await expect(scrim).toBeHidden();
+  await cardRow(page).getByRole('button', { name: 'Edit item' }).click();
+  await expect(scrim).toBeVisible();
+  await expect(item).not.toHaveClass(/covered/);
+  await item.getByRole('button', { name: 'Delete' }).click();
+  await expect(item).toHaveClass(/covered/);
+  await expect(page.locator('#confirmModal')).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+  await page.keyboard.press('Escape');
+  await expect(item).not.toHaveClass(/covered/);
+  await page.keyboard.press('Escape');
+  await expect(scrim).toBeHidden();
+});
+
 test('Escape closes the snooze picker before anything under it', async ({ page }) => {
   await cardRow(page).getByRole('button', { name: 'Snooze' }).click();
   await expect(page.getByTestId('snooze-picker')).toBeVisible();

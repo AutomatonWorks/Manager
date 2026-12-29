@@ -1,37 +1,87 @@
 /* Toast and modal shell, from Ultra's modals.css. Every modal becomes a bottom sheet on a phone. */
 
 /* ---------- toast ---------- */
-.toast {
+/* one grid cell for all of them, so they are as wide as the widest and the older ones show only their top edge */
+.toasts {
   position: fixed;
   bottom: calc(22px + env(safe-area-inset-bottom));
   left: 50%;
   max-width: calc(100vw - 24px);
-  transform: translateX(-50%) translateY(6px);
+  transform: translateX(-50%);
+  display: grid;
+  align-items: end;
+  width: max-content;
+  z-index: 60;
+  pointer-events: none;
+}
+
+.toast {
+  position: relative;
+  grid-area: 1 / 1;
   background: var(--panel3);
   border: 1px solid var(--line2);
   border-radius: var(--radius);
   padding: 10px 18px;
-  opacity: 0;
-  transition: opacity 0.18s, transform 0.18s;
-  pointer-events: none;
-  z-index: 60;
   font-size: 13px;
+  text-align: center;
+  pointer-events: auto;
+  transform-origin: bottom;
+  transition: translate 0.18s ease, scale 0.18s ease;
 }
 
-.toast.show {
-  opacity: 1;
-  transform: translateX(-50%) translateY(0);
+/* bridges the gap above it, or the pointer leaves the stack on its way up */
+.toast::before {
+  content: '';
+  position: absolute;
+  inset: -9px 0 100%;
+}
+
+.toast span {
+  transition: opacity 0.18s ease;
+}
+
+.toast.behind span {
+  opacity: 0;
 }
 
 /* ---------- modal shell ---------- */
+/* the only thing that dims the page, under every modal and over the drawer and the tour */
+.modal-scrim {
+  position: fixed;
+  inset: 0;
+  z-index: 29;
+  background: rgba(8, 9, 13, 0.6);
+  backdrop-filter: blur(3px);
+  -webkit-backdrop-filter: blur(3px);
+  pointer-events: none;
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity 0.16s ease, visibility 0s linear 0.16s;
+}
+
+.modal-scrim.on {
+  opacity: 1;
+  visibility: visible;
+  transition-delay: 0s;
+}
+
+/* a modal with another over it, as dark as the page around it */
+.modal.covered,
+.video-shell.covered {
+  filter: brightness(0.4);
+}
+
+@keyframes modal-in {
+  from {
+    opacity: 0;
+  }
+}
+
 .modal-backdrop {
   display: flex;
   position: fixed;
   inset: 0;
   z-index: 30;
-  background: rgba(8, 9, 13, 0.6);
-  backdrop-filter: blur(3px);
-  -webkit-backdrop-filter: blur(3px);
   align-items: center;
   justify-content: center;
   padding: 18px;
@@ -57,6 +107,8 @@
   display: flex;
   flex-direction: column;
   overflow: hidden;
+  animation: modal-in 0.14s ease;
+  transition: filter 0.16s ease;
 }
 
 #confirmModal .modal,
@@ -204,7 +256,7 @@
   .modal {
     align-self: flex-end;
     max-height: var(--vvh, 94dvh);
-    transition: transform 0.18s ease;
+    transition: transform 0.18s ease, filter 0.16s ease;
   }
 
   #confirmModal .modal,

@@ -20,8 +20,8 @@
     client: ClientInfo;
     onsettings: (automatonId: string) => void;
     onstage: (automatonId: string, target: StageTarget, open: StageOpen) => void;
-    /** the first step staged: the card shows its Queue tab */
-    onqueued: () => void;
+    /** a step was staged; `first` when the queue was empty */
+    onqueued: (first: boolean) => void;
   }
 
   let { client, onsettings, onstage, onqueued }: Props = $props();
@@ -86,10 +86,7 @@
   function stage(step: QueueStep): void {
     const wasEmpty = queueOf(client.clientId).length === 0;
     setQueue(client.clientId, [...queueOf(client.clientId), step]);
-    // the Queue tab on the FIRST step only: every time would send the user back to Run for the next one
-    if (wasEmpty) {
-      onqueued();
-    }
+    onqueued(wasEmpty);
   }
 
   // same picker, queue variant: it resolves the pick for us to stage instead of dispatching it

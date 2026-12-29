@@ -16,6 +16,7 @@
   import OriginBadge from './OriginBadge.svelte';
   import LinkPickerModal from '../agenda/LinkPickerModal.svelte';
   import { errorText } from '../../../lib/api';
+  import { slidingTabs } from '../../../lib/motion/slidingTabs';
   import { calendar, gameInfo, offsetHours, reloadCalendar, removeItem, revert, unlinkSame } from '../../../lib/calendar/calendar.svelte';
   import { itemAccountOptions, offersAccountChoice } from '../../../lib/calendar/accounts/calendarAccounts';
   import { createItem, editItem, setReminder } from '../../../lib/calendar/calendarApi';
@@ -24,6 +25,7 @@
   import { applyImported, itemJson, parseItemJson } from '../../../lib/calendar/editing/calendarItemJson';
   import type { CalendarRow, GameKey } from '../../../lib/calendar/calendarTypes';
   import { toast } from '../../../lib/dialogs/dialogs.svelte';
+  import { shake } from '../../../lib/motion/feedback';
   import { NOTICE_ICON } from '../../../lib/icons/iconsValue';
   import { openSettings } from '../../../lib/settings/settingsLaunch.svelte';
 
@@ -42,6 +44,8 @@
 
   // only while the calendar has not loaded: the server's defaults (alerts/Thresholds.py)
   const FALLBACK_THRESHOLDS = { urgentPct: 15, warnPct: 40, leadH: 36 };
+  // the share popup stays long enough to see its button say Copied
+  const COPIED_HOLD_MS = 900;
 
   const offset = untrack(() => offsetHours(game));
   const initial = untrack(() => itemForm(item, offset, Date.now() / 1000));
@@ -50,6 +54,7 @@
   let popup = $state<Popup>('none');
   let error = $state('');
   let saving = $state(false);
+  let errorLine: HTMLParagraphElement;
 
   // a source item is for every account; a user item may be tied to one where the game tracks several
   const accountOptions = $derived.by(() => {
@@ -70,6 +75,7 @@
     const fields = buildFields(form, initial, item);
     if (typeof fields === 'string') {
       error = fields;
+      shake(errorLine);
       return;
     }
     saving = true;
@@ -126,8 +132,11 @@
     } catch (failure) {
       return `Copy failed: ${errorText(failure)}`;
     }
-    toast('Copied');
-    popup = 'none';
+    setTimeout(() => {
+      if (popup === 'share') {
+        popup = 'none';
+      }
+    }, COPIED_HOLD_MS);
     return '';
   }
 
@@ -169,7 +178,7 @@
     {/if}
     <button class="icon quiet" aria-label="Close" onclick={onclose}>&times;</button>
   {/snippet}
-  <div class="tabs rem-tabs" role="tablist">
+  <div class="tabs rem-tabs" role="tablist" {@attach slidingTabs}>
     {#each tabs as [key, label] (key)}
       <button type="button" class="tab-btn" class:active={tab === key} role="tab" aria-selected={tab === key} onclick={() => (tab = key)}>{label}</button>
     {/each}
@@ -196,7 +205,7 @@
       >
       <p class="sub rem-note">A push notification that many days from now. 0 or blank clears it.</p>
     {/if}
-    <p class="rem-error" role="alert">{error}</p>
+    <p class="rem-error" role="alert" bind:this={errorLine}>{error}</p>
   </div>
   {#snippet foot()}
     <span class="rem-source" data-testid="item-source">{sourceLabel(item)}</span>

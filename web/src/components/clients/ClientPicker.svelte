@@ -6,6 +6,7 @@
   import { clientChoice, pickClient } from '../../lib/clients/clientChoice.svelte';
   import { clock, live } from '../../lib/dashboard/live.svelte';
   import { moveHighlight } from '../../lib/dialogs/dropdown';
+  import { pop } from '../../lib/motion/transitions';
 
   let { client }: { client: ClientInfo } = $props();
 
@@ -110,6 +111,7 @@
         aria-activedescendant={`${uid}-opt-${highlight}`}
         bind:this={list}
         onkeydown={onListKey}
+        transition:pop
       >
         {#each live.clients as other, index (other.clientId)}
           {@const status = pickerStatus(other, clientChoice.seen, clock.now)}

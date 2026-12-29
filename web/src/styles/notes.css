@@ -223,6 +223,7 @@
   height: 100%;
   border-radius: var(--radius);
   background: var(--accent);
+  transition: width 0.45s ease;
 }
 
 #notes .line.done .meter i {
@@ -276,7 +277,7 @@
   flex: 0 1 auto;
 }
 
-/* the title drags the card (lib/noteCardDrag.ts); the card it would land next to shows an accent line on that side */
+/* the title drags the card (lib/notes/layout/noteCardDrag.ts): it follows the pointer and the others make room */
 #notes .note-drag {
   cursor: grab;
   touch-action: none;
@@ -284,15 +285,20 @@
 }
 
 #notes .card.dragging {
-  opacity: 0.45;
+  z-index: 3;
+  border-color: var(--accent);
+}
+
+#notes .card.making-room {
+  transition: transform 0.18s ease;
+}
+
+#notes:has(.card.dragging) .note-grip {
+  visibility: hidden;
 }
 
 #notes .card.dragging .note-drag {
   cursor: grabbing;
-}
-
-#notes .card.drop-target {
-  box-shadow: 0 0 0 3px var(--accent);
 }
 
 /* the title and the in-game header as one block, the card's game links beside it as tall as both lines. Short of

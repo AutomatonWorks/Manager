@@ -149,6 +149,9 @@ async function open(page: Page, mock: Mock): Promise<void> {
   await mockNotes(page, mock);
   await page.goto('/');
   await expect(page.getByTestId('note-card').first()).toBeVisible({ timeout: 15_000 });
+  // the skeletons are gone and nothing moves any more
+  await expect(page.locator('body.booted')).toBeVisible();
+  await expect(page.getByTestId('skeleton-card')).toHaveCount(0);
 }
 
 let mock: Mock;
@@ -273,20 +276,22 @@ test('dragging a card by its title onto another moves it there and saves the ord
   await expect(cards).toHaveCount(2);
   const title = await cards.nth(1).locator('h3').boundingBox();
   const target = await cards.nth(0).boundingBox();
+  const slot = await cards.nth(1).boundingBox();
   expect(title).not.toBeNull();
   expect(target).not.toBeNull();
-  if ((title === null) || (target === null)) {
+  if ((title === null) || (target === null) || (slot === null)) {
     return;
   }
   await page.mouse.move(title.x + 20, title.y + (title.height / 2));
   await page.mouse.down();
   await page.mouse.move(target.x + 30, target.y + 40, { steps: 8 });
-  await expect(cards.nth(0)).toHaveClass(/drop-target/);
+  // the other card has moved out of the way, into the dragged one's place
+  await expect.poll(async () => Math.abs(((await cards.nth(0).boundingBox())?.x ?? 0) - slot.x)).toBeLessThan(1);
   await page.mouse.up();
 
   await expect(cards.nth(0)).toHaveAttribute('data-key', 'zzz:a1');
   await expect(cards.nth(1)).toHaveAttribute('data-key', 'genshin:a1');
-  await expect(page.locator('#notes .drop-target, #notes .dragging')).toHaveCount(0);
+  await expect(page.locator('#notes .making-room, #notes .dragging')).toHaveCount(0);
   expect(mock.writes.filter((write) => write.path === '/api/notes_order').map((write) => write.body)).toEqual([
     { keys: ['zzz:a1', 'genshin:a1'] },
   ]);
@@ -416,14 +421,14 @@ test('the Account filter narrows the cards to one account and is remembered', as
   const width = await filter.evaluate((button) => button.getBoundingClientRect().width);
   await filter.click();
   const list = page.getByRole('listbox', { name: 'Account' });
-  const menuWidth = await list.evaluate((menu) => menu.getBoundingClientRect().width);
+  const menuWidth = await list.evaluate((menu) => (menu as HTMLElement).offsetWidth);
   await expect(list.getByRole('option')).toHaveText([/All accounts\s*3 cards/, /Pilot\s*2 cards\s*GI\s*ZZZ/, /Reroll 2\s*1 card\s*GI/]);
   await page.keyboard.press('Home');
   await page.keyboard.press('ArrowDown');
   await page.keyboard.press('Enter');
   await expect(list.getByRole('option', { name: /^Pilot/ })).toHaveAttribute('aria-selected', 'false');
   await expect(list.getByRole('option', { name: /^Reroll/ })).toHaveAttribute('aria-selected', 'true');
-  expect(await list.evaluate((menu) => menu.getBoundingClientRect().width)).toBe(menuWidth);
+  expect(await list.evaluate((menu) => (menu as HTMLElement).offsetWidth)).toBe(menuWidth);
   expect(await page.getByRole('button', { name: 'Account: Reroll 2' }).evaluate((button) => button.getBoundingClientRect().width)).toBe(width);
   await page.keyboard.press('Escape');
   await expect(page.getByRole('button', { name: 'Account: Reroll 2' })).toBeFocused();

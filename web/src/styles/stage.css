@@ -80,6 +80,10 @@
   cursor: default;
 }
 
+.zzz-item.loading {
+  display: block;
+}
+
 .zzz-item.empty:hover {
   background: none;
 }

@@ -9,7 +9,9 @@
   import ModalRow from './ModalRow.svelte';
   import { calStatus, canUnsnooze, timerClass, upcomingSections } from '../../../lib/calendar/rows/calendarRows';
   import type { CalendarRow, TrackedAccount } from '../../../lib/calendar/calendarTypes';
+  import { anyLeaving } from '../../../lib/calendar/calendar.svelte';
   import { clock } from '../../../lib/dashboard/live.svelte';
+  import { leaveRow } from '../../../lib/motion/transitions';
 
   interface Props {
     label: string;
@@ -43,7 +45,7 @@
         <div class="cal-empty">Nothing else coming up.</div>
       {/if}
       {#each sections as section (section.category)}
-        <div class="cal-section">{section.title}</div>
+        <div class="cal-section" out:leaveRow={{ active: anyLeaving }}>{section.title}</div>
         {#each section.rows as row (row.key)}
           {@const status = calStatus(row, clock.now)}
           <ModalRow {row} text={status.text} level={status.level} statusClass={timerClass(status.kind)} showRecurring {onedit}>

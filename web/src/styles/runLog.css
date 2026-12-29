@@ -31,7 +31,6 @@
 .log-t {
   color: var(--faint);
   flex: none;
-  font-variant-numeric: tabular-nums;
 }
 
 .log-lvl {

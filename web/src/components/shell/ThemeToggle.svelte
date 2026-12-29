@@ -1,11 +1,17 @@
 <script lang="ts">
-  /* The light / dark toggle of Ultra's header, also on the login screen. */
+  /* The light / dark toggle of Ultra's header, also on the login screen. The new theme spreads from its icon. */
+  import { wipeTheme } from '../../lib/motion/themeWipe';
   import { currentTheme, toggleTheme, type Theme } from '../../lib/theme';
 
   /** label given: the phone drawer's row form, with an on / off box for "dark" */
   let { extraClass = '', label = '' }: { extraClass?: string; label?: string } = $props();
 
   let theme = $state<Theme>(currentTheme());
+
+  function toggle(event: MouseEvent): void {
+    const button = event.currentTarget as HTMLButtonElement;
+    wipeTheme(button.querySelector('svg') ?? button, () => (theme = toggleTheme()));
+  }
 </script>
 
 <button
@@ -13,7 +19,7 @@
   type="button"
   title="Toggle light / dark"
   aria-label="Toggle light / dark"
-  onclick={() => (theme = toggleTheme())}
+  onclick={toggle}
 >
   {#if theme === 'light'}
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"

@@ -4,6 +4,7 @@
   import ClientPanel from './ClientPanel.svelte';
   import ScheduleModal from './ScheduleModal.svelte';
   import PairNotice from './PairNotice.svelte';
+  import SkeletonCards from '../ui/loading/SkeletonCards.svelte';
   import AutomatonSettingsModal from '../settings/AutomatonSettingsModal.svelte';
   import PresetStageModal from '../stage/PresetStageModal.svelte';
   import StageSelectModal from '../stage/StageSelectModal.svelte';
@@ -56,7 +57,9 @@
     <div class="section-head"><h2>Clients</h2></div>
   {/if}
   <div id="clients">
-    {#if current === undefined}
+    {#if !live.booted}
+      <SkeletonCards count={1} lines={4} />
+    {:else if current === undefined}
       <div class="empty clients-empty">No clients yet. Open the client on your PC.</div>
     {:else}
       {@const client = current}

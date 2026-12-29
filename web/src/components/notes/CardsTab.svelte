@@ -5,6 +5,7 @@
      the notes' card order (the one dragging the cards sets); hidden cards keep a place too. */
   import MoveButtons from '../controls/MoveButtons.svelte';
   import PushRow from './PushRow.svelte';
+  import SkeletonRows from '../ui/loading/SkeletonRows.svelte';
   import { inOrder } from '../../lib/clients/accountOrder';
   import { choiceDetail, notifiesNow, shownNow } from '../../lib/notes/layout/noteCardChoices';
   import type { CardChange, CardChoiceGame } from '../../lib/notes/notesTypes';
@@ -25,7 +26,11 @@
 
 <PushRow />
 {#if games === null}
-  <div class="empty">{loadError || 'Loading...'}</div>
+  {#if loadError}
+    <div class="empty">{loadError}</div>
+  {:else}
+    <SkeletonRows rows={5} />
+  {/if}
 {:else if games.length === 0}
   <div class="empty">No HoYoLAB account. Log in from the client.</div>
 {:else}

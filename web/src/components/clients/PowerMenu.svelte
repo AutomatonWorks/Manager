@@ -3,6 +3,7 @@
      do). Picking one only asks; lib/power.ts confirms, sends and watches. */
   import { type ClientInfo } from '../../lib/api';
   import { askPower } from '../../lib/controls/power';
+  import { pop } from '../../lib/motion/transitions';
   import { powerActionsOf, powerLabel, type PowerAction } from '../../lib/controls/powerText';
 
   let { client }: { client: ClientInfo } = $props();
@@ -83,7 +84,7 @@
       {@render icon('shutdown')}
     </button>
     {#if open}
-      <div class="power-menu" role="menu" bind:this={menuEl}>
+      <div class="power-menu" role="menu" bind:this={menuEl} transition:pop>
         {#each actions as action (action)}
           <button type="button" class="power-item" role="menuitem" onclick={() => pick(action)}>
             {@render icon(action)}{powerLabel(action)}

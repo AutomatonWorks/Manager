@@ -5,7 +5,9 @@
   import CalRow from './CalRow.svelte';
   import { compactSections } from '../../../lib/calendar/rows/calendarRows';
   import type { CalendarRow } from '../../../lib/calendar/calendarTypes';
+  import { anyLeaving } from '../../../lib/calendar/calendar.svelte';
   import { clock } from '../../../lib/dashboard/live.svelte';
+  import { leaveRow } from '../../../lib/motion/transitions';
 
   interface Props {
     rows: CalendarRow[];
@@ -26,7 +28,7 @@
       {/each}
     </div>
   {:else}
-    <div class="cal-section">{section.title}</div>
+    <div class="cal-section" out:leaveRow={{ active: anyLeaving }}>{section.title}</div>
     {#each section.rows as row (row.key)}
       <CalRow {row} {onedit} />
     {/each}

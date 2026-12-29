@@ -115,8 +115,11 @@
   opacity: 0;
   visibility: hidden;
   pointer-events: none;
+  transform: scale(0.88);
+  transform-origin: top right;
   transition:
     opacity 0.4s ease,
+    transform 0.4s ease,
     visibility 0s linear 0.4s;
 }
 
@@ -124,7 +127,10 @@
   opacity: 1;
   visibility: visible;
   pointer-events: auto;
-  transition: opacity 0.4s ease;
+  transform: none;
+  transition:
+    opacity 0.12s ease-out,
+    transform 0.12s ease-out;
 }
 
 .hdr-link-menu-title {
@@ -206,7 +212,6 @@
 
 .sched-row .when {
   color: var(--accent);
-  font-variant-numeric: tabular-nums;
   font-weight: 700;
   font-size: 15px;
 }

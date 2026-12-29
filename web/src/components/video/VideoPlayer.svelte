@@ -9,6 +9,7 @@
   import { toast } from '../../lib/dialogs/dialogs.svelte';
   import { focusFirst, restoreFocus, trapTab } from '../../lib/dialogs/focusTrap';
   import { live } from '../../lib/dashboard/live.svelte';
+  import { isCovered, modalClosed, modalOpened } from '../../lib/dialogs/modalCover.svelte';
   import { registerDialog } from '../../lib/dialogs/modalStack';
   import { storageGet, storageSet } from '../../lib/storage';
   import { videoApi } from '../../lib/video/videoApi';
@@ -43,6 +44,7 @@
   let bitrate = $state(savedPick(BITRATE_KEY, BITRATE_CHOICES, DEFAULT_BITRATE));
   let showStats = $state(storageGet(STATS_KEY) === '1');
   let hasAudio = $state(false);
+  let modalId = $state(0);
 
   const watched = untrack(() => target);
   const chrome = createChromeIdle(
@@ -115,12 +117,15 @@
   onMount(() => {
     const previous = document.activeElement;
     const unregister = registerDialog(PLAYER_LAYER, closePlayer);
+    const own = modalOpened(PLAYER_LAYER);
+    modalId = own;
     const focusTimer = setTimeout(() => focusFirst(shellEl), 30);
     chrome.wake();
     void connect();
     return () => {
       clearTimeout(focusTimer);
       unregister();
+      modalClosed(own);
       chrome.stop();
       session.close();
       if (document.fullscreenElement !== null) {
@@ -136,6 +141,7 @@
 <div class="modal-backdrop" id="videoModal" style:z-index={PLAYER_LAYER} role="presentation">
   <div
     class="video-shell"
+    class:covered={isCovered(modalId)}
     class:idle
     id="videoShell"
     role="dialog"

@@ -8,7 +8,9 @@
   import RowName from './RowName.svelte';
   import { calDelta, windowTip } from '../../../lib/calendar/rows/calendarRows';
   import type { CalendarRow, Level } from '../../../lib/calendar/calendarTypes';
+  import { isLeaving } from '../../../lib/calendar/calendar.svelte';
   import { clock } from '../../../lib/dashboard/live.svelte';
+  import { leaveRow } from '../../../lib/motion/transitions';
 
   interface Props {
     row: CalendarRow;
@@ -23,7 +25,7 @@
   let { row, text, level, statusClass = '', showRecurring = false, lead, onedit }: Props = $props();
 </script>
 
-<div class="line {level} compl-row" class:is-hidden={row.hidden} data-testid="cal-modal-row" data-key={row.key}>
+<div class="line {level} compl-row" class:is-hidden={row.hidden} data-testid="cal-modal-row" data-key={row.key} out:leaveRow|global={{ active: () => isLeaving(row) }}>
   <div class="cal-lead">{@render lead()}</div>
   <div class="compl-left">
     <div class="txt"><RowName {row} {showRecurring} showSnoozed /></div>

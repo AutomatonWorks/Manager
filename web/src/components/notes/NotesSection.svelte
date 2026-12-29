@@ -10,6 +10,7 @@
   import NotesManageModal from './NotesManageModal.svelte';
   import NoteCard from './NoteCard.svelte';
   import RowGrip from './RowGrip.svelte';
+  import SkeletonCards from '../ui/loading/SkeletonCards.svelte';
   import { calendar } from '../../lib/calendar/calendar.svelte';
   import { DESKTOP } from '../../lib/mobile/desktopQuery';
   import { accountOptions, effectiveAccount, filterCards, hasSeveralAccounts } from '../../lib/notes/noteAccounts';
@@ -20,14 +21,16 @@
   import type { NoteCard as NoteCardData } from '../../lib/notes/notesTypes';
 
   let manageOpen = $state(false);
-  let notesBox: HTMLDivElement;
+  // state: the cards get it as a prop
+  let notesBox = $state<HTMLDivElement>() as HTMLDivElement;
   const desktop = new MediaQuery(DESKTOP);
 
   const allCards = $derived(notes.payload?.cards ?? []);
   const filtering = $derived((calendar.payload?.multiAccount === true) && hasSeveralAccounts(allCards));
   const account = $derived(filtering ? effectiveAccount(allCards, notes.account) : '');
   const cards = $derived(filterCards(allCards, account));
-  const cols = $derived(notesCols(notes.columns, cards.length));
+  const loading = $derived((notes.payload === null) && !notes.loaded);
+  const cols = $derived(notesCols(notes.columns, loading ? notes.columns : cards.length));
   const layout = $derived(noteLayouts[cols] ?? null);
   const stale = $derived(isStale(notes.payload?.ageSeconds ?? null));
   // flat cards for the grid until a layout exists, rows of `cols` cards once it does
@@ -58,11 +61,13 @@
   {/if}
   <div id="notes" data-cols={cols} bind:this={notesBox}>
     {#snippet card(note: NoteCardData, grip: boolean)}
-      <NoteCard card={note} {stale} share={shareOf(note.key)} {grip} ongrip={(event) => beginWidthDrag(event, notesBox, cols, note.key)} ondrop={(target) => void reorderNotes(note.key, target)} />
+      <NoteCard card={note} box={notesBox} {stale} share={shareOf(note.key)} {grip} ongrip={(event) => beginWidthDrag(event, notesBox, cols, note.key)} ondrop={(target) => void reorderNotes(note.key, target)} />
     {/snippet}
     {#if notes.payload === null}
       {#if notes.loaded}
         <div class="empty notes-empty">Couldn't load the notes: {notes.error}</div>
+      {:else}
+        <SkeletonCards count={notes.columns} lines={6} />
       {/if}
     {:else if cards.length === 0}
       <div class="empty notes-empty">

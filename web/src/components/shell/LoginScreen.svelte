@@ -6,6 +6,7 @@
   import ThemeToggle from './ThemeToggle.svelte';
   import { ApiError } from '../../lib/api';
   import { emailProblem, login, MIN_PASSWORD_LENGTH, newPasswordProblem, setupPassword } from '../../lib/session/authApi';
+  import { shake } from '../../lib/motion/feedback';
   import { enter, session } from '../../lib/session/session.svelte';
 
   let { setup }: { setup: boolean } = $props();
@@ -16,7 +17,11 @@
   let error = $state('');
   let busy = $state(false);
   let helpOpen = $state(false);
+  /** the refused fields, until one of them is edited */
+  let invalid = $state<'' | 'email' | 'password' | 'both'>('');
   let emailInput: HTMLInputElement | undefined = $state();
+  let passwordInput: HTMLInputElement | undefined = $state();
+  let confirmInput: HTMLInputElement | undefined = $state();
 
   onMount(() => {
     const timer = setTimeout(() => emailInput?.focus(), 50);
@@ -33,10 +38,22 @@
     return failure.message;
   }
 
+  function refuse(fields: 'email' | 'password' | 'both'): void {
+    invalid = fields;
+    if (fields !== 'password') {
+      shake(emailInput);
+    }
+    if (fields !== 'email') {
+      shake(passwordInput, confirmInput);
+    }
+  }
+
   async function submit(event: SubmitEvent): Promise<void> {
     event.preventDefault();
-    error = emailProblem(email) || (setup ? newPasswordProblem(password, confirm) : '');
+    const badEmail = emailProblem(email);
+    error = badEmail || (setup ? newPasswordProblem(password, confirm) : '');
     if (error) {
+      refuse(badEmail ? 'email' : 'password');
       return;
     }
     busy = true;
@@ -52,6 +69,9 @@
         error = 'A password was just set from somewhere else: log in with it.';
       } else {
         error = failureText(failure);
+        if ((failure instanceof ApiError) && (failure.status === 401)) {
+          refuse('both');
+        }
       }
       return;
     } finally {
@@ -73,7 +93,7 @@
         Create a password of at least {MIN_PASSWORD_LENGTH} characters
       </p>
     {/if}
-    <form method="post" action="" onsubmit={(event) => void submit(event)}>
+    <form method="post" action="" onsubmit={(event) => void submit(event)} oninput={() => (invalid = '')}>
       <input
         type="email"
         name="email"
@@ -81,6 +101,7 @@
         placeholder="Email"
         aria-label="Email"
         required
+        aria-invalid={(invalid === 'email') || (invalid === 'both')}
         bind:this={emailInput}
         bind:value={email}
       />
@@ -91,6 +112,8 @@
         placeholder={setup ? 'New password' : 'Password'}
         aria-label={setup ? 'New password' : 'Password'}
         required
+        aria-invalid={(invalid === 'password') || (invalid === 'both')}
+        bind:this={passwordInput}
         bind:value={password}
       />
       {#if setup}
@@ -101,6 +124,8 @@
           placeholder="Confirm password"
           aria-label="Confirm password"
           required
+          aria-invalid={invalid === 'password'}
+          bind:this={confirmInput}
           bind:value={confirm}
         />
       {/if}

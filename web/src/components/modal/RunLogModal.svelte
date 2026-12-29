@@ -3,6 +3,7 @@
      open and on Refresh. It follows the tail while the run goes, unless the user has scrolled up to read. */
   import { onMount, tick } from 'svelte';
   import Modal from './Modal.svelte';
+  import SkeletonRows from '../ui/loading/SkeletonRows.svelte';
   import { errorText, sendCommand } from '../../lib/api';
   import { closeLogModal, type LogTarget } from '../../lib/runs/log/runLog.svelte';
   import { levelClass, logClock, type LogLine } from '../../lib/runs/log/runLogLines';
@@ -59,7 +60,7 @@
       {#if failure}
         <div class="empty">Couldn't read the log: {failure}</div>
       {:else if lines === null}
-        <div class="empty">Loading...</div>
+        <SkeletonRows rows={4} />
       {:else}
         {#each lines as line, index (index)}
           <div class="log-line {levelClass(line.level)}">

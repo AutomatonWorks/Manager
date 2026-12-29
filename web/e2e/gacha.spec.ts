@@ -74,7 +74,7 @@ test('the export runs on the PC with the game open and shows the URL to copy', a
   expect(agent.sent).toEqual(['export_gacha', 'gacha_result']);
   await expect(popup.getByRole('button', { name: 'Copy and open Test Tracker' })).toBeVisible();
   await popup.getByRole('button', { name: 'Copy link' }).click();
-  await expect(page.getByText('link copied')).toBeVisible();
+  await expect(popup.getByRole('button', { name: 'Copied' })).toBeVisible();
   expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(URL_FOUND);
 });
 

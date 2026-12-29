@@ -3,6 +3,7 @@
      Save: the server ends every session, this one gets a fresh cookie and stays in. */
   import Modal from '../../modal/Modal.svelte';
   import { ApiError, errorText } from '../../../lib/api';
+  import { shake } from '../../../lib/motion/feedback';
   import { changePassword, newPasswordProblem } from '../../../lib/session/authApi';
   import { toast } from '../../../lib/dialogs/dialogs.svelte';
 
@@ -13,18 +14,29 @@
   let confirm = $state('');
   let error = $state('');
   let saving = $state(false);
+  let invalid = $state<'' | 'current' | 'new'>('');
+  let currentInput: HTMLInputElement;
+  let newInput: HTMLInputElement;
+  let confirmInput: HTMLInputElement;
 
   async function save(event: SubmitEvent): Promise<void> {
     event.preventDefault();
     error = newPasswordProblem(password, confirm);
     if (error) {
+      invalid = 'new';
+      shake(newInput, confirmInput);
       return;
     }
     saving = true;
     try {
       await changePassword(current, password);
     } catch (failure) {
-      error = ((failure instanceof ApiError) && (failure.status === 401)) ? 'The current password is wrong.' : errorText(failure);
+      const wrong = (failure instanceof ApiError) && (failure.status === 401);
+      error = wrong ? 'The current password is wrong.' : errorText(failure);
+      if (wrong) {
+        invalid = 'current';
+        shake(currentInput);
+      }
       return;
     } finally {
       saving = false;
@@ -40,19 +52,19 @@
     <span class="spacer"></span>
     <button class="icon quiet" aria-label="Close" onclick={onclose}>&times;</button>
   {/snippet}
-  <form id="passwordForm" class="modal-body" onsubmit={(event) => void save(event)}>
+  <form id="passwordForm" class="modal-body" onsubmit={(event) => void save(event)} oninput={() => (invalid = '')}>
     <input type="text" name="username" autocomplete="username" value="admin" hidden />
     <label class="field" for="passwordCurrent"
       ><span>Current password</span>
-      <input type="password" id="passwordCurrent" autocomplete="current-password" bind:value={current} /></label
+      <input type="password" id="passwordCurrent" autocomplete="current-password" aria-invalid={invalid === 'current'} bind:this={currentInput} bind:value={current} /></label
     >
     <label class="field" for="passwordNew"
       ><span>New password</span>
-      <input type="password" id="passwordNew" autocomplete="new-password" placeholder="At least 8 characters" bind:value={password} /></label
+      <input type="password" id="passwordNew" autocomplete="new-password" placeholder="At least 8 characters" aria-invalid={invalid === 'new'} bind:this={newInput} bind:value={password} /></label
     >
     <label class="field" for="passwordConfirm"
       ><span>Confirm new password</span>
-      <input type="password" id="passwordConfirm" autocomplete="new-password" bind:value={confirm} /></label
+      <input type="password" id="passwordConfirm" autocomplete="new-password" aria-invalid={invalid === 'new'} bind:this={confirmInput} bind:value={confirm} /></label
     >
     <p class="sub">Every other browser logged in to this dashboard is logged out.</p>
     <p class="rem-error" role="alert">{error}</p>

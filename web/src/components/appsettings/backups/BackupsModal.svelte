@@ -2,6 +2,7 @@
   /* The stored backups (Ultra's #backupsModal), newest first: each can be downloaded off the machine or restored. */
   import { onMount } from 'svelte';
   import Modal from '../../modal/Modal.svelte';
+  import SkeletonRows from '../../ui/loading/SkeletonRows.svelte';
   import { errorText } from '../../../lib/api';
   import { backupPath, backupSize, backupWhen, fetchBackups, type StoredBackup } from '../../../lib/settings/backupsApi';
   import { toast } from '../../../lib/dialogs/dialogs.svelte';
@@ -47,7 +48,7 @@
     {#if failed}
       <div class="empty">Couldn't read the backups folder.</div>
     {:else if backups === null}
-      <div class="empty">Loading...</div>
+      <SkeletonRows />
     {:else}
       {#each backups as backup (backup.name)}
         <div class="sched-row" data-backup={backup.name}>

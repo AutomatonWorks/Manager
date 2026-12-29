@@ -2,6 +2,8 @@
    with countdowns ticking off live's clock instead of a refetch. A failed poll keeps what is on screen: unknown is
    not empty. Every failed action shows the server's reason. */
 
+import { tick } from 'svelte';
+import { SvelteSet } from 'svelte/reactivity';
 import { errorText } from '../api';
 import {
   deleteItem,
@@ -13,6 +15,7 @@ import {
 } from './calendarApi';
 import { setTracking } from './accounts/calendarAccountsApi';
 import { doneBody } from './tracking/calendarDone';
+import { doneChange, patchRow, snoozeChange, type RowChange } from './tracking/calendarEdits';
 import { linkItems, unlinkItem } from './editing/calendarFiltersApi';
 import { currentWeekStart } from './calendarReset';
 import type { CalendarPayload, CalendarRow, GameInfo, GameKey } from './calendarTypes';
@@ -37,11 +40,30 @@ let running: Promise<void> | null = null;
 let again = false;
 let pendingFilter: string | null = null;
 let savingFilter = false;
+// edits on their way to the server, and how many have started or landed: a poll that overlaps one carries the old row
+let editsOut = 0;
+let editStamp = 0;
+// the last edit sent, settled or not: the next one waits for it, or a quick Restore could overtake a slow done
+let lastSent: Promise<unknown> = Promise.resolve();
+// the stored keys of the rows the user just acted on: their removal from a list is animated
+const leaving = new SvelteSet<string>();
+
+export function isLeaving(row: CalendarRow): boolean {
+  return leaving.has(row.fileKey);
+}
+
+export function anyLeaving(): boolean {
+  return leaving.size > 0;
+}
 
 async function pass(): Promise<void> {
   try {
     const previous = calendar.payload?.tracking;
+    const stamp = editStamp;
     const payload = await fetchCalendar();
+    if ((editsOut > 0) || (stamp !== editStamp)) {
+      return;
+    }
     if (savingFilter || (previous !== calendar.payload?.tracking)) {
       payload.tracking = calendar.payload?.tracking ?? payload.tracking;
     }
@@ -99,34 +121,75 @@ export function offsetHours(game: GameKey): number {
   return gameInfo(game)?.resetUtcOffsetHours ?? 0;
 }
 
-async function attempt(failTitle: string, work: () => Promise<unknown>, done: string): Promise<boolean> {
+async function attempt(failTitle: string, work: () => Promise<unknown>, done: string | null): Promise<boolean> {
   try {
     await work();
   } catch (error) {
     await showMessage(failTitle, errorText(error));
     return false;
   }
-  toast(done);
+  if (done !== null) {
+    toast(done);
+  }
   await reloadAfterAction();
   return true;
+}
+
+/** `attempt` for something that takes the row off the list it is on. */
+async function attemptLeaving(row: CalendarRow, failTitle: string, work: () => Promise<unknown>, done: string | null): Promise<boolean> {
+  leaving.add(row.fileKey);
+  try {
+    const ok = await attempt(failTitle, work, done);
+    await tick();
+    return ok;
+  } finally {
+    leaving.delete(row.fileKey);
+  }
+}
+
+/** Shows the change at once and sends it after; a refusal puts the row back before saying why. */
+function editRow(row: CalendarRow, change: RowChange, failTitle: string, send: () => Promise<unknown>, done: string | null): Promise<boolean> {
+  return attemptLeaving(row, failTitle, async () => {
+    editsOut += 1;
+    editStamp += 1;
+    const before = patchRow(calendar.payload, row, change);
+    const sent = lastSent.then(send);
+    lastSent = sent.catch(() => undefined);
+    try {
+      await sent;
+    } catch (error) {
+      if (before !== null) {
+        patchRow(calendar.payload, row, before);
+      }
+      throw error;
+    } finally {
+      editsOut -= 1;
+      editStamp += 1;
+    }
+  }, done);
 }
 
 /** Complete or restore any item, whatever its category or source. */
 export function markDone(row: CalendarRow, done: boolean): Promise<boolean> {
   const weekStart = currentWeekStart(offsetHours(row.game), Date.now() / 1000);
-  return attempt(
+  const body = doneBody(row, done, weekStart);
+  return editRow(
+    row,
+    doneChange(done),
     done ? "Couldn't mark the item done" : "Couldn't restore the item",
-    () => setDone(doneBody(row, done, weekStart)),
+    () => setDone(body),
     done ? 'done' : 'restored',
   );
 }
 
 /** until: unix time; null unsnoozes. */
 export function snooze(row: CalendarRow, until: number | null): Promise<boolean> {
-  return attempt(
+  return editRow(
+    row,
+    snoozeChange(until),
     until ? "Couldn't snooze the item" : "Couldn't unsnooze the item",
     () => setSnooze(row.fileKey, row.account, until),
-    until ? 'snoozed' : 'unsnoozed',
+    until ? null : 'unsnoozed',
   );
 }
 
@@ -153,7 +216,8 @@ export async function removeItem(row: CalendarRow): Promise<boolean> {
   if (!(await askConfirm(`${verb}?`, question, verb))) {
     return false;
   }
-  return attempt(
+  return attemptLeaving(
+    row,
     isUser ? "Couldn't delete the item" : "Couldn't mark the item done",
     () => deleteItem(row.fileKey, row.account),
     isUser ? 'deleted' : 'done',

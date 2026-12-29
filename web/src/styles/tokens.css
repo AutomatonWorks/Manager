@@ -100,7 +100,22 @@ body {
   background: var(--bg);
   color: var(--fg);
   -webkit-font-smoothing: antialiased;
+  /* clocks and counts change in place: proportional digits would make them jitter sideways */
+  font-variant-numeric: tabular-nums;
   min-height: 100vh;
+}
+
+/* the theme wipe (lib/motion/themeWipe.ts) draws the new page over the old one itself */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+
+.theme-wiping *,
+.theme-wiping *::before,
+.theme-wiping *::after {
+  transition: none !important;
 }
 
 /* Everything that moves here is feedback, never content, so honour the OS switch and stop moving. */
@@ -113,9 +128,4 @@ body {
     transition-duration: 0.001ms !important;
     scroll-behavior: auto !important;
   }
-}
-
-/* clocks re-render every second: proportional digits would make them jitter sideways */
-.run-elapsed {
-  font-variant-numeric: tabular-nums;
 }

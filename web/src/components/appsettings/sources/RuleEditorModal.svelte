@@ -7,6 +7,7 @@
   import Modal from '../../modal/Modal.svelte';
   import { calendar } from '../../../lib/calendar/calendar.svelte';
   import { newRuleId, RULE_SOURCE_LABELS } from '../../../lib/calendar/editing/calendarFilters';
+  import { shake } from '../../../lib/motion/feedback';
   import { CATEGORIES } from '../../../lib/calendar/rows/calendarRows';
   import type { FilterRule, RuleAction, RuleMatch } from '../../../lib/calendar/calendarTypes';
 
@@ -22,6 +23,7 @@
   const isNew = untrack(() => rule.id === '');
   let draft = $state(untrack(() => ({ ...rule, id: rule.id || newRuleId() })));
   let error = $state('');
+  let textInput: HTMLInputElement;
 
   const MATCHES: [RuleMatch, string][] = [
     ['contains', 'Contains'],
@@ -35,6 +37,7 @@
   function save(): void {
     if (draft.text.trim() === '') {
       error = 'The title text is required.';
+      shake(textInput);
       return;
     }
     onsave($state.snapshot(draft));
@@ -84,7 +87,7 @@
           <button type="button" class="seg-btn" class:active={draft.match === key} aria-pressed={draft.match === key} onclick={() => (draft.match = key)}>{label}</button>
         {/each}
       </div>
-      <input type="text" aria-label="Title text" placeholder={(draft.match === 'contains') ? 'e.g. tcg' : 'e.g. ^genius invokation'} bind:value={draft.text} />
+      <input type="text" aria-label="Title text" aria-invalid={error !== ''} oninput={() => (error = '')} bind:this={textInput} placeholder={(draft.match === 'contains') ? 'e.g. tcg' : 'e.g. ^genius invokation'} bind:value={draft.text} />
     </div>
     <p class="sub rem-note match-note">
       {(draft.match === 'contains')

@@ -7,7 +7,9 @@
   import RowName from './RowName.svelte';
   import { calStatus, timerClass, windowTip } from '../../../lib/calendar/rows/calendarRows';
   import type { CalendarRow } from '../../../lib/calendar/calendarTypes';
+  import { isLeaving } from '../../../lib/calendar/calendar.svelte';
   import { clock } from '../../../lib/dashboard/live.svelte';
+  import { leaveRow } from '../../../lib/motion/transitions';
 
   interface Props {
     row: CalendarRow;
@@ -19,7 +21,7 @@
   const status = $derived(calStatus(row, clock.now));
 </script>
 
-<div class="line {status.level} cal-row" class:notice={row.category === 'notice'} class:is-hidden={row.hidden} data-testid="cal-row" data-key={row.key}>
+<div class="line {status.level} cal-row" class:notice={row.category === 'notice'} class:is-hidden={row.hidden} data-testid="cal-row" data-key={row.key} out:leaveRow|global={{ active: () => isLeaving(row) }}>
   <div class="cal-lead" class:void={row.preview}><LeadButtons {row} /></div>
   <div class="txt">
     <RowName {row} />

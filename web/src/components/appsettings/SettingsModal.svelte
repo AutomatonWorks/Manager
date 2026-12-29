@@ -12,7 +12,9 @@
   import ThresholdsTab from './ThresholdsTab.svelte';
   import LinkEditorModal from '../links/LinkEditorModal.svelte';
   import Modal from '../modal/Modal.svelte';
+  import SkeletonRows from '../ui/loading/SkeletonRows.svelte';
   import { errorText } from '../../lib/api';
+  import { slidingTabs } from '../../lib/motion/slidingTabs';
   import { fetchPollHours, fetchSchedule, savePollHours, saveSchedule } from '../../lib/settings/backupsApi';
   import { reloadCalendar } from '../../lib/calendar/calendar.svelte';
   import { fetchGames, setGameLayout } from '../../lib/calendar/calendarApi';
@@ -149,14 +151,18 @@
     <span class="spacer"></span>
     <button class="icon quiet" aria-label="Close settings" onclick={onclose}>&times;</button>
   {/snippet}
-  <div class="tabs settings-tabs" role="tablist">
+  <div class="tabs settings-tabs" role="tablist" {@attach slidingTabs}>
     {#each TABS as [key, label] (key)}
       <button type="button" class="tab-btn" class:active={tab === key} role="tab" aria-selected={tab === key} onclick={() => (tab = key)}>{label}</button>
     {/each}
   </div>
   <div class="modal-body">
     {#if (general === null) || (games === null) || (thresholds === null) || (links === null) || (linkStyle === null) || (sources === null)}
-      <div class="empty">{error || 'Loading...'}</div>
+      {#if error}
+        <div class="empty">{error}</div>
+      {:else}
+        <SkeletonRows rows={8} />
+      {/if}
     {:else if tab === 'general'}
       <GeneralTab bind:draft={general} />
     {:else if tab === 'games'}

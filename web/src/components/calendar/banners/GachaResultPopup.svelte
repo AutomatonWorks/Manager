@@ -5,10 +5,11 @@
      selecting the text still works. Add tracker opens the link editor set to Pull tracker; a tracker added there gets
      its button here at once. */
   import { onMount } from 'svelte';
+  import CopyButton from '../../controls/CopyButton.svelte';
   import LinkEditorModal from '../../links/LinkEditorModal.svelte';
   import Modal from '../../modal/Modal.svelte';
   import { errorText } from '../../../lib/api';
-  import { showMessage, toast } from '../../../lib/dialogs/dialogs.svelte';
+  import { showMessage } from '../../../lib/dialogs/dialogs.svelte';
   import { gachaResult, type GachaResult } from '../../../lib/gacha/gachaExport.svelte';
   import { pullTrackers } from '../../../lib/links/linkDisplay';
   import { addLinkNow, headerLinks } from '../../../lib/links/links.svelte';
@@ -32,18 +33,20 @@
     gachaResult.current = null;
   }
 
-  async function copy(): Promise<void> {
+  async function copy(): Promise<boolean> {
     try {
       await navigator.clipboard.writeText(result.url);
-      toast('link copied');
     } catch (error) {
       await showMessage("Couldn't copy", errorText(error));
+      return false;
     }
+    return true;
   }
 
-  function copyAndOpen(url: string): void {
-    void copy();
+  function copyAndOpen(url: string): Promise<boolean> {
+    const copied = copy();
     window.open(url, '_blank', 'noopener');
+    return copied;
   }
 </script>
 
@@ -59,9 +62,9 @@
     {#if canCopy}
       <div class="json-foot">
         {#each trackers as tracker (tracker.name)}
-          <button class="primary" onclick={() => copyAndOpen(tracker.url)}>Copy and open {tracker.name}</button>
+          <CopyButton label="Copy and open {tracker.name}" oncopy={() => copyAndOpen(tracker.url)} />
         {/each}
-        <button class="primary" onclick={() => void copy()}>Copy link</button>
+        <CopyButton label="Copy link" oncopy={copy} />
       </div>
     {/if}
   </div>

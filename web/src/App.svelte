@@ -12,6 +12,7 @@
   import ClientsSection from './components/clients/ClientsSection.svelte';
   import ConfirmDialog from './components/modal/ConfirmDialog.svelte';
   import InputDialog from './components/modal/InputDialog.svelte';
+  import ModalScrim from './components/modal/ModalScrim.svelte';
   import PickDialog from './components/modal/PickDialog.svelte';
   import RunLogModal from './components/modal/RunLogModal.svelte';
   import VideoPlayer from './components/video/VideoPlayer.svelte';
@@ -55,7 +56,7 @@
     };
   });
 
-  // the body classes styles/shell.css keys on: booted (the loader goes), stale (dimmed), refreshing. The login and
+  // the body classes styles/shell.css keys on: booted (index.html stops waiting), stale (dimmed), refreshing. The login and
   // setup screens are booted too: no poll runs there, and index.html's watchdog would call the app hung.
   $effect(() => {
     const loggedOut = (session.view === 'login') || (session.view === 'setup');
@@ -74,8 +75,6 @@
   <AppHeader />
 
   <div id="staleBar" role="status">{live.refreshing ? 'Refreshing...' : 'Automaton Manager unreachable'}</div>
-
-  <div id="bootLoader"><span class="spinner" aria-hidden="true"></span><span>Loading the dashboard...</span></div>
 
   <main data-view={phoneNav.view}>
     <NotesSection />
@@ -101,6 +100,7 @@
   {/if}
 {/if}
 
+<ModalScrim />
 <Toast />
 <DesktopSiteBanner />
 {#if runLog.current !== null}

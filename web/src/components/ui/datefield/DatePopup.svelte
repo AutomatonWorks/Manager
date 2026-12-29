@@ -7,7 +7,8 @@
 
   function place(anchor: HTMLElement, panel: HTMLElement): void {
     const anchorBox = anchor.getBoundingClientRect();
-    const panelBox = panel.getBoundingClientRect();
+    // the laid-out size: the box on screen is still growing
+    const panelBox = { width: panel.offsetWidth, height: panel.offsetHeight };
     const spaceBelow = window.innerHeight - anchorBox.bottom;
     const below = (spaceBelow >= (panelBox.height + EDGE)) || (spaceBelow >= anchorBox.top);
     const top = below ? (anchorBox.bottom + GAP) : (anchorBox.top - panelBox.height - GAP);
@@ -15,6 +16,7 @@
     const left = Math.max(EDGE, Math.min(centred, window.innerWidth - panelBox.width - EDGE));
     panel.style.top = `${Math.max(EDGE, top)}px`;
     panel.style.left = `${left}px`;
+    panel.style.transformOrigin = below ? 'top' : 'bottom';
   }
 </script>
 
@@ -22,6 +24,7 @@
   /* A floating panel portalled to <body>, so a modal's own scroll area can never clip or drag it along. Closes on
      a press outside it and its anchor, and on Escape (which must not also reach the dialog underneath). */
   import { onMount, type Snippet } from 'svelte';
+  import { pop } from '../../../lib/motion/transitions';
 
   interface Props {
     anchor: HTMLElement;
@@ -67,6 +70,6 @@
 </script>
 
 <!-- mousedown is cancelled so a press on a cell never moves focus off the field it belongs to -->
-<div class="datefield-popup {cls}" bind:this={panel} role="presentation" onmousedown={(event) => event.preventDefault()}>
+<div class="datefield-popup {cls}" bind:this={panel} role="presentation" transition:pop|global onmousedown={(event) => event.preventDefault()}>
   {@render children()}
 </div>

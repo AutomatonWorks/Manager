@@ -5,6 +5,7 @@
   import { tick } from 'svelte';
   import { includesAccount, toggleAccount } from '../../lib/accountFilter';
   import { moveHighlight, type DropdownOption } from '../../lib/dialogs/dropdown';
+  import { pop } from '../../lib/motion/transitions';
 
   interface Props {
     /** the small uppercase label inside the button, also its accessible name */
@@ -153,6 +154,7 @@
       aria-activedescendant={`${uid}-opt-${highlight}`}
       bind:this={list}
       onkeydown={onListKey}
+      transition:pop
     >
       {#each options as option, index (option.id)}
         <li
@@ -279,6 +281,7 @@
     top: calc(100% + 4px);
     right: 0;
     z-index: 20;
+    transform-origin: top right;
     min-width: 100%;
     max-width: min(360px, calc(100vw - 32px));
     margin: 0;

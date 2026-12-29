@@ -7,10 +7,11 @@
   import Modal from '../../modal/Modal.svelte';
   import AccountTabs from '../accounts/AccountTabs.svelte';
   import ModalRow from '../agenda/ModalRow.svelte';
-  import { markDone } from '../../../lib/calendar/calendar.svelte';
+  import { anyLeaving, markDone } from '../../../lib/calendar/calendar.svelte';
   import { completedSections, windowDates } from '../../../lib/calendar/rows/calendarRows';
   import type { CalendarRow, TrackedAccount } from '../../../lib/calendar/calendarTypes';
   import { clock } from '../../../lib/dashboard/live.svelte';
+  import { leaveRow } from '../../../lib/motion/transitions';
 
   interface Props {
     label: string;
@@ -41,7 +42,7 @@
         <div class="cal-empty">Nothing has been completed.</div>
       {/if}
       {#each sections as section (section.category)}
-        <div class="cal-section">{section.title}</div>
+        <div class="cal-section" out:leaveRow={{ active: anyLeaving }}>{section.title}</div>
         {#each section.rows as row (row.key)}
           <ModalRow {row} text={windowDates(row)} level={row.level} {onedit}>
             {#snippet lead()}

@@ -3,6 +3,7 @@
      automaton's manifest; the values are read from and written straight back to that PC, per account. */
   import { onMount } from 'svelte';
   import Modal from '../modal/Modal.svelte';
+  import { slidingTabs } from '../../lib/motion/slidingTabs';
   import SettingsGroupPanel from './SettingsGroupPanel.svelte';
   import { errorText, type ClientInfo } from '../../lib/api';
   import { versionLine } from '../../lib/clients/clients';
@@ -152,7 +153,7 @@
             </label>
           {/if}
           {#if tabs.length > 1}
-            <div class="tabs" role="tablist">
+            <div class="tabs" role="tablist" {@attach slidingTabs}>
               {#each tabs as entry (entry.key)}
                 <button type="button" class="tab-btn" class:active={entry.key === shownTab?.key} role="tab"
                   aria-selected={entry.key === shownTab?.key} onclick={() => (tabKey = entry.key)}>{entry.label}</button>

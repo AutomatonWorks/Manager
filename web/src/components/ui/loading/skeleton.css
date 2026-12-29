@@ -1,0 +1,54 @@
+/* Loading stand-ins. They show only after a moment: on a LAN the data is there first, and a skeleton that comes and
+   goes in a frame is a flicker. */
+.skeleton {
+  animation: skeleton-in 0.2s ease 0.15s both, skeleton-breathe 1.6s ease-in-out 0.35s infinite;
+}
+
+.bone {
+  display: block;
+  height: 12px;
+  width: 38%;
+  border-radius: var(--radius);
+  background: var(--panel3);
+}
+
+.bone-title {
+  height: 18px;
+  width: 45%;
+  margin-bottom: 18px;
+}
+
+.bone-line {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  height: 30px;
+}
+
+.bone-value {
+  width: 22%;
+}
+
+.bone-line:nth-child(odd) .bone:first-child {
+  width: 52%;
+}
+
+.bone-line:nth-child(3n) .bone-value {
+  width: 30%;
+}
+
+.skeleton-rows .bone-line {
+  height: 48px;
+}
+
+@keyframes skeleton-in {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes skeleton-breathe {
+  50% {
+    opacity: 0.55;
+  }
+}

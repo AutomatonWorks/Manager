@@ -4,6 +4,7 @@
      the first control gets focus, Tab stays inside, and focus goes back where it was on close. */
   import { onMount, type Snippet } from 'svelte';
   import { focusFirst, restoreFocus, trapTab } from '../../lib/dialogs/focusTrap';
+  import { isCovered, modalClosed, modalOpened } from '../../lib/dialogs/modalCover.svelte';
   import { registerDialog } from '../../lib/dialogs/modalStack';
 
   interface Props {
@@ -21,14 +22,18 @@
 
   let dialogEl: HTMLDivElement;
   let downOnBackdrop = false;
+  let modalId = $state(0);
 
   onMount(() => {
     const previous = document.activeElement;
     const unregister = registerDialog(layer, () => onclose());
+    const own = modalOpened(layer);
+    modalId = own;
     const timer = setTimeout(() => focusFirst(dialogEl), 30);
     return () => {
       clearTimeout(timer);
       unregister();
+      modalClosed(own);
       restoreFocus(previous);
     };
   });
@@ -49,6 +54,7 @@
 <div class="modal-backdrop" {id} style:z-index={layer} role="presentation" onmousedown={onBackdropDown} onmouseup={onBackdropUp}>
   <div
     class="modal"
+    class:covered={isCovered(modalId)}
     role="dialog"
     aria-modal="true"
     aria-labelledby={titleId}

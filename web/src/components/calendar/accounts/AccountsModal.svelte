@@ -6,6 +6,7 @@
   import { onMount } from 'svelte';
   import MoveButtons from '../../controls/MoveButtons.svelte';
   import Modal from '../../modal/Modal.svelte';
+  import SkeletonRows from '../../ui/loading/SkeletonRows.svelte';
   import { movedId } from '../../../lib/clients/accountOrder';
   import { errorText } from '../../../lib/api';
   import { reloadCalendar } from '../../../lib/calendar/calendar.svelte';
@@ -71,7 +72,11 @@
   {/snippet}
   <div class="modal-body">
     {#if report === null}
-      <div class="empty">{error || 'Loading...'}</div>
+      {#if error}
+        <div class="empty">{error}</div>
+      {:else}
+        <SkeletonRows rows={3} />
+      {/if}
     {:else if (entry === null) || (entry.accounts.length === 0)}
       <div class="empty">No accounts available. Enable a card for this game in Game Notes under Manage.</div>
     {:else}

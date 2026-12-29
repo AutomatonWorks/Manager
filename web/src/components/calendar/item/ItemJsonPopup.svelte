@@ -1,6 +1,7 @@
 <script lang="ts">
   /* The share / import popup (Ultra's #jsonModal): a JSON text box with one action. Read-only for Share (the
      action copies it), editable for Import (the action parses it and the caller reports what is wrong). */
+  import CopyButton from '../../controls/CopyButton.svelte';
   import Modal from '../../modal/Modal.svelte';
 
   interface Props {
@@ -20,8 +21,9 @@
   let text = $state(value);
   let error = $state('');
 
-  async function run(): Promise<void> {
+  async function run(): Promise<boolean> {
     error = await onaction(text);
+    return error === '';
   }
 </script>
 
@@ -37,6 +39,10 @@
   </div>
   {#snippet foot()}
     <button class="quiet" onclick={onclose}>Cancel</button>
-    <button class="primary" onclick={() => void run()}>{actionLabel}</button>
+    {#if readonly}
+      <CopyButton label={actionLabel} oncopy={run} />
+    {:else}
+      <button class="primary" onclick={() => void run()}>{actionLabel}</button>
+    {/if}
   {/snippet}
 </Modal>

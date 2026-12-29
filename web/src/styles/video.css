@@ -180,7 +180,6 @@
 .stream-stats .stat-head b {
   color: #fff;
   font-weight: 600;
-  font-variant-numeric: tabular-nums;
 }
 
 .stream-stats .spark {
@@ -211,7 +210,6 @@
   padding-top: 5px;
   color: #c8ccd6;
   line-height: 1.5;
-  font-variant-numeric: tabular-nums;
 }
 
 .stream-stats .route {

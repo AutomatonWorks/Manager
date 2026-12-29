@@ -99,6 +99,10 @@ input:disabled {
   cursor: default;
 }
 
+input[aria-invalid='true'] {
+  border-color: var(--urgent);
+}
+
 /* themed number stepper: - / + buttons instead of the browser's native spinner */
 .num-wrap {
   display: inline-flex;
@@ -192,6 +196,7 @@ input:disabled {
 
 /* ---------- tabs ---------- */
 .tabs {
+  position: relative;
   display: flex;
   gap: 22px;
   border-bottom: 1px solid var(--line);
@@ -216,6 +221,27 @@ input:disabled {
 .tab-btn.active {
   color: var(--accent);
   border-color: var(--accent);
+}
+
+/* the active tab's line, slid from tab to tab by lib/motion/slidingTabs.ts, which places it */
+.tabs.has-line .tab-btn.active {
+  border-color: transparent;
+}
+
+.tabs.has-line::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: var(--line-w);
+  height: 2px;
+  background: var(--accent);
+  transform: translate(var(--line-x), var(--line-y));
+  pointer-events: none;
+}
+
+.tabs.line-slides::after {
+  transition: transform 0.2s ease, width 0.2s ease;
 }
 
 /* ---------- section head (uppercase label + actions above a card region) ---------- */
