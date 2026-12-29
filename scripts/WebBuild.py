@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 import shutil
 import tempfile
 from collections.abc import Callable
@@ -15,7 +16,8 @@ ROOT = Path(__file__).resolve().parent.parent
 WEB = ROOT / "web"
 WEBUI = ROOT / "automaton_manager" / "webui"
 # Vite cannot build from a path with "#" in it, so such a checkout builds the web app in a copy here
-WEB_MIRROR = Path(tempfile.gettempdir()) / "automaton-manager-web"
+# Not in TEMP on Windows: its cleanup deletes package links that pnpm still counts as installed
+WEB_MIRROR = Path(os.environ.get("LOCALAPPDATA", tempfile.gettempdir())) / "automaton-manager-web"
 MIRROR_SKIP = ("node_modules", "test-results", "playwright-report")
 
 
