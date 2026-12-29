@@ -23,7 +23,9 @@
   import UpdateCard from './components/shell/UpdateCard.svelte';
   import TourGuide from './components/tour/TourGuide.svelte';
   import GachaResultPopup from './components/calendar/banners/GachaResultPopup.svelte';
+  import LaunchDialog from './components/calendar/banners/LaunchDialog.svelte';
   import { gachaResult } from './lib/gacha/gachaExport.svelte';
+  import { launchDialog } from './lib/gacha/gameLaunch.svelte';
   import { dialog, inputDialog, pickDialog } from './lib/dialogs/dialogs.svelte';
   import { live } from './lib/dashboard/live.svelte';
   import { closeTopmost } from './lib/dialogs/modalStack';
@@ -90,6 +92,9 @@
     {#key gachaResult.current}
       <GachaResultPopup result={gachaResult.current} />
     {/key}
+  {/if}
+  {#if launchDialog.current !== null}
+    <LaunchDialog request={launchDialog.current} />
   {/if}
 
   {#if player.current !== null}

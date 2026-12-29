@@ -12,7 +12,7 @@
   import type { QueueStep } from '../../lib/dashboard/dashboardState.svelte';
   import { showMessage } from '../../lib/dialogs/dialogs.svelte';
   import { shake } from '../../lib/motion/feedback';
-  import { hasSeveralAccounts } from '../../lib/clients/accountCounts.svelte';
+  import { hasSeveralAccounts } from '../../lib/clients/accountLists.svelte';
   import { endsBlock, entryOf, moveStep, queueProblem, stepsToSend } from '../../lib/runs/queue/queueSteps';
   import { StepKeys } from '../../lib/runs/queue/stepKeys';
   import { DAYS, scheduleBody } from '../../lib/schedule/scheduleRules';

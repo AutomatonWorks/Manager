@@ -7,6 +7,7 @@ import { errorText, fetchClients, refusalText, sendCommand, type ClientInfo } fr
 import { alertUpdate, closeDialog, dialog, openAlert, showMessage, type DialogRequest } from '../dialogs/dialogs.svelte';
 import { snapshotWindow, type WindowSnapshot } from '../motion/windowGrow';
 import { exportClient } from './gachaClients';
+import { offerLaunch } from './gameLaunch.svelte';
 
 export const GACHA_TERM: Record<string, string> = { genshin: 'wish', zzz: 'signal', hsr: 'warp' };
 const POLL_MS = 2000;
@@ -123,7 +124,7 @@ export async function exportGacha(game: string, label: string): Promise<void> {
     return;
   }
   if (!gameOpen) {
-    await showMessage('Game not running', `${label} is not running.`);
+    await offerLaunch(client, game, label);
     return;
   }
   await startOn(client, game, label, term);

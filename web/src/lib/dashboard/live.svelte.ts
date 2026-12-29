@@ -4,6 +4,7 @@
 import { ApiError, fetchClients, fetchHealth, fetchWolMacs, type ClientInfo } from '../api';
 import { withDeadline } from '../deadline';
 import { applyDashboardState, fetchDashboardState } from './dashboardState.svelte';
+import { preloadAccounts } from '../clients/accountPreload';
 import { fetchPendingPairs, type PendingPair } from '../clients/pairApi';
 import { applySchedules, fetchSchedules } from '../schedule/schedules.svelte';
 import { onePassAtATime } from './onePassAtATime';
@@ -76,6 +77,7 @@ async function pass(): Promise<void> {
     ]), PASS_TIMEOUT_MS);
     applyDashboardState(dashboard, clients.map((client) => client.clientId));
     live.clients = clients;
+    preloadAccounts(clients);
     live.pairs = pairs;
     live.wolMacs = wolMacs;
     applySchedules(schedules);

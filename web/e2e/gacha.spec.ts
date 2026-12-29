@@ -9,15 +9,34 @@ const TRACKER = {
   type: 'pull_tracker', gameLinks: {},
 };
 
+const MANIFEST = {
+  app: 'HSR-Automaton', appVersion: '1.0.0', commonsVersion: '1.0.0', macros: [], remoteOps: ['accounts'], remoteSettings: {}, locks: [],
+  launchModes: [{ key: 'log_in', label: 'Log in', needsStage: false, endsInGame: true }],
+};
+
+const MAIN = { id: '0', name: 'Main' };
+const ALT = { id: '1', name: 'Alt' };
+
 interface Agent {
   sent: string[];
+  runs?: unknown[];
+  /** the automaton's account slots */
+  accounts?: object[];
+  /** how many times the accounts were read */
+  reads?: number;
+  /** the slot in use */
+  active?: string;
+  /** the accounts are refused, once this settles */
+  answered?: Promise<void>;
+  accountModes?: string[];
   result: Record<string, unknown>;
 }
 
-function automaton(state: 'open' | 'closed'): object {
+function automaton(state: 'open' | 'closed', accountModes = ['log_in']): object {
   return {
     id: 'HSR-Automaton',
     status: { state: 'closed' },
+    manifest: { ...MANIFEST, accountModes },
     game: { state, exe: 'D:/Games/Star Rail/StarRail.exe', image: 'StarRail.exe' },
   };
 }
@@ -28,12 +47,26 @@ async function open(page: Page, agent: Agent, gameState: 'open' | 'closed' = 'op
   await page.route('**/api/clients', async (route: Route) => {
     const response = await route.fetch();
     const body = await response.json();
-    body.clients[0].automatons = [automaton(gameState)];
+    body.clients[0].automatons = [automaton(gameState, agent.accountModes)];
     await route.fulfill({ response, json: body });
   });
   await page.route('**/api/clients/*/command', async (route: Route) => {
-    const { action } = route.request().postDataJSON();
+    const { action, data } = route.request().postDataJSON();
+    // hovering the card reads the automaton's accounts ahead of a click
+    if (action === 'settings') {
+      agent.reads = (agent.reads ?? 0) + 1;
+      await agent.answered;
+      const reply = agent.answered ? { ok: false, error: 'failed', detail: 'no answer' }
+        : { ok: true, accounts: agent.accounts ?? [], active: agent.active ?? '0' };
+      await route.fulfill({ json: { ok: true, result: reply } });
+      return;
+    }
     agent.sent.push(action);
+    if (action === 'run') {
+      agent.runs?.push(data);
+      await route.fulfill({ json: { ok: true, result: { ok: true } } });
+      return;
+    }
     const result = action === 'export_gacha' ? { ok: true, running: true, game: 'hsr' } : agent.result;
     await route.fulfill({ json: { ok: true, result } });
   });
@@ -169,5 +202,131 @@ test('with the game closed nothing is sent to the PC', async ({ page }) => {
   await open(page, agent, 'closed');
   await exportButton(page).click();
   await expect(page.getByRole('dialog', { name: 'Game not running' })).toContainText('Honkai: Star Rail is not running.');
+  await page.getByRole('dialog', { name: 'Game not running' }).getByRole('button', { name: 'OK' }).click();
+  await expect(page.locator('#launchModal')).toHaveCount(0);
   expect(agent.sent).toEqual([]);
+});
+
+/** Game notes with a Star Rail card per account, and its Account filter on `selected` ('' for every account). */
+async function mockNotes(page: Page, names: string[], selected: string): Promise<void> {
+  const cards = names.map((name) => ({
+    key: `hsr:${name}`, game: 'hsr', label: 'Honkai: Star Rail', account: name, accountName: name, header: '', error: null, lines: [],
+  }));
+  await page.addInitScript((account) => localStorage.setItem('ua_notes_account', account), selected);
+  await page.route('**/api/notes', (route) =>
+    route.fulfill({ json: { cards, accounts: names.length, updated: 1, age_seconds: 5, last_error: null } }));
+  await page.route('**/api/calendar', async (route) => {
+    const response = await route.fetch();
+    await route.fulfill({ response, json: { ...(await response.json()), multiAccount: names.length > 1 } });
+  });
+}
+
+async function pressLaunch(page: Page, agent: Agent): Promise<void> {
+  await open(page, agent, 'closed');
+  await expect(page.locator('#notes')).toContainText('Honkai: Star Rail');
+  await exportButton(page).click();
+  await page.getByRole('dialog', { name: 'Game not running' }).getByRole('button', { name: 'Launch' }).click();
+}
+
+function logIn(account: string): object {
+  return { steps: [{ automaton: 'HSR-Automaton', mode: 'log_in', onFinish: 'none', account }] };
+}
+
+for (const [selected, slot] of [['Main', '0'], ['Alt', '1']]) {
+  test(`Launch logs into the account Game notes has selected (${selected})`, async ({ page }) => {
+    const agent: Agent = { sent: [], runs: [], accounts: [MAIN, ALT], result: {} };
+    await mockNotes(page, ['Main', 'Alt'], selected);
+    await pressLaunch(page, agent);
+    await expect.poll(() => agent.runs).toEqual([logIn(slot)]);
+  });
+}
+
+function launchDialog(page: Page) {
+  return page.getByRole('dialog', { name: 'Game not running' });
+}
+
+test('with every account shown the automaton account in use is preselected, and another can be picked', async ({ page }) => {
+  const agent: Agent = { sent: [], runs: [], accounts: [MAIN, { ...ALT, canLogin: false }], active: '1', result: {} };
+  await mockNotes(page, ['Main', 'Alt'], '');
+  await open(page, agent, 'closed');
+  await exportButton(page).click();
+  const picker = launchDialog(page).getByLabel('Account');
+  await expect(picker).toHaveValue('1');
+  await expect(picker.locator('option')).toHaveText(['Main', 'Alt (check login or UID)']);
+  await picker.selectOption('0');
+  await launchDialog(page).getByRole('button', { name: 'Launch' }).click();
+  await expect.poll(() => agent.runs).toEqual([logIn('0')]);
+});
+
+test('the accounts are read when the dashboard opens, before the dialog', async ({ page }) => {
+  const agent: Agent = { sent: [], runs: [], accounts: [MAIN, ALT], result: {} };
+  await open(page, agent, 'closed');
+  await expect.poll(() => agent.reads).toBe(1);
+  await exportButton(page).click();
+  await expect(launchDialog(page).getByLabel('Account')).toHaveValue('0');
+  expect(agent.reads).toBe(1);
+});
+
+test('on the next visit the accounts show at once, before the PC answers', async ({ page }) => {
+  const agent: Agent = { sent: [], runs: [], accounts: [MAIN, ALT], result: {} };
+  await open(page, agent, 'closed');
+  await expect.poll(() => page.evaluate(() => localStorage.getItem('ua_automaton_accounts') ?? '')).toContain('Alt');
+  agent.answered = new Promise<void>(() => {});
+  await page.reload();
+  await expect(page.getByTestId('client-card')).toHaveCount(1, { timeout: 15_000 });
+  await exportButton(page).click();
+  await expect(launchDialog(page).getByLabel('Account')).toBeEnabled();
+  await launchDialog(page).getByLabel('Account').selectOption('1');
+  await launchDialog(page).getByRole('button', { name: 'Launch' }).click();
+  await expect.poll(() => agent.runs).toEqual([logIn('1')]);
+});
+
+test('OK has the focus, and Enter closes the dialog without launching', async ({ page }) => {
+  const agent: Agent = { sent: [], runs: [], accounts: [MAIN, ALT], result: {} };
+  await open(page, agent, 'closed');
+  await exportButton(page).click();
+  await expect(launchDialog(page).getByLabel('Account')).toBeEnabled();
+  await expect(launchDialog(page).getByRole('button', { name: 'OK' })).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(launchDialog(page)).toHaveCount(0);
+  expect(agent.runs).toEqual([]);
+});
+
+test('Launch waits for the accounts, and says why they could not be read', async ({ page }) => {
+  let answer = (): void => {};
+  const answered = new Promise<void>((resolve) => { answer = resolve; });
+  const agent: Agent = { sent: [], runs: [], answered, result: {} };
+  await open(page, agent, 'closed');
+  await exportButton(page).click();
+  const launch = launchDialog(page).getByRole('button', { name: 'Launch' });
+  await expect(launchDialog(page).getByLabel('Account')).toBeDisabled();
+  await expect(launch).toBeDisabled();
+  answer();
+  await expect(launchDialog(page).getByRole('alert')).toHaveText("Couldn't read the accounts: failed: no answer");
+  await expect(launch).toBeDisabled();
+  await expect(launchDialog(page).getByLabel('Account')).toHaveCount(0);
+});
+
+test('an automaton that cannot switch accounts offers none', async ({ page }) => {
+  const agent: Agent = { sent: [], runs: [], accounts: [MAIN, ALT], accountModes: [], result: {} };
+  await open(page, agent, 'closed');
+  await exportButton(page).click();
+  await expect(launchDialog(page).getByRole('button', { name: 'Launch' })).toBeEnabled();
+  await expect(launchDialog(page).getByLabel('Account')).toHaveCount(0);
+  await launchDialog(page).getByRole('button', { name: 'Launch' }).click();
+  await expect.poll(() => agent.runs).toEqual([{ steps: [{ automaton: 'HSR-Automaton', mode: 'log_in', onFinish: 'none' }] }]);
+});
+
+test('Launch logs into the closed game through its automaton', async ({ page }) => {
+  const agent: Agent = { sent: [], runs: [], accounts: [MAIN], result: {} };
+  await open(page, agent, 'closed');
+  await exportButton(page).click();
+  const dialog = page.getByRole('dialog', { name: 'Game not running' });
+  await expect(dialog.locator('.confirm-buttons button')).toHaveText(['Launch', 'OK']);
+  await expect(dialog.getByRole('button', { name: 'OK' })).toHaveClass('primary');
+  await expect(dialog.getByRole('button', { name: 'Launch' })).toHaveClass('primary');
+  await dialog.getByRole('button', { name: 'Launch' }).click();
+  await expect(dialog).toHaveCount(0);
+  await expect.poll(() => agent.runs).toEqual([{ steps: [{ automaton: 'HSR-Automaton', mode: 'log_in', onFinish: 'none' }] }]);
+  expect(agent.sent).toEqual(['run']);
 });

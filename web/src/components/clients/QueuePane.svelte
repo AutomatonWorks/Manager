@@ -7,7 +7,7 @@
   import type { StageOpen, StageTarget } from '../../lib/clients/clients';
   import { queueOf, setQueue, type QueueStep } from '../../lib/dashboard/dashboardState.svelte';
   import { finishConfirmation } from '../../lib/runs/commands/finish';
-  import { hasSeveralAccounts } from '../../lib/clients/accountCounts.svelte';
+  import { hasSeveralAccounts } from '../../lib/clients/accountLists.svelte';
   import {
     activeSteps,
     endsBlock,

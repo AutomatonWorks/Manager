@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { AutomatonEntry, ClientInfo, GameState } from '../api';
-import { exportClient } from './gachaClients';
+import { exportClient, gameLauncher } from './gachaClients';
 
 function automaton(image: string, state: GameState): AutomatonEntry {
   return { id: 'Test-Automaton', status: { state: 'closed' }, game: { state, exe: `D:/Games/${image}`, image } };
@@ -12,6 +12,31 @@ function client(clientId: string, online: boolean, automatons: AutomatonEntry[])
     hostReachable: null, run: null, runAge: null,
   };
 }
+
+function withModes(entry: AutomatonEntry, id: string, modes: string[]): AutomatonEntry {
+  const launchModes = modes.map((key) => ({ key, label: key, needsStage: false, endsInGame: true }));
+  return {
+    ...entry, id,
+    manifest: { app: id, appVersion: '1.0.0', commonsVersion: '1.0.0', launchModes, macros: [], remoteOps: [], remoteSettings: {}, locks: [] },
+  };
+}
+
+describe('gameLauncher', () => {
+  const genshin = withModes(automaton('GenshinImpact.exe', 'closed'), 'Genshin-Automaton', ['open_game', 'log_in', 'dailies']);
+  const zzz = withModes(automaton('ZenlessZoneZero.exe', 'closed'), 'ZZZ-Automaton', ['log_in']);
+  const hsr = withModes(automaton('StarRail.exe', 'closed'), 'HSR-Automaton', ['log_in']);
+
+  it.each([['genshin', 'Genshin-Automaton'], ['zzz', 'ZZZ-Automaton'], ['hsr', 'HSR-Automaton']])(
+    'opens %s with its own automaton', (game, id) => {
+      expect(gameLauncher(client('a', true, [genshin, zzz, hsr]), game)?.id).toBe(id);
+    });
+
+  it('is null when the automaton cannot log in', () => {
+    const noMode = withModes(automaton('StarRail.exe', 'closed'), 'HSR-Automaton', ['dailies']);
+    expect(gameLauncher(client('a', true, [noMode, zzz]), 'hsr')).toBeNull();
+    expect(gameLauncher(client('a', true, [automaton('StarRail.exe', 'closed')]), 'hsr')).toBeNull();
+  });
+});
 
 describe('exportClient', () => {
   it('takes the PC where the game is open over one where it is closed', () => {

@@ -45,6 +45,7 @@
 
 /* the shared confirm / error dialog is callable from inside any other modal, so it is always the top layer */
 #confirmModal,
+#launchModal,
 #pickModal {
   z-index: 60;
 }
@@ -68,6 +69,7 @@
 }
 
 #confirmModal .modal,
+#launchModal .modal,
 #pickModal .modal {
   max-width: 440px;
 }
@@ -235,6 +237,7 @@
   }
 
   #confirmModal .modal,
+  #launchModal .modal,
   #pickModal .modal {
     max-width: none;
   }

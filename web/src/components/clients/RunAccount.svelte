@@ -1,8 +1,7 @@
 <script lang="ts">
   import { tick } from 'svelte';
-  import { rememberAccounts } from '../../lib/clients/accountCounts.svelte';
+  import { knownAccounts } from '../../lib/clients/accountLists.svelte';
   import { cachedAccounts } from '../../lib/clients/automatonCache';
-  import type { Account } from '../../lib/settings/settingsSession';
   import type { RunAccount } from '../../lib/dashboard/dashboardState.svelte';
 
   interface Props {
@@ -18,26 +17,18 @@
   const CHOOSE = 'Choose account';
 
   let { clientId, automaton, available, selected, inRow = false, onchange }: Props = $props();
-  let accounts = $state<Account[]>([]);
   let editing = $state(false);
   let picker = $state<HTMLSelectElement>();
+  const accounts = $derived(available ? (knownAccounts(clientId, automaton)?.accounts ?? []) : []);
   const shownName = $derived(accounts.find((item) => item.id === selected.account)?.name ?? selected.accountName ?? selected.account ?? CHOOSE);
 
   $effect(() => {
-    accounts = [];
     if (!available || !automaton) {
       return;
     }
-    let current = true;
-    void cachedAccounts(clientId, automaton).then((result) => {
-      if (current) {
-        accounts = result.accounts;
-        rememberAccounts(clientId, automaton, accounts.length);
-      }
-    }).catch(() => {
+    void cachedAccounts(clientId, automaton).catch(() => {
       // An offline client can still display a previously staged target.
     });
-    return () => { current = false; };
   });
 
   function choose(id: string): void {

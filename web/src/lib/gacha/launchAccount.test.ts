@@ -1,0 +1,44 @@
+import { describe, expect, it } from 'vitest';
+import { NO_ACCOUNTS } from '../accountFilter';
+import { ALL_ACCOUNTS } from '../notes/noteAccounts';
+import type { NoteCard } from '../notes/notesTypes';
+import { preselectedAccount } from './launchAccount';
+
+function card(game: string, account: string, accountName: string): NoteCard {
+  return { key: `${game}:${account}`, game, label: game, account, accountName, header: '', error: null, lines: [] };
+}
+
+const MAIN = { id: '0', name: 'Nirvash' };
+const ALT = { id: '1', name: 'Reroll 2' };
+const SLOTS = { accounts: [ALT, MAIN], active: '1' };
+const ON_MAIN = { ...SLOTS, active: '0' };
+const CARDS = [card('genshin', 'a1', 'Nirvash'), card('genshin', 'a2', 'Reroll 2'), card('zzz', 'a1', 'Nirvash')];
+
+describe('preselectedAccount', () => {
+  it('is the account selected in Game notes', () => {
+    expect(preselectedAccount(SLOTS, CARDS, 'a1', 'genshin')).toBe('0');
+    expect(preselectedAccount(ON_MAIN, CARDS, 'a2', 'genshin')).toBe('1');
+  });
+
+  it('is the only account with a card of the game when every account shows', () => {
+    expect(preselectedAccount(SLOTS, CARDS, ALL_ACCOUNTS, 'zzz')).toBe('0');
+  });
+
+  it('is the selected account even without a card of that game', () => {
+    expect(preselectedAccount(ON_MAIN, CARDS, 'a2', 'zzz')).toBe('1');
+  });
+
+  it('is the active account when several are shown', () => {
+    expect(preselectedAccount(SLOTS, CARDS, ALL_ACCOUNTS, 'genshin')).toBe('1');
+    expect(preselectedAccount(ON_MAIN, CARDS, ALL_ACCOUNTS, 'genshin')).toBe('0');
+  });
+
+  it('is the active account when no name matches or none is selected', () => {
+    expect(preselectedAccount(SLOTS, [card('zzz', 'a3', 'Other')], ALL_ACCOUNTS, 'zzz')).toBe('1');
+    expect(preselectedAccount(SLOTS, CARDS, NO_ACCOUNTS, 'zzz')).toBe('1');
+  });
+
+  it('ignores the case and the spaces around a name', () => {
+    expect(preselectedAccount({ accounts: [{ id: '0', name: ' nirvash ' }, ALT], active: '1' }, CARDS, 'a1', 'zzz')).toBe('0');
+  });
+});

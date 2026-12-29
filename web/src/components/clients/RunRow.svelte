@@ -6,7 +6,7 @@
      machine about to be woken is the point. */
   import { type ClientInfo } from '../../lib/api';
   import RunAccount from './RunAccount.svelte';
-  import { hasSeveralAccounts } from '../../lib/clients/accountCounts.svelte';
+  import { hasSeveralAccounts } from '../../lib/clients/accountLists.svelte';
   import { automatonLabels, isMacroPick, modeKey, runData, settingsBlock, stageTarget, type StageOpen, type StageTarget } from '../../lib/clients/clients';
   import { board, queueOf, setQueue, setSelection, type QueueStep } from '../../lib/dashboard/dashboardState.svelte';
   import { finishConfirmation, finishOptions, inGameFinish } from '../../lib/runs/commands/finish';
