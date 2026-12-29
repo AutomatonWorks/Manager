@@ -6,7 +6,6 @@
   import { onMount, untrack } from 'svelte';
   import SoundButton from './SoundButton.svelte';
   import StreamStats from './StreamStats.svelte';
-  import { toast } from '../../lib/dialogs/dialogs.svelte';
   import { focusFirst, restoreFocus, trapTab } from '../../lib/dialogs/focusTrap';
   import { live } from '../../lib/dashboard/live.svelte';
   import { isCovered, modalClosed, modalOpened } from '../../lib/dialogs/modalCover.svelte';
@@ -38,6 +37,10 @@
   // state: SoundButton gets it as a prop, and it is bound after that prop is first read
   let videoEl = $state<HTMLVideoElement>() as HTMLVideoElement;
   let stateText = $state('');
+  /** why there is no picture, over the picture */
+  let streamProblem = $state('');
+  /** why the last button failed, beside the buttons */
+  let buttonProblem = $state('');
   let idle = $state(false);
   let fps = $state(savedPick(FPS_KEY, FPS_CHOICES, DEFAULT_FPS));
   let bitrate = $state(savedPick(BITRATE_KEY, BITRATE_CHOICES, DEFAULT_BITRATE));
@@ -53,7 +56,10 @@
   const session = new VideoSession(
     { api: videoApi, createPc: (config) => new RTCPeerConnection(config) },
     {
-      onState: (text) => (stateText = text),
+      onState: (text) => {
+        stateText = text;
+        streamProblem = '';
+      },
       onTrack: (track) => {
         if (track === null) {
           videoEl.pause();
@@ -70,7 +76,7 @@
         }
         videoEl.play().catch(() => {});
       },
-      onToast: toast,
+      onProblem: (text) => (streamProblem = text),
     },
   );
 
@@ -97,11 +103,16 @@
     storageSet(STATS_KEY, showStats ? '1' : '0');
   }
 
+  function fullscreen(): void {
+    buttonProblem = '';
+    toggleFullscreen(shellEl, (text) => (buttonProblem = text));
+  }
+
   // "f" toggles fullscreen while watching, like every other video player
   function onKeydown(event: KeyboardEvent): void {
     const tag = (event.target as HTMLElement | null)?.tagName ?? '';
     if (((event.key === 'f') || (event.key === 'F')) && !/^(INPUT|SELECT|TEXTAREA)$/.test(tag)) {
-      toggleFullscreen(shellEl);
+      fullscreen();
     }
   }
 
@@ -156,8 +167,9 @@
       trapTab(event, shellEl);
     }}
   >
-    <div class="video-stage" role="presentation" ondblclick={() => toggleFullscreen(shellEl)}>
+    <div class="video-stage" role="presentation" ondblclick={fullscreen}>
       <video id="videoEl" playsinline muted autoplay bind:this={videoEl}></video>
+      {#if streamProblem}<p class="video-problem" role="alert">{streamProblem}</p>{/if}
     </div>
     {#if showStats}
       <StreamStats read={() => session.stats()} fps={fpsFor(fps)} ceiling={qualityFor(bitrate).maxBitrate} />
@@ -187,9 +199,10 @@
           </select>
         </label>
         <span class="spacer"></span>
+        {#if buttonProblem}<span class="video-button-problem" role="alert">{buttonProblem}</span>{/if}
         <!-- one group: on a narrow screen the buttons move under the picks together, never split across rows -->
         <span class="video-buttons">
-          <SoundButton video={videoEl} {hasAudio} target={watched} />
+          <SoundButton video={videoEl} {hasAudio} target={watched} onproblem={(text) => (buttonProblem = text)} />
           <button
             class="vbtn"
             class:on={showStats}
@@ -203,7 +216,7 @@
               ><path d="M3 3v18h18" /><path d="M7 15l4-5 3 3 5-7" /></svg
             >
           </button>
-          <button class="vbtn" id="videoFull" title="Fullscreen (f)" onclick={() => toggleFullscreen(shellEl)}>
+          <button class="vbtn" id="videoFull" title="Fullscreen (f)" onclick={fullscreen}>
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"
               ><path d="M8 3H5a2 2 0 0 0-2 2v3M16 3h3a2 2 0 0 1 2 2v3M8 21H5a2 2 0 0 1-2-2v-3M16 21h3a2 2 0 0 0 2-2v-3" /></svg
             >

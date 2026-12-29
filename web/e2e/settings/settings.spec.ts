@@ -111,7 +111,7 @@ test('Debug sends a test notification and says how many devices got it', async (
   const dialog = page.locator('#settingsModal');
   await dialog.getByRole('tab', { name: 'Debug' }).click();
   await dialog.getByTestId('test-push').click();
-  await expect(page.getByText('test notification sent to 2 devices')).toBeVisible();
+  await expect(dialog.getByText('Sent to 2 devices.')).toBeVisible();
   expect(posts).toBe(1);
 });
 
@@ -121,5 +121,5 @@ test('Debug says why a test notification reached no device', async ({ page }) =>
   const dialog = page.locator('#settingsModal');
   await dialog.getByRole('tab', { name: 'Debug' }).click();
   await dialog.getByTestId('test-push').click();
-  await expect(page.getByText(/test notification failed: .*turn on the bell first/)).toBeVisible();
+  await expect(dialog.getByText(/Not sent: .*turn on the bell first/)).toBeVisible();
 });

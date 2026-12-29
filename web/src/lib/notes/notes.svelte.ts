@@ -3,7 +3,7 @@
    instead (Ultra's renderNotes). */
 
 import { errorText } from '../api';
-import { toast, showMessage } from '../dialogs/dialogs.svelte';
+import { showMessage } from '../dialogs/dialogs.svelte';
 import { live } from '../dashboard/live.svelte';
 import { fetchNotes, fetchNotesColumns, refreshNotes, saveNotesOrder } from './notesApi';
 import { ALL_ACCOUNTS } from './noteAccounts';
@@ -95,7 +95,6 @@ export async function refreshNow(): Promise<void> {
   notes.refreshing = true;
   try {
     await refreshNotes();
-    toast('notes refreshed');
     await reloadNotes();
   } catch (error) {
     await showMessage("Couldn't refresh the notes", errorText(error));

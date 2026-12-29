@@ -8,8 +8,6 @@ const POP_MS = 120;
 const POP_FROM = 0.88;
 const LEAVE_MS = 280;
 const OPEN_MS = 240;
-const TOAST_MS = 180;
-const TOAST_RISE_PX = 10;
 
 export function reducedMotion(): boolean {
   return window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -24,12 +22,6 @@ export const pop: (node: Element) => TransitionConfig = () => ({
   duration: motionMs(POP_MS),
   easing: cubicOut,
   css: (t) => `opacity: ${t}; transform: scale(${POP_FROM + ((1 - POP_FROM) * t)})`,
-});
-
-export const toastRise: (node: Element) => TransitionConfig = () => ({
-  duration: motionMs(TOAST_MS),
-  easing: cubicOut,
-  css: (t, u) => `opacity: ${t}; transform: translateY(${u * TOAST_RISE_PX}px)`,
 });
 
 /** A row opening its own space in a list, and closing it when it goes. */

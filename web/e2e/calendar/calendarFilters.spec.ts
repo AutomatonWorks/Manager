@@ -196,7 +196,7 @@ test('Clear asks first, then clears one game and updates the source report', asy
 
   await zzz.getByRole('button', { name: 'Clear' }).click();
   await page.getByRole('dialog', { name: 'Clear Zenless Zone Zero?' }).getByRole('button', { name: 'Clear' }).click();
-  await expect(page.locator('.toast')).toHaveText('Zenless Zone Zero: 37 events cleared');
+  await expect(zzz.getByRole('status')).toHaveText('37 events cleared and fetched again.');
   expect(sent).toEqual([{ game: 'zzz' }]);
   await expect(settings).toBeVisible();
 });

@@ -1,6 +1,5 @@
-/* Wake PC (Ultra's clients/wake.js): send the packet, then watch the machine come back in a dialog that stays. A
-   toast was the wrong shape for this: the packet goes out, the toast fades, and the user is left watching an offline
-   card with no idea whether anything is happening. */
+/* Wake PC (Ultra's clients/wake.js): send the packet, then watch the machine come back in a dialog that stays:
+   the packet going out says nothing about whether the PC wakes. */
 
 import { fetchClients, request, type ClientInfo } from '../api';
 import { alertUpdate, dialog, openAlert } from '../dialogs/dialogs.svelte';

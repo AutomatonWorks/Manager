@@ -49,7 +49,7 @@ export function buildLinkFields(form: LinkForm): LinkFields | string {
   const name = form.name.trim();
   const url = form.url.trim();
   if (!name || (!url && !Object.keys(gameLinks).length)) {
-    return 'name and a URL (or at least one per-game link) are required';
+    return 'Enter a name and a URL (or at least one per-game link).';
   }
   return { name, url, favicon: form.favicon.trim(), type: form.type, gameLinks };
 }

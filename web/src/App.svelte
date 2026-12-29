@@ -18,7 +18,6 @@
   import VideoPlayer from './components/video/VideoPlayer.svelte';
   import { runLog } from './lib/runs/log/runLog.svelte';
   import { player } from './lib/video/player.svelte';
-  import Toast from './components/modal/Toast.svelte';
   import NotesSection from './components/notes/NotesSection.svelte';
   import LoginScreen from './components/shell/LoginScreen.svelte';
   import UpdateCard from './components/shell/UpdateCard.svelte';
@@ -101,7 +100,6 @@
 {/if}
 
 <ModalScrim />
-<Toast />
 <DesktopSiteBanner />
 {#if runLog.current !== null}
   {#key runLog.current}

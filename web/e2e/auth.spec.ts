@@ -59,7 +59,6 @@ test('Settings > Access changes the password and this browser stays in', async (
     await dialog.getByLabel('Confirm new password').fill(OTHER_PASSWORD);
     await dialog.getByRole('button', { name: 'Change password' }).click();
     await expect(dialog).toHaveCount(0);
-    await expect(page.getByRole('status').filter({ hasText: 'password changed' })).toBeVisible();
 
     await page.reload();
     await expect(page.getByText('Manager online')).toBeVisible({ timeout: 15_000 });

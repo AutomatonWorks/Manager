@@ -5,7 +5,6 @@
   import { untrack } from 'svelte';
   import Modal from '../modal/Modal.svelte';
   import { calendar } from '../../lib/calendar/calendar.svelte';
-  import { toast } from '../../lib/dialogs/dialogs.svelte';
   import { shake } from '../../lib/motion/feedback';
   import { buildLinkFields, hasGameUrls, linkForm, typeChoices } from '../../lib/links/linkForm';
   import type { LinkFields } from '../../lib/links/linksApi';
@@ -25,7 +24,8 @@
   const games = $derived(calendar.payload?.games ?? []);
   let form = $state(untrack(() => linkForm(link, defaultType, (calendar.payload?.games ?? []).map((game) => game.key))));
   let saving = $state(false);
-  let refused = $state(false);
+  /** why the last Save was refused */
+  let refused = $state('');
   let nameInput: HTMLInputElement;
   let urlInput: HTMLInputElement;
   const noName = $derived(form.name.trim() === '');
@@ -39,8 +39,7 @@
   async function save(): Promise<void> {
     const fields = buildLinkFields(form);
     if (typeof fields === 'string') {
-      toast(fields);
-      refused = true;
+      refused = fields;
       shake(noName ? nameInput : null, noUrl ? urlInput : null);
       return;
     }
@@ -64,12 +63,15 @@
   <div class="modal-body">
     <label class="field" for="linkModalName"
       ><span>Name</span>
-      <input type="text" id="linkModalName" placeholder="e.g. Paimon.moe" aria-invalid={refused && noName} bind:this={nameInput} bind:value={form.name} /></label
+      <input type="text" id="linkModalName" placeholder="e.g. Paimon.moe" aria-invalid={(refused !== '') && noName} bind:this={nameInput} bind:value={form.name} /></label
     >
     <label class="field" for="linkModalUrl"
       ><span>URL</span>
-      <input type="text" id="linkModalUrl" placeholder="https://..." aria-invalid={refused && noUrl} bind:this={urlInput} disabled={hasGameUrls(form)} bind:value={form.url} /></label
+      <input type="text" id="linkModalUrl" placeholder="https://..." aria-invalid={(refused !== '') && noUrl} bind:this={urlInput} disabled={hasGameUrls(form)} bind:value={form.url} /></label
     >
+    {#if (refused !== '') && (noName || noUrl)}
+      <p class="rem-error link-refused" role="alert">{refused}</p>
+    {/if}
     <label class="field" for="linkModalFavicon"
       ><span>Favicon URL</span>
       <input type="text" id="linkModalFavicon" placeholder="Leave blank to auto-detect" bind:value={form.favicon} /></label
@@ -108,6 +110,10 @@
 </Modal>
 
 <style>
+  .link-refused {
+    margin: -6px 0 10px;
+  }
+
   .link-games-field {
     margin-bottom: 0;
   }

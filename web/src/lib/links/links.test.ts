@@ -138,7 +138,7 @@ describe('the link form', () => {
   it('needs a name and a URL or a per-game link, and drops blank game URLs', () => {
     const form = linkForm(null, '', ORDER);
     form.name = ' Wiki ';
-    expect(buildLinkFields(form)).toBe('name and a URL (or at least one per-game link) are required');
+    expect(buildLinkFields(form)).toBe('Enter a name and a URL (or at least one per-game link).');
     form.gameUrls.zzz = ' https://wiki.example/zzz ';
     expect(hasGameUrls(form)).toBe(true);
     expect(buildLinkFields(form)).toEqual({ name: 'Wiki', url: '', favicon: '', type: '', gameLinks: { zzz: 'https://wiki.example/zzz' } });

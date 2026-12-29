@@ -10,7 +10,7 @@
   import { errorText, type ClientInfo } from '../../lib/api';
   import type { StageOpen, StageTarget } from '../../lib/clients/clients';
   import type { QueueStep } from '../../lib/dashboard/dashboardState.svelte';
-  import { showMessage, toast } from '../../lib/dialogs/dialogs.svelte';
+  import { showMessage } from '../../lib/dialogs/dialogs.svelte';
   import { shake } from '../../lib/motion/feedback';
   import { hasSeveralAccounts } from '../../lib/clients/accountCounts.svelte';
   import { endsBlock, entryOf, moveStep, queueProblem, stepsToSend } from '../../lib/runs/queue/queueSteps';
@@ -59,7 +59,6 @@
 
   async function save(): Promise<void> {
     if (!/^\d{2}:\d{2}$/.test(at)) {
-      toast('pick a time first');
       noTime = true;
       shake(atInput);
       return;
@@ -68,7 +67,6 @@
     try {
       await addSchedule(scheduleBody(client.clientId, stepsToSend($state.snapshot(steps), client.automatons), at, days, wake));
       onclose();
-      toast('scheduled for ' + at);
     } catch (error) {
       await showMessage("Couldn't save the schedule", errorText(error));
     } finally {
@@ -110,6 +108,7 @@
     <label class="field" for="schedModalAt">
       <span>At</span>
       <input type="time" id="schedModalAt" aria-invalid={noTime} oninput={() => (noTime = false)} bind:this={atInput} bind:value={at} />
+      {#if noTime}<span class="rem-error" role="alert">Pick a time first.</span>{/if}
     </label>
     <div class="field">
       <span>On</span>

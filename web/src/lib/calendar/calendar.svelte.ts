@@ -19,7 +19,7 @@ import { doneChange, patchRow, snoozeChange, type RowChange } from './tracking/c
 import { linkItems, unlinkItem } from './editing/calendarFiltersApi';
 import { currentWeekStart } from './calendarReset';
 import type { CalendarPayload, CalendarRow, GameInfo, GameKey } from './calendarTypes';
-import { askConfirm, showMessage, toast } from '../dialogs/dialogs.svelte';
+import { askConfirm, showMessage } from '../dialogs/dialogs.svelte';
 import { live } from '../dashboard/live.svelte';
 import { onePassAtATime } from '../dashboard/onePassAtATime';
 
@@ -101,25 +101,22 @@ export function offsetHours(game: GameKey): number {
   return gameInfo(game)?.resetUtcOffsetHours ?? 0;
 }
 
-async function attempt(failTitle: string, work: () => Promise<unknown>, done: string | null): Promise<boolean> {
+async function attempt(failTitle: string, work: () => Promise<unknown>): Promise<boolean> {
   try {
     await work();
   } catch (error) {
     await showMessage(failTitle, errorText(error));
     return false;
   }
-  if (done !== null) {
-    toast(done);
-  }
   await reloadAfterAction();
   return true;
 }
 
 /** `attempt` for something that takes the row off the list it is on. */
-async function attemptLeaving(row: CalendarRow, failTitle: string, work: () => Promise<unknown>, done: string | null): Promise<boolean> {
+async function attemptLeaving(row: CalendarRow, failTitle: string, work: () => Promise<unknown>): Promise<boolean> {
   leaving.add(row.fileKey);
   try {
-    const ok = await attempt(failTitle, work, done);
+    const ok = await attempt(failTitle, work);
     await tick();
     return ok;
   } finally {
@@ -128,7 +125,7 @@ async function attemptLeaving(row: CalendarRow, failTitle: string, work: () => P
 }
 
 /** Shows the change at once and sends it after; a refusal puts the row back before saying why. */
-function editRow(row: CalendarRow, change: RowChange, failTitle: string, send: () => Promise<unknown>, done: string | null): Promise<boolean> {
+function editRow(row: CalendarRow, change: RowChange, failTitle: string, send: () => Promise<unknown>): Promise<boolean> {
   return attemptLeaving(row, failTitle, async () => {
     editsOut += 1;
     editStamp += 1;
@@ -146,7 +143,7 @@ function editRow(row: CalendarRow, change: RowChange, failTitle: string, send: (
       editsOut -= 1;
       editStamp += 1;
     }
-  }, done);
+  });
 }
 
 /** Complete or restore any item, whatever its category or source. */
@@ -158,7 +155,6 @@ export function markDone(row: CalendarRow, done: boolean): Promise<boolean> {
     doneChange(done),
     done ? "Couldn't mark the item done" : "Couldn't restore the item",
     () => setDone(body),
-    done ? 'done' : 'restored',
   );
 }
 
@@ -169,7 +165,6 @@ export function snooze(row: CalendarRow, until: number | null): Promise<boolean>
     snoozeChange(until),
     until ? "Couldn't snooze the item" : "Couldn't unsnooze the item",
     () => setSnooze(row.fileKey, row.account, until),
-    until ? null : 'unsnoozed',
   );
 }
 
@@ -182,7 +177,7 @@ export async function revert(row: CalendarRow): Promise<boolean> {
   if (!ok) {
     return false;
   }
-  return attempt("Couldn't revert the item", () => revertItem(row.fileKey), 'reverted');
+  return attempt("Couldn't revert the item", () => revertItem(row.fileKey));
 }
 
 /** A user item is deleted; any other is only marked done, since its source would bring it back. For the item
@@ -200,7 +195,6 @@ export async function removeItem(row: CalendarRow): Promise<boolean> {
     row,
     isUser ? "Couldn't delete the item" : "Couldn't mark the item done",
     () => deleteItem(row.fileKey, row.account),
-    isUser ? 'deleted' : 'done',
   );
 }
 
@@ -210,7 +204,6 @@ export async function refreshNow(): Promise<void> {
   try {
     calendar.payload = await refreshCalendar();
     calendar.error = '';
-    toast('calendar refreshed');
   } catch (error) {
     await showMessage("Couldn't refresh the calendar", errorText(error));
   } finally {
@@ -249,9 +242,9 @@ export async function changeTracking(account: string): Promise<void> {
 
 /** "Mark as duplicate": the two items are one event; the Ennead one is shown, the API one kept as its twin. */
 export function linkSame(row: CalendarRow, other: CalendarRow): Promise<boolean> {
-  return attempt("Couldn't link the items", () => linkItems(row.fileKey, other.fileKey), 'linked');
+  return attempt("Couldn't link the items", () => linkItems(row.fileKey, other.fileKey));
 }
 
 export function unlinkSame(row: CalendarRow): Promise<boolean> {
-  return attempt("Couldn't unlink the items", () => unlinkItem(row.fileKey), 'unlinked');
+  return attempt("Couldn't unlink the items", () => unlinkItem(row.fileKey));
 }

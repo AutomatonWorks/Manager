@@ -8,7 +8,7 @@
   import { clientsCount, pcOn, statePill } from '../../lib/clients/clients';
   import { wakeAndWatch } from '../../lib/controls/wake';
   import { clock, live, refreshAfterAction, refreshAll } from '../../lib/dashboard/live.svelte';
-  import { askConfirm, askInput, showMessage, toast } from '../../lib/dialogs/dialogs.svelte';
+  import { askConfirm, askInput, showMessage } from '../../lib/dialogs/dialogs.svelte';
 
   let { client }: { client: ClientInfo } = $props();
 
@@ -30,7 +30,6 @@
     }
     try {
       await saveWolMac(clientId, value.trim());
-      toast('MAC saved');
       void refreshAll();
     } catch (error) {
       await showMessage("Couldn't save the MAC", errorText(error));
@@ -44,7 +43,6 @@
     }
     try {
       await forgetClient(clientId);
-      toast('removed');
       await refreshAfterAction();
     } catch (error) {
       await showMessage("Couldn't remove the client", errorText(error));

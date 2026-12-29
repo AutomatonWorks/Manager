@@ -4,9 +4,10 @@
      for the modal's Save. */
   import BackupApplyModal from './BackupApplyModal.svelte';
   import BackupsModal from './BackupsModal.svelte';
+  import AnswerButton from '../../controls/AnswerButton.svelte';
   import { errorText } from '../../../lib/api';
   import { backUpNow, readBackup } from '../../../lib/settings/backupsApi';
-  import { showMessage, toast } from '../../../lib/dialogs/dialogs.svelte';
+  import { showMessage } from '../../../lib/dialogs/dialogs.svelte';
 
   type Applying = { mode: 'restore'; bundle: unknown } | { mode: 'clear' };
 
@@ -16,12 +17,14 @@
   let fileInput: HTMLInputElement;
   let latestPick = 0;
 
-  async function backUp(): Promise<void> {
+  async function backUp(): Promise<boolean> {
     busy = true;
     try {
-      toast(`backed up: ${await backUpNow()}`);
+      await backUpNow();
+      return true;
     } catch (failure) {
       await showMessage('Backup failed', errorText(failure));
+      return false;
     } finally {
       busy = false;
     }
@@ -66,7 +69,7 @@
 </script>
 
 <div class="sched-form">
-  <button disabled={busy} onclick={() => void backUp()}>Back up now</button>
+  <AnswerButton label="Back up now" answer="Backed up" disabled={busy} onpress={backUp} />
   <button onclick={() => (listing = true)}>Restore</button>
   <button class="danger-solid" onclick={() => (applying = { mode: 'clear' })}>Clear</button>
   <input type="file" accept=".json" hidden data-testid="backup-file" bind:this={fileInput} onchange={() => void pickFile()} />

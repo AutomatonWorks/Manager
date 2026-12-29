@@ -4,7 +4,7 @@
      the moment it is switched. */
   import { onMount } from 'svelte';
   import { errorText, request } from '../../lib/api';
-  import { toast } from '../../lib/dialogs/dialogs.svelte';
+  import { showMessage } from '../../lib/dialogs/dialogs.svelte';
   import { downloadJson } from '../../lib/jsonDownload';
   import { sendTestPush } from '../../lib/notifications/push';
 
@@ -12,11 +12,14 @@
   let sending = $state(false);
   /** null until the server answered */
   let dummyMode = $state<boolean | null>(null);
+  let dummyProblem = $state('');
+  /** how the last test notification went, '' before one is sent */
+  let sentNote = $state('');
 
   onMount(() => {
     request<{ enabled: boolean }>('/api/debug/dummy_mode')
       .then((reply) => (dummyMode = reply.enabled))
-      .catch((failure) => toast(`could not read Dummy mode: ${errorText(failure)}`));
+      .catch((failure) => (dummyProblem = `Couldn't read it: ${errorText(failure)}`));
   });
 
   async function setDummyMode(input: HTMLInputElement): Promise<void> {
@@ -28,20 +31,20 @@
         body: JSON.stringify({ enabled: wanted }),
       });
       dummyMode = reply.enabled;
-      toast(reply.enabled ? 'Dummy mode on: runs use the dummy automaton' : 'Dummy mode off');
     } catch (failure) {
       input.checked = !wanted;
-      toast(`could not switch Dummy mode: ${errorText(failure)}`);
+      await showMessage("Couldn't switch Dummy mode", errorText(failure));
     }
   }
 
   async function testPush(): Promise<void> {
     sending = true;
+    sentNote = '';
     try {
       const sent = await sendTestPush();
-      toast(`test notification sent to ${sent} device${(sent === 1) ? '' : 's'}`);
+      sentNote = `Sent to ${sent} device${(sent === 1) ? '' : 's'}.`;
     } catch (failure) {
-      toast(`test notification failed: ${errorText(failure)}`);
+      sentNote = `Not sent: ${errorText(failure)}`;
     } finally {
       sending = false;
     }
@@ -52,7 +55,7 @@
     try {
       await downloadJson(path, filename);
     } catch (failure) {
-      toast(`export failed: ${errorText(failure)}`);
+      await showMessage('Export failed', errorText(failure));
     } finally {
       busy = false;
     }
@@ -62,7 +65,7 @@
 <div class="settings-row">
   <div>
     <div>Dummy mode</div>
-    <div class="desc">For quick testing without launching a game.</div>
+    <div class="desc" role="status">{dummyProblem || 'For quick testing without launching a game.'}</div>
   </div>
   <label class="switch"
     ><input type="checkbox" aria-label="Dummy mode" data-testid="dummy-mode" checked={dummyMode} disabled={dummyMode === null}
@@ -70,7 +73,10 @@
   >
 </div>
 <div class="settings-row">
-  <div>Send a test notification</div>
+  <div>
+    <div>Send a test notification</div>
+    <div class="desc" role="status">{sentNote}</div>
+  </div>
   <button data-testid="test-push" disabled={sending} onclick={() => void testPush()}>Send</button>
 </div>
 <div class="settings-row">

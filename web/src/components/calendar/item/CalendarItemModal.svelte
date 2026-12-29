@@ -24,7 +24,6 @@
   import { accountField, buildFields, itemForm, notifyDays } from '../../../lib/calendar/editing/calendarItemForm';
   import { applyImported, itemJson, parseItemJson } from '../../../lib/calendar/editing/calendarItemJson';
   import type { CalendarRow, GameKey } from '../../../lib/calendar/calendarTypes';
-  import { toast } from '../../../lib/dialogs/dialogs.svelte';
   import { shake } from '../../../lib/motion/feedback';
   import { NOTICE_ICON } from '../../../lib/icons/iconsValue';
   import { openSettings } from '../../../lib/settings/settingsLaunch.svelte';
@@ -95,7 +94,6 @@
     } finally {
       saving = false;
     }
-    toast((item === null) ? 'added' : 'saved');
     onclose();
     await reloadCalendar();
   }
@@ -148,7 +146,6 @@
     }
     form = applyImported(form, result.data);
     popup = 'none';
-    toast('Imported. Review and Save.');
     return '';
   }
 </script>

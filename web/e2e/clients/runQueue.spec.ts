@@ -299,6 +299,7 @@ test('a run in progress shows its step and can be stopped; the last one says how
   await expect(dialog).toContainText('A fight already going finishes first.');
   await dialog.getByRole('button', { name: 'Stop' }).click();
   await expect.poll(() => commands).toEqual([{ action: 'stop', data: {} }]);
+  await expect(card.getByRole('button', { name: 'Stopping...' })).toBeDisabled();
 
   scene.run = { state: 'idle', outcome: 'halted', reason: 'Test-Automaton: the automaton reported an error (status=error)' };
   scene.runAge = null;

@@ -20,7 +20,6 @@
   import { fetchGames, setGameLayout } from '../../lib/calendar/calendarApi';
   import { createRule, deleteRule, fetchRules, fetchSources, setSource, updateRule } from '../../lib/calendar/editing/calendarFiltersApi';
   import type { FilterRule, GameInfo, SourceReport } from '../../lib/calendar/calendarTypes';
-  import { toast } from '../../lib/dialogs/dialogs.svelte';
   import { fetchPollMinutes, savePollMinutes } from '../../lib/notes/notesApi';
   import { fetchRunTimeouts, saveRunTimeouts } from '../../lib/runs/commands/runTimeoutsApi';
   import { logOut } from '../../lib/session/session.svelte';
@@ -132,7 +131,6 @@
     } finally {
       saving = false;
     }
-    toast('settings saved');
     onclose();
     await Promise.all([reloadCalendar(), reloadLinks()]);
   }

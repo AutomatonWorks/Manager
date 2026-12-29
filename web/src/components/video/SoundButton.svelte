@@ -6,7 +6,6 @@
      read again every few seconds: the mute hotkey on the PC can change it too. With no game making sound (closed,
      or not played a sound yet), the button only plays the stream's sound here. */
   import { onMount, untrack } from 'svelte';
-  import { toast } from '../../lib/dialogs/dialogs.svelte';
   import { errorText } from '../../lib/api';
   import { gameMuted } from '../../lib/video/gameAudio';
   import type { VideoTarget } from '../../lib/video/session';
@@ -16,9 +15,11 @@
     /** the stream has the PC's sound (a client from before it sends only the picture) */
     hasAudio: boolean;
     target: VideoTarget;
+    /** why the sound could not change, '' on a new press */
+    onproblem: (text: string) => void;
   }
 
-  let { video, hasAudio, target }: Props = $props();
+  let { video, hasAudio, target, onproblem }: Props = $props();
 
   const MUTE_POLL_MS = 5000;
 
@@ -60,13 +61,14 @@
   async function toggle(): Promise<void> {
     const on = !soundOn;
     switching = true;
+    onproblem('');
     try {
       await setGameMuted(!on);
       soundOn = on;
       hearHere(on);
     } catch (error) {
       unmutedHere = !on;
-      toast(`could not change the game's sound: ${errorText(error)}`);
+      onproblem(`Couldn't change the game's sound: ${errorText(error)}`);
     } finally {
       switching = false;
     }

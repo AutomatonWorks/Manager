@@ -31,6 +31,19 @@
 
 /* the chrome floats over the picture and fades out while the pointer is idle: pointer-events:none on the layer
    itself so an invisible overlay can never swallow clicks, re-enabled on the two bars that actually hold controls */
+.video-problem {
+  position: absolute;
+  max-width: min(460px, calc(100% - 32px));
+  margin: 0;
+  padding: 12px 18px;
+  border-radius: var(--radius);
+  background: rgba(28, 30, 38, 0.92);
+  color: #f3f5fb;
+  font-size: 15px;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
 .video-chrome {
   position: absolute;
   inset: 0;
@@ -121,6 +134,11 @@
 
 .vbtn.on {
   background: rgba(110, 160, 255, 0.35);
+}
+
+.video-button-problem {
+  font-size: 13px;
+  color: #f3f5fb;
 }
 
 .video-buttons {

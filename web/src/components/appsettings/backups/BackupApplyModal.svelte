@@ -5,7 +5,6 @@
   import Modal from '../../modal/Modal.svelte';
   import { errorText } from '../../../lib/api';
   import { clearSections, describeCounts, restoreBackup, SECTION_KEYS, SECTIONS, type ApplyResult } from '../../../lib/settings/backupsApi';
-  import { toast } from '../../../lib/dialogs/dialogs.svelte';
 
   interface Props {
     mode: 'restore' | 'clear';
@@ -51,7 +50,6 @@
   function apply(): Promise<void> {
     return step(async () => {
       await run(false);
-      toast(isClear ? 'cleared' : 'backup restored');
       location.reload();
     });
   }

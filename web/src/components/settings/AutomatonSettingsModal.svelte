@@ -7,7 +7,7 @@
   import SettingsGroupPanel from './SettingsGroupPanel.svelte';
   import { errorText, type ClientInfo } from '../../lib/api';
   import { versionLine } from '../../lib/clients/clients';
-  import { showMessage, toast } from '../../lib/dialogs/dialogs.svelte';
+  import { showMessage } from '../../lib/dialogs/dialogs.svelte';
   import { appliedNotice, changedValues, readSchema, settingsColumns, settingsTabs, type SettingValues } from '../../lib/settings/settingsSchema';
   import { loadAccounts, readAccount, writeAccount, type Account } from '../../lib/settings/settingsSession';
   import { forgetLocks, forgetValues } from '../../lib/clients/automatonCache';
@@ -113,8 +113,6 @@
       const notice = appliedNotice(applied);
       if (notice) {
         await showMessage('Settings saved', notice);
-      } else {
-        toast('Settings saved');
       }
     } catch (error) {
       saving = false;

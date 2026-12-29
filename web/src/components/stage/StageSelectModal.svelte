@@ -15,7 +15,7 @@
   import { errorText, type AutomatonEntry } from '../../lib/api';
   import { cachedLocks, cachedPrefill, cachedStages, cachedValues } from '../../lib/clients/automatonCache';
   import type { PickedStage, StageQueue, StageTarget } from '../../lib/clients/clients';
-  import { showMessage, toast } from '../../lib/dialogs/dialogs.svelte';
+  import { showMessage } from '../../lib/dialogs/dialogs.svelte';
   import { dailiesLocked, type AccountLocks } from '../../lib/locks/locks';
   import { askPastLock } from '../../lib/locks/locksApi';
   import { dispatchRun } from '../../lib/runs/commands/runCommand';
@@ -88,6 +88,8 @@
   let reading = $state(false);
   let preview = $state<PreviewReply | null>(null);
   let previewError = $state('');
+  // why Optimize changed nothing; what it did change shows in the controls and the preview
+  let optimizeNote = $state('');
   let working = $state(false);
   let prefill = $state<Prefill>(NO_PREFILL);
   let locks = $state<AccountLocks | null>(null);
@@ -218,6 +220,7 @@
     const request = (amountFlow === null) && (!prefill.available) ? null : query();
     const seq = ++previewSeq;
     previewError = '';
+    optimizeNote = '';
     if (request === null) {
       preview = null;
       return;
@@ -243,12 +246,14 @@
       return;
     }
     working = true;
+    optimizeNote = '';
+    const before = `${cards} ${espresso}`;
     try {
       const reply = await fetchOptimize(clientId, request);
       if (!reply.applies) {
-        toast('Nothing to optimize for this stage type');
+        optimizeNote = 'Nothing to optimize for this stage type.';
       } else if (reply.runs.length === 0) {
-        toast('Not enough battery for a run');
+        optimizeNote = 'Not enough battery for a run.';
       } else {
         // the coffee is the user's to pick only where it is drunk: inert in the combat flow's math
         if ((type?.coffee === 'choose') && (amountFlow !== 'combat') && ((amountFlow !== null) || (coffeeKey !== undefined))) {
@@ -258,7 +263,7 @@
           cards = reply.cards;
           cardsOptimized = true;
         }
-        toast(`${reply.runs.length} run${reply.runs.length === 1 ? '' : 's'} (${reply.runs.join(', ')})`);
+        optimizeNote = (before === `${cards} ${espresso}`) ? 'Already the fewest runs.' : '';
       }
     } catch (error) {
       await showMessage("Couldn't optimize", errorText(error));
@@ -275,7 +280,7 @@
     }
     const failure = await saveCards(clientId, automaton, account, cardsKey, cards);
     if (failure) {
-      toast(`Couldn't save max cards: ${failure}`);
+      await showMessage("Couldn't save max cards", failure);
     }
   }
 
@@ -368,7 +373,7 @@
         presetCoffee={coffeeKey !== undefined}
         {prefill}
         preview={view}
-        {previewError}
+        previewError={previewError || optimizeNote}
         {problem}
         accounts={loading ? [] : (launchAccount ? accounts.filter((item) => item.id === launchAccount) : accounts)}
         {account}

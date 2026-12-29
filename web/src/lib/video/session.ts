@@ -8,7 +8,7 @@ import { fpsFor, qualityFor } from './quality';
 
 export interface VideoTarget {
   clientId: string;
-  /** what the title and the offline toast call the client */
+  /** what the title and the offline notice call the client */
   label: string;
   automaton: string;
 }
@@ -17,7 +17,8 @@ export interface SessionHooks {
   onState: (text: string) => void;
   /** each track as it arrives, the picture's and the sound's; null when the stream ends: the <video> lets go of them */
   onTrack: (track: MediaStreamTrack | null) => void;
-  onToast: (text: string) => void;
+  /** why there is no picture; comes after its onState */
+  onProblem: (text: string) => void;
 }
 
 export interface SessionDeps {
@@ -56,7 +57,7 @@ export class VideoSession {
     private readonly hooks: SessionHooks,
   ) {}
 
-  /** Starts (or restarts) the stream; failures end up in the state text and a toast, never thrown. */
+  /** Starts (or restarts) the stream; failures end up in the state text and onProblem, never thrown. */
   async connect(target: VideoTarget, fps: string, bitrate: string): Promise<void> {
     this.close();
     const seq = this.seq;
@@ -72,7 +73,7 @@ export class VideoSession {
       // the PC may already be streaming to a call that never came up
       this.close();
       this.hooks.onState('failed');
-      this.hooks.onToast(`watch failed: ${errorText(error)}`);
+      this.hooks.onProblem(`Couldn't start the stream: ${errorText(error)}`);
     }
   }
 
@@ -102,7 +103,7 @@ export class VideoSession {
     this.ended = true;
     this.close();
     this.hooks.onState('client went offline');
-    this.hooks.onToast(`${this.target.label} went offline - stream ended`);
+    this.hooks.onProblem(`${this.target.label} went offline.`);
   }
 
   /** The browser's stats for the current connection, null between connections. */
@@ -134,7 +135,7 @@ export class VideoSession {
       }
       this.hooks.onState(pc.connectionState);
       if ((pc.connectionState === 'failed') || (pc.connectionState === 'disconnected')) {
-        this.hooks.onToast(`stream ${pc.connectionState}`);
+        this.hooks.onProblem(`Stream ${pc.connectionState}.`);
       }
     };
     return pc;

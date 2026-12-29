@@ -89,7 +89,7 @@ interface Rig {
   pcs: FakePc[];
   offers: OfferBody[];
   stops: string[];
-  toasts: string[];
+  problems: string[];
   states: string[];
   answer: (reply: OfferReply) => void;
 }
@@ -98,7 +98,7 @@ function rig(deferAnswer: boolean): Rig {
   const pcs: FakePc[] = [];
   const offers: OfferBody[] = [];
   const stops: string[] = [];
-  const toasts: string[] = [];
+  const problems: string[] = [];
   const states: string[] = [];
   let release: (reply: OfferReply) => void = () => {};
   const api: VideoApi = {
@@ -123,9 +123,9 @@ function rig(deferAnswer: boolean): Rig {
         return pc as unknown as RTCPeerConnection;
       },
     },
-    { onState: (text) => void states.push(text), onTrack: () => {}, onToast: (text) => void toasts.push(text) },
+    { onState: (text) => void states.push(text), onTrack: () => {}, onProblem: (text) => void problems.push(text) },
   );
-  return { session, pcs, offers, stops, toasts, states, answer: (reply) => release(reply) };
+  return { session, pcs, offers, stops, problems, states, answer: (reply) => release(reply) };
 }
 
 async function settle(): Promise<void> {
@@ -177,7 +177,7 @@ describe('VideoSession', () => {
     expect(r.pcs[0].closed).toBe(true);
     expect(r.pcs[0].remote).toBeNull();
     expect(r.stops).toEqual(['late']);
-    expect(r.toasts).toEqual([]);
+    expect(r.problems).toEqual([]);
   });
 
   it('shows the error from a failed offer', async () => {
@@ -187,10 +187,10 @@ describe('VideoSession', () => {
         api: { fetchIceServers: async () => [], postOffer: () => Promise.reject(new Error('client not connected')), stopStream: () => {} },
         createPc: () => new FakePc() as unknown as RTCPeerConnection,
       },
-      { onState: (text) => void r.states.push(text), onTrack: () => {}, onToast: (text) => void r.toasts.push(text) },
+      { onState: (text) => void r.states.push(text), onTrack: () => {}, onProblem: (text) => void r.problems.push(text) },
     );
     await failing.connect(TARGET, '30', 'normal');
-    expect(r.toasts).toEqual(['watch failed: client not connected']);
+    expect(r.problems).toEqual(["Couldn't start the stream: client not connected"]);
     expect(r.states.at(-1)).toBe('failed');
   });
 
@@ -204,20 +204,20 @@ describe('VideoSession', () => {
     expect(r.stops).toEqual(['s1']);
     expect(r.pcs[0].closed).toBe(true);
     expect(r.states.at(-1)).toBe('failed');
-    expect(r.toasts).toEqual(['watch failed: bad answer']);
+    expect(r.problems).toEqual(["Couldn't start the stream: bad answer"]);
   });
 
-  it('ends the stream once with the offline toast', async () => {
+  it('ends the stream once with the offline notice', async () => {
     const r = rig(false);
     await r.session.connect(TARGET, '30', 'normal');
     r.session.endOffline();
     r.session.endOffline();
-    expect(r.toasts).toEqual(['Gaming PC went offline - stream ended']);
+    expect(r.problems).toEqual(['Gaming PC went offline.']);
     expect(r.states.at(-1)).toBe('client went offline');
     expect(r.stops).toEqual(['s1']);
   });
 
-  it('toasts a failed or disconnected peer connection', async () => {
+  it('reports a failed or disconnected peer connection', async () => {
     const r = rig(false);
     await r.session.connect(TARGET, '30', 'normal');
     const pc = r.pcs[0];
@@ -225,6 +225,6 @@ describe('VideoSession', () => {
     pc.onconnectionstatechange?.();
     pc.connectionState = 'failed';
     pc.onconnectionstatechange?.();
-    expect(r.toasts).toEqual(['stream disconnected', 'stream failed']);
+    expect(r.problems).toEqual(['Stream disconnected.', 'Stream failed.']);
   });
 });

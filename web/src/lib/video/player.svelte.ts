@@ -1,7 +1,7 @@
 /* Which stream the player is open on (Ultra's watchClient / closeVideo), and the player's fullscreen toggle. */
 
 import { errorText, fetchClients } from '../api';
-import { toast } from '../dialogs/dialogs.svelte';
+import { showMessage } from '../dialogs/dialogs.svelte';
 import type { VideoTarget } from './session';
 
 export const player = $state<{ current: VideoTarget | null }>({ current: null });
@@ -13,12 +13,12 @@ export async function watchClient(clientId: string): Promise<void> {
   try {
     const client = (await fetchClients()).find((candidate) => candidate.clientId === clientId);
     if (client === undefined) {
-      toast('client not found');
+      await showMessage("Couldn't open the player", 'This PC is no longer in the list.');
       return;
     }
     player.current = { clientId, label: client.name || client.clientId, automaton: '' };
   } catch (error) {
-    toast(errorText(error));
+    await showMessage("Couldn't open the player", errorText(error));
   }
 }
 
@@ -36,13 +36,14 @@ function lockLandscape(): void {
   void orientation?.lock?.('landscape').catch(() => {});
 }
 
-export function toggleFullscreen(shell: HTMLElement): void {
+/** `onproblem` gets why it failed. */
+export function toggleFullscreen(shell: HTMLElement, onproblem: (text: string) => void): void {
   if (document.fullscreenElement !== null) {
     void document.exitFullscreen().catch(() => {});
   } else {
     shell
       .requestFullscreen()
       .then(lockLandscape)
-      .catch((error: Error) => toast(`fullscreen failed: ${error.message}`));
+      .catch((error: Error) => onproblem(`Fullscreen failed: ${error.message}`));
   }
 }
