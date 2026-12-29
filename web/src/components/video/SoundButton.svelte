@@ -27,14 +27,19 @@
   let switching = $state(false);
   // the game is (or is being) unmuted from here, even when the sound then fails to play: closing must mute it again
   let unmutedHere = false;
+  let closed = false;
 
   function hearHere(on: boolean): void {
-    if (video === undefined) {
+    if ((video === undefined) || closed) {
       return;
     }
     const element = video;
     element.muted = !on;
     element.play().catch(() => {
+      // closing the player interrupts play() too, and has already muted the game
+      if (closed) {
+        return;
+      }
       // a browser that still refuses unmuted playback keeps the picture going, silent
       element.muted = true;
       soundOn = false;
@@ -93,6 +98,7 @@
   onMount(() => {
     const timer = setInterval(() => void followPc(), MUTE_POLL_MS);
     return () => {
+      closed = true;
       clearInterval(timer);
       if (unmutedHere) {
         void setGameMuted(true).catch(() => {});

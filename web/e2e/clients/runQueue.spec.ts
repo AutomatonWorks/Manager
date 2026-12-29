@@ -180,6 +180,8 @@ test('dragging a step by its number moves it there while the others make room, a
   const modes = rows.locator('.qs-mode');
   await expect(modes).toContainText(['Do dailies', 'Open the game', 'Open the game']);
 
+  // the rows are still opening, and one measured halfway is short and out of place
+  await rows.evaluateAll((items) => Promise.all(items.flatMap((item) => item.getAnimations()).map((animation) => animation.finished)));
   const grip = (await rows.first().locator('.qs-num').boundingBox())!;
   const last = (await rows.last().boundingBox())!;
   await page.mouse.move(grip.x + (grip.width / 2), grip.y + (grip.height / 2));
