@@ -26,6 +26,7 @@ class Dynu:
         self._send = send
         self._domainId = 0
         self._node = ""
+        self._txtValue = ""
 
     async def _Call(self, method: str, path: str, payload: object | None = None) -> HttpReply:
         reply = await DnsProvider.Request(self._send, method, f"{API_URL}{path}", self._headers, payload)
@@ -75,11 +76,14 @@ class Dynu:
 
     async def SetTxt(self, value: str, ip: str) -> None:
         domainId = await self._Root()
+        self._txtValue = value
         await self._Call("POST", f"/dns/{domainId}/record", {"nodeName": self._TxtNode(), "recordType": "TXT",
                                                              "textData": value, "state": True, "ttl": RECORD_TTL})
 
     async def ClearTxt(self) -> None:
+        # only this run's value: another issuance may be waiting on its own record under the same node
         domainId = await self._Root()
         for record in await self._Records(domainId):
-            if (record.get("recordType") == "TXT") and (record.get("nodeName") == self._TxtNode()):
+            isOurs = (record.get("nodeName") == self._TxtNode()) and (record.get("textData") == self._txtValue)
+            if (record.get("recordType") == "TXT") and isOurs:
                 await self._Call("DELETE", f"/dns/{domainId}/record/{record['id']}")

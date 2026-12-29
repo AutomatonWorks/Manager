@@ -10,6 +10,7 @@ Mapping into calendar items:
     spending the last runs on the old bosses, and once those days are over it is no longer news.
 Each time is {"utc": unix} or {"server": "YYYY-MM-DDTHH:MM"} in the player's server time; the second is converted
 with the region's offset and remembered in the item's server_fields, so a later region change can move it.
+An id listed twice with different ends is one item, up to the later end.
 """
 
 from __future__ import annotations
@@ -82,15 +83,17 @@ def _Category(title: str) -> str:
 
 
 def _EventItems(game: str, document: dict, offsetHours: int) -> list[dict]:
-    items = []
+    items: dict[str, dict] = {}
     for listName in EVENT_LISTS:
         for raw in document.get(listName) or []:
             item = _Timed(f"{game}:aw:{listName}:{raw['id']}", _Category(raw["title"]), raw["title"], raw["start"],
                           raw["end"], offsetHours)
             if listName == "bounties":
                 item["multiplier"] = raw.get("multiplier") or 0
-            items.append(item)
-    return items
+            known = items.get(item["key"])
+            if (known is None) or (item["end_time"] > known["end_time"]):
+                items[item["key"]] = item
+    return list(items.values())
 
 
 def _VersionNotices(game: str, version: str, patch: dict, offsetHours: int) -> list[dict]:

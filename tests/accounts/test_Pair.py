@@ -198,10 +198,9 @@ def test_AskingAgainFromTheSamePcReplacesItsOpenRequest():
 
     requests = PairRequests()
     first = requests.Create(FAKE_CLIENT_ID, FAKE_CLIENT_NAME, "lan")
-    requests.Create("another-pc", "Other", "lan")
+    other = requests.Create("another-pc", "Other", "lan")
     second = requests.Create(FAKE_CLIENT_ID, FAKE_CLIENT_NAME, "lan")
-    assert [entry["id"] for entry in requests.PendingList()] == [requests.PendingList()[0]["id"], second.id]
-    assert first.id not in [entry["id"] for entry in requests.PendingList()]
+    assert [entry["id"] for entry in requests.PendingList()] == [other.id, second.id]
     assert requests.Poll(first.pollId) is None
 
 

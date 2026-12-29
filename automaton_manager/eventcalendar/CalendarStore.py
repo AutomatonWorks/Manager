@@ -63,11 +63,11 @@ class CalendarStore:
             text = self.path.read_text(encoding="utf-8")
         except FileNotFoundError:
             text = "{}"
-        except OSError as error:
+        except (OSError, UnicodeDecodeError) as error:
             raise StoreUnreadable(f"{self.path}: {error}") from error
         try:
             store = json.loads(text)
-        except (UnicodeDecodeError, json.JSONDecodeError) as error:
+        except json.JSONDecodeError as error:
             raise StoreUnreadable(f"{self.path}: {error}") from error
         if not isinstance(store, dict):
             raise StoreUnreadable(f"{self.path}: not a JSON object")

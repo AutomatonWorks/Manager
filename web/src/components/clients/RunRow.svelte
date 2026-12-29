@@ -6,7 +6,7 @@
      machine about to be woken is the point. */
   import { type ClientInfo } from '../../lib/api';
   import RunAccount from './RunAccount.svelte';
-  import { hasSeveralAccounts } from '../../lib/clients/accountCounts.svelte';
+  import { hasSeveralAccounts } from '../../lib/clients/accountLists.svelte';
   import { automatonLabels, isMacroPick, modeKey, runData, settingsBlock, stageTarget, type StageOpen, type StageTarget } from '../../lib/clients/clients';
   import { board, queueOf, setQueue, setSelection, type QueueStep } from '../../lib/dashboard/dashboardState.svelte';
   import { finishConfirmation, finishOptions, inGameFinish } from '../../lib/runs/commands/finish';
@@ -68,16 +68,21 @@
     if (data === null) {
       return;
     }
+    // the picks as they were clicked: the lock check can wait on the PC, and on the user
+    const clientId = client.clientId;
+    const account = launchTarget.account;
+    const step = { ...data, ...launchTarget, onFinish: finish };
+    const confirmation = finishConfirmation([{ onFinish: finish }], host);
     sending = true;
     try {
       // a run its lock stops asks first; past that, only what cannot be taken back afterwards does
       const target: RunTarget = 'macro' in data ? { kind: 'macro', id: data.macro } : { kind: 'mode', id: data.mode };
-      const answer = entry !== undefined ? await runLockAnswer(client.clientId, entry, target, launchTarget.account) : 'run';
+      const answer = entry !== undefined ? await runLockAnswer(clientId, entry, target, account) : 'run';
       if (answer === 'cancel') {
         return;
       }
       const lockOverride = answer === 'runAnyway' ? { ignoreLocks: true } : {};
-      await dispatchRun(client.clientId, [{ ...data, ...launchTarget, ...lockOverride, onFinish: finish }], finishConfirmation([{ onFinish: finish }], host));
+      await dispatchRun(clientId, [{ ...step, ...lockOverride }], confirmation);
     } finally {
       sending = false;
     }

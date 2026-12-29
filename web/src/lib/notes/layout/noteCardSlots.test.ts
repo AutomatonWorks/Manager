@@ -1,7 +1,8 @@
 import { describe, expect, test } from 'vitest';
-import { makeRoom, targetAt, type CardBox } from './noteCardSlots';
+import type { ItemBox } from '../../motion/dragReorder';
+import { makeRoom, targetAt } from './noteCardSlots';
 
-function box(key: string, left: number, top: number, width = 100): CardBox {
+function box(key: string, left: number, top: number, width = 100): ItemBox {
   return { key, left, top, width, height: 50 };
 }
 

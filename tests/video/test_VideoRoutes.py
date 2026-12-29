@@ -1,10 +1,9 @@
 import asyncio
 import contextlib
 import threading
-import time
 
 import httpx
-from conftest import FAKE_CLIENT_ID, FAKE_CLIENT_NAME, FAKE_TOKEN
+from conftest import FAKE_CLIENT_ID, FAKE_CLIENT_NAME, FAKE_TOKEN, WaitFor
 from websockets.asyncio.client import connect
 
 from automaton_manager.server.media import VideoStreams
@@ -81,13 +80,6 @@ def _Agent(liveServer, features=(WireProtocol.FEATURE_VIDEO,), reply=None):
         agent.Stop()
 
 
-def _WaitFor(condition, seconds=5.0):
-    deadline = time.monotonic() + seconds
-    while not condition():
-        assert time.monotonic() < deadline, "condition never became true"
-        time.sleep(0.05)
-
-
 def _Offer(liveServer, http=None):
     return (http or liveServer.http).post(f"/api/clients/{FAKE_CLIENT_ID}/video/offer", json=OFFER, timeout=20)
 
@@ -108,7 +100,7 @@ def test_ClosingTheStreamTellsTheAgentToStop(liveServer):
         streamId = _Offer(liveServer).json()["streamId"]
         closed = liveServer.http.delete(f"/api/clients/{FAKE_CLIENT_ID}/video/{streamId}")
         assert closed.json() == {"ok": True}
-        _WaitFor(lambda: WireProtocol.VIDEO_STOP in agent.Verbs())
+        WaitFor(lambda: WireProtocol.VIDEO_STOP in agent.Verbs())
         assert agent.received[-1].data == {"streamId": streamId}
 
 
@@ -160,4 +152,4 @@ def test_AStreamTheAgentEndsLeavesRoomForAnother(liveServer):
         streamIds = [_Offer(liveServer).json()["streamId"] for _ in range(2)]
         assert _Offer(liveServer).status_code == 409
         agent.Send(WireProtocol.VIDEO_ENDED, {"streamId": streamIds[0], "reason": "the viewer went away"})
-        _WaitFor(lambda: _Offer(liveServer).status_code == 200)
+        WaitFor(lambda: _Offer(liveServer).status_code == 200)

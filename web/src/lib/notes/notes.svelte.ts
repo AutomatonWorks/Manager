@@ -3,7 +3,7 @@
    instead (Ultra's renderNotes). */
 
 import { errorText } from '../api';
-import { toast, showMessage } from '../dialogs/dialogs.svelte';
+import { showMessage } from '../dialogs/dialogs.svelte';
 import { live } from '../dashboard/live.svelte';
 import { fetchNotes, fetchNotesColumns, refreshNotes, saveNotesOrder } from './notesApi';
 import { ALL_ACCOUNTS } from './noteAccounts';
@@ -11,6 +11,7 @@ import { moveCard } from './layout/noteOrder';
 import { clampColumns, isStale } from './notesLines';
 import type { NotesPayload } from './notesTypes';
 import { storageGet, storageSet } from '../storage';
+import { onePassAtATime } from '../dashboard/onePassAtATime';
 
 const POLL_MS = 8000;
 const DEFAULT_COLUMNS = 2;
@@ -36,8 +37,6 @@ export function setNotesAccount(account: string): void {
   storageSet(ACCOUNT_KEY, account);
 }
 
-let running: Promise<void> | null = null;
-let again = false;
 let staleRefresh: Promise<void> | null = null;
 
 // ask for a poll rather than spinning forever; guarded against a fetch storm
@@ -69,26 +68,7 @@ async function pass(): Promise<void> {
   }
 }
 
-/** One pass at a time; a call that arrives mid-pass queues exactly one more, so a change is never dropped. */
-export function reloadNotes(): Promise<void> {
-  if (running !== null) {
-    again = true;
-    return running;
-  }
-  running = (async () => {
-    try {
-      await pass();
-      while (again) {
-        again = false;
-        await pass();
-      }
-    } finally {
-      running = null;
-      again = false;
-    }
-  })();
-  return running;
-}
+export const reloadNotes = onePassAtATime(pass);
 
 /** reloadNotes with the header's busy spinner, after something the user did. */
 export async function reloadNotesAfterAction(): Promise<void> {
@@ -115,7 +95,6 @@ export async function refreshNow(): Promise<void> {
   notes.refreshing = true;
   try {
     await refreshNotes();
-    toast('notes refreshed');
     await reloadNotes();
   } catch (error) {
     await showMessage("Couldn't refresh the notes", errorText(error));
@@ -126,13 +105,14 @@ export async function refreshNow(): Promise<void> {
   }
 }
 
-/** A card dropped on another takes its slot: shown in its new place at once, then saved; a failed save puts the server's order back. */
-export async function reorderNotes(dragged: string, target: string): Promise<void> {
+/** A card dropped on another takes its slot: shown in its new place at once, then saved; a failed save puts the server's order back.
+    `shown`: the keys of the cards on screen, the only ones that move. */
+export async function reorderNotes(dragged: string, target: string, shown: string[]): Promise<void> {
   const payload = notes.payload;
   if (payload === null) {
     return;
   }
-  const keys = moveCard(payload.cards.map((card) => card.key), dragged, target);
+  const keys = moveCard(payload.cards.map((card) => card.key), dragged, target, shown);
   const cards = keys.map((key) => payload.cards.find((card) => card.key === key));
   notes.payload = { ...payload, cards: cards.filter((card) => card !== undefined) };
   try {

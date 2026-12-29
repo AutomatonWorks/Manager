@@ -5,7 +5,6 @@
   import { ApiError, errorText } from '../../../lib/api';
   import { shake } from '../../../lib/motion/feedback';
   import { changePassword, newPasswordProblem } from '../../../lib/session/authApi';
-  import { toast } from '../../../lib/dialogs/dialogs.svelte';
 
   let { onclose }: { onclose: () => void } = $props();
 
@@ -41,7 +40,6 @@
     } finally {
       saving = false;
     }
-    toast('password changed');
     onclose();
   }
 </script>

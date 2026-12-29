@@ -17,6 +17,11 @@ describe('moveCard', () => {
     expect(moveCard(KEYS, 'hsr:3', 'genshin:2')).toEqual(['zzz:1', 'hsr:3', 'genshin:2', 'zzz:4']);
   });
 
+  it('keeps the cards a filter hides where they were', () => {
+    expect(moveCard(['a', 'hidden', 'c'], 'a', 'c', ['a', 'c'])).toEqual(['c', 'hidden', 'a']);
+    expect(moveCard(['a', 'hidden', 'c', 'd'], 'd', 'a', ['a', 'c', 'd'])).toEqual(['d', 'hidden', 'a', 'c']);
+  });
+
   it('leaves the order alone for a drop on itself or an unknown card', () => {
     expect(moveCard(KEYS, 'hsr:3', 'hsr:3')).toEqual(KEYS);
     expect(moveCard(KEYS, 'hsr:3', 'gone:9')).toEqual(KEYS);

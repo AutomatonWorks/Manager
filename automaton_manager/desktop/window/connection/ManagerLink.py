@@ -120,16 +120,10 @@ class ManagerLinkMixin:
         log.info("Found a manager at %s, pairing...", result, extra=SHOWN_IN_WINDOW)
         self._PairWithServer(fromToggle=False, address=result)
 
-    def _PairWithServer(self, fromToggle: bool, address: str = "") -> None:
+    def _PairWithServer(self, fromToggle: bool, address: str) -> None:
         if self._pairing is not None:
             return
         config = AgentConfig.Load(self.backend.dataDir)
-        if not address:
-            current = WebUrl(config.managerUrl) if config.managerUrl else ""
-            address = ServerPairing.AskServerAddress(self, current)
-        if not address:
-            self._PairingEnded(fromToggle, paired=False)
-            return
         self._pairing = ServerPairing.PairingDialog(
             self, address, config.clientId, config.name,
             lambda result, error: self._OnPairingDone(result, error, fromToggle))

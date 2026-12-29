@@ -1,6 +1,7 @@
 /* Settings > Links edits a draft, not the server: the tab moves, adds, edits and deletes in a working copy, and
    Settings' Save commits it. The header keeps showing the saved links until then. */
 
+import { movedItem } from '../listOrder';
 import type { HeaderLink, LinkFields } from './linksApi';
 
 export interface DraftLink extends HeaderLink {
@@ -34,12 +35,8 @@ export function linkFields(link: LinkFields): LinkFields {
   return { name: link.name, url: link.url, favicon: link.favicon, type: link.type, gameLinks: { ...link.gameLinks } };
 }
 
-export function moveLink(draft: LinksDraft, index: number, delta: number): void {
-  const target = index + delta;
-  if ((target < 0) || (target >= draft.links.length)) {
-    return;
-  }
-  [draft.links[index], draft.links[target]] = [draft.links[target], draft.links[index]];
+export function moveLink(draft: LinksDraft, from: number, to: number): void {
+  draft.links = movedItem(draft.links, from, to);
 }
 
 export function removeLink(draft: LinksDraft, id: string): void {

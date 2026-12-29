@@ -10,6 +10,7 @@ import type { AccountLocks } from '../locks/locks';
 import { fetchLocks } from '../locks/locksApi';
 import { loadAccounts, readAccount, type AccountList, type AccountValues } from '../settings/settingsSession';
 import { fetchPrefill, fetchStages, type Prefill, type StageTypeInfo } from '../stages/stageApi';
+import { rememberAccounts } from './accountLists.svelte';
 
 export const CACHE_TTL_MS = 5 * 60 * 1000;
 
@@ -47,8 +48,15 @@ function remember<T>(key: string, load: () => Promise<T>, keep: (value: T) => bo
   return value;
 }
 
+async function readAccounts(clientId: string, automaton: string): Promise<AccountList> {
+  const list = await loadAccounts(clientId, automaton);
+  rememberAccounts(clientId, automaton, list);
+  return list;
+}
+
+/** Fresh enough to run on; what only shows the accounts reads knownAccounts instead. */
 export function cachedAccounts(clientId: string, automaton: string): Promise<AccountList> {
-  return remember(automatonKey(clientId, automaton) + 'accounts', () => loadAccounts(clientId, automaton));
+  return remember(automatonKey(clientId, automaton) + 'accounts', () => readAccounts(clientId, automaton));
 }
 
 export function cachedValues(clientId: string, automaton: string, account: string): Promise<AccountValues> {

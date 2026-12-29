@@ -25,7 +25,6 @@ from automaton_manager.updates.Published import Release
 WAIT_SECONDS = 5
 FAKE_PIN = "4821"
 # invented values: never a real server or token
-FAKE_SERVER = "manager.example"
 FAKE_LAN_SERVER = "http://lan-manager.example:8421"
 FAKE_AGENT_URL = "wss://manager.example/ws/agent"
 FAKE_TOKEN = "invented-agent-token"
@@ -368,31 +367,6 @@ def _MenuAction(window, text: str):
     from PySide6.QtGui import QAction
 
     return next(action for action in window.findChildren(QAction) if action.text() == text)
-
-
-def test_PairWithAServerAsksForTheAddress(window, monkeypatch) -> None:
-    from automaton_manager.desktop.window.connection import ServerPairing
-
-    monkeypatch.setattr(ServerPairing, "AskServerAddress", lambda _owner, _current: FAKE_SERVER)
-    asked = []
-
-    def FakeRequest(serverUrl, clientId, name, onPin, cancel):
-        asked.append(serverUrl)
-        return Pairing.PairResult(agentUrl=FAKE_AGENT_URL, agentToken=FAKE_TOKEN)
-
-    monkeypatch.setattr(Pairing, "RequestPairing", FakeRequest)
-    window._PairWithServer(fromToggle=False)
-    _WaitFor(lambda: window.backend.restarts == 1)
-    assert asked == [FAKE_SERVER]
-
-
-def test_NoAddressMeansNoPairing(window, monkeypatch) -> None:
-    from automaton_manager.desktop.window.connection import ServerPairing
-
-    monkeypatch.setattr(ServerPairing, "AskServerAddress", lambda _owner, _current: "")
-    window._PairWithServer(fromToggle=False)
-    assert window.backend.restarts == 0
-    assert AgentConfig.Load(window.backend.dataDir).mode == STANDALONE
 
 
 def test_FindServerPairsWithTheServerItFinds(window, monkeypatch) -> None:

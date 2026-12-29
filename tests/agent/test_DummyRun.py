@@ -9,7 +9,7 @@ import time
 from pathlib import Path
 
 import pytest
-from FakeAutomatons import FakePlatform, FakeWindow, InstallFake, ScriptedAutomaton, SetGameExe
+from FakeAutomatons import FakePlatform, FakeWindow, InstallFake, ScriptedAutomaton, SetGameExe, WaitIdle
 
 from automaton_manager.agent import AgentOrders, DummyRun
 from automaton_manager.agent.automatons.LocalAutomatons import LocalAutomatons
@@ -50,14 +50,6 @@ def rig(tmp_path, monkeypatch):
     return RunEngine(lambda: automatons, pollInterval=0), platform, dummyFolder
 
 
-def _WaitIdle(engine: RunEngine, seconds: float = 5.0) -> dict:
-    deadline = time.monotonic() + seconds
-    while engine.IsRunning():
-        assert time.monotonic() < deadline, "the run never ended"
-        time.sleep(0.02)
-    return engine.State()
-
-
 def _Step(mode: str = "dailies", onFinish: str = "none") -> RunStep:
     return RunStep("Fake-Automaton", "launch", mode, onFinish)
 
@@ -72,7 +64,7 @@ def test_EveryStepRunsOnTheDummyWithItsFinishActionAndNoSleep(rig):
     automaton = ScriptedAutomaton(platform, ["completed", "completed"])
     engine.StartRemote([_Step(onFinish="minimize"), _Step("open_game", onFinish="sleep")], "abc",
                        RunSettings(dummy=True))
-    assert _WaitIdle(engine) == {"state": "idle", "outcome": "completed", "reason": ""}
+    assert WaitIdle(engine) == {"state": "idle", "outcome": "completed", "reason": ""}
     assert automaton.runs == ["abc-1", "abc-2"]
     assert _Launches(platform) == [(DUMMY_PIPE, "run"), (DUMMY_PIPE, "run")]
     assert ("minimize", DUMMY_GAME_HWND) in platform.calls
@@ -84,7 +76,7 @@ def test_AFailedDummyStepNamesTheAutomatonAskedForAndStillNeverSleeps(rig):
     _InstallDummy(dummyFolder)
     ScriptedAutomaton(platform, ["completed", "error"])
     engine.StartRemote([_Step(), _Step(onFinish="sleep")], "abc", RunSettings(dummy=True))
-    assert _WaitIdle(engine) == {"state": "idle", "outcome": "failed",
+    assert WaitIdle(engine) == {"state": "idle", "outcome": "failed",
                                  "reason": "Fake-Automaton: the automaton reported an error (status=error)"}
     # dummy mode turns sleep into none, and a step set to none keeps its game when it fails
     assert ("close", DUMMY_GAME_HWND) not in platform.calls
@@ -111,7 +103,7 @@ def test_TheDummyGamePlaysMuted(rig):
         assert time.monotonic() < deadline, "the dummy game was never muted"
         time.sleep(0.05)
     engine.Stop()
-    _WaitIdle(engine)
+    WaitIdle(engine)
 
 
 def test_ARunOrderMarkedDummyOnAPcWithoutTheDummyBuiltHaltsSayingHowToBuildIt(rig):

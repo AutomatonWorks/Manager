@@ -1,6 +1,5 @@
-/* Wake PC (Ultra's clients/wake.js): send the packet, then watch the machine come back in a dialog that stays. A
-   toast was the wrong shape for this: the packet goes out, the toast fades, and the user is left watching an offline
-   card with no idea whether anything is happening. */
+/* Wake PC (Ultra's clients/wake.js): send the packet, then watch the machine come back in a dialog that stays:
+   the packet going out says nothing about whether the PC wakes. */
 
 import { fetchClients, request, type ClientInfo } from '../api';
 import { alertUpdate, dialog, openAlert } from '../dialogs/dialogs.svelte';
@@ -19,14 +18,19 @@ export function elapsed(ms: number): string {
   return `${minutes}m ${String(seconds % SECONDS_PER_MINUTE).padStart(2, '0')}s`;
 }
 
+/** The wait is over and the manager could not be asked: the PC may be on or off. */
+export function tellNoAnswer(name: string, took: string): void {
+  alertUpdate(`Couldn't check ${name}`, `The manager isn't answering after ${took}. Check the PC.`, false);
+}
+
 // one wake at a time owns the dialog; a later one takes it over
 let run = 0;
 
-function pause(ms: number): Promise<void> {
+export function pause(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
-async function stateOf(clientId: string): Promise<Partial<ClientInfo> | null> {
+export async function stateOf(clientId: string): Promise<Partial<ClientInfo> | null> {
   try {
     return (await fetchClients()).find((client) => client.clientId === clientId) ?? {};
   } catch {
@@ -58,6 +62,10 @@ export async function wakeAndWatch(clientId: string, name: string): Promise<void
       return;
     }
     if (state === null) {
+      if (took > GIVE_UP_MS) {
+        tellNoAnswer(name, elapsed(took));
+        return;
+      }
       continue;
     }
     if (state.online === true) {

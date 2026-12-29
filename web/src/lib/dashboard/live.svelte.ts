@@ -4,8 +4,10 @@
 import { ApiError, fetchClients, fetchHealth, fetchWolMacs, type ClientInfo } from '../api';
 import { withDeadline } from '../deadline';
 import { applyDashboardState, fetchDashboardState } from './dashboardState.svelte';
+import { preloadAccounts } from '../clients/accountPreload';
 import { fetchPendingPairs, type PendingPair } from '../clients/pairApi';
-import { fetchSchedules, scheduleStore } from '../schedule/schedules.svelte';
+import { applySchedules, fetchSchedules } from '../schedule/schedules.svelte';
+import { onePassAtATime } from './onePassAtATime';
 
 const POLL_MS = 8000;
 // Longer than one poll without a good answer: what is on screen is not current (the PC slept, or the browser
@@ -41,8 +43,6 @@ let lastGood = 0;
 // The manager going away and answering again IS a restart from the tab's point of view (a deploy, a crash
 // recovery): reloading then picks up the new web app with no version to remember to bump.
 let wasDown = false;
-let running: Promise<void> | null = null;
-let again = false;
 
 function markReachable(ok: boolean): void {
   live.refreshing = false;
@@ -77,9 +77,10 @@ async function pass(): Promise<void> {
     ]), PASS_TIMEOUT_MS);
     applyDashboardState(dashboard, clients.map((client) => client.clientId));
     live.clients = clients;
+    preloadAccounts(clients);
     live.pairs = pairs;
     live.wolMacs = wolMacs;
-    scheduleStore.list = schedules;
+    applySchedules(schedules);
     markReachable(true);
   } catch (error) {
     // logged out is not down: marking it so would reload the page on the next good answer, after the login
@@ -90,26 +91,7 @@ async function pass(): Promise<void> {
   }
 }
 
-/** One pass at a time; a call that arrives mid-pass queues exactly one more, so a change is never dropped. */
-export function refreshAll(): Promise<void> {
-  if (running !== null) {
-    again = true;
-    return running;
-  }
-  running = (async () => {
-    try {
-      await pass();
-      while (again) {
-        again = false;
-        await pass();
-      }
-    } finally {
-      running = null;
-      again = false;
-    }
-  })();
-  return running;
-}
+export const refreshAll = onePassAtATime(pass);
 
 /** refreshAll with the header's busy spinner, after something the user did. */
 export async function refreshAfterAction(): Promise<void> {

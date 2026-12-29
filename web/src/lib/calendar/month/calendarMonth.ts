@@ -140,7 +140,8 @@ function rowOccurrences(push: (row: CalendarRow, identity: string) => Push, game
       }
       continue;
     }
-    const into = push(row, `${game}:${row.name}`);
+    // a source gives each cycle its own key, so its cycles meet by name; the user's items are each their own
+    const into = push(row, `${game}:${row.origin === 'user' ? row.fileKey : row.name}`);
     into(row.startTime * 1000, row.endTime * 1000, false);
     cadenceOccurrences(into, game, row, month, offsetMs);
   }

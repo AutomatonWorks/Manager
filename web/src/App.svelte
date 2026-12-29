@@ -18,13 +18,14 @@
   import VideoPlayer from './components/video/VideoPlayer.svelte';
   import { runLog } from './lib/runs/log/runLog.svelte';
   import { player } from './lib/video/player.svelte';
-  import Toast from './components/modal/Toast.svelte';
   import NotesSection from './components/notes/NotesSection.svelte';
   import LoginScreen from './components/shell/LoginScreen.svelte';
   import UpdateCard from './components/shell/UpdateCard.svelte';
   import TourGuide from './components/tour/TourGuide.svelte';
   import GachaResultPopup from './components/calendar/banners/GachaResultPopup.svelte';
+  import LaunchDialog from './components/calendar/banners/LaunchDialog.svelte';
   import { gachaResult } from './lib/gacha/gachaExport.svelte';
+  import { launchDialog } from './lib/gacha/gameLaunch.svelte';
   import { dialog, inputDialog, pickDialog } from './lib/dialogs/dialogs.svelte';
   import { live } from './lib/dashboard/live.svelte';
   import { closeTopmost } from './lib/dialogs/modalStack';
@@ -92,6 +93,9 @@
       <GachaResultPopup result={gachaResult.current} />
     {/key}
   {/if}
+  {#if launchDialog.current !== null}
+    <LaunchDialog request={launchDialog.current} />
+  {/if}
 
   {#if player.current !== null}
     {#key player.current}
@@ -101,7 +105,6 @@
 {/if}
 
 <ModalScrim />
-<Toast />
 <DesktopSiteBanner />
 {#if runLog.current !== null}
   {#key runLog.current}

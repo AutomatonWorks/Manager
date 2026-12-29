@@ -48,6 +48,7 @@ class AccountPicker:
         self.store = store
 
     def Open(self, account: dict, preview: dict) -> None:
+        self._RenewLogin(account)
         if not preview:
             QMessageBox.information(self.owner, "HoYoLAB login", "No games found on this HoYoLAB account.")
             return
@@ -69,6 +70,12 @@ class AccountPicker:
         doneButton.clicked.connect(lambda _checked=False: self._Done(account, dialog))
         layout.addWidget(doneButton)
         CenterOver(self.owner, dialog, (max(MIN_WIDTH, WIDTH_PER_GAME * len(preview)), HEIGHT))
+
+    def _RenewLogin(self, account: dict) -> None:
+        try:
+            self.store.RenewLogin(account)
+        except Exception as error:
+            QMessageBox.critical(self.owner, "HoYoLAB login", f"Could not save:\n{error}")
 
     def _NameField(self, account: dict, preview: dict) -> QLineEdit:
         """Empty for a new account, with the player's name as a hint; a known account keeps its name."""

@@ -161,9 +161,9 @@ test('the close button closes the player', async ({ page }) => {
   await expect(page.locator('#videoModal')).toHaveCount(0);
 });
 
-test('an error from the offer shows the watch failed toast', async ({ page }) => {
+test('an error from the offer shows why over the picture', async ({ page }) => {
   await mockVideo(page, { status: 409, json: { detail: "this PC's agent has no video support" } });
   await openPlayer(page);
-  await expect(page.getByRole('status').filter({ hasText: 'watch failed' })).toHaveText("watch failed: this PC's agent has no video support");
+  await expect(page.locator('.video-problem')).toHaveText("Couldn't start the stream: this PC's agent has no video support");
   await expect(page.locator('#videoState')).toHaveText('failed');
 });

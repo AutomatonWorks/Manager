@@ -52,6 +52,8 @@ async function clientId(page: Page): Promise<string> {
 // every spec shares the manager: each test leaves no schedule, pick, queue or MAC behind
 test.afterEach(async ({ page }) => {
   await page.unrouteAll({ behavior: 'ignoreErrors' });
+  // a pick or queue save still waiting in the page would land after the reset
+  await page.goto('about:blank');
   const id = await clientId(page);
   for (const schedule of (await (await page.request.get('/api/schedules')).json()).schedules as { id: string }[]) {
     await page.request.delete(`/api/schedules/${schedule.id}`);
@@ -82,7 +84,6 @@ test('the current pick is scheduled from the Schedules tab, then disabled and de
   await expect(modal.locator('.daychip.on')).toHaveCount(2);
   await modal.getByRole('button', { name: 'Schedule', exact: true }).click();
   await expect(modal).toBeHidden();
-  await expect(page.locator('.toast')).toHaveText('scheduled for 06:30');
 
   const stored = (await (await page.request.get('/api/schedules')).json()).schedules;
   expect(stored).toMatchObject([{ at: '06:30', days: [0, 4], wake: true, enabled: true,
@@ -152,7 +153,6 @@ test('the MAC button sets the MAC, and Wake PC wakes an offline PC and watches i
   await input.locator('input').fill('aa-bb-cc-00-11-22');
   await expect(input.locator('input')).toHaveValue(MAC);
   await input.getByRole('button', { name: 'Save' }).click();
-  await expect(page.locator('.toast')).toHaveText('MAC saved');
   const wakeButton = card.getByRole('button', { name: 'Wake PC' });
   await expect(wakeButton).toHaveAttribute('title', `Send a WoL magic packet to ${MAC}`);
 

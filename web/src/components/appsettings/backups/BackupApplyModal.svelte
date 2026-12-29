@@ -5,7 +5,6 @@
   import Modal from '../../modal/Modal.svelte';
   import { errorText } from '../../../lib/api';
   import { clearSections, describeCounts, restoreBackup, SECTION_KEYS, SECTIONS, type ApplyResult } from '../../../lib/settings/backupsApi';
-  import { toast } from '../../../lib/dialogs/dialogs.svelte';
 
   interface Props {
     mode: 'restore' | 'clear';
@@ -51,7 +50,6 @@
   function apply(): Promise<void> {
     return step(async () => {
       await run(false);
-      toast(isClear ? 'cleared' : 'backup restored');
       location.reload();
     });
   }
@@ -68,7 +66,7 @@
       {#each SECTIONS as [key, label] (key)}
         <div class="settings-row" data-section={key}>
           <div>{label}</div>
-          <label class="switch"><input type="checkbox" aria-label={label} bind:checked={chosen[key]} /><span class="track"></span></label>
+          <label class="switch"><input type="checkbox" aria-label={label} disabled={busy} bind:checked={chosen[key]} /><span class="track"></span></label>
         </div>
       {/each}
     {:else}

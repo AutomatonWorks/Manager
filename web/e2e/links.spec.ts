@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { dragRow } from './dragRow';
 
 // Settings > Links against the real manager. The favicon is the manager's own icon, so caching it never leaves the
 // machine. Whatever happens here, no link is left behind for the other specs.
@@ -10,6 +11,28 @@ test.afterEach(async ({ page }) => {
   for (const link of body.links) {
     await page.request.delete(`/api/links/${link.id}`);
   }
+});
+
+test('dragging a link by its name in Settings reorders the header on Save', async ({ page, baseURL }) => {
+  for (const name of ['One', 'Two', 'Three']) {
+    const fields = { name, url: 'https://wiki.example/', favicon: new URL('/icon-192.png', baseURL).href, type: 'information', gameLinks: {} };
+    expect((await page.request.post('/api/links', { data: fields })).ok()).toBe(true);
+  }
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Settings', exact: true }).click();
+  const settings = page.locator('#settingsModal');
+  await settings.getByRole('tab', { name: 'Links' }).click();
+  const rows = settings.locator('[data-link]');
+  await expect(rows).toHaveCount(3);
+  await dragRow(page, rows.nth(2).getByTestId('drag-grip'), rows.nth(0));
+  await expect(rows.nth(0)).toHaveAttribute('data-link', 'Three');
+  // the name drags the row too
+  await dragRow(page, rows.nth(1).getByText('One'), rows.nth(2));
+  await expect(rows.nth(2)).toHaveAttribute('data-link', 'One');
+  await settings.getByRole('button', { name: 'Save' }).click();
+  await expect(settings).toHaveCount(0);
+  const { links } = (await (await page.request.get('/api/links')).json()) as { links: { name: string }[] };
+  expect(links.map((link) => link.name)).toEqual(['Three', 'Two', 'One']);
 });
 
 test('a link added in Settings shows in the header and goes once deleted', async ({ page, baseURL }) => {

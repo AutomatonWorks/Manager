@@ -79,8 +79,6 @@ class ServerMixin:
         self.webFind.setVisible(remote and not self.backend.IsConnected())
         self.webToggle.setText("Stop server" if serving else "Start server")
         self.webRestart.setEnabled(serving)
-        self.webLocalLabel.hide()
-        self.webStatusLocal.hide()
         if serving:
             self._ShowStatus(self.backend.DashboardUrl(), link=True)
         elif remote:
@@ -102,11 +100,6 @@ class ServerMixin:
 
     def _OpenServerUrl(self, _event=None) -> None:
         url = self.webStatus.text()
-        if url.startswith("http"):
-            webbrowser.open(url)
-
-    def _OpenServerUrlLocal(self, _event=None) -> None:
-        url = self.webStatusLocal.text()
         if url.startswith("http"):
             webbrowser.open(url)
 

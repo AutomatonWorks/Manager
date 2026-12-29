@@ -2,7 +2,7 @@
 
 import { currentSubscription, disablePush, enablePush } from './push';
 import { errorText } from '../api';
-import { toast } from '../dialogs/dialogs.svelte';
+import { showMessage } from '../dialogs/dialogs.svelte';
 
 export const push = $state({ subscribed: false });
 
@@ -15,14 +15,11 @@ export async function togglePush(): Promise<void> {
     const existing = await currentSubscription();
     if (existing) {
       await disablePush(existing);
-      toast('notifications disabled');
-    } else if (await enablePush()) {
-      toast('notifications enabled');
-    } else {
-      toast('permission denied');
+    } else if (!(await enablePush())) {
+      await showMessage('Notifications are blocked', 'Allow them for this site in the browser, then turn them on again.');
     }
   } catch (failure) {
-    toast(`push setup failed: ${errorText(failure)}`);
+    await showMessage("Couldn't change the notifications", errorText(failure));
   }
   await refreshPush();
 }

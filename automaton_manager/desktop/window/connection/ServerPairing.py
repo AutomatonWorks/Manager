@@ -1,4 +1,4 @@
-"""Pairing this PC with a remote server by PIN: ask for the server's address, show the PIN the server handed out
+"""Pairing this PC with a remote server by PIN: show the PIN the server handed out
 until someone approves it in the dashboard (Clients), then hand back the agent's address and token. Laid out like the
 HoYoLAB login dialog: a status line and Cancel, the request itself in a worker thread."""
 
@@ -8,13 +8,12 @@ import threading
 from collections.abc import Callable
 
 from PySide6.QtGui import QFont
-from PySide6.QtWidgets import QDialog, QInputDialog, QLabel, QPushButton, QVBoxLayout, QWidget
+from PySide6.QtWidgets import QDialog, QLabel, QPushButton, QVBoxLayout, QWidget
 
 from automaton_manager.desktop.hoyolab.AccountPicker import CenterOver
 from automaton_manager.desktop.hoyolab.MainThreadCall import MainThreadCall, Quietly
 
 TITLE = "Pair with a server"
-ADDRESS_DIALOG_SIZE = (380, 150)
 PIN_DIALOG_SIZE = (380, 195)
 PIN_POINT_SIZE = 28
 
@@ -31,20 +30,6 @@ def DashboardAddress(serverUrl: str) -> str:
         return Pairing.NormalizeServerUrl(serverUrl)
     except Pairing.PairingFailed:
         return serverUrl
-
-
-def AskServerAddress(owner: QWidget, current: str) -> str:
-    """The address typed in, or "" when the user cancelled."""
-    dialog = QInputDialog(owner)
-    dialog.setWindowTitle(TITLE)
-    dialog.setLabelText("The server's address (as in the browser's address bar).\n"
-                        "Its dashboard approves this PC with a PIN.")
-    dialog.setTextValue(current)
-    CenterOver(owner, dialog, ADDRESS_DIALOG_SIZE)
-    accepted = dialog.exec()
-    value = (dialog.textValue() if accepted else "").strip()
-    dialog.deleteLater()
-    return value
 
 
 class PairingDialog:

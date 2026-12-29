@@ -2,23 +2,15 @@ import asyncio
 import contextlib
 import subprocess
 import threading
-import time
 
 import pytest
-from conftest import FAKE_CLIENT_ID, FAKE_CLIENT_NAME, FAKE_TOKEN
+from conftest import FAKE_CLIENT_ID, FAKE_CLIENT_NAME, FAKE_TOKEN, WaitFor
 from FakeAutomatons import FakePlatform, InstallFake
 
 from automaton_manager.agent.Agent import Agent
 from automaton_manager.agent.automatons.LocalAutomatons import LocalAutomatons
 from automaton_manager.agent.runs import StepRunner
 from automaton_manager.server import SettingsAudit
-
-
-def _WaitFor(condition, seconds=5.0):
-    deadline = time.monotonic() + seconds
-    while not condition():
-        assert time.monotonic() < deadline, "condition never became true"
-        time.sleep(0.05)
 
 
 @pytest.fixture
@@ -33,7 +25,7 @@ def wired(liveServer, tmp_path, monkeypatch):
     task = loop.create_task(agent.Run())
     thread = threading.Thread(target=loop.run_forever, daemon=True)
     thread.start()
-    _WaitFor(lambda: liveServer.Clients() and liveServer.Clients()[0]["automatons"])
+    WaitFor(lambda: liveServer.Clients() and liveServer.Clients()[0]["automatons"])
     yield liveServer, platform
 
     async def StopAgent():
@@ -75,7 +67,7 @@ def test_TargetCannotDisappearOnTheWayToAnOlderAutomaton(wired):
     server, platform = wired
     step = {"automaton": "Fake-Automaton", "mode": "dailies", "account": "4"}
     assert _Command(server, _RunOf(step)).json()["result"]["ok"]
-    _WaitFor(lambda: _Run(server).get("outcome") == "halted")
+    WaitFor(lambda: _Run(server).get("outcome") == "halted")
     assert "verified account switching" in _Run(server)["reason"]
     assert not _Starts(platform)
     assert _Command(server, _RunOf({**step, "account": ""})).status_code == 422
@@ -86,14 +78,14 @@ def test_ARunFromTheDashboardStartsTheClosedAutomatonAndShowsAsRunning(wired):
     server, platform = wired
     response = _Command(server, _RunOf({"automaton": "Fake-Automaton", "mode": "dailies"}))
     assert response.json() == {"ok": True, "woke": False, "result": {"ok": True, "accepted": "run"}}
-    _WaitFor(lambda: _Starts(platform))
+    WaitFor(lambda: _Starts(platform))
     assert _Starts(platform)[0][2:4] == ("launch", "dailies")
-    _WaitFor(lambda: _Run(server).get("state") == "running")
+    WaitFor(lambda: _Run(server).get("state") == "running")
     assert (_Run(server)["automaton"], _Run(server)["step"], _Run(server)["total"]) == ("Fake-Automaton", 1, 1)
     assert server.Clients()[0]["runAge"] >= 0
 
     assert _Command(server, {"action": "stop"}).json()["result"] == {"ok": True, "accepted": "stop"}
-    _WaitFor(lambda: _Run(server).get("state") == "idle")
+    WaitFor(lambda: _Run(server).get("state") == "idle")
     ended = _Run(server)
     assert ended.pop("endedAt") > 0
     assert ended == {"state": "idle", "outcome": "halted", "reason": "aborted", "haltedBy": "user"}
@@ -104,7 +96,7 @@ def test_ARunWithAPickReachesTheAutomatonsCommandLine(wired):
     server, platform = wired
     pick = {"typeId": 3, "stageId": 12, "amount": 160, "espresso": 0}
     _Command(server, _RunOf({"automaton": "Fake-Automaton", "macro": "farm", "pick": pick}))
-    _WaitFor(lambda: _Starts(platform))
+    WaitFor(lambda: _Starts(platform))
     [start] = _Starts(platform)
     assert (start[2], start[3], start[5]) == ("macro", "farm", pick)
     _Command(server, {"action": "stop"})
@@ -113,7 +105,7 @@ def test_ARunWithAPickReachesTheAutomatonsCommandLine(wired):
 def test_RunAnywayReachesTheAutomatonsCommandLine(wired):
     server, platform = wired
     _Command(server, _RunOf({"automaton": "Fake-Automaton", "macro": "claim", "ignoreLocks": True}))
-    _WaitFor(lambda: _Starts(platform))
+    WaitFor(lambda: _Starts(platform))
     [start] = _Starts(platform)
     assert (start[3], start[-1]) == ("claim", "ignoreLocks")
     _Command(server, {"action": "stop"})
@@ -131,7 +123,7 @@ def test_ARunThatCannotStartSaysWhyInTheRunState(wired):
     server, platform = wired
     response = _Command(server, _RunOf({"automaton": "Fake-Automaton", "mode": "launch_menu", "onFinish": "none"}))
     assert response.json()["result"] == {"ok": True, "accepted": "run"}
-    _WaitFor(lambda: _Run(server).get("outcome") == "halted")
+    WaitFor(lambda: _Run(server).get("outcome") == "halted")
     assert "no launch mode chosen" in _Run(server)["reason"]
     assert not _Starts(platform)
 
@@ -141,7 +133,7 @@ def test_ARunRunsWithTheTimeoutsOfSettings(wired):
     timeouts = {"launchTimeout": 1, "stallTimeout": 0}
     assert server.http.put("/api/run_timeouts", json=timeouts).json() == timeouts
     _Command(server, _RunOf({"automaton": "Fake-Automaton", "mode": "dailies", "onFinish": "none"}))
-    _WaitFor(lambda: _Run(server).get("outcome") == "failed")
+    WaitFor(lambda: _Run(server).get("outcome") == "failed")
     assert _Run(server)["reason"] == "Fake-Automaton: still running after the run time limit of 1s"
     assert _Starts(platform)
 
@@ -210,7 +202,7 @@ def test_ThePullHistoryExportRunsOnThePcAndIsPolledForItsUrl(wired, monkeypatch)
     monkeypatch.setattr(subprocess, "run", lambda args, **_kwargs: subprocess.CompletedProcess(args, 0, url, ""))
     started = _Command(server, {"action": "export_gacha", "data": {"game": "hsr"}}).json()["result"]
     assert started == {"ok": True, "running": True, "game": "hsr"}
-    _WaitFor(lambda: not _Command(server, {"action": "gacha_result"}).json()["result"]["running"])
+    WaitFor(lambda: not _Command(server, {"action": "gacha_result"}).json()["result"]["running"])
     result = _Command(server, {"action": "gacha_result"}).json()["result"]
     assert (result["ok"], result["game"], result["url"]) == (True, "hsr", url)
 

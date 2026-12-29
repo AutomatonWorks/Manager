@@ -367,6 +367,72 @@ input[aria-invalid='true'] {
   animation: spin 0.7s linear infinite;
 }
 
+/* ---------- a list reordered by dragging (lib/motion/listDrag.ts) ----------
+   The dragged row follows the pointer and the others make room. */
+.drag-row {
+  position: relative;
+}
+
+.drag-row.dragging {
+  z-index: 3;
+  background: var(--panel);
+  outline: 1px solid var(--accent);
+  outline-offset: -1px;
+}
+
+.drag-row.making-room {
+  transition: transform 0.18s ease;
+}
+
+/* a finger's worth of height, without making the row taller; touch-action stops a drag scrolling the list */
+.drag-handle {
+  display: block;
+  width: fit-content;
+  max-width: 100%;
+  padding: 6px 0;
+  margin: -6px 0;
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+}
+
+/* the padding is a finger's worth of target, taken back so the row keeps its size */
+.drag-grip {
+  flex: none;
+  display: flex;
+  padding: 12px 8px;
+  margin: -12px -8px;
+  cursor: grab;
+  touch-action: none;
+}
+
+.settings-row > .drag-grip {
+  flex: none;
+}
+
+.settings-row > .drag-grip + * {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.drag-dots {
+  flex: none;
+  color: var(--faint);
+  opacity: 0.7;
+  transition: opacity 0.15s, color 0.15s;
+}
+
+.drag-grip:hover .drag-dots,
+.qs-num:hover .drag-dots,
+.dragging .drag-dots {
+  color: var(--accent);
+  opacity: 1;
+}
+
+.dragging :is(.drag-handle, .drag-grip) {
+  cursor: grabbing;
+}
+
 /* ---------- generic form field ---------- */
 .field {
   display: flex;
@@ -505,6 +571,38 @@ input[aria-invalid='true'] {
 
   .settings-row > :last-child {
     align-self: stretch;
+  }
+
+  /* the dots stay beside what they drag */
+  .settings-row.drag-row {
+    flex-direction: row;
+    align-items: center;
+    gap: 12px;
+  }
+
+  .settings-row.drag-row > :last-child {
+    align-self: center;
+  }
+
+  /* a link's row holds eight things: its type goes under its name */
+  .sched-row.drag-row {
+    display: grid;
+    grid-template-columns: auto auto minmax(0, 1fr) repeat(4, auto);
+    gap: 0 8px;
+  }
+
+  .sched-row.drag-row > * {
+    grid-row: 1 / 3;
+  }
+
+  .sched-row.drag-row > .info {
+    grid-row: 1;
+    overflow-wrap: anywhere;
+  }
+
+  .sched-row.drag-row > .link-type {
+    grid-area: 2 / 3;
+    text-align: left;
   }
 
   /* except the switch rows and the button rows with no description: a full-width row for a toggle or a one-word

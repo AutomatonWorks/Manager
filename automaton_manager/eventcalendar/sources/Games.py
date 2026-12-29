@@ -18,7 +18,6 @@ GAME_SHORT_LABELS = {"genshin": "Genshin", "zzz": "ZZZ", "hsr": "HSR"}
 
 # fixed offsets, no daylight saving, the same in all three games
 REGION_UTC_OFFSETS = {"america": -5, "europe": 1, "asia": 8, "tw_hk_mo": 8}
-REGION_LABELS = {"america": "America", "europe": "Europe", "asia": "Asia", "tw_hk_mo": "TW, HK, MO"}
 DEFAULT_REGION = "europe"
 HOUR = 3600
 

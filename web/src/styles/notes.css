@@ -238,19 +238,6 @@
   background: var(--urgent);
 }
 
-/* Narrow card (three across a desktop, or a small phone): the value is a size smaller, and if one still does not
-   fit it drops to its own line rather than the label wrapping mid-word. */
-@container (max-width: 340px) {
-  #notes .line .txt {
-    flex-wrap: wrap;
-  }
-
-  #notes .line .val {
-    flex: none;
-    font-size: 12.5px;
-  }
-}
-
 /* nothing in a game-note card wraps: a narrowed card cuts its text short instead of growing taller (its width is
    the user's) */
 #notes .note-title,

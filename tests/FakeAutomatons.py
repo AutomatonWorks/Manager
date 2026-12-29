@@ -3,8 +3,12 @@
 from __future__ import annotations
 
 import json
+import time
 from pathlib import Path
 from types import SimpleNamespace
+
+from automaton_manager.agent.automatons.LocalAutomatons import LocalAutomatons
+from automaton_manager.agent.runs.RunEngine import RunEngine
 
 PIPE = r"\\.\pipe\AutomatonWorks.Fake-Automaton.remote"
 
@@ -206,3 +210,19 @@ class ScriptedAutomaton:
                     "run": {"id": runId, "endedAt": 2.0, "haltedBy": ending.removeprefix("halt:"), **self.account}}
         lastEnd = None if (ending == "silent") else {"runId": runId, "status": ending, "action": self.asked, "at": 2.0}
         return {"ok": True, "state": "idle", "run": {"id": runId, "endedAt": 2.0, **self.account}, "lastEnd": lastEnd}
+
+
+def RefreshedAutomatons(tmp_path, running):
+    exe = InstallFake(tmp_path / "fake")
+    platform = FakePlatform(running)
+    automatons = LocalAutomatons([{"exe": str(exe)}], platform)
+    automatons.Refresh()
+    return automatons, platform, exe
+
+
+def WaitIdle(engine: RunEngine, seconds: float = 5.0) -> dict:
+    deadline = time.monotonic() + seconds
+    while engine.IsRunning():
+        assert time.monotonic() < deadline, "the run never ended"
+        time.sleep(0.02)
+    return engine.State()

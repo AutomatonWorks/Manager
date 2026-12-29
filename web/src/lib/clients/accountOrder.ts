@@ -1,26 +1,19 @@
-/* Manage's up / down arrows for accounts: Events & Reminders reorders a game's account ids; Game notes moves a card
-   within its game in the notes' own card order (the one dragging the cards sets), so the cards of other games keep
-   their places. */
+/* Reordering accounts in Game notes' Manage: a card moves within its game in the notes' own card order (the one
+   dragging the cards sets), so the cards of other games keep their places. */
 
-/** The ids with the one at `index` moved by `delta` (-1 up, 1 down). */
-export function movedId(ids: string[], index: number, delta: number): string[] {
-  const next = [...ids];
-  [next[index], next[index + delta]] = [next[index + delta], next[index]];
-  return next;
-}
+import { movedItem } from '../listOrder';
 
-/** The full card order with `key` swapped with its neighbour among `gameKeys` (its game's cards, in that order). */
-export function movedCard(order: string[], gameKeys: string[], key: string, delta: number): string[] {
-  const at = gameKeys.indexOf(key);
-  const other = gameKeys[at + delta];
-  if ((at < 0) || (other === undefined)) {
-    return order;
-  }
-  return order.map((each) => {
-    if (each === key) {
-      return other;
+/** The full card order after moving one of `gameKeys` (a game's cards, in that order): they fill the places the game
+    already had. */
+export function movedCard(order: string[], gameKeys: string[], from: number, to: number): string[] {
+  const own = movedItem(gameKeys, from, to).filter((key) => order.includes(key));
+  let next = 0;
+  return order.map((key) => {
+    if (!own.includes(key)) {
+      return key;
     }
-    return (each === other) ? key : each;
+    next += 1;
+    return own[next - 1];
   });
 }
 

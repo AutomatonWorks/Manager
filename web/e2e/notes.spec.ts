@@ -1,4 +1,5 @@
-import { expect, test, type Page, type Request } from '@playwright/test';
+import { expect, test, type Locator, type Page, type Request } from '@playwright/test';
+import { dragRow } from './dragRow';
 
 // The Game notes panel with the notes routes mocked: the data is invented, the manager's own calendar and clients
 // stay real. Every PUT / POST the panel makes is recorded.
@@ -279,6 +280,7 @@ test('dragging a card by its title onto another moves it there and saves the ord
   const slot = await cards.nth(1).boundingBox();
   expect(title).not.toBeNull();
   expect(target).not.toBeNull();
+  expect(slot).not.toBeNull();
   if ((title === null) || (target === null) || (slot === null)) {
     return;
   }
@@ -457,18 +459,22 @@ test('at phone width the Account filter has its own line', async ({ page }) => {
   expect(box?.width ?? 0).toBeGreaterThan((head?.width ?? 0) - 8);
 });
 
-test('Manage > Games & accounts switches a card per account and asks for a poll on Save', async ({ page }) => {
+async function openTwoCards(page: Page, second: { shown: boolean; notify: boolean }): Promise<Locator> {
   mock.choices = [{
     key: 'zzz',
     label: 'Zenless Zone Zero',
     cards: [
       { key: 'zzz:1500000003', account: 'a1', accountName: 'Pilot', nickname: 'Zelda', level: 42, uid: '1500000003', shown: true, notify: true },
-      { key: 'zzz:1500000077', account: 'a2', accountName: 'Reroll 2', nickname: null, level: null, uid: '1500000077', shown: false, notify: false },
+      { key: 'zzz:1500000077', account: 'a2', accountName: 'Reroll 2', nickname: null, level: null, uid: '1500000077', ...second },
     ],
   }];
   await open(page, mock);
   await page.getByTitle('Choose which cards and trackers show').click();
-  const dialog = page.getByRole('dialog', { name: 'Game notes' });
+  return page.getByRole('dialog', { name: 'Game notes' });
+}
+
+test('Manage > Games & accounts switches a card per account and asks for a poll on Save', async ({ page }) => {
+  const dialog = await openTwoCards(page, { shown: false, notify: false });
   const group = dialog.getByTestId('card-group');
   await expect(group).toContainText('Zelda Lv42 - UID 1500000003');
   await expect(group).toContainText('UID 1500000077');
@@ -483,17 +489,7 @@ test('Manage > Games & accounts switches a card per account and asks for a poll 
 });
 
 test('Manage > Games & accounts arrows move a card within its game and Save sends the new card order', async ({ page }) => {
-  mock.choices = [{
-    key: 'zzz',
-    label: 'Zenless Zone Zero',
-    cards: [
-      { key: 'zzz:1500000003', account: 'a1', accountName: 'Pilot', nickname: 'Zelda', level: 42, uid: '1500000003', shown: true, notify: true },
-      { key: 'zzz:1500000077', account: 'a2', accountName: 'Reroll 2', nickname: null, level: null, uid: '1500000077', shown: true, notify: true },
-    ],
-  }];
-  await open(page, mock);
-  await page.getByTitle('Choose which cards and trackers show').click();
-  const dialog = page.getByRole('dialog', { name: 'Game notes' });
+  const dialog = await openTwoCards(page, { shown: true, notify: true });
   const rows = dialog.locator('[data-testid="card-group"] .settings-row');
   await expect(dialog.getByRole('button', { name: 'Move Pilot up' })).toBeDisabled();
   await dialog.getByRole('button', { name: 'Move Reroll 2 up' }).click();
@@ -506,18 +502,20 @@ test('Manage > Games & accounts arrows move a card within its game and Save send
   ]);
 });
 
+test('Manage > Games & accounts drags a card by its account name, and Save sends the new card order', async ({ page }) => {
+  const dialog = await openTwoCards(page, { shown: true, notify: true });
+  const rows = dialog.locator('[data-testid="card-group"] .settings-row');
+  await dragRow(page, rows.nth(0).getByTestId('drag-grip'), rows.nth(1));
+  await expect(rows.first()).toHaveAttribute('data-key', 'zzz:1500000077');
+  await dialog.getByRole('button', { name: 'Save' }).click();
+  await expect(dialog).toHaveCount(0);
+  expect(mock.writes.filter((write) => write.path === '/api/notes_order').map((write) => write.body)).toEqual([
+    { keys: ['zzz:1500000077', 'zzz:1500000003'] },
+  ]);
+});
+
 test('Manage > Games & accounts sends Show and Notify apart', async ({ page }) => {
-  mock.choices = [{
-    key: 'zzz',
-    label: 'Zenless Zone Zero',
-    cards: [
-      { key: 'zzz:1500000003', account: 'a1', accountName: 'Pilot', nickname: 'Zelda', level: 42, uid: '1500000003', shown: true, notify: true },
-      { key: 'zzz:1500000077', account: 'a2', accountName: 'Reroll 2', nickname: null, level: null, uid: '1500000077', shown: false, notify: false },
-    ],
-  }];
-  await open(page, mock);
-  await page.getByTitle('Choose which cards and trackers show').click();
-  const dialog = page.getByRole('dialog', { name: 'Game notes' });
+  const dialog = await openTwoCards(page, { shown: false, notify: false });
   await dialog.getByLabel('Zenless Zone Zero: notify Reroll 2').locator('+ .track').click();
   await expect(dialog.getByLabel('Zenless Zone Zero: show Reroll 2')).not.toBeChecked();
   await dialog.getByLabel('Zenless Zone Zero: show Pilot').locator('+ .track').click();

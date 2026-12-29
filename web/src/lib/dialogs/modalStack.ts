@@ -39,7 +39,3 @@ export function closeTopmost(): boolean {
   top.close();
   return true;
 }
-
-export function isTopmost(close: () => void): boolean {
-  return topmost()?.close === close;
-}

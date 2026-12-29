@@ -11,10 +11,12 @@ function focusables(root: HTMLElement): HTMLElement[] {
   );
 }
 
-/** The first control that is not a corner icon (the X), or the dialog itself: never nothing, or Tab would
-    resume from behind the modal. */
+/** The control marked data-autofocus, or the first that is not a corner icon (the X), or the dialog itself: never
+    nothing, or Tab would resume from behind the modal. */
 export function focusFirst(dialog: HTMLElement): void {
-  const first = focusables(dialog).find((node) => !node.classList.contains('icon')) ?? dialog;
+  const controls = focusables(dialog);
+  const marked = controls.find((node) => node.dataset.autofocus !== undefined);
+  const first = marked ?? controls.find((node) => !node.classList.contains('icon')) ?? dialog;
   first.focus({ preventScroll: true });
 }
 

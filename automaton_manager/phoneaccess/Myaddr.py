@@ -34,7 +34,6 @@ def _Check(reply: HttpReply, refusedCode: str) -> None:
 
 class Myaddr:
     def __init__(self, name: str, token: str, send: HttpSend) -> None:
-        self._name = name
         self._token = token
         self._send = send
 

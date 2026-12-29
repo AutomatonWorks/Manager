@@ -10,10 +10,11 @@
   import { errorText, type ClientInfo } from '../../lib/api';
   import type { StageOpen, StageTarget } from '../../lib/clients/clients';
   import type { QueueStep } from '../../lib/dashboard/dashboardState.svelte';
-  import { showMessage, toast } from '../../lib/dialogs/dialogs.svelte';
+  import { showMessage } from '../../lib/dialogs/dialogs.svelte';
   import { shake } from '../../lib/motion/feedback';
-  import { hasSeveralAccounts } from '../../lib/clients/accountCounts.svelte';
+  import { hasSeveralAccounts } from '../../lib/clients/accountLists.svelte';
   import { endsBlock, entryOf, moveStep, queueProblem, stepsToSend } from '../../lib/runs/queue/queueSteps';
+  import { StepKeys } from '../../lib/runs/queue/stepKeys';
   import { DAYS, scheduleBody } from '../../lib/schedule/scheduleRules';
   import { addSchedule } from '../../lib/schedule/schedules.svelte';
 
@@ -29,6 +30,8 @@
   const DEFAULT_TIME = '05:00';
 
   let steps = $state(untrack(() => initialSteps.slice()));
+  const stepKeys = new StepKeys();
+  const keys = $derived(stepKeys.of(steps));
   let at = $state(DEFAULT_TIME);
   const days = new SvelteSet<number>();
   let wake = $state(true);
@@ -49,13 +52,13 @@
 
   function move(from: number, to: number): void {
     if ((to >= 0) && (to < steps.length)) {
+      stepKeys.move(from, to);
       steps = moveStep(steps, from, to);
     }
   }
 
   async function save(): Promise<void> {
     if (!/^\d{2}:\d{2}$/.test(at)) {
-      toast('pick a time first');
       noTime = true;
       shake(atInput);
       return;
@@ -64,7 +67,6 @@
     try {
       await addSchedule(scheduleBody(client.clientId, stepsToSend($state.snapshot(steps), client.automatons), at, days, wake));
       onclose();
-      toast('scheduled for ' + at);
     } catch (error) {
       await showMessage("Couldn't save the schedule", errorText(error));
     } finally {
@@ -84,10 +86,11 @@
       <span>What runs</span>
       <div class="client-queue" id="schedModalWhat">
         <QueueHead />
-        {#each steps as step, index (index)}
+        {#each steps as step, index (keys[index])}
           <StepRow
             clientId={client.clientId}
             online={client.online}
+            rowKey={keys[index]}
             {step}
             index={index + 1}
             number={index + 1}
@@ -105,6 +108,7 @@
     <label class="field" for="schedModalAt">
       <span>At</span>
       <input type="time" id="schedModalAt" aria-invalid={noTime} oninput={() => (noTime = false)} bind:this={atInput} bind:value={at} />
+      {#if noTime}<span class="rem-error" role="alert">Pick a time first.</span>{/if}
     </label>
     <div class="field">
       <span>On</span>

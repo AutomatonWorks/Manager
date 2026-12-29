@@ -22,11 +22,16 @@
   // PCs just told to update, until the next poll says how it is going; and what a PC answered when it refused
   let sent = $state<string[]>([]);
   let refusals = $state<Record<string, string>>({});
-  // dismissed here, by text (it names the version): gone at once, whatever a poll already on its way still says
+  // dismissed here, by line and text (it names the version): gone at once, whatever a poll already on its way still says
   let dismissedHere = $state<string[]>([]);
 
   const lines = $derived(updateLines(server, live.clients, releases, board.dismissedUpdates)
-    .filter((line) => !dismissedHere.includes(line.text)));
+    .filter((line) => !dismissedHere.includes(lineKey(line))));
+
+  // two PCs can share a name, and so a text
+  function lineKey(line: UpdateLine): string {
+    return `${line.id} ${line.text}`;
+  }
 
   async function check(): Promise<void> {
     [server, releases] = await Promise.all([fetchServerUpdate(), fetchAutomatonReleases()]);
@@ -44,13 +49,14 @@
   }
 
   async function dismiss(dismissed: UpdateLine[]): Promise<void> {
-    const texts = dismissed.map((line) => line.text);
+    const keys = dismissed.map(lineKey);
     const updates = dismissed.flatMap((line) => line.automatonUpdate ?? []);
-    dismissedHere = [...dismissedHere, ...texts];
+    dismissedHere = [...dismissedHere, ...keys];
     try {
       await Promise.all(updates.map(dismissUpdate));
     } catch (error) {
-      dismissedHere = dismissedHere.filter((text) => !texts.includes(text));
+      dismissedHere = dismissedHere.filter((key) => !keys.includes(key));
+      hidden = false;
       await showMessage("Couldn't dismiss the update", errorText(error));
     }
   }

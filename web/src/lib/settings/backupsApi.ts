@@ -1,7 +1,7 @@
 /* Settings > General > Backup (server/routes/Backups.py) and the calendar refresh interval: the routes, and the text
    the tab and the restore / clear dialogs show. */
 
-import { request } from '../api';
+import { request, sendJson } from '../api';
 import { LOCALE } from '../calendar/rows/calendarRows';
 
 export interface StoredBackup {
@@ -81,10 +81,6 @@ export function backupWhen(at: number): string {
 
 export function backupSize(bytes: number): string {
   return (bytes < 1024) ? `${bytes} B` : `${(bytes / 1024).toFixed(1)} KB`;
-}
-
-function sendJson<T>(path: string, method: string, body: unknown): Promise<T> {
-  return request<T>(path, { method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
 }
 
 export async function fetchBackups(): Promise<StoredBackup[]> {

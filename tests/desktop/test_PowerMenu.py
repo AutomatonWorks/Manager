@@ -1,17 +1,9 @@
 import asyncio
-import time
 
-from conftest import FAKE_CLIENT_ID, FAKE_CLIENT_NAME, FAKE_TOKEN
+from conftest import FAKE_CLIENT_ID, FAKE_CLIENT_NAME, FAKE_TOKEN, WaitFor
 
 from automaton_manager.agent.Agent import Agent
 from automaton_manager.server.clients.ClientRegistry import ClientRegistry
-
-
-def _WaitFor(condition, seconds=5.0):
-    deadline = time.monotonic() + seconds
-    while not condition():
-        assert time.monotonic() < deadline, "condition never became true"
-        time.sleep(0.05)
 
 
 class FakePower:
@@ -73,7 +65,7 @@ def test_TheHelloCarriesThePowerList(liveServer):
     power = FakePower(["sleep", "shutdown", "restart"])
 
     def Scenario():
-        _WaitFor(lambda: liveServer.Clients() and liveServer.Clients()[0]["online"])
+        WaitFor(lambda: liveServer.Clients() and liveServer.Clients()[0]["online"])
         return liveServer.Clients()[0]["power"]
 
     assert _WithAgent(liveServer, power, Scenario) == ["sleep", "shutdown", "restart"]
@@ -83,7 +75,7 @@ def test_TheCommandRouteRejectsAnUnknownAction(liveServer):
     power = FakePower(["sleep"])
 
     def Scenario():
-        _WaitFor(lambda: liveServer.Clients() and liveServer.Clients()[0]["online"])
+        WaitFor(lambda: liveServer.Clients() and liveServer.Clients()[0]["online"])
         return [_Command(liveServer, "hack").status_code, _Command(liveServer, "").status_code]
 
     assert _WithAgent(liveServer, power, Scenario) == [422, 422]
@@ -94,7 +86,7 @@ def test_TheAgentRefusesWhatThePcCannotDo(liveServer):
     power = FakePower(["sleep", "shutdown", "restart"])
 
     def Scenario():
-        _WaitFor(lambda: liveServer.Clients() and liveServer.Clients()[0]["online"])
+        WaitFor(lambda: liveServer.Clients() and liveServer.Clients()[0]["online"])
         return _Command(liveServer, "hibernate").json()["result"]
 
     result = _WithAgent(liveServer, power, Scenario)
@@ -107,10 +99,10 @@ def test_TheAgentAcceptsASupportedActionAndDoesItAfterTheReply(liveServer, monke
     power = FakePower(["sleep", "hibernate", "shutdown", "restart"])
 
     def Scenario():
-        _WaitFor(lambda: liveServer.Clients() and liveServer.Clients()[0]["online"])
+        WaitFor(lambda: liveServer.Clients() and liveServer.Clients()[0]["online"])
         result = _Command(liveServer, "hibernate").json()["result"]
         performedWithTheReply = list(power.performed)
-        _WaitFor(lambda: power.performed)
+        WaitFor(lambda: power.performed)
         return result, performedWithTheReply
 
     result, early = _WithAgent(liveServer, power, Scenario)
@@ -122,20 +114,19 @@ def test_TheAgentAcceptsASupportedActionAndDoesItAfterTheReply(liveServer, monke
 def test_ARunningEngineIsStoppedBeforeThePowerAction(liveServer, monkeypatch):
     monkeypatch.setattr("automaton_manager.agent.Agent.POWER_DELAY_SECONDS", 0.05)
     power = FakePower(["shutdown"])
-    stops = []
     agent = Agent(liveServer.agentUrl, FAKE_TOKEN, FAKE_CLIENT_ID, FAKE_CLIENT_NAME, power=power)
     monkeypatch.setattr(agent.engine, "IsRunning", lambda: True)
-    monkeypatch.setattr(agent.engine, "Stop", lambda: stops.append(1))
+    monkeypatch.setattr(agent.engine, "Stop", lambda: power.performed.append("stop"))
 
     async def Run():
         task = asyncio.create_task(agent.Run())
         try:
-            await asyncio.to_thread(lambda: _WaitFor(lambda: liveServer.Clients() and liveServer.Clients()[0]["online"]))
+            await asyncio.to_thread(lambda: WaitFor(lambda: liveServer.Clients() and liveServer.Clients()[0]["online"]))
             result = await asyncio.to_thread(lambda: _Command(liveServer, "shutdown").json()["result"])
-            await asyncio.to_thread(lambda: _WaitFor(lambda: power.performed))
+            await asyncio.to_thread(lambda: WaitFor(lambda: "shutdown" in power.performed))
             return result
         finally:
             task.cancel()
 
     assert asyncio.run(Run()) == {"ok": True, "action": "shutdown"}
-    assert stops == [1]
+    assert power.performed == ["stop", "shutdown"]

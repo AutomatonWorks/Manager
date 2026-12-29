@@ -147,13 +147,6 @@ header .icon {
   }
 }
 
-/* the title itself is worth more than the version tag once it starts to clip */
-@media (max-width: 400px) {
-  .brand .ver {
-    display: none;
-  }
-}
-
 /* ---------- stale data ---------- */
 #staleBar {
   display: none;

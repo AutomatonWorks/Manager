@@ -75,6 +75,16 @@ def test_AnAccountAddedWithANameKeepsIt(tmp_path: Path) -> None:
     assert store.Load()[0]["name"] == "Main"
 
 
+def test_LoggingInAgainRenewsTheTokenAndKeepsTheRest(tmp_path: Path) -> None:
+    store = _Store(tmp_path)
+    store.RenewLogin(ACCOUNT)
+    assert store.Load() == []
+    store.SetEnabled(LTUID, "genshin", uid=GENSHIN_UID, baseAccount=ACCOUNT, name="Main")
+    [before] = store.Load()
+    store.RenewLogin({**ACCOUNT, "ltoken_v2": "invented-fresh"})
+    assert store.Load() == [{**before, "ltoken_v2": "invented-fresh"}]
+
+
 def test_TheFileNeverHoldsTheTokenInTheClear(tmp_path: Path) -> None:
     _Store(tmp_path).SetEnabled(LTUID, "genshin", uid=GENSHIN_UID, baseAccount=ACCOUNT)
 
@@ -163,6 +173,28 @@ def test_TheAgentSendsItsAccountsEveryChangeAndDeletingTheLastOne(liveServer, tm
         await asyncio.to_thread(_WaitFor, lambda: ServerEnabled() == [["genshin", "zzz"]])
         await asyncio.to_thread(clientStore.Delete, LTUID)
         await asyncio.to_thread(_WaitFor, lambda: ServerEnabled() == [])
+        task.cancel()
+
+    asyncio.run(Scenario())
+
+
+def test_AListEmptiedOnPurposeReachesTheManagerAfterAnUnreadableOne(liveServer, tmp_path: Path, monkeypatch) -> None:
+    monkeypatch.setattr("automaton_manager.agent.Agent.STATUS_SECONDS", FAST_POLL_SECONDS)
+    serverStore = AccountStore(tmp_path / "data")
+    serverStore.MergeFromClient(FAKE_CLIENT_ID, [ACCOUNT])
+    clientStore = _Store(tmp_path / "client")
+    clientStore.path.parent.mkdir(parents=True)
+    clientStore.path.write_bytes(b"unreadable")
+    agent = Agent(liveServer.agentUrl, FAKE_TOKEN, FAKE_CLIENT_ID, FAKE_CLIENT_NAME, accounts=clientStore)
+    reads = []
+    read = clientStore.Read
+    monkeypatch.setattr(clientStore, "Read", lambda: reads.append(read()) or reads[-1])
+
+    async def Scenario():
+        task = asyncio.create_task(agent.Run())
+        await asyncio.to_thread(_WaitFor, lambda: reads == [([], False)])
+        await asyncio.to_thread(clientStore._Save, [])
+        await asyncio.to_thread(_WaitFor, lambda: serverStore.Load() == [])
         task.cancel()
 
     asyncio.run(Scenario())

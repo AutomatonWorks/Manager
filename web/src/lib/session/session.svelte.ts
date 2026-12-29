@@ -1,12 +1,13 @@
 /* Who may see the dashboard. The pollers run only while logged in; any 401 later (the session expired, or a
    password change ended it) stops them and brings the login screen back, once. */
 
-import { onSessionLost } from '../api';
+import { ApiError, errorText, onSessionLost } from '../api';
 import { fetchAuthState, logout } from './authApi';
 import { startCalendar } from '../calendar/calendar.svelte';
 import { startLinks } from '../links/links.svelte';
 import { startLive, startUnreachable } from '../dashboard/live.svelte';
 import { withDeadline } from '../deadline';
+import { showMessage } from '../dialogs/dialogs.svelte';
 import { startNotes } from '../notes/notes.svelte';
 
 // with the app's own loading it has to stay under the 12 s of index.html's watchdog
@@ -58,8 +59,12 @@ function sessionLost(): void {
 export async function logOut(): Promise<void> {
   try {
     await logout();
-  } catch {
-    // already gone or unreachable: this browser is logged out either way
+  } catch (error) {
+    // a 401 means the session is already gone; after anything else its cookie may still open the dashboard
+    if (!((error instanceof ApiError) && (error.status === 401))) {
+      await showMessage("Couldn't log out", errorText(error));
+      return;
+    }
   }
   leave();
 }

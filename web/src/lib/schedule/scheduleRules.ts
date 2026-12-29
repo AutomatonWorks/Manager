@@ -22,13 +22,7 @@ export interface Schedule {
   enabled: boolean;
 }
 
-export interface ScheduleBody {
-  clientId: string;
-  steps: QueueStep[];
-  at: string;
-  days: number[];
-  wake: boolean;
-}
+export type ScheduleBody = Omit<Schedule, 'id' | 'enabled'>;
 
 /** When it next comes round after `now`. Days are Mon=0 (the scheduler's own numbering), which is not JS's Sun=0. */
 export function nextOccurrence(schedule: Schedule, now: Date): Date | null {
@@ -48,8 +42,9 @@ export function nextOccurrence(schedule: Schedule, now: Date): Date | null {
   return null;
 }
 
-/** The soonest moment one of these enabled schedules runs that automaton, or null. */
-export function nextRunFor(schedules: Schedule[], automaton: string, now: Date = new Date()): Date | null {
+/** The soonest moment one of these enabled schedules runs that automaton, or null. `now` and the answer are on the
+    manager's clock. */
+export function nextRunFor(schedules: Schedule[], automaton: string, now: Date): Date | null {
   let soonest: Date | null = null;
   for (const schedule of schedules) {
     if ((!schedule.enabled) || !schedule.steps.some((step) => step.automaton === automaton)) {

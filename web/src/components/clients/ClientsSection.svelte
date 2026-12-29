@@ -108,9 +108,9 @@
 {/if}
 
 {#if (stageModal !== null) && (stageClient !== undefined) && (stageEntry !== undefined)}
+  {@const StageModal = stageModal.target.amountPicker ? StageSelectModal : PresetStageModal}
   {#key stageModal}
-  {#if stageModal.target.amountPicker}
-    <StageSelectModal
+    <StageModal
       clientId={stageModal.clientId}
       hostname={stageClient.name || stageClient.clientId}
       entry={stageEntry}
@@ -120,17 +120,5 @@
       queue={stageModal.open.queue}
       onclose={() => (stageModal = null)}
     />
-  {:else}
-    <PresetStageModal
-      clientId={stageModal.clientId}
-      hostname={stageClient.name || stageClient.clientId}
-      entry={stageEntry}
-      target={stageModal.target}
-      onFinish={stageModal.open.onFinish}
-      launchAccount={stageModal.open.launchAccount}
-      queue={stageModal.open.queue}
-      onclose={() => (stageModal = null)}
-    />
-  {/if}
   {/key}
 {/if}

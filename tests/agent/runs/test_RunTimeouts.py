@@ -19,15 +19,10 @@ from automaton_manager.shared.JsonConfig import ConfigUnreadable
 DEFAULTS = {"launchTimeout": 1800, "stallTimeout": 600}
 
 
-@pytest.fixture(name="api")
-def ApiFixture(client):
-    return client
-
-
-def test_TheTimeoutsStartAtTheirDefaultsAndAreSavedInServerJson(api, dataDir):
-    assert api.get("/api/run_timeouts").json() == DEFAULTS
-    assert api.put("/api/run_timeouts", json={"stallTimeout": 0}).json() == {"launchTimeout": 1800, "stallTimeout": 0}
-    assert api.put("/api/run_timeouts", json={"launchTimeout": 86400}).json()["launchTimeout"] == 86400
+def test_TheTimeoutsStartAtTheirDefaultsAndAreSavedInServerJson(client, dataDir):
+    assert client.get("/api/run_timeouts").json() == DEFAULTS
+    assert client.put("/api/run_timeouts", json={"stallTimeout": 0}).json() == {"launchTimeout": 1800, "stallTimeout": 0}
+    assert client.put("/api/run_timeouts", json={"launchTimeout": 86400}).json()["launchTimeout"] == 86400
     saved = ServerConfig.Load(dataDir)
     assert (saved.launchTimeout, saved.stallTimeout) == (86400, 0)
 
@@ -42,33 +37,33 @@ def test_TheTimeoutsStartAtTheirDefaultsAndAreSavedInServerJson(api, dataDir):
     ({"timeout": 5}, "unknown timeout field(s): timeout"),
     ([], "timeouts must be an object"),
 ])
-def test_ABadValueIsA422WithItsReasonAndNothingChanges(api, body, reason):
-    response = api.put("/api/run_timeouts", json=body)
+def test_ABadValueIsA422WithItsReasonAndNothingChanges(client, body, reason):
+    response = client.put("/api/run_timeouts", json=body)
     assert response.status_code == 422
     assert reason in response.json()["detail"]
-    assert api.get("/api/run_timeouts").json() == DEFAULTS
+    assert client.get("/api/run_timeouts").json() == DEFAULTS
 
 
-def _Restore(api, prefs):
+def _Restore(client, prefs):
     bundle = {"kind": "automaton-manager-backup", "version": 2, "sections": {"prefs": prefs}}
-    return api.post("/api/backups/restore", json={"bundle": bundle, "sections": ["prefs"]}).json()
+    return client.post("/api/backups/restore", json={"bundle": bundle, "sections": ["prefs"]}).json()
 
 
-def test_TheBackupKeepsThemAndClearPutsTheDefaultsBack(api):
-    api.put("/api/run_timeouts", json={"launchTimeout": 900, "stallTimeout": 120})
-    bundle = api.get(f"/api/backups/{api.post('/api/backups').json()['name']}").json()
+def test_TheBackupKeepsThemAndClearPutsTheDefaultsBack(client):
+    client.put("/api/run_timeouts", json={"launchTimeout": 900, "stallTimeout": 120})
+    bundle = client.get(f"/api/backups/{client.post('/api/backups').json()['name']}").json()
     prefs = bundle["sections"]["prefs"]
     assert (prefs["launchTimeout"], prefs["stallTimeout"]) == (900, 120)
-    api.post("/api/backups/clear", json={"sections": ["prefs"]})
-    assert api.get("/api/run_timeouts").json() == DEFAULTS
-    assert _Restore(api, prefs)["warnings"] == []
-    assert api.get("/api/run_timeouts").json() == {"launchTimeout": 900, "stallTimeout": 120}
+    client.post("/api/backups/clear", json={"sections": ["prefs"]})
+    assert client.get("/api/run_timeouts").json() == DEFAULTS
+    assert _Restore(client, prefs)["warnings"] == []
+    assert client.get("/api/run_timeouts").json() == {"launchTimeout": 900, "stallTimeout": 120}
 
 
-def test_ARestoreSkipsBadTimeoutsWithAWarning(api):
-    result = _Restore(api, {"launchTimeout": 100000, "stallTimeout": 30})
+def test_ARestoreSkipsBadTimeoutsWithAWarning(client):
+    result = _Restore(client, {"launchTimeout": 100000, "stallTimeout": 30})
     assert result["warnings"] == ["pref 'launchTimeout' skipped: 100000 is not a valid value"]
-    assert api.get("/api/run_timeouts").json() == {"launchTimeout": 1800, "stallTimeout": 30}
+    assert client.get("/api/run_timeouts").json() == {"launchTimeout": 1800, "stallTimeout": 30}
 
 
 def test_AServerJsonWithABadTimeoutIsNotOverwritten(tmp_path):

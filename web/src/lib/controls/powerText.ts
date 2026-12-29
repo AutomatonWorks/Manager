@@ -139,6 +139,11 @@ export interface WatchStep {
   desc: string;
 }
 
+/** How long the PC gets to do it before the dialog stops waiting. */
+export function giveUpMs(action: PowerAction): number {
+  return action === 'restart' ? GIVE_UP_RESTART_MS : GIVE_UP_DOWN_MS;
+}
+
 function gaveUp(action: PowerAction, name: string, took: string): WatchStep {
   if (action === 'restart') {
     return { phase: 'coming-back', finished: true, title: 'Still not back', desc: `${name} hasn't come back after ${took}. Check the PC.` };
@@ -163,7 +168,7 @@ export function watchStep(
       return { phase, finished: true, title: words.done(name), desc: `${name} ${words.didIn} ${took}.` };
     }
     const next: WatchPhase = (phase === 'going-down') && !online ? 'coming-back' : phase;
-    if (tookMs > GIVE_UP_RESTART_MS) {
+    if (tookMs > giveUpMs(action)) {
       return gaveUp(action, name, took);
     }
     const waiting = (next === 'coming-back') ? `Waiting for ${name} to come back...` : `Waiting for ${name} to restart...`;
@@ -173,7 +178,7 @@ export function watchStep(
   if (!online && (state.hostReachable !== true)) {
     return { phase, finished: true, title: words.done(name), desc: `${name} ${words.didIn} ${took}.` };
   }
-  if (tookMs > GIVE_UP_DOWN_MS) {
+  if (tookMs > giveUpMs(action)) {
     return gaveUp(action, name, took);
   }
   return { phase, finished: false, title: null, desc: `Waiting for ${name} ${words.waiting}...\n${took}` };

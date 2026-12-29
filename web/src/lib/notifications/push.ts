@@ -30,7 +30,11 @@ export function base64UrlToBytes(text: string): Uint8Array<ArrayBuffer> {
 let registration: Promise<ServiceWorkerRegistration> | null = null;
 
 function worker(): Promise<ServiceWorkerRegistration> {
-  registration ??= navigator.serviceWorker.register(WORKER_URL);
+  registration ??= navigator.serviceWorker.register(WORKER_URL).catch((error: unknown) => {
+    // not kept, so the next press tries again
+    registration = null;
+    throw error;
+  });
   return registration;
 }
 
@@ -48,11 +52,17 @@ export async function enablePush(): Promise<boolean> {
     userVisibleOnly: true,
     applicationServerKey: base64UrlToBytes(key),
   });
-  await request('/api/push/subscribe', {
-    method: 'POST',
-    headers: JSON_HEADERS,
-    body: JSON.stringify({ subscription: subscription.toJSON() }),
-  });
+  try {
+    await request('/api/push/subscribe', {
+      method: 'POST',
+      headers: JSON_HEADERS,
+      body: JSON.stringify({ subscription: subscription.toJSON() }),
+    });
+  } catch (error) {
+    // the manager will not push to it, so it must not read as on
+    await subscription.unsubscribe().catch(() => false);
+    throw error;
+  }
   return true;
 }
 

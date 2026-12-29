@@ -4,9 +4,10 @@
      for the modal's Save. */
   import BackupApplyModal from './BackupApplyModal.svelte';
   import BackupsModal from './BackupsModal.svelte';
+  import AnswerButton from '../../controls/AnswerButton.svelte';
   import { errorText } from '../../../lib/api';
   import { backUpNow, readBackup } from '../../../lib/settings/backupsApi';
-  import { showMessage, toast } from '../../../lib/dialogs/dialogs.svelte';
+  import { showMessage } from '../../../lib/dialogs/dialogs.svelte';
 
   type Applying = { mode: 'restore'; bundle: unknown } | { mode: 'clear' };
 
@@ -14,23 +15,34 @@
   let listing = $state(false);
   let applying = $state<Applying | null>(null);
   let fileInput: HTMLInputElement;
+  let latestPick = 0;
 
-  async function backUp(): Promise<void> {
+  async function backUp(): Promise<boolean> {
     busy = true;
     try {
-      toast(`backed up: ${await backUpNow()}`);
+      await backUpNow();
+      return true;
     } catch (failure) {
       await showMessage('Backup failed', errorText(failure));
+      return false;
     } finally {
       busy = false;
     }
   }
 
+  // the last backup picked wins, and none replaces the one already being previewed
+  function offerRestore(pick: number, bundle: unknown): void {
+    if ((pick !== latestPick) || (applying !== null)) {
+      return;
+    }
+    listing = false;
+    applying = { mode: 'restore', bundle };
+  }
+
   async function pickStored(name: string): Promise<void> {
+    const pick = ++latestPick;
     try {
-      const bundle = await readBackup(name);
-      listing = false;
-      applying = { mode: 'restore', bundle };
+      offerRestore(pick, await readBackup(name));
     } catch (failure) {
       await showMessage('Restore failed', errorText(failure));
     }
@@ -44,6 +56,7 @@
     if (!file) {
       return;
     }
+    const pick = ++latestPick;
     let bundle: unknown;
     try {
       bundle = JSON.parse(await file.text());
@@ -51,13 +64,12 @@
       await showMessage('Not valid JSON', errorText(failure));
       return;
     }
-    listing = false;
-    applying = { mode: 'restore', bundle };
+    offerRestore(pick, bundle);
   }
 </script>
 
 <div class="sched-form">
-  <button disabled={busy} onclick={() => void backUp()}>Back up now</button>
+  <AnswerButton label="Back up now" answer="Backed up" disabled={busy} onpress={backUp} />
   <button onclick={() => (listing = true)}>Restore</button>
   <button class="danger-solid" onclick={() => (applying = { mode: 'clear' })}>Clear</button>
   <input type="file" accept=".json" hidden data-testid="backup-file" bind:this={fileInput} onchange={() => void pickFile()} />

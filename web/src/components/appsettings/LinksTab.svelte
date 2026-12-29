@@ -1,8 +1,11 @@
 <script lang="ts">
   /* Settings > Links (Ultra's Links tab): the header and game notes icon sizes and the restyle switch, previewed live,
-     and the links with up / down / edit / delete. Everything edits a draft the modal's Save commits. */
+     and the links, dragged by name or moved with up / down, with edit and delete. Everything edits a draft the modal's Save commits. */
   import NumberStepper from '../settings/NumberStepper.svelte';
   import Icon from '../icons/Icon.svelte';
+  import DragGrip from '../controls/DragGrip.svelte';
+  import DragName from '../controls/DragName.svelte';
+  import MoveButtons from '../controls/MoveButtons.svelte';
   import { calendar } from '../../lib/calendar/calendar.svelte';
   import { askConfirm } from '../../lib/dialogs/dialogs.svelte';
   import { clampIconSize, iconSrc, MAX_ICON_SIZE, MIN_ICON_SIZE, sortGameKeys } from '../../lib/links/linkDisplay';
@@ -45,8 +48,8 @@
     preview();
   }
 
-  function move(index: number, delta: number): void {
-    moveLink(draft, index, delta);
+  function move(from: number, to: number): void {
+    moveLink(draft, from, to);
   }
 
   async function remove(link: DraftLink): Promise<void> {
@@ -86,10 +89,11 @@
 </div>
 <div class="links-list">
   {#each draft.links as link, index (link.id)}
-    <div class="sched-row" data-link={link.name}>
+    <div class="sched-row drag-row" data-key={link.id} data-link={link.name}>
+      <DragGrip onmove={move} />
       <span class="when"><img src={iconSrc(link) || undefined} alt="" referrerpolicy="no-referrer" /></span>
       <span class="info">
-        <div class="link-name">{link.name}</div>
+        <div class="link-name"><DragName name={link.name} onmove={move} /></div>
         {#if Object.keys(link.gameLinks).length}
           <div class="link-games">
             {#each sortGameKeys(Object.keys(link.gameLinks), games.map((game) => game.key)) as game (game)}
@@ -99,10 +103,7 @@
         {/if}
       </span>
       <span class="link-type">{types[link.type] ?? ''}</span>
-      <button class="icon quiet" title="Move up" aria-label={`Move ${link.name} up`} disabled={index === 0} onclick={() => move(index, -1)}>&#9650;</button>
-      <button class="icon quiet" title="Move down" aria-label={`Move ${link.name} down`} disabled={index === draft.links.length - 1} onclick={() => move(index, 1)}
-        >&#9660;</button
-      >
+      <MoveButtons label={link.name} first={index === 0} last={index === draft.links.length - 1} onmove={(delta) => move(index, index + delta)} />
       <button class="icon cal-edit" title="Edit link" aria-label={`Edit ${link.name}`} onclick={() => onedit(link)}><Icon glyph="pencil" size="14px" /></button>
       <button class="icon cal-del" title="Delete" aria-label={`Delete ${link.name}`} onclick={() => void remove(link)}><Icon glyph="trash" size="14px" /></button>
     </div>

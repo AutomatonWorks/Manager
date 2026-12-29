@@ -79,6 +79,8 @@ async function openCard(page: Page, scene: Scene, commands: Command[]): Promise<
 // the picks and the queue live on the manager and every spec shares it: each test leaves them empty
 test.afterEach(async ({ page }) => {
   await page.unrouteAll({ behavior: 'ignoreErrors' });
+  // a queue save still waiting in the page would land after the reset
+  await page.goto('about:blank');
   const clients = (await (await page.request.get('/api/clients')).json()).clients as { clientId: string }[];
   for (const client of clients) {
     await page.request.put(`/api/dashboard_state/${client.clientId}`, { data: { selection: {}, queue: [] } });
@@ -179,6 +181,44 @@ test('steps are staged with + Queue, kept on the manager, edited in place and ru
   await expect(queue).toContainText('Nothing queued. Stage runs with + Queue.');
 });
 
+test('dragging a step by its number moves it there while the others make room, and the manager keeps the order', async ({ page }) => {
+  const commands: Command[] = [];
+  const card = await openCard(page, { automatons: [automaton('closed', false)], run: null, runAge: null }, commands);
+  for (const label of ['Do dailies', 'Open the game', 'Open the game']) {
+    await card.getByRole('tab', { name: 'Run', exact: true }).click();
+    await card.locator('select.sel-mode').selectOption({ label });
+    await card.getByRole('button', { name: '+ Queue' }).click();
+  }
+  await card.getByRole('tab', { name: /Queue/ }).click();
+  const rows = card.getByTestId('queue-row');
+  const modes = rows.locator('.qs-mode');
+  await expect(modes).toContainText(['Do dailies', 'Open the game', 'Open the game']);
+
+  // the rows are still opening, and one measured halfway is short and out of place
+  await rows.evaluateAll((items) => Promise.all(items.flatMap((item) => item.getAnimations()).map((animation) => animation.finished)));
+  const grip = (await rows.first().locator('.qs-num').boundingBox())!;
+  const last = (await rows.last().boundingBox())!;
+  await page.mouse.move(grip.x + (grip.width / 2), grip.y + (grip.height / 2));
+  await page.mouse.down();
+  await page.mouse.move(grip.x + (grip.width / 2), last.y + (last.height / 2), { steps: 8 });
+  await expect(rows.first()).toHaveClass(/dragging/);
+  // the other steps have moved up into the space it left
+  await expect.poll(async () => Math.round((await rows.last().boundingBox())!.y)).toBeLessThan(Math.round(last.y));
+  await page.mouse.up();
+
+  await expect(modes).toContainText(['Open the game', 'Open the game', 'Do dailies']);
+  await expect(rows.locator('.queue-num')).toHaveText(['1', '2', '3']);
+  await expect(card.locator('.making-room, .dragging')).toHaveCount(0);
+  await page.waitForTimeout(600);
+  await page.reload();
+  await card.getByRole('tab', { name: /Queue/ }).click();
+  await expect(modes).toContainText(['Open the game', 'Open the game', 'Do dailies']);
+
+  await rows.nth(1).getByRole('button', { name: 'Remove from the queue' }).click();
+  await expect(modes).toHaveCount(2);
+  await expect(modes).toContainText(['Open the game', 'Do dailies']);
+});
+
 test('a step switched off keeps its place and is left out of the run and of a schedule', async ({ page }) => {
   const commands: Command[] = [];
   const card = await openCard(page, { automatons: [automaton('closed', false)], run: null, runAge: null }, commands);
@@ -276,6 +316,7 @@ test('a run in progress shows its step and can be stopped; the last one says how
   await expect(dialog).toContainText('A fight already going finishes first.');
   await dialog.getByRole('button', { name: 'Stop' }).click();
   await expect.poll(() => commands).toEqual([{ action: 'stop', data: {} }]);
+  await expect(card.getByRole('button', { name: 'Stopping...' })).toBeDisabled();
 
   scene.run = { state: 'idle', outcome: 'halted', reason: 'Test-Automaton: the automaton reported an error (status=error)' };
   scene.runAge = null;

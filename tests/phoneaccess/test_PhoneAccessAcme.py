@@ -110,3 +110,19 @@ def test_ARefusedOrderIsAcmeFailedAndNoAnswerIsAcmeUnreachable():
     with pytest.raises(AcmeError) as unreachable:
         _Issue(acme, _Txt(acme))
     assert unreachable.value.code == ACME_UNREACHABLE
+
+
+def test_ANameStillAuthorizedSetsNoTxtAndClearsNone(monkeypatch):
+    acme = FakeAcme()
+    newOrder = acme._NewOrder
+
+    def AuthorizedOrder(payload):
+        reply = newOrder(payload)
+        acme._authorized = True
+        return reply
+
+    monkeypatch.setattr(acme, "_NewOrder", AuthorizedOrder)
+    txt = _Txt(acme)
+    acme.dns[FQDN] = ["another-issuance"]
+    assert _Issue(acme, txt).chainPem
+    assert (txt.cleared, acme.dns[FQDN]) == (0, ["another-issuance"])

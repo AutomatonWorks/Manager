@@ -1,9 +1,9 @@
-/* Talking to a client from its card (Ultra's clients/commands.js), with the answers every command shows: a toast when
-   the client took it, its own reason when it refused, and a dialog when the command itself failed. */
+/* Talking to a client from its card (Ultra's clients/commands.js), with the answers every command shows: a dialog
+   with the client's own reason when it refused, or why the command itself failed. One it took shows on the card. */
 
 import { errorText, refusalText, sendCommand } from '../../api';
 import { forgetAccounts, forgetLocks } from '../../clients/automatonCache';
-import { askConfirm, showMessage, toast } from '../../dialogs/dialogs.svelte';
+import { askConfirm, showMessage } from '../../dialogs/dialogs.svelte';
 import { refreshAfterAction } from '../../dashboard/live.svelte';
 
 /** True when the client accepted it. With `confirmMessage`, it is asked first; only what cannot be undone asks. */
@@ -20,13 +20,11 @@ export async function sendCmd(
   try {
     const result = await sendCommand(clientId, action, data);
     if (result.ok) {
-      toast(`${action}: accepted`);
       return true;
     }
     await showMessage(`${action} failed`, refusalText(result));
     return false;
   } catch (error) {
-    // a failed command is not a status blip: it must not vanish after 2 s
     await showMessage('Command failed', `${action} on this client: ${errorText(error)}`);
     return false;
   } finally {

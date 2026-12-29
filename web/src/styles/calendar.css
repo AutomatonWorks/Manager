@@ -119,16 +119,13 @@
 
 .cal-row .txt .val {
   flex: none;
+  margin-left: auto;
   white-space: nowrap;
 }
 
 /* keep the multiplier and tags against the name instead of letting the name stretch them to the countdown */
 .cal-row .txt .lbl:has(+ .mult-badge, + .cal-tag) {
   flex: 0 1 auto;
-}
-
-.cal-row .txt .val {
-  margin-left: auto;
 }
 
 /* a notice reads as passive FYI text, framed together so it is not missed among the rest */

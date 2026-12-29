@@ -4,16 +4,20 @@
      number is a drag handle (Alt with the arrow keys moves it too). Escape or clicking away leaves a cell as it was. */
   import { tick } from 'svelte';
   import RunAccount from './RunAccount.svelte';
+  import DragDots from '../controls/DragDots.svelte';
   import type { AutomatonEntry } from '../../lib/api';
   import { shortAutomaton, type PickedStage, type StageOpen, type StageTarget } from '../../lib/clients/clients';
   import type { QueueStep } from '../../lib/dashboard/dashboardState.svelte';
   import { finishOptions, finishShort } from '../../lib/runs/commands/finish';
-  import { startDrag } from '../../lib/runs/queue/queueDrag';
+  import { openRow } from '../../lib/motion/transitions';
+  import { slideList, startListDrag } from '../../lib/motion/listDrag';
   import { endsInGame, queueModeOptions, stepFinish, stepMode, stepStageTarget, usesAccountMode, withMode } from '../../lib/runs/queue/queueSteps';
 
   interface Props {
     clientId: string;
     online: boolean;
+    /** stays with the step wherever it moves (lib/runs/queue/stepKeys.ts) */
+    rowKey: string;
     step: QueueStep;
     index: number;
     /** its number in the run, null while it is switched off */
@@ -31,10 +35,9 @@
     onstage: (automatonId: string, target: StageTarget, open: StageOpen) => void;
   }
 
-  let { clientId, online, step, index, number, last, endsBlock, entry, onchange, ontoggle, ondelete, onmove, onstage }: Props = $props();
+  let { clientId, online, rowKey, step, index, number, last, endsBlock, entry, onchange, ontoggle, ondelete, onmove, onstage }: Props = $props();
 
   let editing = $state<'mode' | 'finish' | null>(null);
-  let rowEl: HTMLDivElement;
   let gripEl: HTMLSpanElement;
   let selectEl: HTMLSelectElement | undefined = $state();
 
@@ -115,7 +118,7 @@
       return;
     }
     event.preventDefault();
-    onmove(index - 1, index - 1 + direction);
+    slideList(gripEl, () => onmove(index - 1, index - 1 + direction));
   }
 </script>
 
@@ -144,7 +147,7 @@
   </select>
 {/snippet}
 
-<div class="queue-row" class:off={step.disabled} bind:this={rowEl} data-testid="queue-row">
+<div class="queue-row drag-row" class:off={step.disabled} data-key={rowKey} transition:openRow data-testid="queue-row">
   <span
     class="qs-num"
     bind:this={gripEl}
@@ -152,8 +155,8 @@
     role="button"
     aria-label="Step {index}. Drag, or Alt with the arrow keys, to reorder"
     title="Drag to reorder"
-    onpointerdown={(event) => startDrag(event, gripEl, rowEl, onmove)}
-    onkeydown={gripKey}><span class="queue-num">{number ?? '-'}</span></span
+    onpointerdown={(event) => startListDrag(event, gripEl, onmove)}
+    onkeydown={gripKey}><DragDots /><span class="queue-num">{number ?? '-'}</span></span
   >
   <span class="qs-auto">
     <span class="tag">{shortAutomaton(step.automaton)}</span>

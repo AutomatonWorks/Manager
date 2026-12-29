@@ -9,6 +9,7 @@ import urllib.request
 from collections.abc import Callable
 from urllib.parse import quote
 
+from automaton_manager.agent.Pairing import ErrorDetail
 from automaton_manager.desktop.phoneaccess.ServiceLink import BadAddress, LinkFailed, SetupRunning
 
 TIMEOUT_SECONDS = 15
@@ -19,14 +20,6 @@ type Opener = Callable[[urllib.request.Request, float], object]
 
 def DefaultOpen(request: urllib.request.Request, timeout: float):
     return urllib.request.urlopen(request, timeout=timeout)
-
-
-def _Detail(error: urllib.error.HTTPError) -> str:
-    try:
-        detail = json.loads(error.read().decode()).get("detail")
-    except (ValueError, AttributeError, OSError):
-        detail = None
-    return detail if isinstance(detail, str) else f"HTTP {error.code}"
 
 
 def FetchHealth(webUrl: str, opener: Opener = DefaultOpen) -> dict:
@@ -91,4 +84,4 @@ class RemoteLink:
 
 def _Refusal(error: urllib.error.HTTPError) -> LinkFailed:
     kinds = {400: BadAddress, 409: SetupRunning}
-    return kinds.get(error.code, LinkFailed)(_Detail(error))
+    return kinds.get(error.code, LinkFailed)(ErrorDetail(error))

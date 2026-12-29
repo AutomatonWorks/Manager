@@ -103,6 +103,14 @@ def test_TheDocumentMapsToEventsAndNotices():
     assert maintenance["end_time"] - maintenance["start_time"] == 5 * HOUR
 
 
+@pytest.mark.parametrize("ends", [(DAY, 5 * DAY), (5 * DAY, DAY)])
+def test_AnIdListedTwiceLastsUntilItsLaterEnd(ends):
+    events = [{"id": "funfair", "title": "Invented Funfair", "start": {"utc": NOW}, "end": {"utc": NOW + end}}
+              for end in ends]
+    items = AutomatonWorksApi.ParseDocument("zzz", AwDocument(events=events), 1, NOW)
+    assert [item["end_time"] for item in items if item["key"] == "zzz:aw:events:funfair"] == [NOW + (5 * DAY)]
+
+
 NEW_STAGES = [{"type": "notorious_hunt", "name": "Invented Boss", "text": "..."},
               {"type": "expert_challenge", "name": "Invented Stage", "text": "..."},
               {"type": "area_patrol", "name": "Invented Patrol", "text": "..."}]

@@ -1,48 +1,4 @@
-/* Toast and modal shell, from Ultra's modals.css. Every modal becomes a bottom sheet on a phone. */
-
-/* ---------- toast ---------- */
-/* one grid cell for all of them, so they are as wide as the widest and the older ones show only their top edge */
-.toasts {
-  position: fixed;
-  bottom: calc(22px + env(safe-area-inset-bottom));
-  left: 50%;
-  max-width: calc(100vw - 24px);
-  transform: translateX(-50%);
-  display: grid;
-  align-items: end;
-  width: max-content;
-  z-index: 60;
-  pointer-events: none;
-}
-
-.toast {
-  position: relative;
-  grid-area: 1 / 1;
-  background: var(--panel3);
-  border: 1px solid var(--line2);
-  border-radius: var(--radius);
-  padding: 10px 18px;
-  font-size: 13px;
-  text-align: center;
-  pointer-events: auto;
-  transform-origin: bottom;
-  transition: translate 0.18s ease, scale 0.18s ease;
-}
-
-/* bridges the gap above it, or the pointer leaves the stack on its way up */
-.toast::before {
-  content: '';
-  position: absolute;
-  inset: -9px 0 100%;
-}
-
-.toast span {
-  transition: opacity 0.18s ease;
-}
-
-.toast.behind span {
-  opacity: 0;
-}
+/* Modal shell, from Ultra's modals.css. Every modal becomes a bottom sheet on a phone. */
 
 /* ---------- modal shell ---------- */
 /* the only thing that dims the page, under every modal and over the drawer and the tour */
@@ -89,6 +45,7 @@
 
 /* the shared confirm / error dialog is callable from inside any other modal, so it is always the top layer */
 #confirmModal,
+#launchModal,
 #pickModal {
   z-index: 60;
 }
@@ -112,8 +69,28 @@
 }
 
 #confirmModal .modal,
+#launchModal .modal,
 #pickModal .modal {
   max-width: 440px;
+}
+
+/* the modal this one grew out of (lib/motion/windowGrow.ts), its border lying on the new one's */
+.modal:has(> .modal-ghost) {
+  position: relative;
+}
+
+.modal-ghost {
+  position: absolute;
+  top: -1px;
+  left: -1px;
+  max-width: none;
+  background: none;
+  border-color: transparent;
+  animation: none;
+}
+
+.modal-ghost button {
+  visibility: hidden;
 }
 
 .pick-desc {
@@ -260,6 +237,7 @@
   }
 
   #confirmModal .modal,
+  #launchModal .modal,
   #pickModal .modal {
     max-width: none;
   }

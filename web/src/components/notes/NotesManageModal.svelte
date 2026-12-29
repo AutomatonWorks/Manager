@@ -8,12 +8,13 @@
   import { onMount } from 'svelte';
   import CardsTab from './CardsTab.svelte';
   import LineGroup from './LineGroup.svelte';
+  import AnswerButton from '../controls/AnswerButton.svelte';
   import Modal from '../modal/Modal.svelte';
   import SkeletonRows from '../ui/loading/SkeletonRows.svelte';
   import { errorText } from '../../lib/api';
   import { slidingTabs } from '../../lib/motion/slidingTabs';
   import { calendar, reloadCalendar } from '../../lib/calendar/calendar.svelte';
-  import { toast } from '../../lib/dialogs/dialogs.svelte';
+  import { showMessage } from '../../lib/dialogs/dialogs.svelte';
   import { movedCard } from '../../lib/clients/accountOrder';
   import { withCardChange } from '../../lib/notes/layout/noteCardChoices';
   import { resetNoteWidths } from '../../lib/notes/layout/noteLayouts.svelte';
@@ -103,10 +104,10 @@
     onclose();
   }
 
-  function resetLayout(): void {
+  async function resetLayout(): Promise<boolean> {
     resetNoteWidths();
     resetRowHeights();
-    toast('layout reset');
+    return true;
   }
 
   async function writeThresholds(target: number): Promise<void> {
@@ -121,8 +122,8 @@
     await saveThresholds(table);
   }
 
-  function moveCard(key: string, gameKeys: string[], delta: number): void {
-    cardOrder = movedCard(cardOrder, gameKeys, key, delta);
+  function moveCard(gameKeys: string[], from: number, to: number): void {
+    cardOrder = movedCard(cardOrder, gameKeys, from, to);
     orderChanged = true;
   }
 
@@ -155,11 +156,10 @@
       }
       await writeCards();
     } catch (failure) {
-      toast(`failed: ${errorText(failure)}`);
       saving = false;
+      await showMessage("Couldn't save", errorText(failure));
       return;
     }
-    toast('saved');
     close();
     void reloadNotesAfterAction();
   }
@@ -226,7 +226,7 @@
           <div>Layout</div>
           <div class="desc">Every card width and row height dragged on this device.</div>
         </div>
-        <button type="button" onclick={resetLayout}>Reset layout</button>
+        <AnswerButton label="Reset layout" answer="Layout reset" onpress={resetLayout} />
       </div>
     {/if}
   </div>

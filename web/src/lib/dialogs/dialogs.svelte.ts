@@ -1,5 +1,6 @@
-/* The shared confirm / error dialog (Ultra's askConfirm / showError / openAlert), the text input (askInput) and the
-   toasts. A toast auto-dismisses and is easy to miss, so anything that failed goes to the dialog instead. */
+/* The shared confirm / error dialog (Ultra's askConfirm / showError / openAlert) and the text input (askInput). There are
+   no toasts: they go away unread, far from where the user is looking. What happened shows on the thing it happened to,
+   and a failure with no such place goes to the dialog. */
 
 export interface DialogRequest {
   title: string;
@@ -39,13 +40,6 @@ export interface PickRequest {
 export const dialog = $state<{ current: DialogRequest | null }>({ current: null });
 export const pickDialog = $state<{ current: PickRequest | null }>({ current: null });
 export const inputDialog = $state<{ current: InputRequest | null }>({ current: null });
-/** newest first; held while the pointer is on them, when none of them expires */
-export const toasts = $state<{ list: { id: number; text: string }[]; held: boolean }>({ list: [], held: false });
-
-const TOAST_MS = 2200;
-const MAX_TOASTS = 3;
-const toastTimers: Record<number, ReturnType<typeof setTimeout>> = {};
-let toastCount = 0;
 
 function open(request: Omit<DialogRequest, 'resolve' | 'busy'>): Promise<boolean> {
   // a second question replaces the first, which counts as cancelled
@@ -128,32 +122,4 @@ export function closeDialog(ok: boolean): void {
   const current = dialog.current;
   dialog.current = null;
   current?.resolve(ok);
-}
-
-function expireToast(id: number): void {
-  toastTimers[id] = setTimeout(() => {
-    delete toastTimers[id];
-    toasts.list = toasts.list.filter((entry) => entry.id !== id);
-  }, TOAST_MS);
-}
-
-export function toast(text: string): void {
-  toastCount += 1;
-  toasts.list = [{ id: toastCount, text }, ...toasts.list].slice(0, MAX_TOASTS);
-  if (!toasts.held) {
-    expireToast(toastCount);
-  }
-}
-
-export function holdToasts(): void {
-  toasts.held = true;
-  for (const [id, timer] of Object.entries(toastTimers)) {
-    clearTimeout(timer);
-    delete toastTimers[Number(id)];
-  }
-}
-
-export function releaseToasts(): void {
-  toasts.held = false;
-  toasts.list.forEach((entry) => expireToast(entry.id));
 }

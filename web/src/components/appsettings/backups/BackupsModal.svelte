@@ -5,7 +5,7 @@
   import SkeletonRows from '../../ui/loading/SkeletonRows.svelte';
   import { errorText } from '../../../lib/api';
   import { backupPath, backupSize, backupWhen, fetchBackups, type StoredBackup } from '../../../lib/settings/backupsApi';
-  import { toast } from '../../../lib/dialogs/dialogs.svelte';
+  import { showMessage } from '../../../lib/dialogs/dialogs.svelte';
   import { downloadJson } from '../../../lib/jsonDownload';
 
   interface Props {
@@ -33,7 +33,7 @@
     try {
       await downloadJson(backupPath(backup.name), backup.name);
     } catch (failure) {
-      toast(`download failed: ${errorText(failure)}`);
+      await showMessage('Download failed', errorText(failure));
     }
   }
 </script>

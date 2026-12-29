@@ -4,7 +4,7 @@
    screen. */
 
 import { errorText } from '../api';
-import { showMessage, toast } from '../dialogs/dialogs.svelte';
+import { showMessage } from '../dialogs/dialogs.svelte';
 import { DEFAULT_ICON_SIZE, DEFAULT_NOTE_ICON_SIZE } from './linkDisplay';
 import {
   createLink, fetchIconSettings, fetchLinks, saveIconSettings, type HeaderLink, type IconSettings, type LinkFields,
@@ -50,7 +50,6 @@ export async function addLinkNow(fields: LinkFields): Promise<boolean> {
     await showMessage('Add failed', errorText(failure));
     return false;
   }
-  toast('link added');
   await reloadLinks();
   return true;
 }

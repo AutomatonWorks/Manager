@@ -12,11 +12,20 @@
   let { client }: { client: ClientInfo } = $props();
 
   let refreshing = $state(false);
+  /** the PC whose run was told to stop: it can go on for minutes, until its fight ends */
+  let stoppingOn = $state('');
 
   const host = $derived(client.name || client.clientId);
   const missing = $derived(missingAutomatons(client));
   const running = $derived(client.run?.state === 'running');
   const live = $derived(liveGames(client));
+  const stopping = $derived(running && (stoppingOn === client.clientId));
+
+  $effect(() => {
+    if (!running) {
+      stoppingOn = '';
+    }
+  });
 
   // asks which one when there are several
   async function startMissing(event: MouseEvent): Promise<void> {
@@ -32,8 +41,11 @@
   }
 
   // same contract as the desktop STOP: the run halts at the step it is on, a macro is never cut in half
-  function stop(): void {
-    void sendCmd(client.clientId, 'stop', {}, `Stop the run on ${host}?\nA fight already going finishes first.`, 'Stop');
+  async function stop(): Promise<void> {
+    const { clientId } = client;
+    if (await sendCmd(clientId, 'stop', {}, `Stop the run on ${host}?\nA fight already going finishes first.`, 'Stop')) {
+      stoppingOn = clientId;
+    }
   }
 
   async function closeGame(): Promise<void> {
@@ -81,7 +93,9 @@
   {#if missing.length > 0}
     <button title="Start {missing.join(', ')} beside its open game" onclick={startMissing}>Start missing automaton</button>
   {/if}
-  <button class="danger" disabled={!client.online || !running} title="Stop after the current step finishes" onclick={stop}>Stop</button>
+  <button class="danger" disabled={!client.online || !running || stopping} title="Stop after the current step finishes" onclick={() => void stop()}
+    >{stopping ? 'Stopping...' : 'Stop'}</button
+  >
   <button disabled={!client.online || (live.length === 0)} title={closeGameTitle(client.online, live)} onclick={closeGame}>Close game</button>
   <button disabled={!client.online || (client.automatons.length === 0)} onclick={() => void watchClient(client.clientId)}>Watch</button>
   <button disabled={!client.online} title="What this client's run has logged so far" onclick={() => openLogModal(client.clientId, host)}

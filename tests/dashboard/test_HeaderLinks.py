@@ -131,7 +131,7 @@ def test_OrderMovesLinksIgnoresUnknownIdsAndKeepsLeftOutOnes(tmp_path):
     client = _Client(tmp_path, web)
     ids = [client.post("/api/links", json=_Link(name=name, favicon="https://x.example/i.png")).json()["id"]
            for name in ("A", "B", "C")]
-    reordered = client.put("/api/links/order", json={"order": [ids[2], "ghost", ids[0]]}).json()["links"]
+    reordered = client.put("/api/links/order", json={"order": [ids[2], "ghost", ids[0], ids[2]]}).json()["links"]
     assert [link["id"] for link in reordered] == [ids[2], ids[0], ids[1]]
     assert [link["name"] for link in client.get("/api/links").json()["links"]] == ["C", "A", "B"]
 

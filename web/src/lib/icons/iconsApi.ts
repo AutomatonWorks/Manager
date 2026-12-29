@@ -5,18 +5,6 @@ import { cleanIcon } from './iconsValue';
 
 export const SEARCH_LIMIT = 999;
 
-export interface IconStatus {
-  /** every pack has been downloaded at least once */
-  ready: boolean;
-  packs: number;
-  release: string | null;
-  updated: number | null;
-  due: boolean;
-  scheduled: boolean;
-  syncing: boolean;
-  lastError: string;
-}
-
 export interface PackInfo {
   name?: string;
   total?: number;
@@ -24,10 +12,6 @@ export interface PackInfo {
 }
 
 export type PackMap = Record<string, PackInfo>;
-
-export function fetchIconStatus(): Promise<IconStatus> {
-  return request<IconStatus>('/api/icons/status');
-}
 
 export function fetchIconPacks(): Promise<PackMap> {
   return request<PackMap>('/api/icons/packs');

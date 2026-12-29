@@ -118,11 +118,7 @@ describe('the preview', () => {
 describe('the pick a macro run carries', () => {
   const state = { typeId: 3, stageId: 12, amount: 7, espresso: true };
 
-  it('sends the amount raw, even below one battery step', () => {
-    expect(macroPick(state, 'combat').amount).toBe(7);
-  });
-
-  it('sends the coffee only for the interactive flow, as 0 or 1', () => {
+  it('sends the amount raw, even below one battery step, and the coffee only for the interactive flow, as 0 or 1', () => {
     expect(macroPick(state, 'interactive')).toEqual({ typeId: 3, stageId: 12, amount: 7, espresso: 1 });
     expect(macroPick(state, 'combat')).toEqual({ typeId: 3, stageId: 12, amount: 7, espresso: 0 });
     expect(macroPick({ ...state, espresso: false }, 'interactive').espresso).toBe(0);

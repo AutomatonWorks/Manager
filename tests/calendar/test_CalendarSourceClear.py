@@ -80,9 +80,12 @@ def test_ClearingAGameRebuildsItsSourceItemsAndKeepsTheUsersAndOtherGames(api, f
 
 
 def test_ClearingDropsTheStateAndLinksOnTheOldItems(api):
-    api.post("/api/calendar/done", json={"key": FESTIVAL, "done": True})
-    api.post("/api/calendar/links", json={"key": FESTIVAL, "otherKey": BOUNTY})
-    api.post("/api/calendar/sources/clear", json={"game": "zzz"})
+    assert api.post("/api/calendar/links", json={"key": FESTIVAL, "otherKey": BOUNTY}).json() == {"linked": True}
+    with _Store(api).Transaction() as (data, mark):
+        assert data["games"]["zzz"]["links"] != {}
+        data["games"]["zzz"]["items"][FESTIVAL]["accounts"] = {"0": {"done": True}}
+        mark()
+    assert api.post("/api/calendar/sources/clear", json={"game": "zzz"}).status_code == 200
     with _Store(api).Transaction() as (data, _mark):
         entry = data["games"]["zzz"]
         assert entry["links"] == {}
