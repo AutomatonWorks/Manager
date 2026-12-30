@@ -10,9 +10,11 @@ import {
   isShown,
   isToggledOff,
   numberValue,
+  offeredField,
   readSchema,
   settingsColumns,
   settingsTabs,
+  withdrawnChoices,
   type FieldDef,
   type SettingsGroup,
 } from './settingsSchema';
@@ -83,6 +85,17 @@ describe('row rules', () => {
     expect(fixedText(screen, { Area: 1 })).toBeUndefined();
     expect(fixedText(screen, { Area: 2 })).toBe('Popular');
     expect(fixedText(perRun, { Area: 2 })).toBeUndefined();
+  });
+
+  it('offers a choice_when option only while the other choice holds the value', () => {
+    const screen: FieldDef = { ...area, key: 'Screen', choice_when: [2, 'Place', 1] };
+    const groups: SettingsGroup[] = [{ title: 'Run', fields: [screen] }];
+    expect(offeredField(screen, { Place: 0 }).choices).toEqual([{ value: 1, label: 'North' }]);
+    expect(offeredField(screen, { Place: 1 })).toEqual(screen);
+    expect(offeredField(area, { Place: 0 })).toEqual(area);
+    expect(withdrawnChoices(groups, { Place: 0, Screen: 2 }, 'Place')).toEqual({ Screen: 1 });
+    expect(withdrawnChoices(groups, { Place: 1, Screen: 2 }, 'Place')).toEqual({});
+    expect(withdrawnChoices(groups, { Place: 0, Screen: 2 }, 'Other')).toEqual({});
   });
 
   it('greys a disabled_by row while its switch is on', () => {

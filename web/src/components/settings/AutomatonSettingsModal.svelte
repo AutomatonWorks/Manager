@@ -8,7 +8,7 @@
   import { errorText, type ClientInfo } from '../../lib/api';
   import { versionLine } from '../../lib/clients/clients';
   import { showMessage } from '../../lib/dialogs/dialogs.svelte';
-  import { accountGroups, appliedNotice, changedValues, readSchema, settingsColumns, settingsTabs, type SettingValues } from '../../lib/settings/settingsSchema';
+  import { accountGroups, appliedNotice, changedValues, readSchema, settingsColumns, settingsTabs, withdrawnChoices, type SettingValues } from '../../lib/settings/settingsSchema';
   import { writeAccount, type Account, type AccountValues } from '../../lib/settings/settingsSession';
   import { cachedValues, editorAccounts, forgetLocks, forgetValues } from '../../lib/clients/automatonCache';
 
@@ -103,6 +103,7 @@
     if ('problem' in parsed) {
       return;
     }
+    Object.assign(values, withdrawnChoices(parsed.schema.groups, values, key));
     const team = parsed.schema.groups.find((group) => group.toggle === key)?.team;
     if (!team) {
       return;

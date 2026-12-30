@@ -5,7 +5,7 @@
                                                     quick_farm?: true}]}}
    group: {"title", "fields": [field, ...], "tab"?: the tab by its shown name, "toggle"?: key of a bool field shown in the header}
    field: {"key", "type", "label", "default", "help"?, "disabled_by"?, "enabled_by"?, "shown_when"?: [key, value],
-           "fixed_when"?: [key, value, text]}
+           "fixed_when"?: [key, value, text], "choice_when"?: [option, key, value]}
      bool         true / false
      number       an int, "min" and "max" (null = no bound); "not_below"? / "not_above"?: key of a number it may not pass
      choice       one of "choices": [{"value", "label"}] (ints or strings, sent back with their own type)
@@ -38,6 +38,7 @@ export interface FieldDef {
   enabled_by?: string;
   shown_when?: [string, unknown];
   fixed_when?: [string, unknown, string];
+  choice_when?: [string | number, string, unknown];
 }
 
 export interface SettingsGroup {
@@ -138,6 +139,33 @@ export function fixedText(field: FieldDef, values: SettingValues): string | unde
   }
   const [key, wanted, text] = field.fixed_when;
   return sameValue(values[key], wanted) ? text : undefined;
+}
+
+/** The field without the option it offers only while another choice holds a value (choice_when). */
+export function offeredField(field: FieldDef, values: SettingValues): FieldDef {
+  if (field.choice_when === undefined) {
+    return field;
+  }
+  const [option, key, wanted] = field.choice_when;
+  if (sameValue(values[key], wanted)) {
+    return field;
+  }
+  return { ...field, choices: field.choices?.filter((choice) => choice.value !== option) };
+}
+
+/** The defaults of the fields whose picked option went away because `changedKey` changed. */
+export function withdrawnChoices(groups: SettingsGroup[], values: SettingValues, changedKey: string): SettingValues {
+  const withdrawn: SettingValues = {};
+  for (const field of groups.flatMap((group) => group.fields)) {
+    if ((field.choice_when === undefined) || (field.choice_when[1] !== changedKey)) {
+      continue;
+    }
+    const [option, key, wanted] = field.choice_when;
+    if ((values[field.key] === option) && !sameValue(values[key], wanted)) {
+      withdrawn[field.key] = field.default;
+    }
+  }
+  return withdrawn;
 }
 
 /** A row tied to a switch is greyed out while that switch is on (disabled_by) or off (enabled_by). */

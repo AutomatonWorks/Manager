@@ -1,9 +1,9 @@
 <script lang="ts">
   /* One group of the automaton's account form, as a boxed panel with a header strip (none for an untitled group).
-     Rows tied to a choice hide (shown_when) or grey out with a text of their own (fixed_when); rows tied to a switch
+     Rows tied to a choice hide (shown_when) or grey out with a text of their own (fixed_when), and an option can depend on one (choice_when); rows tied to a switch
      (disabled_by, enabled_by) grey out, as in the automaton's own form. A group's toggle is a switch in its header that greys out the rest of the group while it is off. */
   import SettingRow from './SettingRow.svelte';
-  import { boundedField, controlType, fixedText, isDisabled, isShown, isToggledOff, type SettingValues, type SettingsGroup, type StageCatalog } from '../../lib/settings/settingsSchema';
+  import { boundedField, controlType, fixedText, isDisabled, isShown, isToggledOff, offeredField, type SettingValues, type SettingsGroup, type StageCatalog } from '../../lib/settings/settingsSchema';
 
   interface Props {
     group: SettingsGroup;
@@ -37,7 +37,7 @@
     {#each rows as field (field.key)}
       {#if isShown(field, values)}
         <SettingRow
-          field={boundedField(field, values)}
+          field={offeredField(boundedField(field, values), values)}
           {stages}
           value={values[field.key]}
           fixed={fixedText(field, values)}
