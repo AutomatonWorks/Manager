@@ -10,10 +10,11 @@
     stages: StageCatalog | undefined;
     value: unknown;
     disabled: boolean;
+    fixed?: string;
     onchange: (value: unknown) => void;
   }
 
-  let { field, stages, value, disabled, onchange }: Props = $props();
+  let { field, stages, value, disabled, fixed, onchange }: Props = $props();
 
   const control = $derived(controlType(field));
   const choices = $derived(field.choices ?? []);
@@ -44,6 +45,10 @@
       </label>
     {:else if control === 'number'}
       <NumberStepper id={controlId} {value} min={field.min ?? null} max={field.max ?? null} {disabled} {onchange} />
+    {:else if fixed !== undefined}
+      <select id={controlId} disabled>
+        <option>{fixed}</option>
+      </select>
     {:else if control === 'choice'}
       <select id={controlId} value={String(choiceIndex)} {disabled} onchange={(event) => onchange(choices[Number(event.currentTarget.value)].value)}>
         {#if choiceIndex === -1}

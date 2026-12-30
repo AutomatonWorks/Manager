@@ -5,6 +5,7 @@ import {
   boundedField,
   changedValues,
   controlType,
+  fixedText,
   isDisabled,
   isShown,
   isToggledOff,
@@ -75,6 +76,13 @@ describe('row rules', () => {
     expect(isShown(temple, { Area: 1 })).toBe(false);
     expect(isShown(temple, { Area: 2 })).toBe(true);
     expect(isShown(area, {})).toBe(true);
+  });
+
+  it('gives a fixed_when row its text only while its choice holds the value', () => {
+    const screen: FieldDef = { ...perRun, fixed_when: ['Area', 2, 'Popular'] };
+    expect(fixedText(screen, { Area: 1 })).toBeUndefined();
+    expect(fixedText(screen, { Area: 2 })).toBe('Popular');
+    expect(fixedText(perRun, { Area: 2 })).toBeUndefined();
   });
 
   it('greys a disabled_by row while its switch is on', () => {

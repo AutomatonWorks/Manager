@@ -4,7 +4,8 @@
    {"version": 1, "groups": [group, ...], "stages"?: {"types": [{id, name, stages: [{id, name, image?}], preset_allowed?: false,
                                                     quick_farm?: true}]}}
    group: {"title", "fields": [field, ...], "tab"?: the tab by its shown name, "toggle"?: key of a bool field shown in the header}
-   field: {"key", "type", "label", "default", "help"?, "disabled_by"?, "enabled_by"?, "shown_when"?: [key, value]}
+   field: {"key", "type", "label", "default", "help"?, "disabled_by"?, "enabled_by"?, "shown_when"?: [key, value],
+           "fixed_when"?: [key, value, text]}
      bool         true / false
      number       an int, "min" and "max" (null = no bound); "not_below"? / "not_above"?: key of a number it may not pass
      choice       one of "choices": [{"value", "label"}] (ints or strings, sent back with their own type)
@@ -36,6 +37,7 @@ export interface FieldDef {
   disabled_by?: string;
   enabled_by?: string;
   shown_when?: [string, unknown];
+  fixed_when?: [string, unknown, string];
 }
 
 export interface SettingsGroup {
@@ -127,6 +129,15 @@ export function isShown(field: FieldDef, values: SettingValues): boolean {
   }
   const [key, wanted] = field.shown_when;
   return sameValue(values[key], wanted);
+}
+
+/** The text a fixed_when row shows, greyed out, while its choice holds the value; undefined otherwise. */
+export function fixedText(field: FieldDef, values: SettingValues): string | undefined {
+  if (field.fixed_when === undefined) {
+    return undefined;
+  }
+  const [key, wanted, text] = field.fixed_when;
+  return sameValue(values[key], wanted) ? text : undefined;
 }
 
 /** A row tied to a switch is greyed out while that switch is on (disabled_by) or off (enabled_by). */
