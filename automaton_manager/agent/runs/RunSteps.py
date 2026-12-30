@@ -44,6 +44,7 @@ class RunStep:
     # the automaton treats every lock as open for this step (the user chose "Run anyway")
     ignoreLocks: bool = False
     account: str | None = None
+    waitForUser: bool = False
 
 
 @dataclass(frozen=True)
@@ -93,6 +94,8 @@ def _StepProblem(step: RunStep, automatons: LocalAutomatons) -> str:
         return f"{name}: executable not found: {automaton.exe}"
     if automaton.manifest is None:
         return f"{name}: {automaton.problem}"
+    if step.waitForUser and ("queueWait" not in automaton.manifest.remoteApi.ops):
+        return f"{name}: this version cannot verify the overworld for Wait for user"
     # the launch menu would hang an unattended queue
     if (step.kind == "launch") and (step.target in ("", LAUNCH_MENU)):
         return f"{name}: no launch mode chosen - pick a launch mode for this entry"
@@ -139,6 +142,8 @@ def _UnnamedAccountProblem(step: RunStep, automatons: LocalAutomatons) -> str:
 def Preflight(steps: list[RunStep], automatons: LocalAutomatons) -> list[str]:
     """The problems to fix before the run can start; none means it may."""
     problems = [problem for step in steps if (problem := _StepProblem(step, automatons))]
+    if steps and steps[-1].waitForUser:
+        problems.append("Wait for user needs a following step")
     # the automaton does not open the game for a macro, so nothing before or after it can be promised
     if (len(steps) > 1) and any(step.kind == "macro" for step in steps):
         problems.append("a macro runs on its own, never in a queue")

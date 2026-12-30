@@ -28,7 +28,8 @@ export function unseenFailure(client: ClientInfo, seen: Record<string, string>):
 export function pickerStatus(client: ClientInfo, seen: Record<string, string>, nowSeconds: number): { cls: string; text: string } {
   const run = client.run;
   if (run?.state === 'running') {
-    return { cls: 'running', text: run.total > 1 ? `running, step ${run.step}/${run.total}` : 'running' };
+    const status = run.waitingForUser ? 'Waiting for user' : 'running';
+    return { cls: 'running', text: run.total > 1 ? `${status}, step ${run.step}/${run.total}` : status };
   }
   return unseenFailure(client, seen) ? { cls: 'failed', text: 'failed' } : statePill(client, nowSeconds);
 }

@@ -24,12 +24,13 @@ export function runFacts(client: ClientInfo, now: number): RunFact[] {
   }
   if (run.state === 'running') {
     const many = run.step && (run.total > 1);
+    const status = many ? `step ${run.step}/${run.total}` : 'in progress';
     return [
       {
         label: 'Run',
         cls: 'run-live',
         automaton: run.automaton,
-        text: many ? `step ${run.step}/${run.total}` : 'in progress',
+        text: run.waitingForUser ? `Waiting for user - ${status}` : status,
         startedAt: Math.round(now - (client.runAge ?? 0)),
         progress: many ? Math.round((run.step / run.total) * 100) : null,
       },

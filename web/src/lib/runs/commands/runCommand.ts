@@ -41,6 +41,7 @@ export interface RunStepData {
   pick?: unknown;
   preset?: unknown;
   onFinish?: string;
+  waitForUser?: boolean;
   ignoreLocks?: boolean;
   /** the queue's own note of the stage it picked; the manager ignores it */
   label?: string;

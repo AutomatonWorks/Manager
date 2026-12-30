@@ -84,7 +84,7 @@ class StepRunner:
         self.vpn = vpn if (vpn is not None) else AccountVpn()
 
     def Run(self, step: RunStep, runId: str, isLast: bool, isFollowed: bool = False) -> StepResult:
-        """isFollowed: the next step plays this same game."""
+        """isFollowed: the next step plays this same game. A pause is sent at launch instead."""
         automaton = self.automatons.Lookup(step.automaton)
         if (automaton is None) or (not automaton.exe.is_file()):
             return StepResult(step, ERROR, f"executable not found: {step.automaton}")
@@ -101,7 +101,7 @@ class StepRunner:
         started = self._Start(step, automaton, runId)
         if isinstance(started, StepResult):
             return started
-        started.isFollowed = isFollowed
+        started.isFollowed = isFollowed and (not step.waitForUser)
         return self._Follow(step, automaton, started, isLast)
 
     def _Follow(self, step: RunStep, automaton: LocalAutomaton, watch: RunWatch, isLast: bool) -> StepResult:
@@ -122,6 +122,31 @@ class StepRunner:
         if (action == "close") and (not isLast):
             self._WaitForAutomatonExit(automaton)
         return StepResult(step, COMPLETED)
+
+    def WaitForUser(self, step: RunStep, runId: str, following: RunStep) -> StepResult:
+        """The run has ended. Manual play has neither a launch deadline nor a log watchdog."""
+        automaton = self.automatons.Lookup(step.automaton)
+        nextAccount = following.account if (step.automaton == following.automaton) else None
+        resumed = False
+        try:
+            while not self.stopEvent.is_set():
+                reply = self.automatons.QueueWait(automaton, runId, following.automaton, nextAccount)
+                if not reply or not reply.get("ok"):
+                    reason = _RefusalText(reply) if reply else "automaton closed"
+                    return StepResult(step, HALT, f"could not continue the paused queue: {reason}")
+                if reply.get("ready") is True:
+                    resumed = True
+                    return StepResult(step, COMPLETED)
+                self.stopEvent.wait(max(MIN_POLL_SECONDS, self.settings.pollInterval))
+            return StepResult(step, ABORTED)
+        except Exception as error:
+            return StepResult(step, HALT, f"lost the paused queue: {error}")
+        finally:
+            if not resumed:
+                try:
+                    self.automatons.Stop(automaton, runId)
+                except Exception as error:
+                    log.warning("Could not dismiss the paused queue on %s: %s", step.automaton, error)
 
     def _StopAutomaton(self, automaton: LocalAutomaton, watch: RunWatch) -> None:
         """Stop reaches the automaton too: its run ends at once, or after the fight it is in. It is never killed."""
@@ -170,7 +195,7 @@ class StepRunner:
         try:
             reply = self.automatons.Run(step.automaton, step.kind, step.target, runId, step.pick,
                                          step.ignoreLocks, account=step.account,
-                                         confirmLogin=self.vpn.Covers(step.automaton))
+                                         confirmLogin=self.vpn.Covers(step.automaton), waitForUser=step.waitForUser)
         except Exception as error:
             return StepResult(step, ERROR, f"failed to launch {image}: {error}")
         if not reply.get("ok"):

@@ -29,6 +29,8 @@ export interface QueueStep extends RunAccount {
   automaton: string;
   mode: string;
   onFinish: string;
+  /** Stays with this step even when a different step inherits the game's end action. */
+  waitForUser?: boolean;
   /** the stage picked for it, as the picker said it */
   label?: string;
   preset?: QueuedPreset;

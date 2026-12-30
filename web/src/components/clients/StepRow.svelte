@@ -8,10 +8,10 @@
   import type { AutomatonEntry } from '../../lib/api';
   import { shortAutomaton, type PickedStage, type StageOpen, type StageTarget } from '../../lib/clients/clients';
   import type { QueueStep } from '../../lib/dashboard/dashboardState.svelte';
-  import { finishOptions, finishShort } from '../../lib/runs/commands/finish';
+  import { finishShort } from '../../lib/runs/commands/finish';
   import { openRow } from '../../lib/motion/transitions';
   import { slideList, startListDrag } from '../../lib/motion/listDrag';
-  import { endsInGame, queueModeOptions, stepFinish, stepMode, stepStageTarget, usesAccountMode, withMode } from '../../lib/runs/queue/queueSteps';
+  import { endsInGame, queueFinishOptions, queueModeOptions, stepFinish, stepMode, stepStageTarget, usesAccountMode, withMode, withQueueFinish } from '../../lib/runs/queue/queueSteps';
 
   interface Props {
     clientId: string;
@@ -24,7 +24,7 @@
     number: number | null;
     /** the queue's last step, the only one whose end action may sleep the PC */
     last: boolean;
-    /** false when the next step is the same game: it stays open, so there is no end action to pick */
+    /** The game stays open between steps of the same game, even when waiting. */
     endsBlock: boolean;
     entry: AutomatonEntry | undefined;
     onchange: (next: QueueStep) => void;
@@ -46,10 +46,16 @@
   const modeText = $derived(stepMode(step, entry));
   const stageText = $derived(step.label || (target !== null ? 'Pick a stage...' : ''));
   const modeGroups = $derived(queueModeOptions(entry));
-  const finish = $derived(stepFinish(step, entry, last));
-  const finishText = $derived(finishShort(finish));
+  const finish = $derived.by(() => {
+    if (step.waitForUser && !last) {
+      return 'wait';
+    }
+    return endsBlock ? stepFinish(step, entry, last) : 'continue';
+  });
   // a mode that ends in the game never offers to close it
   const keepsGame = $derived(endsInGame(step.mode, entry));
+  const choices = $derived(queueFinishOptions(endsBlock, last, keepsGame));
+  const finishText = $derived(choices.find((option) => option.value === finish)?.label ?? finishShort(finish));
 
   function pickStage(next: QueueStep, initial: QueueStep | null): Promise<PickedStage | null> {
     const nextTarget = stepStageTarget(next, entry);
@@ -85,8 +91,8 @@
     const cell = editing;
     editing = null;
     if (cell === 'finish') {
-      if (value && (value !== step.onFinish)) {
-        onchange({ ...step, onFinish: value });
+      if (value && (value !== finish)) {
+        onchange(withQueueFinish(step, value, endsBlock));
       }
       return;
     }
@@ -163,7 +169,7 @@
     {#if usesAccount}
       <RunAccount {clientId} automaton={step.automaton} selected={step} inRow
         available={online && !!entry?.manifest?.remoteOps.includes('accounts')}
-        onchange={(target) => onchange({ automaton: step.automaton, mode: step.mode, onFinish: step.onFinish, ...target })} />
+        onchange={(target) => onchange({ automaton: step.automaton, mode: step.mode, onFinish: step.onFinish, waitForUser: step.waitForUser, ...target })} />
     {/if}
   </span>
   <span
@@ -207,9 +213,10 @@
   {:else}
     <span class="qs-stage" title={stageText || undefined}><span class="qs-txt">{stageText}</span></span>
   {/if}
-  {#if endsBlock}
+  {#if !step.disabled}
     <span
       class="qs-finish qs-edit"
+      class:waiting={finish === 'wait'}
       tabindex="0"
       role="button"
       title="{finishText} (change what happens to the game afterwards)"
@@ -217,13 +224,13 @@
       onkeydown={(event) => cellKey(event, () => void edit('finish'))}
     >
       {#if editing === 'finish'}
-        {@render editor(finish, [{ label: 'When it finishes', options: finishOptions(last, keepsGame).map(({ value, short }) => ({ value, label: short })) }])}
+        {@render editor(finish, [{ label: 'When it finishes', options: choices }])}
       {:else}
-        <span class="qs-txt">{finishText}</span>
+        <span class="qs-txt">{finish === 'continue' ? 'Continue' : finishText}</span>
       {/if}
     </span>
   {:else}
-    <span class="qs-finish" title={step.disabled ? undefined : 'The game stays open for the next step'}></span>
+    <span class="qs-finish"></span>
   {/if}
   <span class="qs-on">
     {#if ontoggle}

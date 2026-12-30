@@ -6,6 +6,7 @@ import {
   endsBlock,
   isLastStep,
   moveStep,
+  queueFinishOptions,
   queueModeOptions,
   queueProblem,
   removeStep,
@@ -17,6 +18,7 @@ import {
   stepsToSend,
   toggleStep,
   withMode,
+  withQueueFinish,
 } from './queueSteps';
 
 const ENTRY: AutomatonEntry = {
@@ -85,6 +87,42 @@ describe('the end action', () => {
     expect(finishOptions(false).map((action) => action.value)).toEqual(['none', 'minimize', 'close']);
     expect(finishOptions(true).map((action) => action.value)).toContain('sleep');
     expect(finishConfirmation([{ onFinish: 'sleep' }, { onFinish: 'none' }], 'Desk')).toBe('');
+  });
+});
+
+describe('waiting between steps', () => {
+  it('offers a wait within a game and before another game, never at the end of the run', () => {
+    expect(queueFinishOptions(false, false, false).map((item) => item.value)).toEqual(['continue', 'wait']);
+    expect(queueFinishOptions(true, false, false).map((item) => item.value)).toEqual(['none', 'minimize', 'close', 'wait']);
+    expect(queueFinishOptions(true, true, true).map((item) => item.value)).toEqual(['none', 'minimize', 'sleep']);
+  });
+
+  it('requires an overworld check only when the wait will run', () => {
+    const first = withQueueFinish(step('dailies'), 'wait', false);
+    expect(queueProblem([first], [ENTRY])).toBe('');
+    expect(queueProblem([first, step('open_game')], [ENTRY])).toContain('supports Wait for user');
+  });
+
+  it('keeps waits on their own steps when the game end action moves', () => {
+    const first = withQueueFinish(step('dailies', { account: '1' }), 'wait', false);
+    const second = step('dailies', { account: '2', onFinish: 'close' });
+    const other = step('dailies', { automaton: 'Other-Automaton' });
+    const moved = moveStep([first, second, other], 1, 0);
+    expect(stepsToSend(moved, [ENTRY])).toEqual([
+      step('dailies', { account: '2' }), first, other,
+    ]);
+    expect(withMode(first, 'open_game', ENTRY).waitForUser).toBe(true);
+    expect(withQueueFinish(first, 'continue', false)).toEqual(step('dailies', { account: '1' }));
+  });
+
+  it('does not wait without a successor and restores the wait when re-enabled', () => {
+    const first = withQueueFinish(step('dailies', { onFinish: 'close' }), 'wait', true);
+    const other = step('dailies', { automaton: 'Other-Automaton' });
+    expect(first.onFinish).toBe('none');
+    const off = toggleStep([first, other], 1);
+    expect(stepsToSend(off, [ENTRY])).toEqual([step('dailies')]);
+    expect(stepsToSend(toggleStep(off, 1), [ENTRY])).toEqual([first, other]);
+    expect(withQueueFinish(first, 'none', true)).toEqual(step('dailies'));
   });
 });
 

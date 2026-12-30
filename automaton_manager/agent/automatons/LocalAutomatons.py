@@ -184,6 +184,12 @@ class LocalAutomatons:
         op refuses it and opens its end screen as always."""
         self._Ask(automaton, {"op": "follow", "runId": runId})
 
+    def QueueWait(self, automaton: LocalAutomaton, runId: str, nextGame: str, nextAccount: str | None) -> dict | None:
+        request = {"op": "queueWait", "runId": runId, "nextGame": nextGame}
+        if nextAccount is not None:
+            request["nextAccount"] = nextAccount
+        return self._Ask(automaton, request)
+
     def GameIsOpen(self, automaton: LocalAutomaton) -> bool:
         image = GamePresence.GameImage(automaton)
         return bool(image) and self.platform.AnyProcessByName(image)
@@ -208,7 +214,8 @@ class LocalAutomatons:
         return snapshot
 
     def Run(self, automatonId: str, kind: str, target: str, runId: str, pick: dict[str, int] | None = None,
-            ignoreLocks: bool = False, account: str | None = None, confirmLogin: bool = False) -> dict:
+            ignoreLocks: bool = False, account: str | None = None, confirmLogin: bool = False,
+            waitForUser: bool = False) -> dict:
         """ignoreLocks: the automaton treats every lock as open for this run only. confirmLogin: with an account, it
         waits at the login form for AnswerLogin."""
         if kind not in RUN_KINDS:
@@ -218,6 +225,8 @@ class LocalAutomatons:
         automaton = self.Find(automatonId)
         field = "mode" if (kind == "launch") else "id"
         request = {"op": kind, field: target, "runId": runId}
+        if waitForUser:
+            request["waitForUser"] = True
         if pick is not None:
             request["pick"] = pick
         if account is not None:
@@ -233,6 +242,8 @@ class LocalAutomatons:
             return reply
         self._CheckClosedRun(automaton.manifest, kind, target, pick)
         accountArgs = {"account": account} if account is not None else {}
+        if waitForUser:
+            accountArgs["waitForUser"] = True
         if request.get("confirmLogin"):
             accountArgs["confirmLogin"] = True
         pid = self.platform.StartRun(str(automaton.exe), kind, target, runId, pick, ignoreLocks, **accountArgs)

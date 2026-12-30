@@ -8,7 +8,7 @@ whole on every change.
 
   {"clients": {<clientId>: {"selection": {automaton, mode, onFinish}, "queue": [step],
                              "dismissedUpdates": {<automaton>: <version>}, "updated": <epoch>}}}
-  step: {automaton, mode, onFinish, label?, preset?: {account, values}, disabled?: true}
+  step: {automaton, mode, onFinish, label?, preset?: {account, values}, disabled?: true, waitForUser?: true}
 """
 
 from __future__ import annotations
@@ -62,6 +62,8 @@ def _CleanStep(raw: object) -> dict | None:
             step[key] = str(raw[key])[:MAX_TEXT]
     if raw.get("disabled") is True:
         step["disabled"] = True
+    if raw.get("waitForUser") is True:
+        step["waitForUser"] = True
     preset = _Preset(raw.get("preset"))
     if preset is not None:
         step["preset"] = preset

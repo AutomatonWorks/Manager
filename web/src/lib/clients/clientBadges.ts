@@ -42,7 +42,8 @@ function runLine(entry: AutomatonEntry, client: ClientInfo): string {
   if ((run === null) || (run.state !== 'running') || (run.automaton !== entry.id)) {
     return '';
   }
-  return run.step && (run.total > 1) ? `Running - step ${run.step}/${run.total}` : 'Running';
+  const status = run.waitingForUser ? 'Waiting for user' : 'Running';
+  return run.step && (run.total > 1) ? `${status} - step ${run.step}/${run.total}` : status;
 }
 
 /* What the badge can't fit: which automaton it is, what the green means and which game the PC watches for, both its

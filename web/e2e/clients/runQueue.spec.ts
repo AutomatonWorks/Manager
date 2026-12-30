@@ -5,14 +5,14 @@ import { expect, test, type Locator, type Page, type Route } from '@playwright/t
 // no automatons, so the automaton, its game and the run state are invented by page.route; the staged queue and the
 // picks go to the real manager.
 
-function queueSaved(page: Page, disabled: boolean) {
+function queueSaved(page: Page, disabled: boolean, waiting = false) {
   return page.waitForResponse((response) => {
     const request = response.request();
     if (!response.url().includes('/api/dashboard_state/') || (request.method() !== 'PUT')) {
       return false;
     }
-    const { queue } = request.postDataJSON() as { queue: { disabled?: boolean }[] };
-    return (queue.length === 2) && (Boolean(queue[0].disabled) === disabled);
+    const { queue } = request.postDataJSON() as { queue: { disabled?: boolean; waitForUser?: boolean }[] };
+    return (queue.length === 2) && (Boolean(queue[0].disabled) === disabled) && (Boolean(queue[0].waitForUser) === waiting);
   });
 }
 
@@ -31,7 +31,7 @@ const MANIFEST = {
     { key: 'dailies', label: 'Do dailies', needsStage: false, endsInGame: false },
   ],
   macros: [{ id: 'claim_mail', label: 'Claim Mail', section: 'Individual macros', needsGui: false, stagePicker: null }],
-  remoteOps: ['status', 'launch', 'macro'],
+  remoteOps: ['status', 'launch', 'macro', 'queueWait'],
   remoteSettings: {},
 };
 
@@ -168,11 +168,21 @@ test('steps are staged with + Queue, kept on the manager, edited in place and ru
   await queue.getByRole('button', { name: 'Step 2. Drag, or Alt with the arrow keys, to reorder' }).press('Alt+ArrowUp');
   await expect(queue.getByTestId('queue-row').first().locator('.qs-mode')).toContainText('Open the game');
 
+  const transition = queue.getByTestId('queue-row').first().locator('.qs-finish');
+  await expect(transition).toHaveText('Continue');
+  await transition.click();
+  const waitSaved = queueSaved(page, false, true);
+  await transition.locator('select').selectOption({ label: 'Wait for user' });
+  expect((await waitSaved).ok()).toBe(true);
+  await page.reload();
+  await card.getByRole('tab', { name: /Queue/ }).click();
+  await expect(transition).toHaveText('Wait for user');
+
   await queue.getByRole('button', { name: 'Run queue (2)' }).click();
   await expect.poll(() => commands.map((command) => command.action)).toEqual(['run']);
   expect(commands[0].data).toEqual({
     steps: [
-      { automaton: 'Test-Automaton', mode: 'open_game', onFinish: 'none' },
+      { automaton: 'Test-Automaton', mode: 'open_game', onFinish: 'none', waitForUser: true },
       { automaton: 'Test-Automaton', mode: 'dailies', onFinish: 'minimize' },
     ],
   });

@@ -114,6 +114,11 @@ describe('close game', () => {
 });
 
 describe('run facts', () => {
+  it('keeps progress visible during a manual wait', () => {
+    const paused = client({ run: { state: 'running', automaton: 'A', step: 2, total: 4, waitingForUser: true } });
+    expect(runFacts(paused, 1000)[0]).toMatchObject({ cls: 'run-live', text: 'Waiting for user - step 2/4', progress: 50 });
+  });
+
   it('show the step of how many, the progress and the start on this clock', () => {
     const busy = client({ run: { state: 'running', automaton: 'ZZZ-Automaton', step: 2, total: 4 }, runAge: 30 });
     expect(runFacts(busy, 1000)).toEqual([

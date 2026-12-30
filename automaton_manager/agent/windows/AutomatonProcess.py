@@ -64,7 +64,8 @@ def ExportManifest(exe: str, timeoutSeconds: float = DEFAULT_TIMEOUT_SECONDS) ->
 
 
 def StartRun(exe: str, kind: str, target: str, runId: str, pick: dict[str, int] | None = None,
-             ignoreLocks: bool = False, account: str | None = None, confirmLogin: bool = False) -> int:
+             ignoreLocks: bool = False, account: str | None = None, confirmLogin: bool = False,
+             waitForUser: bool = False) -> int:
     """Starts the automaton detached for a launch mode or a macro; returns its pid. A stage pick rides after the
     macro's run id as --remote-pick; ignoreLocks adds --remote-ignore-locks last (every lock open for this run)."""
     exePath = _CheckedExe(exe)
@@ -81,6 +82,8 @@ def StartRun(exe: str, kind: str, target: str, runId: str, pick: dict[str, int] 
     if account is not None:
         RunAccount.Target({"account": account}, kind == "launch")
         pickArgs = ["--remote-account", account, *((CONFIRM_LOGIN_ARG,) if confirmLogin else ())]
+    if waitForUser:
+        pickArgs.append("--remote-wait-for-user")
     lockArgs = [IGNORE_LOCKS_ARG] if ignoreLocks else []
     process = subprocess.Popen(
         [str(exePath), RUN_ARGS[kind], target, runId, *pickArgs, *lockArgs], cwd=str(exePath.parent),

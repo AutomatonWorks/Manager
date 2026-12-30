@@ -2,7 +2,7 @@
 
   {"order": "run", "runId": <id>, "steps": [{"automaton": <app>, "kind": "launch" | "accountLaunch" | "macro",
    "target": <key or id>, "account": <local slot id, required only for accountLaunch>,
-   "onFinish": "none" | "minimize" | "close" | "sleep", "pick": {"typeId": 3, ...},
+   "onFinish": "none" | "minimize" | "close" | "sleep" | "wait", "pick": {"typeId": 3, ...},
    "preset": {"account": <id>, "values": {...}}, "ignoreLocks": true}]}
                                                one run is a queue of steps; a single Run is a queue of one
                                                pick: optional, macros only (a stage pick, see StagePick)
@@ -91,8 +91,9 @@ def _RunStep(raw: object) -> RunStep:
     preset = raw.get("preset") if isinstance(raw.get("preset"), dict) else None
     if (preset is not None) and (kind != "launch"):
         raise OrderRefused("only a launch mode takes a preset")
-    return RunStep(_Text(raw, "automaton"), kind, _Text(raw, "target"), _Finish(raw), pick=pick, preset=preset,
-                   ignoreLocks=_IgnoreLocks(raw), account=account)
+    finish = _Finish(raw)
+    return RunStep(_Text(raw, "automaton"), kind, _Text(raw, "target"), "none" if finish == "wait" else finish,
+                   pick=pick, preset=preset, ignoreLocks=_IgnoreLocks(raw), account=account, waitForUser=finish == "wait")
 
 
 def _RunSteps(order: dict) -> list[RunStep]:

@@ -5,7 +5,7 @@
 import type { AutomatonEntry } from '../../api';
 import { LAUNCH_MENU_KEY, modeValue, stageTarget, type PickerGroup, type StageTarget } from '../../clients/clients';
 import type { QueueStep } from '../../dashboard/dashboardState.svelte';
-import { effectiveFinish, inGameFinish } from '../commands/finish';
+import { effectiveFinish, finishOptions, inGameFinish } from '../commands/finish';
 
 /** Why + Queue (and scheduling) refuses a macro: the automaton does not open the game for one. */
 export const MACRO_ONLY_NOW = 'Macros need the game already open, so they can only be run now';
@@ -68,6 +68,25 @@ export function stepFinish(step: QueueStep, entry: AutomatonEntry | undefined, l
   return effectiveFinish(inGameFinish(step.onFinish, endsInGame(step.mode, entry)), last);
 }
 
+export function queueFinishOptions(endsGame: boolean, last: boolean, keepsGame: boolean) {
+  const options = endsGame
+    ? finishOptions(last, keepsGame).map(({ value, short }) => ({ value, label: short }))
+    : [{ value: 'continue', label: 'Continue to next account' }];
+  if (!last) {
+    options.push({ value: 'wait', label: 'Wait for user' });
+  }
+  return options;
+}
+
+export function withQueueFinish(step: QueueStep, value: string, endsGame: boolean): QueueStep {
+  if (value === 'wait') {
+    return { ...step, waitForUser: true, onFinish: endsGame ? 'none' : step.onFinish };
+  }
+  const next = { ...step, onFinish: endsGame ? value : step.onFinish };
+  delete next.waitForUser;
+  return next;
+}
+
 /** Launch modes only: macros are offered in the Run tab, which dispatches straight away. */
 export function queueModeOptions(entry: AutomatonEntry | undefined): PickerGroup[] {
   const options = (entry?.manifest?.launchModes ?? [])
@@ -91,7 +110,7 @@ export function usesAccountMode(mode: string, entry: AutomatonEntry | undefined)
 export function withMode(step: QueueStep, mode: string, entry: AutomatonEntry | undefined): QueueStep {
   const dropsAccount = ((entry?.manifest?.accountModes?.length ?? 0) > 0) && !usesAccountMode(mode, entry);
   const target = step.account && !dropsAccount ? { account: step.account, accountName: step.accountName } : {};
-  return { ...target, automaton: step.automaton, mode, onFinish: inGameFinish(step.onFinish, endsInGame(mode, entry)) };
+  return { ...target, automaton: step.automaton, mode, waitForUser: step.waitForUser, onFinish: inGameFinish(step.onFinish, endsInGame(mode, entry)) };
 }
 
 /** A mode that farms a stage only runs with the stage picked for it: without one the automaton would spend the
@@ -116,6 +135,11 @@ export function queueProblem(queue: QueueStep[], automatons: AutomatonEntry[], h
   if (unsupported >= 0) {
     return `Step ${unsupported + 1} needs verified account switching support for this launch mode`;
   }
+  const unavailable = steps.findIndex((step, index) => step.waitForUser && (index < steps.length - 1)
+    && !entryOf(step, automatons)?.manifest?.remoteOps.includes('queueWait'));
+  if (unavailable >= 0) {
+    return `Step ${unavailable + 1} needs an automaton that supports Wait for user`;
+  }
   const index = steps.findIndex((step) => missingStage(step, entryOf(step, automatons)));
   return index < 0 ? '' : `Step ${index + 1} needs a stage: pick one first`;
 }
@@ -123,10 +147,13 @@ export function queueProblem(queue: QueueStep[], automatons: AutomatonEntry[], h
 /** The steps as they are sent: the active ones, each with the end action it will really get. */
 export function stepsToSend(queue: QueueStep[], automatons: AutomatonEntry[]): QueueStep[] {
   const steps = activeSteps(queue);
-  return steps.map((step, index) => ({
-    ...step,
-    onFinish: endsBlock(steps, index) ? stepFinish(step, entryOf(step, automatons), index === (steps.length - 1)) : 'none',
-  }));
+  return steps.map(({ waitForUser, ...step }, index) => {
+    const last = index === (steps.length - 1);
+    if (waitForUser && !last) {
+      return { ...step, waitForUser: true, onFinish: 'none' };
+    }
+    return { ...step, onFinish: endsBlock(steps, index) ? stepFinish(step, entryOf(step, automatons), last) : 'none' };
+  });
 }
 
 /** Switches a step off or back on. Switched off, its game's end action passes to the step before it, as when it is

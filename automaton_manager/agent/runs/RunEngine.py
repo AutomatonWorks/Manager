@@ -124,6 +124,9 @@ class RunEngine:
             return
         known = [WithFinishRules(step, automatons) for step in known]
         if settings.dummy:
+            if any(step.waitForUser for step in known):
+                self._Halted("Wait for user needs a real game. Turn off Dummy mode.")
+                return
             self._StartDummy(automatons, known, runId, settings)
             return
         log.info("Manager run: %s", " -> ".join(f"{step.automaton} ({step.kind} {step.target})" for step in known),
@@ -222,7 +225,12 @@ class RunEngine:
             log.info("=== [%d/%d] %s ===", index, total, label, extra=SHOWN_IN_WINDOW)
             self._SetState({"state": RUNNING, "automaton": step.automaton, "step": index, "total": total})
             isFollowed = (index < total) and (steps[index].automaton == step.automaton)
-            result = runner.Run(step, f"{runId}-{index}", isLast=(index == total), isFollowed=isFollowed)
+            stepId = f"{runId}-{index}"
+            result = runner.Run(step, stepId, isLast=(index == total), isFollowed=isFollowed)
+            if (result.outcome == COMPLETED) and step.waitForUser:
+                self._SetState({**self.State(), "waitingForUser": True})
+                log.info("%s: waiting for user.", label, extra=SHOWN_IN_WINDOW)
+                result = runner.WaitForUser(step, stepId, steps[index])
             self.results.append(result)
             if result.outcome == COMPLETED:
                 log.info("%s: done.", step.automaton, extra=SHOWN_IN_WINDOW)

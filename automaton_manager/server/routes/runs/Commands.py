@@ -2,7 +2,7 @@
 
   {"action": "run", "data": {"steps": [<step>, ...]}}   one run; a single Run is a list of one, a queue a list of n
   step: {"automaton": <app>, "mode": <key>, "preset"?: {...}} | {"automaton": <app>, "macro": <id>, "pick"?: {...}},
-        plus "onFinish"? and "ignoreLocks"?
+        plus "onFinish"?, "waitForUser"? (before another step) and "ignoreLocks"?
   pick (macros only, optional): a flat object of up to 8 named whole numbers, ZZZ: typeId, stageId, amount, espresso
   preset (launch modes only, optional): a stage written to the account right before the step
   onFinish (optional, "none" when absent): none | minimize | close | sleep, what happens to the game afterwards; sleep

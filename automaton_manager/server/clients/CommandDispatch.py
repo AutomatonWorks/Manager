@@ -74,6 +74,11 @@ def _RunStep(raw: object) -> dict:
         step.update(kind="accountLaunch", account=account)
     if raw.get("ignoreLocks") is True:
         step["ignoreLocks"] = True
+    if raw.get("waitForUser") is True:
+        if (step["kind"] == "macro") or (step["onFinish"] != "none"):
+            raise HTTPException(422, "Wait for user needs a launch step with no other end action")
+        # Older agents reject an unknown finish action instead of silently switching accounts.
+        step["onFinish"] = "wait"
     return step
 
 
@@ -81,7 +86,10 @@ def _RunOrder(data: dict) -> dict:
     steps = data.get("steps")
     if (not isinstance(steps, list)) or (not steps):
         raise HTTPException(422, "steps is missing")
-    return {"order": "run", "steps": [_RunStep(raw) for raw in steps], "runId": uuid.uuid4().hex[:16]}
+    ordered = [_RunStep(raw) for raw in steps]
+    if ordered[-1]["onFinish"] == "wait":
+        raise HTTPException(422, "Wait for user needs a following step")
+    return {"order": "run", "steps": ordered, "runId": uuid.uuid4().hex[:16]}
 
 
 def _Order(action: str, data: dict) -> dict:
