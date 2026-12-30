@@ -121,7 +121,7 @@
       "thresholds": {
         "genshin": {
           "events": {
-            "lead_h": 48
+            "lead_h": 60
           }
         },
         "zzz": {

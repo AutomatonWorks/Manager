@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { makeRow } from '../calendarFixture';
 import {
-  UNREADABLE_DURATION, accountField, buildFields, fieldError, itemForm, notifyDays, placeholders, recurringEnd, settledEnd, snapToReset,
+  UNREADABLE_DURATION, accountField, buildFields, fieldError, itemForm, notifyDays, recurringEnd, settledEnd, snapToReset,
 } from './calendarItemForm';
 import { applyImported, itemJson, parseItemJson } from './calendarItemJson';
 import { NOTICE_ICON } from '../../icons/iconsValue';
@@ -24,7 +24,7 @@ describe('itemForm', () => {
     const row = makeRow({ baseStart: 1_000_000, baseEnd: 1_000_000 + (10 * DAY), startTime: 5, redH: 36, leadH: 12 });
     const form = itemForm(row, 1, NOW);
     expect([form.start, form.end]).toEqual([1_000_000, 1_000_000 + (10 * DAY)]);
-    expect([form.redDays, form.amberDays, form.leadDays]).toEqual(['1.5', '', '0.5']);
+    expect([form.redText, form.amberText, form.leadText]).toEqual(['1d 12h', '', '12h']);
   });
 
   it('gives a notice with no icon the notice icon', () => {
@@ -75,10 +75,6 @@ describe('end rules', () => {
     expect(snapToReset(utc(2026, 5, 10, 15, 30), 8, 0)).toBe(utc(2026, 5, 9, 20));
     expect(snapToReset(utc(2026, 5, 10, 15, 30), 8, -1)).toBe(utc(2026, 5, 9, 19, 59));
   });
-
-  it('scales the urgent and warn placeholders to the window', () => {
-    expect(placeholders(0, 10 * DAY, { urgentPct: 15, warnPct: 40, leadH: 36 })).toEqual({ red: '1.5', amber: '4.0', lead: '1.5' });
-  });
 });
 
 describe('buildFields', () => {
@@ -91,11 +87,25 @@ describe('buildFields', () => {
     });
   });
 
-  it('turns typed days into hours and a blank into the default', () => {
+  it('turns a typed duration into hours and a blank into the default', () => {
     const row = makeRow({ redH: 10 });
     const initial = itemForm(row, 1, NOW);
-    const fields = buildFields({ ...initial, redDays: '', amberDays: '2' }, initial, row);
+    const fields = buildFields({ ...initial, redText: '', amberText: '2' }, initial, row);
     expect(fields).toMatchObject({ redH: null, amberH: 48 });
+  });
+
+  it('refuses a threshold that is no duration, after every other field', () => {
+    const initial = { ...itemForm(null, 1, NOW), name: 'x' };
+    const broken = { ...initial, leadText: 'soon', redText: '1000' };
+    expect(buildFields({ ...broken, name: '' }, initial, null)).toMatchObject({ field: 'name' });
+    expect(buildFields(broken, initial, null)).toEqual({ field: 'leadText', message: 'Enter a time like 2d 12h or 36h.' });
+    expect(buildFields({ ...broken, leadText: ' ' }, initial, null)).toEqual({ field: 'redText', message: 'Enter 999d or less.' });
+  });
+
+  it('keeps every stored threshold exact when another one is edited', () => {
+    const row = makeRow({ redH: 10.666666666666666, amberH: 50000.25, leadH: 36.1 });
+    const initial = itemForm(row, 1, NOW);
+    expect(buildFields({ ...initial, leadText: '1d 12h' }, initial, row)).toMatchObject({ redH: 10.666666666666666, amberH: 50000.25, leadH: 36 });
   });
 
   it('sends the cadence or the monthly day, never both', () => {
@@ -206,6 +216,13 @@ describe('item JSON', () => {
     expect(error(JSON.stringify({ ...valid, repeat_monthly_day: 1.5 }))).toBe('repeat_monthly_day must be an integer 0-31.');
   });
 
+  it('imports thresholds without rounding them', () => {
+    const blank = itemForm(null, 1, NOW);
+    const result = parseItemJson(JSON.stringify({ ...valid, red_h: 10.6, amber_h: 34.25, lead_h: 0 }), 'zzz', LABELS, NOW);
+    const form = result.ok ? applyImported(blank, result.data) : blank;
+    expect(buildFields(form, blank, null)).toMatchObject({ redH: 10.6, amberH: 34.25, leadH: 0 });
+  });
+
   it('lays an import over the form, recurrence included', () => {
     const form = itemForm(null, 1, NOW);
     const next = applyImported({ ...form, notifyDays: '4' }, {
@@ -213,7 +230,7 @@ describe('item JSON', () => {
       red_h: 24, amber_h: null, lead_h: null, repeat_days: 7, repeat_monthly_day: 0,
     });
     expect(next).toMatchObject({
-      category: 'notice', name: 'Patch', icon: NOTICE_ICON, redDays: '1', recurring: true, cadenceDays: 7,
+      category: 'notice', name: 'Patch', icon: NOTICE_ICON, redText: '1d', recurring: true, cadenceDays: 7,
       durationDays: '2', notifyDays: '4',
     });
   });

@@ -1,13 +1,13 @@
 /* The calendar item modal's state and the rules from Ultra's calendar/item-modal.js: what an item opens as, how a
-   recurring item's end follows its start, and the body Save sends. Thresholds show in days and are stored in hours. */
+   recurring item's end follows its start, and the body Save sends. Thresholds show as durations and are stored in hours. */
 
 import { RESET_HOUR, nextServerReset } from '../calendarReset';
-import type { CalendarRow, Category, EventThresholds, ItemFields } from '../calendarTypes';
+import type { CalendarRow, Category, ItemFields } from '../calendarTypes';
 import { NOTICE_ICON, cleanIcon } from '../../icons/iconsValue';
+import { durationError, durationText, parseDuration } from './thresholdDuration';
 
 const DAY = 86400;
 const HOUR = 3600;
-const MAX_THRESHOLD_DAYS = 999;
 // the limit an imported item has too
 const MAX_INTERVAL_DAYS = 3650;
 const MAX_MONTH_DAY = 31;
@@ -21,10 +21,10 @@ export interface ItemForm {
   icon: string;
   start: number;
   end: number;
-  /** days as typed; "" falls back to the game default */
-  redDays: string;
-  amberDays: string;
-  leadDays: string;
+  /** durations as typed ("2d 12h"); "" falls back to the game default */
+  redText: string;
+  amberText: string;
+  leadText: string;
   repeatable: boolean;
   daysPerWeek: number;
   recurring: boolean;
@@ -43,8 +43,12 @@ export type GeneralField = 'name' | 'start' | 'end';
 
 export type RecurrenceField = 'interval' | 'monthlyDay' | 'duration';
 
-/** A field Save can refuse. */
 export type FormField = GeneralField | RecurrenceField;
+
+/** The fields of the Alert thresholds tab, in its order. */
+export const THRESHOLD_FIELDS = ['leadText', 'amberText', 'redText'] as const;
+
+export type ThresholdField = (typeof THRESHOLD_FIELDS)[number];
 
 const RECURRENCE_FIELDS: readonly RecurrenceField[] = ['interval', 'monthlyDay', 'duration'];
 
@@ -52,18 +56,8 @@ const RECURRENCE_FIELDS: readonly RecurrenceField[] = ['interval', 'monthlyDay',
 const FORM_FIELDS: readonly FormField[] = ['name', 'start', ...RECURRENCE_FIELDS, 'end'];
 
 export interface Refusal {
-  field: FormField;
+  field: FormField | ThresholdField;
   message: string;
-}
-
-export interface ThresholdPlaceholders {
-  red: string;
-  amber: string;
-  lead: string;
-}
-
-export function round1(value: number): number {
-  return Math.round(value * 10) / 10;
 }
 
 /** A number typed into a field, clamped to [min, max]; null for a blank or non-numeric one. */
@@ -78,8 +72,9 @@ export function clampNum(text: string, min: number, max: number): number | null 
   return Math.min(max, Math.max(min, value));
 }
 
-function daysText(hours: number | null): string {
-  return (hours === null) ? '' : String(round1(hours / 24));
+/** What a threshold field shows for the stored hours, blank for the game default. */
+export function thresholdText(hours: number | null): string {
+  return (hours === null) ? '' : durationText(hours);
 }
 
 /** Days in one cycle: the cadence, or the month that starts at start for a monthly item. */
@@ -106,23 +101,13 @@ export function notifyText(remindAt: number | null, now: number): string {
   return String(Math.max(1, Math.round((remindAt - now) / DAY)));
 }
 
-/** What a blank field falls back to: the game's thresholds (Settings > Alert thresholds) for this window. */
-export function placeholders(start: number, end: number, defaults: EventThresholds): ThresholdPlaceholders {
-  const durationD = Math.max(0.01, (end - start) / DAY);
-  return {
-    red: ((defaults.urgentPct / 100) * durationD).toFixed(1),
-    amber: ((defaults.warnPct / 100) * durationD).toFixed(1),
-    lead: (defaults.leadH / 24).toFixed(1),
-  };
-}
-
 /** What the modal opens as: the item's stored window, or a new item spanning the next full game day. */
 export function itemForm(item: CalendarRow | null, offsetHours: number, now: number): ItemForm {
   if (item === null) {
     const start = nextServerReset(offsetHours, now);
     return {
       category: 'reminder', name: '', icon: '', start, end: start + DAY - 60,
-      redDays: '', amberDays: '', leadDays: '', repeatable: false, daysPerWeek: 7,
+      redText: '', amberText: '', leadText: '', repeatable: false, daysPerWeek: 7,
       recurring: false, monthly: false, cadenceDays: 7, monthlyDay: 1, durationDays: '', notifyDays: '',
       forAccount: '',
     };
@@ -135,9 +120,9 @@ export function itemForm(item: CalendarRow | null, offsetHours: number, now: num
     icon: item.icon || ((item.category === 'notice') ? NOTICE_ICON : ''),
     start: item.baseStart,
     end: item.baseEnd,
-    redDays: daysText(item.redH),
-    amberDays: daysText(item.amberH),
-    leadDays: daysText(item.leadH),
+    redText: thresholdText(item.redH),
+    amberText: thresholdText(item.amberH),
+    leadText: thresholdText(item.leadH),
     repeatable: item.daysPerWeek > 0,
     daysPerWeek: item.daysPerWeek || 7,
     recurring,
@@ -203,13 +188,18 @@ export function snapToReset(value: number, offsetHours: number, offsetMinutes: n
   return ((midnight + (RESET_HOUR * HOUR)) - (offsetHours * HOUR)) + (offsetMinutes * 60);
 }
 
-// an untouched field keeps the stored hours: the shown days are rounded, so re-sending them would move the threshold
-function thresholdHours(text: string, shown: string, stored: number | null): number | null {
+/** The hours a threshold field saves, null for the game default. An untouched field keeps the stored hours, also
+    ones the field would refuse if typed. */
+export function thresholdHours(text: string, shown: string, stored: number | null): number | null {
   if (text === shown) {
     return stored;
   }
-  const days = clampNum(text, 0, MAX_THRESHOLD_DAYS);
-  return (days === null) ? null : round1(days * 24);
+  return parseDuration(text);
+}
+
+/** What stops a threshold field from saving, "" when nothing does. initial is the form as it opened. */
+export function thresholdError(form: ItemForm, initial: ItemForm, field: ThresholdField): string {
+  return durationError(form[field], initial[field]);
 }
 
 /** What stops one field from saving, "" when nothing does. */
@@ -235,15 +225,19 @@ export function buildFields(form: ItemForm, initial: ItemForm, item: CalendarRow
   if (refused !== undefined) {
     return { field: refused, message: fieldError(form, refused) };
   }
+  const refusedThreshold = THRESHOLD_FIELDS.find((field) => thresholdError(form, initial, field) !== '');
+  if (refusedThreshold !== undefined) {
+    return { field: refusedThreshold, message: thresholdError(form, initial, refusedThreshold) };
+  }
   return {
     category: form.category,
     name: form.name.trim(),
     icon: cleanIcon(form.icon),
     startTime: form.start,
     endTime: form.end,
-    redH: thresholdHours(form.redDays, initial.redDays, item?.redH ?? null),
-    amberH: thresholdHours(form.amberDays, initial.amberDays, item?.amberH ?? null),
-    leadH: thresholdHours(form.leadDays, initial.leadDays, item?.leadH ?? null),
+    redH: thresholdHours(form.redText, initial.redText, item?.redH ?? null),
+    amberH: thresholdHours(form.amberText, initial.amberText, item?.amberH ?? null),
+    leadH: thresholdHours(form.leadText, initial.leadText, item?.leadH ?? null),
     repeatDays: (form.recurring && !form.monthly) ? (form.cadenceDays ?? 0) : 0,
     repeatMonthlyDay: (form.recurring && form.monthly) ? (form.monthlyDay ?? 0) : 0,
     daysPerWeek: form.repeatable ? (form.daysPerWeek || 7) : 0,

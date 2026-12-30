@@ -5,6 +5,12 @@ import pytest
 from automaton_manager.alerts import Thresholds
 
 
+@pytest.mark.parametrize("game", ["genshin", "zzz", "hsr"])
+def test_EventsShowTwoDaysBeforeTheirStartUnlessOverridden(game):
+    assert Thresholds.Effective({})[game]["events"]["lead_h"] == 48
+    assert Thresholds.Effective({game: {"events": {"lead_h": 36}}})[game]["events"]["lead_h"] == 36
+
+
 def test_OnlyChangedFieldsAreStored():
     submitted = Thresholds.Effective({})
     submitted["zzz"]["events"]["urgent_pct"] = 20

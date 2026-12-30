@@ -126,7 +126,7 @@ def test_StateWaitsForItsAccountToBePaired(api):
 def test_TheGeneralAndEachItemsOwnThresholdsArrive(api):
     _Restore(api, EXPORT)
     table = api.get("/api/thresholds").json()["thresholds"]
-    assert (table["zzz"]["battery"]["red_h"], table["genshin"]["events"]["lead_h"]) == (3, 48)
+    assert (table["zzz"]["battery"]["red_h"], table["genshin"]["events"]["lead_h"]) == (3, 60)
     tower = _Rows(api, "zzz")[TOWER]
     assert (tower["redH"], tower["amberH"], tower["userEdited"]) == (5, 20, True)
     assert _Rows(api, "genshin")[FAIR]["leadH"] == 72

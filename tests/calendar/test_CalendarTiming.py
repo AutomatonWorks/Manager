@@ -3,6 +3,8 @@ monthly-occurrence tests."""
 
 from datetime import UTC, datetime, timedelta, timezone
 
+import pytest
+
 from automaton_manager.eventcalendar.items.ItemShape import STATE_DEFAULTS, NewItem
 from automaton_manager.eventcalendar.items.Levels import UPCOMING_HOURS, LevelFor
 from automaton_manager.eventcalendar.items.Rendering import ItemsFor
@@ -59,6 +61,44 @@ def test_TheItemsOwnHoursBeatTheGamePercentages():
     assert LevelFor(start, end, end - (30 * HOUR), {"red_h": 31}, False, {"urgent_pct": 15})[0] == "urgent"
     assert LevelFor(start, end, end - (50 * HOUR), {}, False, {"urgent_pct": 15, "warn_pct": 40})[0] == "done"
     assert LevelFor(start, end, start, {}, True, {})[0] == "done"
+
+
+# (window in seconds, hours before the end it warns, hours before the end it turns urgent) at 40% and 15%; the web app's
+# calendarItemThresholds.test.ts has the same rows
+INHERITED = [
+    (7 * DAY, 72, 48), ((7 * DAY) - 1, 72, 48), ((7 * DAY) - 60, 72, 48), ((7 * DAY) - 61, 68, 26),
+    (10 * DAY, 96, 48), (14 * DAY, 144, 72), (20 * DAY, 192, 72), ((20 * DAY) - 60, 192, 72),
+    (DAY, 10, 4), (DAY - 60, 10, 4), (10 * HOUR, 4, 2), (3 * HOUR, 2, 1),
+]
+
+
+@pytest.mark.parametrize(("window", "warnH", "urgentH"), INHERITED)
+def test_InheritedThresholdsRoundUp(window, warnH, urgentH):
+    table = {"urgent_pct": 15, "warn_pct": 40}
+
+    def Level(left):
+        return LevelFor(0, window, window - left, {}, False, table)[0]
+
+    assert Level(urgentH * HOUR) == "urgent"
+    assert Level((urgentH * HOUR) + 1) == "warn"
+    assert Level(warnH * HOUR) == "warn"
+    assert Level((warnH * HOUR) + 1) == "done"
+
+
+def test_BinaryNoiseIsNotAStartedHourAndZeroStaysZero():
+    end = 100 * HOUR
+    table = {"urgent_pct": 0, "warn_pct": 7}
+    assert LevelFor(0, end, end - (7 * HOUR), {}, False, table)[0] == "warn"
+    assert LevelFor(0, end, end - (7 * HOUR) - 1, {}, False, table)[0] == "done"
+    assert LevelFor(0, end, end - 1, {}, False, table)[0] == "warn"
+
+
+def test_AnItemsOwnHoursAreNeverRounded():
+    end = 14 * DAY
+    item = {"red_h": 10.56, "amber_h": 30.5}
+    table = {"urgent_pct": 15, "warn_pct": 40}
+    levels = [LevelFor(0, end, end - left, item, False, table)[0] for left in (38016, 38017, 109800, 109801)]
+    assert levels == ["urgent", "warn", "warn", "done"]
 
 
 def test_AMonthlyOccurrenceThatCrossedTheMonthIsStillCurrent():

@@ -68,7 +68,7 @@ def _BuildState(api):
     _EditFestival(api, "Edited festival")
     api.post("/api/links", json=LINK)
     api.put("/api/links/settings", json={"size": 32, "noteSize": 40, "restyle": False})
-    _Thresholds(api, 48)
+    _Thresholds(api, 60)
     api.put("/api/calendar/games", json={"games": [{"key": "hsr", "enabled": True}, {"key": "genshin", "enabled": False},
                                                    {"key": "zzz", "enabled": True}]})
     api.put("/api/calendar/interval", json={"hours": 3})
@@ -92,7 +92,7 @@ def test_BackUpNowStoresEverySectionAsVersion2(api):
     assert [link["name"] for link in sections["links"]["customLinks"]] == ["Wiki"]
     assert (sections["links"]["linkIconSize"], sections["links"]["noteLinkIconSize"],
             sections["links"]["linkIconRestyle"]) == (32, 40, False)
-    assert sections["thresholds"] == {"thresholds": {"zzz": {"events": {"lead_h": 48}}}}
+    assert sections["thresholds"] == {"thresholds": {"zzz": {"events": {"lead_h": 60}}}}
     assert sections["games"]["games"]["genshin"] == {"order": 1, "enabled": False}
     assert sections["prefs"] == {"calendarPollHours": 3, "managerPollInterval": 300, "launchTimeout": 1800,
                                  "stallTimeout": 600}
@@ -115,7 +115,7 @@ def test_RestorePutsEverythingBackAndKeepsTheSourceCache(api, config):
     assert _Rows(api)[FESTIVAL]["name"] == "Test Festival"
     assert [link["name"] for link in api.get("/api/links").json()["links"]] == ["Wiki"]
     assert api.get("/api/links/settings").json() == {"size": 32, "noteSize": 40, "restyle": False}
-    assert api.get("/api/thresholds").json()["thresholds"]["zzz"]["events"]["lead_h"] == 48
+    assert api.get("/api/thresholds").json()["thresholds"]["zzz"]["events"]["lead_h"] == 60
     games = api.get("/api/calendar/games").json()["games"]
     assert [(game["key"], game["enabled"]) for game in games] == [("hsr", True), ("genshin", False), ("zzz", True)]
     assert api.get("/api/calendar/interval").json() == {"hours": 3}
@@ -150,7 +150,7 @@ def test_OnlyTheChosenSectionsAreRestored(api):
     api.post("/api/backups/clear", json={})
     assert list(_Restore(api, bundle, sections=["links"]).json()["counts"]) == ["links"]
     assert len(api.get("/api/links").json()["links"]) == 1
-    assert api.get("/api/thresholds").json()["thresholds"]["zzz"]["events"]["lead_h"] == 36
+    assert api.get("/api/thresholds").json()["thresholds"]["zzz"]["events"]["lead_h"] == 48
 
 
 @pytest.mark.parametrize(("bundle", "reason"), [
@@ -188,7 +188,7 @@ def test_UnsafeAndMalformedRowsAreDroppedWithWarnings(api):
     links = [{"id": "a1", "name": "Bad", "url": "javascript:alert(1)", "favicon": "data:x", "type": "weird",
               "gameLinks": {"zzz": "file:///etc", "wuwa": "https://x.example/"}},
              {"id": "../escape", "name": "Path"}, {"name": "No id"}]
-    thresholds = {"zzz": {"events": {"lead_h": 48, "warn_pct": 500, "green": False}, "nope": {"red_h": 5}},
+    thresholds = {"zzz": {"events": {"lead_h": 60, "warn_pct": 500, "green": False}, "nope": {"red_h": 5}},
                   "wuwa": {"events": {"lead_h": 1}}}
     bundle = _Bundle(calendar={"items": items}, links={"customLinks": links, "linkIconSize": 500},
                      thresholds={"thresholds": thresholds}, games={"games": {"zzz": {"region": "moon"}, "wuwa": {}}},
@@ -199,7 +199,7 @@ def test_UnsafeAndMalformedRowsAreDroppedWithWarnings(api):
     [link] = api.get("/api/links").json()["links"]
     assert (link["url"], link["favicon"], link["type"], link["gameLinks"]) == ("", "", "", {"zzz": ""})
     assert api.get("/api/links/settings").json()["size"] == 64
-    assert api.get("/api/thresholds").json()["thresholds"]["zzz"]["events"]["lead_h"] == 48
+    assert api.get("/api/thresholds").json()["thresholds"]["zzz"]["events"]["lead_h"] == 60
     assert api.get("/api/calendar/games").json()["games"][1]["region"] == "europe"
     assert api.get("/api/calendar/interval").json() == {"hours": 6}
     warnings = " | ".join(result["warnings"])
@@ -238,7 +238,7 @@ def test_ClearPutsEverySectionBackToItsDefaults(api):
     assert (USER_KEY not in rows) and (rows[FESTIVAL]["name"] == "Test Festival")
     assert api.get("/api/links").json()["links"] == []
     assert api.get("/api/links/settings").json() == {"size": 20, "noteSize": 32, "restyle": True}
-    assert api.get("/api/thresholds").json()["thresholds"]["zzz"]["events"]["lead_h"] == 36
+    assert api.get("/api/thresholds").json()["thresholds"]["zzz"]["events"]["lead_h"] == 48
     games = api.get("/api/calendar/games").json()["games"]
     assert [(game["key"], game["enabled"], game["region"]) for game in games] == [
         ("genshin", True, "europe"), ("zzz", True, "europe"), ("hsr", True, "europe")]

@@ -4,7 +4,7 @@
 
 import type { CalendarRow, Category, GameKey } from '../calendarTypes';
 import { NOTICE_ICON, cleanIcon } from '../../icons/iconsValue';
-import { durationValue, notifyText, round1, type ItemForm } from './calendarItemForm';
+import { durationValue, notifyText, thresholdText, type ItemForm } from './calendarItemForm';
 
 const FIVE_YEARS = 5 * 365 * 86400;
 const CATEGORIES = new Set<string>(['reminder', 'event', 'challenge', 'notice']);
@@ -139,7 +139,6 @@ export function parseItemJson(raw: string, expectedGame: GameKey, labels: Record
 export function applyImported(form: ItemForm, data: ImportedItem): ItemForm {
   const monthly = data.repeat_monthly_day > 0;
   const recurring = (data.repeat_days > 0) || monthly;
-  const days = (h: number | null): string => ((h === null) ? '' : String(round1(h / 24)));
   return {
     ...form,
     category: data.category,
@@ -147,9 +146,9 @@ export function applyImported(form: ItemForm, data: ImportedItem): ItemForm {
     icon: data.icon || ((data.category === 'notice') ? NOTICE_ICON : ''),
     start: data.start_time,
     end: data.end_time,
-    redDays: days(data.red_h),
-    amberDays: days(data.amber_h),
-    leadDays: days(data.lead_h),
+    redText: thresholdText(data.red_h),
+    amberText: thresholdText(data.amber_h),
+    leadText: thresholdText(data.lead_h),
     recurring,
     monthly,
     cadenceDays: (recurring && !monthly) ? data.repeat_days : 7,

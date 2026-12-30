@@ -122,6 +122,77 @@
   color: var(--warn);
 }
 
+.rem-th-group + .rem-th-group {
+  margin-top: 8px;
+  padding-top: 14px;
+  border-top: 1px solid var(--line);
+}
+
+.rem-th-group h3 {
+  margin: 0 0 4px;
+}
+
+.rem-th-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 6px 0;
+}
+
+.rem-th-name {
+  min-width: 0;
+  font-size: 16px;
+}
+
+.rem-th-name.amber {
+  color: var(--warn);
+}
+
+.rem-th-name.red {
+  color: var(--urgent);
+}
+
+.rem-th-box {
+  flex: none;
+  height: 42px;
+}
+
+.rem-th-box.invalid {
+  border-color: var(--urgent);
+}
+
+.rem-th-box .num-btn {
+  width: 40px;
+  font-size: 18px;
+}
+
+.rem-th-box input[type='text'] {
+  width: 128px;
+  min-width: 0;
+  padding: 0 6px;
+  border: none;
+  border-radius: 0;
+  outline: none;
+  background: transparent;
+  font-size: 17px;
+  text-align: center;
+}
+
+.rem-th-error {
+  text-align: right;
+}
+
+.rem-th-skipped {
+  margin: 4px 0 0;
+  font-size: 13px;
+  color: var(--warn);
+}
+
+.rem-th-group + button {
+  margin-top: 12px;
+}
+
 /* the foot's "AutomatonWorks API" / "Ennead API" / "Custom" */
 .rem-source {
   align-self: center;
@@ -237,6 +308,15 @@ button.danger:hover {
 
   #reminderModal .modal-foot {
     flex-wrap: wrap;
+  }
+
+  /* leaves "Show before start" on one line beside both buttons at 360px */
+  .rem-th-row {
+    gap: 8px;
+  }
+
+  .rem-th-box input[type='text'] {
+    width: 90px;
   }
 
   #reminderModal .modal-body {

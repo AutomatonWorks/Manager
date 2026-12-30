@@ -21,7 +21,7 @@
   import { itemAccountOptions, offersAccountChoice } from '../../../lib/calendar/accounts/calendarAccounts';
   import { createItem, editItem, setReminder } from '../../../lib/calendar/calendarApi';
   import { canLink, ruleLike, sourceLabel } from '../../../lib/calendar/editing/calendarFilters';
-  import { accountField, buildFields, itemForm, notifyDays, type FormField, type GeneralField } from '../../../lib/calendar/editing/calendarItemForm';
+  import { THRESHOLD_FIELDS, accountField, buildFields, itemForm, notifyDays, type GeneralField, type Refusal, type ThresholdField } from '../../../lib/calendar/editing/calendarItemForm';
   import { applyImported, itemJson, parseItemJson } from '../../../lib/calendar/editing/calendarItemJson';
   import type { CalendarRow, GameKey } from '../../../lib/calendar/calendarTypes';
   import { NOTICE_ICON } from '../../../lib/icons/iconsValue';
@@ -41,7 +41,7 @@
   let { game, item, onmonth, onclose }: Props = $props();
 
   // only while the calendar has not loaded: the server's defaults (alerts/Thresholds.py)
-  const FALLBACK_THRESHOLDS = { urgentPct: 15, warnPct: 40, leadH: 36 };
+  const FALLBACK_THRESHOLDS = { urgentPct: 15, warnPct: 40, leadH: 48 };
   // the share popup stays long enough to see its button say Copied
   const COPIED_HOLD_MS = 900;
 
@@ -55,6 +55,7 @@
   let refused = $state<GeneralField | null>(null);
   let generalTab = $state<ItemGeneralTab>();
   let recurrenceTab = $state<ItemRecurrenceTab>();
+  let thresholdsTab = $state<ItemThresholdsTab>();
 
   // a source item is for every account; a user item may be tied to one where the game tracks several
   const accountOptions = $derived.by(() => {
@@ -70,12 +71,20 @@
     ...((item !== null) ? [['notify', 'Notify'] as [Tab, string]] : []),
   ]);
 
-  async function showRefused(field: FormField): Promise<void> {
+  function isThreshold(field: Refusal['field']): field is ThresholdField {
+    return (THRESHOLD_FIELDS as readonly string[]).includes(field);
+  }
+
+  async function showRefused(field: Refusal['field']): Promise<void> {
     if ((field === 'name') || (field === 'start') || (field === 'end')) {
       refused = field;
       tab = 'general';
       await tick();
       generalTab?.focusField(field);
+    } else if (isThreshold(field)) {
+      tab = 'alerts';
+      await tick();
+      thresholdsTab?.focusField(field);
     } else {
       tab = 'recurrence';
       await tick();
@@ -200,7 +209,7 @@
     {:else if tab === 'recurrence'}
       <ItemRecurrenceTab bind:this={recurrenceTab} bind:form />
     {:else if tab === 'alerts'}
-      <ItemThresholdsTab bind:form defaults={gameInfo(game)?.eventThresholds ?? FALLBACK_THRESHOLDS} />
+      <ItemThresholdsTab bind:this={thresholdsTab} bind:form {initial} {item} defaults={gameInfo(game)?.eventThresholds ?? FALLBACK_THRESHOLDS} />
     {:else}
       <label class="field"
         ><span>Notify me</span>

@@ -12,7 +12,7 @@ import copy
 
 DEFAULT_THRESHOLDS = {
     "genshin": {
-        "events": {"urgent_pct": 15, "warn_pct": 40, "lead_h": 36},
+        "events": {"urgent_pct": 15, "warn_pct": 40, "lead_h": 48},
         "resin": {"red_h": 1, "amber_h": 6, "green": True},
         "dailies": {"red_h": 4, "amber_h": 8, "green": False},
         "weekly_boss": {"red_h": 12, "amber_h": 48, "green": True, "target": 3},
@@ -22,7 +22,7 @@ DEFAULT_THRESHOLDS = {
         "banner": {"red_h": 24, "amber_h": 72, "green": True},
     },
     "zzz": {
-        "events": {"urgent_pct": 15, "warn_pct": 40, "lead_h": 36},
+        "events": {"urgent_pct": 15, "warn_pct": 40, "lead_h": 48},
         "battery": {"red_h": 2, "amber_h": 6, "green": True},
         "dailies": {"red_h": 4, "amber_h": 8, "green": False},
         "hollow_zero": {"red_h": 12, "amber_h": 24, "green": True},
@@ -30,7 +30,7 @@ DEFAULT_THRESHOLDS = {
         "banner": {"red_h": 24, "amber_h": 72, "green": True},
     },
     "hsr": {
-        "events": {"urgent_pct": 15, "warn_pct": 40, "lead_h": 36},
+        "events": {"urgent_pct": 15, "warn_pct": 40, "lead_h": 48},
         "power": {"red_h": 1, "amber_h": 6, "green": True},
         "dailies": {"red_h": 4, "amber_h": 8, "green": False},
         "du_cw": {"red_h": 12, "amber_h": 48, "green": True},
