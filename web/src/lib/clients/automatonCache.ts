@@ -8,7 +8,7 @@ import type { AutomatonEntry } from '../api';
 import { fetchHsrPrefill, isHsr, type HsrPrefill } from '../hsr/hsrPower';
 import type { AccountLocks } from '../locks/locks';
 import { fetchLocks } from '../locks/locksApi';
-import { loadAccounts, readAccount, type AccountList, type AccountResponse, type AccountValues } from '../settings/settingsSession';
+import { accountUid, loadAccounts, readAccount, type AccountList, type AccountResponse, type AccountValues } from '../settings/settingsSession';
 import { fetchPrefill, fetchStages, type Prefill, type StageTypeInfo } from '../stages/stageApi';
 import { rememberAccounts } from './accountLists.svelte';
 
@@ -79,12 +79,12 @@ export function cachedStages(clientId: string, automaton: string): Promise<Stage
   return remember(automatonKey(clientId, automaton) + 'stages', () => fetchStages(clientId, automaton));
 }
 
-export function cachedPrefill(): Promise<Prefill> {
-  return remember('zzz-prefill', fetchPrefill, (reading) => reading.available);
+export function cachedPrefill(uid: string): Promise<Prefill> {
+  return remember(`zzz-prefill\u0000${uid}`, () => fetchPrefill(uid), (reading) => reading.available);
 }
 
-export function cachedHsrPrefill(): Promise<HsrPrefill> {
-  return remember('hsr-prefill', fetchHsrPrefill, (reading) => reading.available);
+export function cachedHsrPrefill(uid: string): Promise<HsrPrefill> {
+  return remember(`hsr-prefill\u0000${uid}`, () => fetchHsrPrefill(uid), (reading) => reading.available);
 }
 
 /** A targeted run can change the active account while the dashboard stays open. */
@@ -119,19 +119,22 @@ export function warmAutomaton(clientId: string, entry: AutomatonEntry | undefine
   if ((entry === undefined) || (manifest === undefined)) {
     return;
   }
+  const hsr = isHsr(manifest);
+  const picksStages = manifest.macros.some((macro) => macro.stagePicker !== null);
   void cachedAccounts(clientId, entry.id)
-    .then(({ active }) => {
+    .then(({ accounts, active }) => {
+      if (hsr) {
+        void cachedHsrPrefill(accountUid(accounts, active));
+      } else if (picksStages) {
+        void cachedPrefill(accountUid(accounts, active));
+      }
       if (active !== '') {
         void cachedValues(clientId, entry.id, active).catch(() => undefined);
         void cachedLocks(clientId, entry, active);
       }
     })
     .catch(() => undefined);
-  if (manifest.macros.some((macro) => macro.stagePicker !== null)) {
+  if (picksStages && !hsr) {
     void cachedStages(clientId, entry.id).catch(() => undefined);
-    void cachedPrefill();
-  }
-  if (isHsr(entry)) {
-    void cachedHsrPrefill();
   }
 }

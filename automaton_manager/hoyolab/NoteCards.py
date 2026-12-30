@@ -94,6 +94,14 @@ def OrderCards(cards: list[dict], order: list[str]) -> list[dict]:
     return sorted(cards, key=lambda card: position.get(card["key"], len(position)))
 
 
+def NoteOfAccount(polled: dict, shown: dict, game: str, uid: str) -> dict | None:
+    """The note a stage picker reads: the one of the account with this UID, of any polled card, and none when there is
+    no such card. Without a UID, the first shown account's."""
+    if uid:
+        return (polled.get("notes") or {}).get(CardKey(game, uid))
+    return next(iter(NotesOfGame(shown, game)), None)
+
+
 def NotesOfGame(result: dict, game: str) -> list[dict]:
     """The notes of this game's cards in a raw result, in account order."""
     pairs = result.get("pairs") or {}

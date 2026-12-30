@@ -221,6 +221,15 @@
   justify-content: flex-end;
 }
 
+/* two long selects wrap instead of squeezing the label away */
+.settings-row > .stage-pick:last-child:not(:first-child) {
+  flex: 0 1 auto;
+}
+
+.settings-row:has(> .stage-pick) > :first-child {
+  flex-shrink: 0;
+}
+
 /* ---------- phone: every modal becomes a bottom sheet ---------- */
 @media (max-width: 640px) {
   /* pinned to the visible area (lib/viewport.ts) so a sheet with a focused field lands above the keyboard */

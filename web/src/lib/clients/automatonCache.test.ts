@@ -26,8 +26,8 @@ function serve(answers: Record<string, Record<string, unknown>>) {
   vi.stubGlobal(
     'fetch',
     vi.fn(async (path: string, init?: RequestInit) => {
-      if (init?.body === undefined) {
-        asked.push(path);
+      if ((init?.body === undefined) || path.endsWith('/prefill')) {
+        asked.push(init?.body === undefined ? path : `${path} ${String(init.body)}`);
         return new Response(JSON.stringify(path.endsWith('/stages') ? { types: [] } : { available: false }));
       }
       const op = String((JSON.parse(String(init.body)) as { data: { request: { op: string } } }).data.request.op);
@@ -115,13 +115,13 @@ describe('the automaton cache', () => {
 
   it('warms the accounts, the active account and the stage picker before the Run click', async () => {
     const asked = serve({
-      accounts: { ok: true, accounts: [{ id: '0', name: 'Main' }, { id: '1', name: 'Alt' }], active: '1' },
+      accounts: { ok: true, accounts: [{ id: '0', name: 'Main' }, { id: '1', name: 'Alt', uid: '800000002' }], active: '1' },
       read: { ok: true, values: {}, pending: false },
       locks: LOCKS,
     });
     warmAutomaton('pc', ENTRY);
     await vi.waitFor(() => expect(asked).toHaveLength(5));
-    expect(asked).toEqual(expect.arrayContaining(['accounts', 'read', 'locks', '/api/clients/pc/zzz/stages?automaton=ZZZ-Automaton', '/api/zzz/prefill']));
+    expect(asked).toEqual(expect.arrayContaining(['accounts', 'read', 'locks', '/api/clients/pc/zzz/stages?automaton=ZZZ-Automaton', '/api/zzz/prefill {"uid":"800000002"}']));
     await cachedAccounts('pc', 'ZZZ-Automaton');
     await cachedValues('pc', 'ZZZ-Automaton', '1');
     await cachedLocks('pc', ENTRY, '1');

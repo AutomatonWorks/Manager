@@ -208,7 +208,7 @@ def test_NewAccountsFromAnAgentAreFetchedWithoutARefresh(api):
 
 def test_TheStageModalPrefillReadsThePolledZzzNote(api):
     api.post("/api/refresh")
-    assert api.get("/api/zzz/prefill").json() == {"available": True, "batteryCurrent": 100, "batteryMax": 240,
+    assert api.post("/api/zzz/prefill", json={}).json() == {"available": True, "batteryCurrent": 100, "batteryMax": 240,
                                                   "dailiesDone": True, "stale": None}
 
 

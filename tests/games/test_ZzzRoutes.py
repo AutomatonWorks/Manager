@@ -63,6 +63,7 @@ def test_AStageImageComesFromTheBundledCopy(seeded):
 @pytest.mark.parametrize("key", ["ExpCh-999", "..%2FStageCatalog", "Exp.Ch"])
 def test_AnUnknownOrPathLikeImageIs404(seeded, key):
     assert seeded.get(f"/api/zzz/stage-image/{key}").status_code == 404
+    assert seeded.get(f"/api/hsr/stage-image/{key}").status_code == 404
 
 
 @pytest.mark.parametrize(("automaton", "status"), [("Nobody", 404), ("Bare-Automaton", 404), ("Odd-Automaton", 422)])
@@ -114,7 +115,7 @@ def test_OptimizeWorksForThePresetFlow(seeded):
 
 
 def test_ThePrefillIsEmptyWithoutNotes(client):
-    assert client.get("/api/zzz/prefill").json() == {"available": False}
+    assert client.post("/api/zzz/prefill", json={}).json() == {"available": False}
 
 
 def test_NotoriousHuntCountsRunsAndClampsThem(seeded):

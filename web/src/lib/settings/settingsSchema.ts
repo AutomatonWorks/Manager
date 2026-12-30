@@ -1,11 +1,12 @@
 /* The account settings an automaton lets the manager change, as its manifest describes them
    (automaton_commons.remote.RemoteSchema.ManifestJson, schema version 1):
 
-   {"version": 1, "groups": [group, ...], "stages"?: {"types": [{id, name, stages: [{id, name}]}]}}
+   {"version": 1, "groups": [group, ...], "stages"?: {"types": [{id, name, stages: [{id, name, image?}], preset_allowed?: false,
+                                                    quick_farm?: true}]}}
    group: {"title", "fields": [field, ...], "tab"?: the tab by its shown name, "toggle"?: key of a bool field shown in the header}
    field: {"key", "type", "label", "default", "help"?, "disabled_by"?, "enabled_by"?, "shown_when"?: [key, value]}
      bool         true / false
-     number       an int, "min" and "max" (null = no bound)
+     number       an int, "min" and "max" (null = no bound); "not_below"? / "not_above"?: key of a number it may not pass
      choice       one of "choices": [{"value", "label"}] (ints or strings, sent back with their own type)
      stage        {"type": id, "stage": id} from "stages", or null for none
 
@@ -26,6 +27,8 @@ export interface FieldDef {
   help?: string;
   min?: number | null;
   max?: number | null;
+  not_below?: string;
+  not_above?: string;
   choices?: Choice[];
   disabled_by?: string;
   enabled_by?: string;
@@ -52,8 +55,17 @@ export interface StageRef {
   name: string;
 }
 
+export interface StageItem extends StageRef {
+  /** key of the stage's picture, for the games the Manager has pictures of */
+  image?: string;
+}
+
 export interface StageType extends StageRef {
-  stages: StageRef[];
+  stages: StageItem[];
+  /** false: the preset run cannot farm it, and the automaton refuses it as the preset stage */
+  preset_allowed?: boolean;
+  /** coupons can replace its fights (HSR's Quick Farm) */
+  quick_farm?: boolean;
 }
 
 export interface StageCatalog {
@@ -112,6 +124,17 @@ export function isDisabled(field: FieldDef, values: SettingValues): boolean {
     || ((field.enabled_by !== undefined) && (values[field.enabled_by] === false));
 }
 
+/** The field with its range narrowed to the numbers it may not pass, as they are set right now. */
+export function boundedField(field: FieldDef, values: SettingValues): FieldDef {
+  const low = field.not_below === undefined ? undefined : values[field.not_below];
+  const high = field.not_above === undefined ? undefined : values[field.not_above];
+  return {
+    ...field,
+    ...(typeof low === 'number' ? { min: low } : {}),
+    ...(typeof high === 'number' ? { max: high } : {}),
+  };
+}
+
 /** Only what the user changed goes out: the write is all or nothing on the automaton's side. */
 export function changedValues(original: SettingValues, current: SettingValues): SettingValues {
   const changes: SettingValues = {};
@@ -155,6 +178,11 @@ export function isToggledOff(group: SettingsGroup, values: SettingValues): boole
 
 export function stageType(catalog: StageCatalog | undefined, typeId: number): StageType | undefined {
   return catalog?.types.find((entry) => entry.id === typeId);
+}
+
+/** The types a preset stage may be picked from; a saved one that no longer may be stays listed until it is changed. */
+export function presetTypes(catalog: StageCatalog | undefined, saved: StagePick | null): StageType[] {
+  return (catalog?.types ?? []).filter((type) => (type.preset_allowed !== false) || (type.id === saved?.type));
 }
 
 /** A number field's text as the automaton should get it: an int when it reads as one, else as typed, so the

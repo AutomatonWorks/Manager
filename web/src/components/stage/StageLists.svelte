@@ -3,10 +3,15 @@
      Each list is one Tab stop (its picked option, else its first); the arrows, Home and End pick inside it. */
   import { tick } from 'svelte';
   import SkeletonRows from '../ui/loading/SkeletonRows.svelte';
-  import type { StageTypeInfo } from '../../lib/stages/stageApi';
+
+  interface ListedType {
+    id: number;
+    name: string;
+    stages: { id: number; name: string; burnout?: boolean }[];
+  }
 
   interface Props {
-    types: StageTypeInfo[];
+    types: ListedType[];
     typeId: number | null;
     stageId: number | null;
     loading: boolean;

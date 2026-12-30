@@ -42,8 +42,9 @@ datas = [
     (str(SOURCE / "desktop" / "automaton_manager.ico"), "automaton_manager/desktop"),
     # the game tiles of + Add automaton (desktop/window/GamePicker.py)
     (str(SOURCE / "desktop" / "assets"), "automaton_manager/desktop/assets"),
-    # the stage modal's images (server/routes/Zzz.py reads them beside games/zzz/StageCatalog.py)
+    # the stage modals' images (games/StageImages.py)
     (str(SOURCE / "games" / "zzz" / "images"), "automaton_manager/games/zzz/images"),
+    (str(SOURCE / "games" / "hsr" / "images"), "automaton_manager/games/hsr/images"),
 ]
 binaries = []
 hiddenimports = []

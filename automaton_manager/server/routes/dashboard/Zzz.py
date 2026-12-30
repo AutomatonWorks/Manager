@@ -6,31 +6,27 @@ manifest (remoteSettings.stages), so a stage list is never older than the automa
   POST /api/clients/{clientId}/zzz/preview                  -> {"batterySpent", "runs"} | {"notoriousRuns"}
   POST /api/clients/{clientId}/zzz/optimize                 -> {"applies": false} | {"applies": true, "espresso",
                                                                 "cards", "cardsApply", "batterySpent", "runs"}
-  GET  /api/zzz/prefill                                     -> {"available": false} | {"available": true,
+  POST /api/zzz/prefill  {uid?}                             -> {"available": false} | {"available": true,
                                                                 "batteryCurrent", "batteryMax", "dailiesDone", "stale"}
   GET  /api/zzz/stage-image/{key}                           -> the stage's PNG from the bundled copy, 404 without one
 The preset flow's amount is the prefill's battery: the run spends whatever the game holds, and HoYoLAB's last
-reading is the Manager's only view of it. The images are a copy of ZZZ-Automaton's (scripts/SyncStageImages.py and
-the Stage images workflow keep it current), so they show while the PC is off.
+reading is the Manager's only view of it.
 """
 
 from __future__ import annotations
 
-from pathlib import Path
 from typing import Literal
 
 from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field
 
+from automaton_manager.games import StageImages
 from automaton_manager.games.zzz import FlowPreview, NotesPrefill, StageCatalog, StageListing
+from automaton_manager.hoyolab.NoteCards import NoteOfAccount
 from automaton_manager.server import ServerContext
 
 router = APIRouter()
-
-STAGE_IMAGES = Path(StageCatalog.__file__).resolve().parent / "images"
-# a new game version only adds images; a changed one keeps its name, so a day's staleness is the worst case
-IMAGE_HEADERS = {"Cache-Control": "max-age=86400"}
 
 
 class PickBody(BaseModel):
@@ -65,18 +61,20 @@ def _Pick(body: PickBody) -> FlowPreview.Pick:
     return FlowPreview.Pick(body.typeId, body.stageId, body.amount, body.espresso, body.cards)
 
 
-@router.get("/api/zzz/prefill")
-def Prefill(request: Request) -> dict:
-    result, _updated, _error = ServerContext.FromRequest(request).notes.Snapshot()
-    return NotesPrefill.Prefill(result)
+class PrefillBody(BaseModel):
+    uid: str = Field(default="", pattern=r"^[0-9]{0,20}$")
+
+
+@router.post("/api/zzz/prefill")
+def Prefill(body: PrefillBody, request: Request) -> dict:
+    notes = ServerContext.FromRequest(request).notes
+    note = NoteOfAccount(notes.PolledResult(), notes.Snapshot()[0], NotesPrefill.GAME_KEY, body.uid)
+    return NotesPrefill.Prefill(note)
 
 
 @router.get("/api/zzz/stage-image/{key}")
 def StageImage(key: str) -> FileResponse:
-    path = STAGE_IMAGES / f"{key}.png"
-    if (not StageCatalog.IMAGE_KEY.fullmatch(key)) or (not path.is_file()):
-        raise HTTPException(404, "no image for that stage")
-    return FileResponse(path, media_type="image/png", headers=IMAGE_HEADERS)
+    return StageImages.Reply("zzz", key)
 
 
 @router.get("/api/clients/{clientId}/zzz/stages")

@@ -194,4 +194,6 @@ def test_AGameThatOnlyNotifiesHasNoCardButKeepsItsTrackersListed(api):
     api.post("/api/refresh")
     assert "zzz" not in {card["game"] for card in api.get("/api/notes").json()["cards"]}
     assert "zzz" in api.get("/api/hidden_lines").json()["labels"]
-    assert api.get("/api/zzz/prefill").json() == {"available": False}
+    assert api.post("/api/zzz/prefill", json={}).json() == {"available": False}
+    # an account asked for by its UID is read from its polled note, shown or not
+    assert api.post("/api/zzz/prefill", json={"uid": CardOf("zzz").split(":")[1]}).json()["available"] is True

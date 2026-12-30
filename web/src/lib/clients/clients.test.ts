@@ -186,19 +186,25 @@ describe('the run picker', () => {
 
 describe('which stage modal a run opens', () => {
   it('opens the preset flow for a launch mode that needs a stage, by key', () => {
-    expect(stageTarget(manifest(), 'mode:everything')).toEqual({ flow: 'preset', key: 'everything', label: 'Do everything', amountPicker: true });
+    expect(stageTarget(manifest(), 'mode:everything')).toEqual({ flow: 'preset', key: 'everything', label: 'Do everything', modal: 'zzz' });
     expect(stageTarget(manifest(), 'mode:dailies')).toBeNull();
   });
 
   it('opens the macro flow its stage picker names, by id', () => {
-    expect(stageTarget(manifest(), 'macro:farm')).toEqual({ flow: 'combat', key: 'farm', label: 'Farm', amountPicker: true });
+    expect(stageTarget(manifest(), 'macro:farm')).toEqual({ flow: 'combat', key: 'farm', label: 'Farm', modal: 'zzz' });
     expect(stageTarget(manifest(), 'macro:claim_mail')).toBeNull();
     expect(stageTarget(manifest(), 'macro:missing')).toBeNull();
   });
 
   it('falls back to the preset picker alone for an automaton with no stage macros', () => {
     const preset = manifest({ macros: [{ id: 'claim', label: 'Claim', section: 'S', needsGui: false, stagePicker: null }] });
-    expect(stageTarget(preset, 'mode:everything')?.amountPicker).toBe(false);
+    expect(stageTarget(preset, 'mode:everything')?.modal).toBe('preset');
+  });
+
+  it('opens the HSR modal for its launch modes and macros', () => {
+    const hsr = manifest({ app: 'HSR-Automaton' });
+    expect(stageTarget(hsr, 'mode:everything')?.modal).toBe('hsr');
+    expect(stageTarget(hsr, 'macro:farm')).toEqual({ flow: 'combat', key: 'farm', label: 'Farm', modal: 'hsr' });
   });
 
   it('opens nothing without a manifest', () => {

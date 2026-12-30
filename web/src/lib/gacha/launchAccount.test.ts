@@ -38,6 +38,15 @@ describe('preselectedAccount', () => {
     expect(preselectedAccount(SLOTS, CARDS, NO_ACCOUNTS, 'zzz')).toBe('1');
   });
 
+  it('goes by the UID over the name, for the slots that have one', () => {
+    const cards = [card('zzz', '800000001', 'Nirvash')];
+    const swapped = { accounts: [{ ...MAIN, uid: '800000002' }, { ...ALT, uid: '800000001' }], active: '0' };
+    expect(preselectedAccount(swapped, cards, ALL_ACCOUNTS, 'zzz')).toBe('1');
+    expect(preselectedAccount({ accounts: [{ ...ALT, uid: '800000002' }, MAIN], active: '1' }, cards, ALL_ACCOUNTS, 'zzz')).toBe('0');
+    // no card of the game: back to the names
+    expect(preselectedAccount({ ...swapped, active: '1' }, cards, ALL_ACCOUNTS, 'genshin')).toBe('0');
+  });
+
   it('ignores the case and the spaces around a name', () => {
     expect(preselectedAccount({ accounts: [{ id: '0', name: ' nirvash ' }, ALT], active: '1' }, CARDS, 'a1', 'zzz')).toBe('0');
   });

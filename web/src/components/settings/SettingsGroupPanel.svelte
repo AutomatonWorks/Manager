@@ -3,7 +3,7 @@
      Rows tied to a choice (shown_when) hide; rows tied to a switch (disabled_by, enabled_by) grey out, as in the automaton's own
      form. A group's toggle is a switch in its header that greys out the rest of the group while it is off. */
   import SettingRow from './SettingRow.svelte';
-  import { isDisabled, isShown, isToggledOff, type SettingValues, type SettingsGroup, type StageCatalog } from '../../lib/settings/settingsSchema';
+  import { boundedField, isDisabled, isShown, isToggledOff, type SettingValues, type SettingsGroup, type StageCatalog } from '../../lib/settings/settingsSchema';
 
   interface Props {
     group: SettingsGroup;
@@ -37,7 +37,7 @@
     {#each rows as field (field.key)}
       {#if isShown(field, values)}
         <SettingRow
-          {field}
+          field={boundedField(field, values)}
           {stages}
           value={values[field.key]}
           disabled={off || isDisabled(field, values)}

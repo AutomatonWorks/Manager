@@ -1,7 +1,7 @@
 /* The stage modal's routes (server/routes/Zzz.py): a client's stage catalog with the rules of each type, the
    preview and Optimize for every flow, and the battery prefill from the HoYoLAB notes. */
 
-import { request } from '../api';
+import { request, sendJson } from '../api';
 
 export interface StageInfo {
   id: number;
@@ -47,7 +47,7 @@ export type OptimizeReply =
   | { applies: false }
   | { applies: true; espresso: boolean; cards: number; cardsApply: boolean; batterySpent: number; runs: number[] };
 
-/** The battery and dailies the notes poller last read for ZZZ (GET /api/zzz/prefill). */
+/** The battery and dailies the notes poller last read for ZZZ (POST /api/zzz/prefill). */
 export type Prefill =
   | { available: false }
   | { available: true; batteryCurrent: number; batteryMax: number; dailiesDone: boolean; stale: string | null };
@@ -79,10 +79,11 @@ export function fetchOptimize(clientId: string, query: PickQuery): Promise<Optim
   return post<OptimizeReply>(clientId, 'optimize', query);
 }
 
-/** Like Ultra, a failed read is no reading at all: the modal then asks for the amount. */
-export async function fetchPrefill(): Promise<Prefill> {
+/** Of the account with this UID, or of the first one without. Like Ultra, a failed read is no reading at all: the
+    modal then asks for the amount. */
+export async function fetchPrefill(uid: string): Promise<Prefill> {
   try {
-    return await request<Prefill>('/api/zzz/prefill');
+    return await sendJson<Prefill>('/api/zzz/prefill', 'POST', { uid });
   } catch {
     return NO_PREFILL;
   }

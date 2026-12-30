@@ -8,10 +8,23 @@ export interface Account {
   canLogin?: boolean;
   id: string;
   name: string;
+  /** its in-game UID when filled in on the PC; matches it to its HoYoLAB account */
+  uid?: string;
 }
+
+/** An item count the automaton last read in game, so it may have changed since. */
+export interface ItemCount {
+  count: number;
+  /** epoch seconds */
+  at: number;
+}
+
+export type ItemCounts = Record<string, ItemCount | undefined>;
 
 export interface AccountValues {
   values: SettingValues;
+  /** absent from an automaton that keeps none */
+  counts?: ItemCounts;
   /** changes held on the PC until the running macro ends */
   pending: boolean;
 }
@@ -33,6 +46,11 @@ export interface AccountList {
   active: string;
 }
 
+/** '' for an account without a UID, or an older automaton that does not send it. */
+export function accountUid(accounts: Account[], id: string): string {
+  return accounts.find((account) => account.id === id)?.uid ?? '';
+}
+
 export interface AccountResponse extends AccountList {
   first?: AccountValues;
 }
@@ -47,7 +65,7 @@ export async function loadAccounts(clientId: string, automaton: string, includeF
 
 export async function readAccount(clientId: string, automaton: string, account: string): Promise<AccountValues> {
   const result = await ask(clientId, automaton, { op: 'read', account });
-  return { values: (result.values as SettingValues | undefined) ?? {}, pending: result.pending === true };
+  return { values: (result.values as SettingValues | undefined) ?? {}, counts: (result.counts as ItemCounts | undefined) ?? {}, pending: result.pending === true };
 }
 
 /** Returns "now", or "next_run" when a macro is running and the change waits for it. */

@@ -1,6 +1,6 @@
 <script lang="ts">
-  /* The preset stage: a stage type, then one of its stages, or None. */
-  import { stageType, type StageCatalog, type StagePick } from '../../lib/settings/settingsSchema';
+  /* The preset stage: one of the types it may be, then one of its stages, or None. */
+  import { presetTypes, stageType, type StageCatalog, type StagePick } from '../../lib/settings/settingsSchema';
 
   interface Props {
     id: string;
@@ -12,7 +12,7 @@
 
   let { id, stages, value, disabled, onchange }: Props = $props();
 
-  const types = $derived(stages?.types ?? []);
+  const types = $derived(presetTypes(stages, value));
   const currentType = $derived(value === null ? undefined : stageType(stages, value.type));
 
   function chooseType(text: string): void {

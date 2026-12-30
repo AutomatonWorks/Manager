@@ -32,7 +32,11 @@ WEEKLY_LIMIT = "Weekly Limit Reached"
 class PowerPreview(NamedTuple):
     spent: int
     attempts: int
-    runs: list[int]  # Trailblaze Power each run spends, largest first
+    runs: list[int]  # Trailblaze Power each run spends
+    immersifiers: int = 0  # attempts they pay for
+
+
+NOTHING = PowerPreview(0, 0, [])
 
 
 def Step(typeID: int) -> int:
@@ -78,6 +82,22 @@ def Preview(typeID: int, amount: int, accountCap: int, echoLeft: int | None) -> 
     step = Step(typeID)
     spent = 0 if (amount < step) else min(MaxAmount(typeID, echoLeft), amount - (amount % step))
     return PowerPreview(spent, spent // step, _SplitRuns(spent // step, AttemptsPerRun(typeID, accountCap), step))
+
+
+def PayWithImmersifiers(preview: PowerPreview, count: int, step: int) -> PowerPreview:
+    """The game spends an Immersifier on a whole attempt before any power."""
+    paid = left = min(count, preview.attempts)
+    runs = []
+    for power in preview.runs:
+        used = min(left, power // step)
+        left -= used
+        runs.append(power - (used * step))
+    return PowerPreview(preview.spent - (paid * step), preview.attempts, runs, paid)
+
+
+def WeeklyEcho(amount: int, echoLeft: int | None) -> PowerPreview:
+    """What the account's Weekly Echo of War takes before the preset stage: every attempt left that the power covers."""
+    return Preview(ECHO_OF_WAR, amount, ATTEMPTS_CAP, echoLeft)
 
 
 def _SplitRuns(attempts: int, perRun: int, step: int) -> list[int]:

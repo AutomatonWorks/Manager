@@ -1,10 +1,10 @@
 name: Stage images
 
-# The stage modal serves its own copy of ZZZ-Automaton's stage images (scripts/SyncStageImages.py). ZZZ's New stages
-# workflow adds them there through a reviewed PR; once merged, this brings them here the next night.
+# The stage modals serve their own copy of ZZZ-Automaton's and HSR-Automaton's stage images (scripts/SyncStageImages.py).
+# The games' New stages workflows add them there through a reviewed PR; once merged, this brings them here the next night.
 on:
   schedule:
-    # after ZZZ-Automaton's New stages run at 23:40 UTC
+    # after the games' New stages runs
     - cron: "10 0 * * *"
   workflow_dispatch:
 
@@ -31,11 +31,22 @@ jobs:
             zzz_automaton/.img
           sparse-checkout-cone-mode: false
 
+      - uses: actions/checkout@v5
+        with:
+          repository: AutomatonWorks/HSR-Automaton
+          path: hsr
+          sparse-checkout: |
+            hsr_automaton/types/StageDatabase.py
+            hsr_automaton/.img
+          sparse-checkout-cone-mode: false
+
       - name: Copy the new and changed stage images, drop the unused ones
         run: |
-          changed=$(python3 scripts/SyncStageImages.py zzz)
+          zzz=$(python3 scripts/SyncStageImages.py zzz zzz)
+          hsr=$(python3 scripts/SyncStageImages.py hsr hsr)
+          changed=$(echo $zzz $hsr)
           if [ -z "$changed" ]; then
-            echo "The stage images match ZZZ-Automaton"
+            echo "The stage images match the games"
             exit 0
           fi
           old=$(tr -d '\r\n' < automaton_manager/VERSION)
@@ -43,6 +54,6 @@ jobs:
           printf '%s\n' "$new" > automaton_manager/VERSION
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add -A automaton_manager/VERSION automaton_manager/games/zzz/images
+          git add -A automaton_manager/VERSION automaton_manager/games/zzz/images automaton_manager/games/hsr/images
           git commit -qm "$new: Stage images $(echo $changed)"
           git push -q origin HEAD:main

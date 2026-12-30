@@ -4,6 +4,7 @@
 import type { AutomatonEntry, ClientInfo, MacroDef, Manifest } from '../api';
 import type { QueuedPreset, QueueStep } from '../dashboard/dashboardState.svelte';
 import { ago } from '../format';
+import { isHsr } from '../hsr/hsrPower';
 
 /** Never offered from the dashboard: it opens the automaton's own menu on the PC. */
 export const LAUNCH_MENU_KEY = 'launch_menu';
@@ -70,8 +71,17 @@ export interface StageTarget {
   /** the mode key or the macro id */
   key: string;
   label: string;
-  /** true when the automaton has macros with a stage picker: the ZZZ-style modal, else only the preset picker */
-  amountPicker: boolean;
+  modal: StageModalKind;
+}
+
+/** The game whose stage modal opens; 'preset' is the plain picker of an automaton without stage macros. */
+export type StageModalKind = 'zzz' | 'hsr' | 'preset';
+
+function modalKind(manifest: Manifest): StageModalKind {
+  if (isHsr(manifest)) {
+    return 'hsr';
+  }
+  return manifest.macros.some((macro) => macroFlow(macro) !== null) ? 'zzz' : 'preset';
 }
 
 /** What a stage modal resolves for a queued step: the stage in words, and the account settings the agent writes
@@ -100,14 +110,14 @@ export function stageTarget(manifest: Manifest | undefined, value: string): Stag
   if (manifest === undefined) {
     return null;
   }
-  const amountPicker = manifest.macros.some((macro) => macroFlow(macro) !== null);
+  const modal = modalKind(manifest);
   if (value.startsWith(MODE_PREFIX)) {
     const mode = manifest.launchModes.find((candidate) => candidate.key === value.slice(MODE_PREFIX.length));
-    return (mode !== undefined) && mode.needsStage ? { flow: 'preset', key: mode.key, label: mode.label, amountPicker } : null;
+    return (mode !== undefined) && mode.needsStage ? { flow: 'preset', key: mode.key, label: mode.label, modal } : null;
   }
   const macro = manifest.macros.find((candidate) => MACRO_PREFIX + candidate.id === value);
   const flow = macro === undefined ? null : macroFlow(macro);
-  return (macro !== undefined) && (flow !== null) ? { flow, key: macro.id, label: macro.label, amountPicker } : null;
+  return (macro !== undefined) && (flow !== null) ? { flow, key: macro.id, label: macro.label, modal } : null;
 }
 
 /** The run picker (Ultra's fillModes): the macros grouped by their menu section while the game is open, the launch

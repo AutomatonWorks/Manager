@@ -30,7 +30,8 @@ function listKey(clientId: string, automaton: string): string {
 
 export function rememberAccounts(clientId: string, automaton: string, list: AccountList): void {
   lists.set(listKey(clientId, automaton), list);
-  storageSet(STORAGE_KEY, JSON.stringify(Object.fromEntries(lists)));
+  // the UIDs stay out of the browser's storage: only a fresh read is matched by them
+  storageSet(STORAGE_KEY, JSON.stringify(Object.fromEntries(lists), (key, value: unknown) => (key === 'uid' ? undefined : value)));
 }
 
 /** undefined until the first read lands. */

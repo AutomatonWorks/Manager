@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { detailText, refusalText } from '../api';
 import {
   appliedNotice,
+  boundedField,
   changedValues,
   isDisabled,
   isShown,
@@ -26,6 +27,21 @@ const area: FieldDef = {
 };
 const temple: FieldDef = { key: 'Temple', type: 'bool', label: 'Temple', default: false, shown_when: ['Area', 2] };
 const perRun: FieldDef = { key: 'PerRun', type: 'number', label: 'Per run', default: 5, min: 0, max: 99, disabled_by: 'Lock' };
+
+describe('boundedField', () => {
+  const keep: FieldDef = { key: 'Keep', type: 'number', label: 'Keep', default: 700, min: 0, max: 1000, not_above: 'Start' };
+  const start: FieldDef = { ...keep, key: 'Start', not_above: undefined, not_below: 'Keep' };
+
+  it('stops each number at the other one as it is set right now', () => {
+    expect(boundedField(keep, { Start: 800 })).toMatchObject({ min: 0, max: 800 });
+    expect(boundedField(start, { Keep: 650 })).toMatchObject({ min: 650, max: 1000 });
+  });
+
+  it('keeps the own range without a number to go by', () => {
+    expect(boundedField(keep, { Start: '' })).toMatchObject({ min: 0, max: 1000 });
+    expect(boundedField(perRun, {})).toEqual(perRun);
+  });
+});
 
 describe('readSchema', () => {
   it('accepts version 1 with fields', () => {

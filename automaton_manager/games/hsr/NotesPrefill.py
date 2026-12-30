@@ -3,17 +3,14 @@ fetched; like ZZZ's NotesPrefill, it never fetches on its own."""
 
 from __future__ import annotations
 
-from automaton_manager.hoyolab.NoteCards import NotesOfGame
 from automaton_manager.hoyolab.NotesPayload import StaleLabel
 
 GAME_KEY = "hsr"
 
 
-def Prefill(result: dict, now: float | None = None) -> dict:
+def Prefill(note: dict | None, now: float | None = None) -> dict:
     """{"available": False} without an HSR note, else the Trailblaze Power, the Echo of War attempts left this week
-    and "stale" (when a cached note was fetched, None for a live one). With several HSR cards, the first account's
-    is read."""
-    note = next(iter(NotesOfGame(result, GAME_KEY)), None)
+    and "stale" (when a cached note was fetched, None for a live one)."""
     if (note is None) or ("data" not in note):
         return {"available": False}
     data = note["data"]

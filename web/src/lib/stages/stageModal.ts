@@ -128,7 +128,7 @@ export function macroPick(state: PickState, flow: AmountFlow): Record<string, nu
 
 /** Where the picker starts: the saved stage when the catalog still has it, else the first type and stage. */
 export function startingStage(
-  types: StageTypeInfo[],
+  types: { id: number; stages: { id: number }[] }[],
   saved: { type: number; stage: number } | null,
 ): { typeId: number; stageId: number | null } | null {
   const savedType = saved === null ? undefined : types.find((type) => type.id === saved.type);

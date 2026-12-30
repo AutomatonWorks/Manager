@@ -8,15 +8,13 @@ burnout mode at manifest time carries the burnout prefix; nothing else marks it.
 
 from __future__ import annotations
 
-import re
 from dataclasses import dataclass
 
+from automaton_manager.games.StageImages import IMAGE_KEY
 from automaton_manager.games.zzz import StageRules
 
 # ZZZ-Automaton zzz_automaton/types/StageDatabase.py, StageDatabase.BURNOUT
 BURNOUT_PREFIX = "[Burnout] "
-# an image key names a file in the bundled images folder, so it never carries a path
-IMAGE_KEY = re.compile(r"[A-Za-z0-9_-]+")
 
 
 @dataclass(frozen=True)

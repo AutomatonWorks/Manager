@@ -6,6 +6,7 @@
   import PairNotice from './PairNotice.svelte';
   import SkeletonCards from '../ui/loading/SkeletonCards.svelte';
   import AutomatonSettingsModal from '../settings/AutomatonSettingsModal.svelte';
+  import HsrStageModal from '../stage/HsrStageModal.svelte';
   import PresetStageModal from '../stage/PresetStageModal.svelte';
   import StageSelectModal from '../stage/StageSelectModal.svelte';
   import { chosenClient } from '../../lib/clients/clientChoice';
@@ -14,6 +15,8 @@
   import type { QueueStep } from '../../lib/dashboard/dashboardState.svelte';
   import { showMessage } from '../../lib/dialogs/dialogs.svelte';
   import { live } from '../../lib/dashboard/live.svelte';
+
+  const STAGE_MODALS = { zzz: StageSelectModal, hsr: HsrStageModal, preset: PresetStageModal };
 
   interface SettingsTarget {
     clientId: string;
@@ -108,7 +111,7 @@
 {/if}
 
 {#if (stageModal !== null) && (stageClient !== undefined) && (stageEntry !== undefined)}
-  {@const StageModal = stageModal.target.amountPicker ? StageSelectModal : PresetStageModal}
+  {@const StageModal = STAGE_MODALS[stageModal.target.modal]}
   {#key stageModal}
     <StageModal
       clientId={stageModal.clientId}

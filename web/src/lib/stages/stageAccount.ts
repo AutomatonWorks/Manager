@@ -16,7 +16,7 @@ import {
   type StageCatalog,
   type StagePick,
 } from '../settings/settingsSchema';
-import { writeAccount, type Account } from '../settings/settingsSession';
+import { writeAccount, type Account, type ItemCounts } from '../settings/settingsSession';
 
 const MAX_CARDS_KEY = 'max_cards_per_run';
 const CARDS_MIN = 1;
@@ -56,13 +56,15 @@ export function coffeeValue(espresso: boolean): number {
   return espresso ? ESPRESSO : SPECIAL;
 }
 
-/** The account's preset stage, or null when none is set or the catalog no longer has it. */
+/** The account's preset stage, or null when none is set, the catalog no longer has it or it may not be one. */
 export function savedStage(values: SettingValues, key: string, catalog?: StageCatalog): StagePick | null {
   const value = values[key] as Partial<StagePick> | null | undefined;
   if ((typeof value?.type !== 'number') || (typeof value.stage !== 'number')) {
     return null;
   }
-  const inCatalog = (catalog === undefined) || (stageType(catalog, value.type)?.stages.some((stage) => stage.id === value.stage) === true);
+  const type = stageType(catalog, value.type);
+  const inCatalog = (catalog === undefined)
+    || ((type?.preset_allowed !== false) && (type?.stages.some((stage) => stage.id === value.stage) === true));
   return inCatalog ? { type: value.type, stage: value.stage } : null;
 }
 
@@ -76,6 +78,7 @@ export interface StageAccounts {
   accounts: Account[];
   account: string;
   values: SettingValues;
+  counts?: ItemCounts;
 }
 
 /** The accounts and the one the modal starts on: the automaton's active account, the one its macros run on. */
@@ -89,7 +92,7 @@ export async function loadStageAccounts(clientId: string, automaton: string, tar
   }
   const account = target ?? active;
   const read = await cachedValues(clientId, automaton, account);
-  return { accounts, account, values: read.values };
+  return { accounts, account, values: read.values, counts: read.counts };
 }
 
 /** Writes the account's max cards per run. Optimize can change it, and a macro reads it from the account. */
