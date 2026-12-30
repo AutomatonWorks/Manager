@@ -66,6 +66,8 @@ class StepResult:
     detail: str = ""
     # who ended the whole queue on a HALT: "user" (the panic button at the PC) or "login_limit"
     haltedBy: str = ""
+    # the automaton's end reports (RunReports.Clean); empty when it only logged in or never reached its end screen
+    reports: tuple[dict, ...] = ()
 
 
 def _LaunchMode(step: RunStep, automaton: LocalAutomaton) -> LaunchMode | None:
@@ -73,6 +75,18 @@ def _LaunchMode(step: RunStep, automaton: LocalAutomaton) -> LaunchMode | None:
     if (step.kind != "launch") or (automaton.manifest is None):
         return None
     return next((mode for mode in automaton.manifest.launchModes if mode.key == step.target), None)
+
+
+def TargetLabel(step: RunStep, automatons: LocalAutomatons) -> str:
+    """The step's launch mode or macro as the automaton words it, its key when the manifest cannot tell."""
+    automaton = automatons.Lookup(step.automaton)
+    if (automaton is None) or (automaton.manifest is None):
+        return step.target
+    if step.kind == "macro":
+        labels = {macro.macroId.lower(): macro.label for macro in automaton.manifest.macros}
+        return labels.get(step.target.lower(), step.target)
+    mode = _LaunchMode(step, automaton)
+    return step.target if (mode is None) else mode.label
 
 
 def WithFinishRules(step: RunStep, automatons: LocalAutomatons) -> RunStep:

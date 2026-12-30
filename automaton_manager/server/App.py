@@ -49,7 +49,7 @@ from automaton_manager.server.routes.dashboard import (
 )
 from automaton_manager.server.routes.maintenance import Backups, Debug, Health, Updates
 from automaton_manager.server.routes.media import Push, Video
-from automaton_manager.server.routes.runs import Commands, RunTimeouts, Schedules
+from automaton_manager.server.routes.runs import Commands, RunReports, RunTimeouts, Schedules
 from automaton_manager.server.ServerConfig import ServerConfig
 from automaton_manager.server.ServerContext import ServerContext
 from automaton_manager.updates import AutomatonUpdates, Published
@@ -141,6 +141,7 @@ def CreateApp(config: ServerConfig, dataDir: Path, webDir: Path = WEB_DIR,
     app.include_router(Pair.router)
     app.include_router(AgentSocket.router)
     app.include_router(Commands.router)
+    app.include_router(RunReports.router)
     app.include_router(RunTimeouts.router)
     app.include_router(Video.router)
     app.include_router(Schedules.router)

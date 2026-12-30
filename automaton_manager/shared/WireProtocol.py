@@ -13,6 +13,7 @@ PROTOCOL_VERSION = 2
 
 # what an agent can do beyond the base protocol, listed in HELLO's "features"
 FEATURE_VIDEO = "video"
+FEATURE_RUN_REPORT = "runReport"
 # the power menu's actions, in the menu's order; HELLO's "power" lists the ones this PC can do
 POWER_ACTIONS = ("sleep", "hibernate", "shutdown", "restart")
 
@@ -28,6 +29,9 @@ ACCOUNTS = "accounts"
 # the run engine's state, sent on connect and whenever it changes: {state: "running", automaton, step, total} or
 # {state: "idle", outcome?: "completed" | "failed" | "halted", reason?}
 RUN_EVENT = "run_event"
+# the end reports of the current or last run (agent.runs.RunReports), sent on connect once there is one and whenever
+# they change, before the RUN_EVENT they belong to: {runId, total, startedAt, endedAt, entries: [...]}
+RUN_REPORT = "run_report"
 # the reply to a VIDEO_OFFER, with the same id: {sdp, type} or {error}
 VIDEO_ANSWER = "video_answer"
 # a stream this PC ended on its own (the viewer went away, ICE failed, capture gave up): {streamId, reason}

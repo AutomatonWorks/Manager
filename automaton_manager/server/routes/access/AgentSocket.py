@@ -89,12 +89,29 @@ async def _RunEvent(context: ServerContext.ServerContext, clientId: str, state: 
         await RunAlerts.RunEnded(context.push.Notify, clientId, context.registry.Name(clientId), state)
 
 
+async def _Accounts(context: ServerContext.ServerContext, clientId: str, pushed: dict) -> None:
+    accounts = pushed.get("accounts") or []
+    accounts = accounts if isinstance(accounts, list) else []
+    saved = pushed.get("saved") is True
+    context.registry.SetAccountGames(clientId, accounts)
+    # encrypted file I/O: off the event loop
+    changed = await asyncio.to_thread(AccountArrival.MergeFromClient, context, clientId, accounts, saved)
+    if changed:
+        # a newly paired PC or a new login shows its cards now, not at the next poll
+        task = asyncio.create_task(NotesService.RunCycle(context.notes))
+        _refreshes.add(task)
+        task.add_done_callback(_refreshes.discard)
+
+
 async def _Received(context: ServerContext.ServerContext, clientId: str, message: WireProtocol.Message) -> None:
     context.registry.Touch(clientId)
     if message.verb == WireProtocol.AUTOMATONS:
         context.registry.SetAutomatons(clientId, message.data if isinstance(message.data, list) else [])
     elif message.verb == WireProtocol.RUN_EVENT:
         await _RunEvent(context, clientId, message.data if isinstance(message.data, dict) else {})
+    elif message.verb == WireProtocol.RUN_REPORT:
+        if isinstance(message.data, dict):
+            context.registry.SetRunReport(clientId, message.data)
     elif message.verb == WireProtocol.UPDATE:
         context.registry.SetUpdate(clientId, _Update(message.data))
     elif message.verb in (WireProtocol.COMMAND_RESULT, WireProtocol.VIDEO_ANSWER):
@@ -103,18 +120,7 @@ async def _Received(context: ServerContext.ServerContext, clientId: str, message
         ended = message.data if isinstance(message.data, dict) else {}
         context.video.Ended(str(ended.get("streamId", "")), str(ended.get("reason", "")))
     elif message.verb == WireProtocol.ACCOUNTS:
-        pushed = message.data if isinstance(message.data, dict) else {}
-        accounts = pushed.get("accounts") or []
-        accounts = accounts if isinstance(accounts, list) else []
-        saved = pushed.get("saved") is True
-        context.registry.SetAccountGames(clientId, accounts)
-        # encrypted file I/O: off the event loop
-        changed = await asyncio.to_thread(AccountArrival.MergeFromClient, context, clientId, accounts, saved)
-        if changed:
-            # a newly paired PC or a new login shows its cards now, not at the next poll
-            task = asyncio.create_task(NotesService.RunCycle(context.notes))
-            _refreshes.add(task)
-            task.add_done_callback(_refreshes.discard)
+        await _Accounts(context, clientId, message.data if isinstance(message.data, dict) else {})
 
 
 async def _Serve(socket: WebSocket, context: ServerContext.ServerContext, hello: dict) -> None:
@@ -124,7 +130,9 @@ async def _Serve(socket: WebSocket, context: ServerContext.ServerContext, hello:
                                       hello.get("power"))
     context.links.Attach(record.clientId, socket)
     features = hello.get("features")
-    context.video.AgentJoined(record.clientId, features if isinstance(features, list) else [])
+    features = features if isinstance(features, list) else []
+    record.reportsRuns = WireProtocol.FEATURE_RUN_REPORT in features
+    context.video.AgentJoined(record.clientId, features)
     log.info("agent %s (%s) connected", record.name, record.clientId)
     welcome = {"protocol": WireProtocol.PROTOCOL_VERSION, "serverTime": time.time(), "version": VERSION}
     try:

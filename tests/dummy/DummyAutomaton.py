@@ -7,7 +7,7 @@ path, and it plays its run with a fake game window (DummyGame.exe) instead of a 
   DummyAutomaton.exe --remote-launch <mode> <runId> [...]    starts a run (--remote-macro <id> <runId> for a macro)
   DummyAutomaton.exe                                         a plain start: plays a run with no run id
 
-While up it answers status, launch and macro on its pipe, stays resident after a run like a real automaton at its
+While up it answers status, launch, macro and report on its pipe, stays resident after a run like a real automaton at its
 end screen, writes a line a second to logs\DummyAutomaton.log (what the agent's stall watchdog reads) and opens the
 game [General] game_exe of DummyAutomaton.conf names (BuildDummy.py writes it). A macro opens no game, as a real one.
 
@@ -44,7 +44,7 @@ def Manifest() -> dict:
         "manifest_version": 5, "app": APP, "app_version": "1.0.0", "commons_version": "1.0.0",
         "launch_modes": [{"key": TARGET, "label": "Dummy run", "ends_in_game": True}],
         "macros": [{"id": TARGET, "label": "Dummy macro"}],
-        "remote_api": {"protocol": 1, "pipe": DummyPipe.PIPE_NAME, "ops": ["status", "launch", "macro", *SETTINGS_OPS]},
+        "remote_api": {"protocol": 1, "pipe": DummyPipe.PIPE_NAME, "ops": ["status", "launch", "macro", "report", *SETTINGS_OPS]},
         "remote_settings": {}, "locks": [],
     }
 
@@ -53,6 +53,15 @@ def Knob(key: str, default: str) -> str:
     parser = configparser.ConfigParser(interpolation=None, strict=False)
     parser.read(CONF, encoding="utf-8-sig")
     return parser.get("Dummy", key, fallback=default).strip() or default
+
+
+def Report() -> dict:
+    return {"account": "Dummy account", "error": None,
+            "header": {"heading": "Dummy stage", "subheading": "Dummy combat", "rows": [{"label": "Runs", "value": "2"}]},
+            "items": [{"status": "done", "name": "Combat", "detail": "2 runs"},
+                      {"status": "nothing", "name": "Mail", "detail": "Nothing to claim"},
+                      {"status": "locked", "name": "Battle Pass", "detail": "Already claimed"},
+                      {"status": "failed", "name": "Support rewards", "detail": "Its screen did not open"}]}
 
 
 def GameExe() -> str:
@@ -144,6 +153,8 @@ class DummyRuns:
         op = request.get("op")
         if op == "status":
             return self.Status()
+        if op == "report":
+            return {"ok": True, "reports": [Report()]}
         if op in ("launch", "macro"):
             return self.Start(op, TARGET, str(request.get("runId") or ""))
         if op in SETTINGS_OPS:

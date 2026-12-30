@@ -239,6 +239,6 @@ def test_TheLinkDroppingEndsEveryStream():
             task.cancel()
 
     asyncio.run(Scenario())
-    assert seen["hello"].data["features"] == [WireProtocol.FEATURE_VIDEO]
+    assert seen["hello"].data["features"] == [WireProtocol.FEATURE_VIDEO, WireProtocol.FEATURE_RUN_REPORT]
     assert (seen["answer"].verb, seen["answer"].requestId) == (WireProtocol.VIDEO_ANSWER, 7)
     assert seen["captures"] == 1

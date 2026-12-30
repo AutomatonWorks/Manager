@@ -5,6 +5,7 @@
      is closed, or both while a game that can switch accounts is open. Run needs the client online because it dispatches now; + Queue does not, since staging ahead for a
      machine about to be woken is the point. */
   import { type ClientInfo } from '../../lib/api';
+  import ReportButton from './ReportButton.svelte';
   import RunAccount from './RunAccount.svelte';
   import { warmAutomaton } from '../../lib/clients/automatonCache';
   import { hasSeveralAccounts } from '../../lib/clients/accountLists.svelte';
@@ -179,6 +180,7 @@
   <button class="primary" disabled={!client.online || (pick === '') || sending || needsAccount}
     onpointerenter={warm} onfocus={warm}
     title={needsAccount ? CHOOSE_ACCOUNT : ''} onclick={run}>Run</button>
+  <ReportButton clientId={client.clientId} />
   <button disabled={(pick === '') || macro || needsAccount} onpointerenter={warm} onfocus={warm}
     title={macro ? MACRO_ONLY_NOW : needsAccount ? CHOOSE_ACCOUNT : QUEUE_TITLE} onclick={queue}>+ Queue</button>
   <button

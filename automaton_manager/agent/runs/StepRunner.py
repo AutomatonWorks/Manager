@@ -20,6 +20,7 @@ from automaton_manager.agent.automatons.AutomatonTracker import AutomatonTracker
 from automaton_manager.agent.automatons.LocalAutomatons import LocalAutomaton, LocalAutomatons
 from automaton_manager.agent.games import GameActions, GamePresence
 from automaton_manager.agent.machine.AccountVpn import AccountGame, AccountVpn
+from automaton_manager.agent.runs import RunReports
 from automaton_manager.agent.runs.RunSteps import (
     ABORTED,
     COMPLETED,
@@ -112,6 +113,22 @@ class StepRunner:
         if outcome == HALT:
             # its report stays on screen as the warning, so neither the automaton nor the game is closed
             return StepResult(step, HALT, HALT_REASONS.get(watch.haltedBy, watch.haltedBy), haltedBy=watch.haltedBy)
+        # asked before the finish action: closing the game takes the automaton with it
+        reports = () if (lastEnd is None) else self._Reports(automaton, watch)
+        return dataclasses.replace(self._Finish(step, automaton, watch, lastEnd, outcome, isLast), reports=reports)
+
+    def _Reports(self, automaton: LocalAutomaton, watch: RunWatch) -> tuple[dict, ...]:
+        if "report" not in automaton.manifest.remoteApi.ops:
+            log.info("%s is too old to send its report; update it to see it here.", automaton.automatonId)
+            return ()
+        try:
+            return RunReports.Clean(self.automatons.Reports(automaton, watch.runId))
+        except Exception as error:
+            log.warning("could not read the report of %s: %s", automaton.automatonId, error)
+            return ()
+
+    def _Finish(self, step: RunStep, automaton: LocalAutomaton, watch: RunWatch, lastEnd: dict | None, outcome: str,
+                isLast: bool) -> StepResult:
         if outcome != COMPLETED:
             failed = self._Failed(step, automaton, outcome, isLast)
             return dataclasses.replace(failed, detail=watch.loginProblem) if watch.loginProblem else failed

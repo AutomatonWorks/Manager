@@ -184,6 +184,12 @@ class LocalAutomatons:
         op refuses it and opens its end screen as always."""
         self._Ask(automaton, {"op": "follow", "runId": runId})
 
+    def Reports(self, automaton: LocalAutomaton, runId: str) -> list:
+        """The end reports of a run that is over, [] from an app that is closed or older than the op."""
+        reply = self._Ask(automaton, {"op": "report", "runId": runId})
+        reports = (reply or {}).get("reports")
+        return reports if isinstance(reports, list) else []
+
     def QueueWait(self, automaton: LocalAutomaton, runId: str, nextGame: str, nextAccount: str | None) -> dict | None:
         request = {"op": "queueWait", "runId": runId, "nextGame": nextGame}
         if nextAccount is not None:

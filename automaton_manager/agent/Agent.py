@@ -165,10 +165,16 @@ class Agent:
 
     # Ultra pushed every run change as it happened; here the engine's state is checked twice a second and only a change
     # goes up, starting with the state at connect, so a run that outlived a dropped link still shows.
+    # The reports go first: the manager never shows a run as going, or as over, with older reports.
     async def _SendRunState(self, socket: ClientConnection) -> None:
         sent = None
+        sentReport = None
         while True:
             state = self.engine.Report()
+            report = self.engine.runReports.Current()
+            if report != sentReport:
+                await socket.send(WireProtocol.Encode(WireProtocol.RUN_REPORT, report))
+                sentReport = report
             if state != sent:
                 log.debug("run state: %s", state)
                 await socket.send(WireProtocol.Encode(WireProtocol.RUN_EVENT, state))
@@ -260,7 +266,7 @@ class Agent:
     async def _Introduce(self, socket: ClientConnection) -> None:
         hello = {"protocol": WireProtocol.PROTOCOL_VERSION, "clientId": self.clientId, "name": self.name,
                  "version": VERSION, "mac": await asyncio.to_thread(self.mac), "ip": await asyncio.to_thread(self.ip),
-                 "features": VideoStreams.Features(),
+                 "features": [*VideoStreams.Features(), WireProtocol.FEATURE_RUN_REPORT],
                  "power": await asyncio.to_thread(self.power.Capabilities)}
         await socket.send(WireProtocol.Encode(WireProtocol.HELLO, hello))
         reply = WireProtocol.Decode(await asyncio.wait_for(socket.recv(), WELCOME_TIMEOUT_SECONDS))

@@ -15,8 +15,10 @@
   import ModalScrim from './components/modal/ModalScrim.svelte';
   import PickDialog from './components/modal/PickDialog.svelte';
   import RunLogModal from './components/modal/RunLogModal.svelte';
+  import RunReportModal from './components/modal/RunReportModal.svelte';
   import VideoPlayer from './components/video/VideoPlayer.svelte';
   import { runLog } from './lib/runs/log/runLog.svelte';
+  import { runReport } from './lib/runs/report/runReport.svelte';
   import { player } from './lib/video/player.svelte';
   import NotesSection from './components/notes/NotesSection.svelte';
   import LoginScreen from './components/shell/LoginScreen.svelte';
@@ -110,6 +112,9 @@
   {#key runLog.current}
     <RunLogModal target={runLog.current} />
   {/key}
+{/if}
+{#if runReport.clientId !== null}
+  <RunReportModal clientId={runReport.clientId} />
 {/if}
 {#if pickDialog.current !== null}
   <PickDialog request={pickDialog.current} />

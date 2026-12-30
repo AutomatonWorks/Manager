@@ -40,6 +40,8 @@ class ClientRecord:
     ip: str = ""
     # the power menu actions this PC reported (WireProtocol.POWER_ACTIONS); memory only
     power: list = field(default_factory=list)
+    # whether its app sends the runs' reports (WireProtocol.FEATURE_RUN_REPORT); memory only
+    reportsRuns: bool = False
 
 
 def ProbeableIp(value: str) -> str:
@@ -81,6 +83,8 @@ class ClientRegistry:
         self._reachable: dict[str, bool] = {}
         # {clientId: its app update as it reported it (WireProtocol.UPDATE)}; memory only, sent again on connect
         self._updates: dict[str, dict] = {}
+        # {clientId: WireProtocol.RUN_REPORT}; memory only, but kept while the PC is away: a queue can end in sleep
+        self._runReports: dict[str, dict] = {}
 
     def _LoadKnown(self) -> dict[str, dict]:
         if (self._path is None) or (not self._path.exists()):
@@ -150,6 +154,23 @@ class ClientRegistry:
             self._runs[clientId] = {"run": state, "runStartedAt": startedAt}
             return wasRunning and (state.get("state") == "idle")
 
+    def SetRunReport(self, clientId: str, report: dict) -> None:
+        with self._lock:
+            self._runReports[clientId] = report
+
+    def RunReport(self, clientId: str) -> dict:
+        """{report, active, supported}: the current run's reports while one goes, else the last one's; None before any.
+        supported is False when the connected app is too old to send them."""
+        with self._lock:
+            record = self._clients.get(clientId)
+            if (record is not None) and (not record.reportsRuns):
+                return {"report": None, "active": False, "supported": False}
+            report = self._runReports.get(clientId)
+            run = self._runs.get(clientId, {}).get("run") or {}
+            active = (record is not None) and (run.get("state") == "running") and (report is not None) and (
+                report.get("endedAt") is None)
+            return {"report": report, "active": active, "supported": True}
+
     def Name(self, clientId: str) -> str:
         with self._lock:
             record = self._clients.get(clientId)
@@ -175,6 +196,7 @@ class ClientRegistry:
             if clientId not in self._known:
                 return False
             del self._known[clientId]
+            self._runReports.pop(clientId, None)
             self._manifestRevision = secrets.token_hex(12)
             if self._path is not None:
                 WriteTextAtomic(self._path, json.dumps(self._known, ensure_ascii=False, indent=1) + "\n")

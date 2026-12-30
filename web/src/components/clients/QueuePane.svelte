@@ -2,6 +2,7 @@
   /* The card's Queue tab (Ultra's clients/queue.js): the staged steps and the two buttons under them. The queue is
      kept on the manager (dashboardState), so it is the same on every device. */
   import QueueHead from './QueueHead.svelte';
+  import ReportButton from './ReportButton.svelte';
   import StepRow from './StepRow.svelte';
   import type { ClientInfo } from '../../lib/api';
   import type { StageOpen, StageTarget } from '../../lib/clients/clients';
@@ -101,6 +102,7 @@
       <button class="primary" disabled={(!client.online) || (problem !== '')} title={problem || undefined} onclick={runQueue}
         >Run queue ({activeSteps(steps).length})</button
       >
+      <ReportButton clientId={client.clientId} />
       <button onclick={() => setQueue(client.clientId, [])}>Clear</button>
       {#if problem}<span class="sub">{problem}</span>{/if}
     </div>
