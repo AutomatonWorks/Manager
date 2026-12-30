@@ -18,6 +18,12 @@
     panel.style.left = `${left}px`;
     panel.style.transformOrigin = below ? 'top' : 'bottom';
   }
+
+  /** Out in <body>, the panel is not removed along with a parent that goes while it is open. */
+  function inBody(node: HTMLElement): () => void {
+    document.body.append(node);
+    return () => node.remove();
+  }
 </script>
 
 <script lang="ts">
@@ -38,7 +44,6 @@
   let panel: HTMLDivElement;
 
   onMount(() => {
-    document.body.append(panel);
     place(anchor, panel);
     const previous = closeCurrent;
     closeCurrent = onclose;
@@ -70,6 +75,6 @@
 </script>
 
 <!-- mousedown is cancelled so a press on a cell never moves focus off the field it belongs to -->
-<div class="datefield-popup {cls}" bind:this={panel} role="presentation" transition:pop|global onmousedown={(event) => event.preventDefault()}>
+<div class="datefield-popup {cls}" bind:this={panel} {@attach inBody} role="presentation" transition:pop|global onmousedown={(event) => event.preventDefault()}>
   {@render children()}
 </div>
