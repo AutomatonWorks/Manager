@@ -7,7 +7,7 @@
   import AccountHead from '../accounts/AccountHead.svelte';
   import CardSections from './CardSections.svelte';
   import { calendar } from '../../../lib/calendar/calendar.svelte';
-  import { accountSections } from '../../../lib/calendar/accounts/calendarAccounts';
+  import { accountSections, offersAccountChoice } from '../../../lib/calendar/accounts/calendarAccounts';
   import { compactSections } from '../../../lib/calendar/rows/calendarRows';
   import type { CalendarRow, GameInfo, TrackedAccount } from '../../../lib/calendar/calendarTypes';
   import { clock } from '../../../lib/dashboard/live.svelte';
@@ -32,10 +32,11 @@
   let { game, rows, accounts, oncompleted, onupcoming, oncreate, onmonth, onmanage, onedit, hidden, showHidden, ontogglehidden }: Props = $props();
 
   const sections = $derived(accountSections(accounts, rows));
+  const showAccounts = $derived(offersAccountChoice(calendar.payload?.accounts[game.key] ?? []));
   // centred like a deliberate state only when no account heading sits above it
   const empty = $derived(
     (sections.length === 0)
-      || ((sections.length === 1) && (sections[0].account.name === '') && (compactSections(sections[0].rows, clock.now).length === 0)),
+      || (!showAccounts && (compactSections(sections[0].rows, clock.now).length === 0)),
   );
 </script>
 
@@ -59,7 +60,7 @@
   <div class="note-body" class:is-empty={empty}>
     {#each sections as section (section.account.id)}
       <div class="cal-account" data-testid="cal-account" data-account={section.account.id}>
-        <AccountHead account={section.account} />
+        {#if showAccounts}<AccountHead account={section.account} />{/if}
         <CardSections rows={section.rows} {onmonth} {onedit} />
       </div>
     {:else}

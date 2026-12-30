@@ -24,6 +24,7 @@ import './styles/rowSize.css';
 import './styles/gripDots.css';
 import './styles/login.css';
 import './styles/tour.css';
+import './styles/headings.css';
 import './styles/phone.css';
 import './styles/updateCard.css';
 

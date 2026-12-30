@@ -5,6 +5,8 @@
   import { onMount } from 'svelte';
   import AccountHead from '../accounts/AccountHead.svelte';
   import DayPanelItem from './DayPanelItem.svelte';
+  import { offersAccountChoice } from '../../../lib/calendar/accounts/calendarAccounts';
+  import { calendar } from '../../../lib/calendar/calendar.svelte';
   import { dayTitle, groupByGame, shiftDay } from '../../../lib/calendar/day/calendarDayPanel';
   import type { DayChip } from '../../../lib/calendar/month/calendarMonth';
   import type { CalendarPayload, CalendarRow } from '../../../lib/calendar/calendarTypes';
@@ -92,7 +94,9 @@
           {/each}
           {#each group.accounts as accountGroup (accountGroup.account.id)}
             <div class="cal-day-account" data-testid="cal-day-account" data-account={accountGroup.account.id}>
-              <AccountHead account={accountGroup.account} />
+              {#if offersAccountChoice(calendar.payload?.accounts[group.game] ?? [])}
+                <AccountHead account={accountGroup.account} />
+              {/if}
               {#each accountGroup.items as item (item.chip.occurrence.identity)}
                 <DayPanelItem chip={item.chip} doneRow={item.doneRow} {onedit} />
               {/each}

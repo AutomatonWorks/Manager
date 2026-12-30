@@ -58,7 +58,7 @@
 </script>
 
 <div class="zzz-col">
-  <div class="zzz-col-head">Stage Type</div>
+  <div class="zzz-col-head">Stage type</div>
   <div class="zzz-list" role="listbox" aria-label="Stage type" bind:this={typeList}>
     {#if loading}
       <div class="zzz-item empty loading"><SkeletonRows rows={4} /></div>

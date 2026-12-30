@@ -50,6 +50,8 @@ test('marking it done moves it to Completed, and Restore brings it back', async 
   const dialog = page.getByRole('dialog', { name: 'Completed: Zenless Zone Zero' });
   const row = dialog.locator(`[data-testid="cal-modal-row"][data-key="${KEY}"]`);
   await expect(row).toContainText(NAME);
+  await expect(dialog.getByText('Reminders', { exact: true })).toHaveCSS('text-transform', 'none');
+  await expect(row.getByRole('note').filter({ hasText: /\d{2}\/\d{2}\/\d{4}/ })).toHaveAttribute('data-tip', /^Starts .+ {2}- {2}Ends .+$/);
   await row.getByRole('button', { name: 'Restore' }).click();
   await expect(row).toHaveCount(0);
   await page.keyboard.press('Escape');
@@ -68,8 +70,11 @@ test('snoozing moves it to Upcoming, and Unsnooze brings it back', async ({ page
   await zzzCard(page).getByRole('button', { name: 'Upcoming', exact: true }).click();
   const dialog = page.getByRole('dialog', { name: 'Upcoming: Zenless Zone Zero' });
   const row = dialog.locator(`[data-testid="cal-modal-row"][data-key="${KEY}"]`);
-  await expect(row.locator('.cal-tag')).toHaveText('snoozed');
-  await expect(row.locator('.snooze-pill')).toContainText('snoozed for');
+  await expect(row.getByText(/snoozed/)).toHaveCount(1);
+  const countdown = row.getByText(/^snoozed for /);
+  await expect(countdown).toHaveAttribute('data-tip', /^back in .+ [a-z]{3}$/);
+  await expect(countdown).toHaveCSS('white-space', 'nowrap');
+  await expect(row.getByText(/^ends in /)).toHaveCSS('white-space', 'nowrap');
   await row.getByRole('button', { name: 'Unsnooze' }).click();
   await expect(row).toHaveCount(0);
   await page.keyboard.press('Escape');

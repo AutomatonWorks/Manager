@@ -34,7 +34,6 @@
 
 .cal-day-head h3 {
   margin: 0;
-  font-size: 15px;
 }
 
 .cal-day-body {
@@ -50,11 +49,7 @@
   align-items: center;
   gap: 7px;
   margin: 14px 0 6px;
-  font-size: 10.5px;
   font-weight: 700;
-  letter-spacing: 0.5px;
-  text-transform: uppercase;
-  color: var(--faint);
 }
 
 .cal-day-group-head::before {

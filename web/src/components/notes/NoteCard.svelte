@@ -1,5 +1,5 @@
 <script lang="ts">
-  /* One account's card for one game in Game notes (Ultra's noteCard): the title with the account's tag and a
+  /* One account's card for one game in Game notes (Ultra's noteCard): the title with a
      per-card "as of" marker, the in-game header, and beside both the card's game links (NoteCardLinks), then the lines. An error replaces the lines; a snapshot too old to
      trust shows a spinner instead of numbers nobody should act on. The right edge is the width grip
      (lib/noteWidthDrag.ts), keyed by the card's key; the title drags the card to another place (lib/noteCardDrag.ts). */
@@ -33,10 +33,9 @@
     <div class="note-head-text">
       <h3 class="note-drag" title="Drag to reorder" onpointerdown={(event) => startCardDrag(event, event.currentTarget, cardEl, box, ondrop)}>
         <span class="note-title">{card.label || card.game}</span>
-        <span class="note-account" data-testid="note-account">{card.accountName}</span>
         {#if card.stale}<span class="meta">as of {card.stale}</span>{/if}
       </h3>
-      {#if card.header}<div class="sub">{card.header}</div>{/if}
+      {#if card.header || card.accountName}<div class="sub">{card.header || card.accountName}</div>{/if}
     </div>
     <NoteCardLinks game={card.game} />
   </div>

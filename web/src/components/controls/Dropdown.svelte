@@ -222,11 +222,9 @@
   }
 
   .dropdown-label {
-    font-size: 11px;
+    font-size: 14px;
     font-weight: 700;
-    text-transform: uppercase;
-    letter-spacing: 0.8px;
-    color: var(--accent);
+    color: var(--heading);
   }
 
   .dropdown-value {

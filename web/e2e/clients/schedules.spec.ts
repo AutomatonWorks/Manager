@@ -66,7 +66,7 @@ test('the current pick is scheduled from the Schedules tab, then disabled and de
   const card = await openCard(page, { online: true });
   await card.getByRole('tab', { name: 'Schedules' }).click();
   const pane = card.getByTestId('client-schedules');
-  await expect(pane).toHaveText('Nothing scheduled. Use Schedule on the Run tab.');
+  await expect(pane).toHaveText('Nothing scheduled.');
   await expect(card.getByRole('button', { name: 'Schedule queue' })).toBeDisabled();
 
   await card.getByRole('tab', { name: 'Run', exact: true }).click();
@@ -89,17 +89,23 @@ test('the current pick is scheduled from the Schedules tab, then disabled and de
   expect(stored).toMatchObject([{ at: '06:30', days: [0, 4], wake: true, enabled: true,
     steps: [{ automaton: 'Test-Automaton', mode: 'dailies', onFinish: 'none' }] }]);
   const row = pane.getByTestId('schedule-row');
-  await expect(row.locator('.when')).toHaveText('06:30');
-  await expect(row.locator('.info')).toHaveText('Mon Fri - run Test-Automaton - wake first');
+  await expect(pane.locator('.queue-head .qs-txt')).toHaveText(['Time', 'Days', 'Run']);
+  await expect(row.locator('.qs-time')).toHaveText('06:30');
+  await expect(row.locator('.qs-days')).toHaveText('Mon Fri');
+  await expect(row.locator('.qs-run')).toHaveText('Test-Automaton - wake first');
   await expect(card.getByRole('tab', { name: /Schedules/ })).toContainText('1');
   await expect(card.locator('.auto-badges .tag')).toHaveAttribute('data-tip', /next .+ \(manager clock\)/);
 
-  await row.getByRole('button', { name: 'Disable' }).click();
+  const enabled = row.getByRole('checkbox');
+  await expect(enabled).toBeChecked();
+  await row.locator('.switch').click();
   await expect(row).toHaveClass(/off/);
-  await row.getByRole('button', { name: 'Enable' }).click();
+  await expect(enabled).not.toBeChecked();
+  await row.locator('.switch').click();
   await expect(row).not.toHaveClass(/off/);
+  await expect(enabled).toBeChecked();
   await row.getByRole('button', { name: 'Delete this schedule' }).click();
-  await expect(pane).toHaveText('Nothing scheduled. Use Schedule on the Run tab.');
+  await expect(pane).toHaveText('Nothing scheduled.');
 });
 
 test('a macro is Run-only: Schedule run is greyed out and says why', async ({ page }) => {
@@ -137,7 +143,8 @@ test('the staged queue is scheduled as one run, with no wake', async ({ page }) 
   await modal.locator('.sched-wake .switch').click();
   await expect(modal.getByRole('checkbox', { name: 'Wake the PC first' })).not.toBeChecked();
   await modal.getByRole('button', { name: 'Schedule', exact: true }).click();
-  await expect(card.getByTestId('schedule-row').locator('.info')).toHaveText('every day - run 2 steps');
+  await expect(card.getByTestId('schedule-row').locator('.qs-days')).toHaveText('Every day');
+  await expect(card.getByTestId('schedule-row').locator('.qs-run')).toHaveText('2 steps');
   const stored = (await (await page.request.get('/api/schedules')).json()).schedules;
   expect(stored).toMatchObject([{ at: '05:00', days: [], wake: false }]);
   expect(stored[0].steps).toHaveLength(2);

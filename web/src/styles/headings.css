@@ -1,0 +1,70 @@
+/* Keep titles, calendar categories and column labels consistent across views. */
+h1, h2, h3, h4, h5, h6,
+.hdr-view,
+.cal-section,
+.cal-account-head,
+.cal-month-label,
+.cal-dow,
+.datefield-cal-head > span,
+.line-group-head,
+.th-title,
+.zzz-col-head,
+.zzz-coffee-heading,
+.drawer-section,
+.hdr-link-menu-title,
+.sel-field > span,
+.client-queue .queue-head > *,
+#videoTitle,
+.stream-stats .stat-head > span {
+  color: var(--heading);
+}
+
+h2, h3, h4, h5, h6,
+.cal-section,
+.line-group-head,
+.zzz-col-head,
+#videoTitle {
+  font-size: 16px;
+}
+
+.section-head h2,
+.client-head .clients-title {
+  font-size: 15px;
+  text-transform: uppercase;
+  letter-spacing: 0.015em;
+}
+
+.cal-account-head,
+.sub.cal-month-label,
+.cal-dow,
+.datefield-cal-head > span,
+.line-group-head .choice-col,
+.th-title,
+.zzz-coffee-heading,
+.drawer-section,
+.hdr-link-menu-title,
+.sel-field > span,
+.client-queue .queue-head > *,
+.stream-stats .stat-head > span {
+  font-size: 14px;
+}
+
+.th-title,
+.cal-month-label,
+.stream-stats .stat-head > span {
+  font-weight: 600;
+}
+
+/* Video controls are always on a dark overlay, including in the light theme. */
+.video-shell {
+  --heading: var(--ice-blue);
+}
+
+.stream-stats .stat-head,
+.card h3 .meta {
+  flex-wrap: wrap;
+}
+
+.th-unit-note {
+  font-weight: 400;
+}

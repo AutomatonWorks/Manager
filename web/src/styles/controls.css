@@ -251,13 +251,10 @@ input[aria-invalid='true'] {
   gap: 10px;
   margin: 0 2px 14px;
   min-height: 36px;
+  flex-wrap: wrap;
 }
 
 .section-head h2 {
-  font-size: 12px;
-  text-transform: uppercase;
-  letter-spacing: 1.2px;
-  color: var(--dim);
   margin: 0;
   font-weight: 700;
 }

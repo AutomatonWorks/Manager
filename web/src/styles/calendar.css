@@ -149,15 +149,12 @@
 }
 
 .cal-section {
-  font-size: 11px;
-  text-transform: uppercase;
-  letter-spacing: 1px;
-  color: var(--faint);
   font-weight: 700;
   margin: 6px 0 0;
   display: flex;
   align-items: center;
   gap: 8px;
+  flex-wrap: wrap;
 }
 
 .cal-section:first-child {
@@ -193,11 +190,9 @@
   padding-bottom: 3px;
   margin: 10px 0 4px;
   border-bottom: 1px solid var(--line2);
-  font-size: 12px;
   font-weight: 700;
-  letter-spacing: 0.9px;
-  text-transform: uppercase;
-  color: var(--accent);
+  flex-wrap: wrap;
+  overflow-wrap: anywhere;
 }
 
 .cal-account-head:first-child {
@@ -362,8 +357,9 @@
   color: var(--faint);
 }
 
-.line .timer {
-  font-size: 12px;
+.line .timer,
+.snooze-countdown {
+  font-size: 13px;
   font-weight: 600;
 }
 
@@ -374,17 +370,8 @@
   background: color-mix(in srgb, currentColor 14%, transparent);
 }
 
-.snooze-pill {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  font-size: 12px;
-  font-weight: 600;
-  line-height: 1;
-  color: var(--panel);
-  background: var(--snooze);
-  border-radius: var(--radius);
-  padding: 3px 8px;
+.snooze-countdown {
+  color: var(--snooze);
 }
 
 /* ---------- Completed / Upcoming lists ---------- */
@@ -420,7 +407,13 @@
 .compl-status {
   display: flex;
   align-items: center;
-  gap: 8px;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+}
+
+.compl-status .timer,
+.snooze-countdown {
+  white-space: nowrap;
 }
 
 /* only as wide as its text, so hovering the empty rest of the line opens nothing */
@@ -491,7 +484,7 @@ button.snooze-nav {
     flex-wrap: wrap;
   }
 
-  .line .val {
+  .line .val:not(.timer) {
     flex: none;
     font-size: 12.5px;
   }

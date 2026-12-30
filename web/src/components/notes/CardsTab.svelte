@@ -95,12 +95,7 @@
     display: flex;
     justify-content: center;
     flex: none;
-    width: 48px;
-  }
-
-  .line-group-head .choice-col {
-    color: var(--dim);
-    font-size: 12px;
+    width: 56px;
   }
 
   .card-choice {

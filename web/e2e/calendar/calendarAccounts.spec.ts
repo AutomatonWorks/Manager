@@ -10,7 +10,7 @@ const NAME = 'E2E per-account chore';
 const HOUR = 3600;
 const DAY = 86400;
 const MAIN = { id: 'acc-main', name: 'Main', nickname: 'Pilot' };
-const ALT = { id: 'acc-alt', name: 'Alt', nickname: '' };
+const ALT = { id: 'acc-alt', name: 'Alt', nickname: 'Alt' };
 
 interface Mock {
   tracked: string[];
@@ -101,14 +101,13 @@ function newMock(tracked: string[]): Mock {
   return { tracked, order: [MAIN.id, ALT.id], multiAccount: true, tracking: '', done: {}, sent: [] };
 }
 
-test('a card with one tracked account shows its heading, and Manage turns a second one on', async ({ page }) => {
+test('account headings appear only after Manage enables a second account for this game', async ({ page }) => {
   const mock = newMock([MAIN.id]);
   await mockServer(page, mock);
   await page.goto('/');
   const sections = zzzCard(page).getByTestId('cal-account');
   await expect(sections).toHaveCount(1);
-  await expect(sections.first().getByTestId('cal-account-head')).toContainText('Main');
-  await expect(sections.first().getByTestId('cal-account-head')).toContainText('Pilot');
+  await expect(sections.getByTestId('cal-account-head')).toHaveCount(0);
   await expect(page.getByRole('button', { name: /^Account:/ })).toHaveCount(0);
 
   await zzzCard(page).getByRole('button', { name: 'Manage' }).click();
@@ -128,6 +127,7 @@ test('a card with one tracked account shows its heading, and Manage turns a seco
   await dialog.getByRole('button', { name: 'Done' }).click();
   await expect(dialog).toHaveCount(0);
   await expect(sections).toHaveCount(2);
+  await expect(sections.getByTestId('cal-account-head')).toHaveText([/Main\s*Pilot/, 'Alt']);
   await expect(page.getByRole('button', { name: 'Account: All accounts' })).toBeVisible();
 });
 

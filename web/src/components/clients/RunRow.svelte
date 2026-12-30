@@ -129,7 +129,7 @@
   }
 </script>
 
-<div class="client-actions">
+<div class="run-fields">
   <label class="sel-field f-auto">
     <span>Game</span>
     <select class="sel-auto" value={automatonId} onchange={(event) => save(event.currentTarget.value, '', saved.onFinish ?? 'none')}>
@@ -174,22 +174,24 @@
       {/each}
     </select>
   </label>
-  <button
-    class="icon quiet btn-cog"
-    disabled={cogBlock !== ''}
-    title={cogBlock || `Settings for ${automatonId}`}
-    aria-label={cogBlock || `Settings for ${automatonId}`}
-    onclick={() => onsettings(automatonId)}
-  >
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"
-      ><circle cx="12" cy="12" r="3.2" /><path
-        d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.9-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1A1.7 1.7 0 0 0 8.9 19a1.7 1.7 0 0 0-1.9.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.9 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1A1.7 1.7 0 0 0 4.6 8.9a1.7 1.7 0 0 0-.3-1.9l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.9.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.9-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.9V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1Z"
-      /></svg
-    >
-  </button>
+</div>
+<div class="queue-actions run-actions">
   <button class="primary" disabled={!client.online || (pick === '') || sending || needsAccount}
     onpointerenter={warm} onfocus={warm}
     title={needsAccount ? CHOOSE_ACCOUNT : ''} onclick={run}>Run</button>
   <button disabled={(pick === '') || macro || needsAccount} onpointerenter={warm} onfocus={warm}
     title={macro ? MACRO_ONLY_NOW : needsAccount ? CHOOSE_ACCOUNT : QUEUE_TITLE} onclick={queue}>+ Queue</button>
+  <button
+    class="btn-cog"
+    disabled={cogBlock !== ''}
+    title={cogBlock || `Settings for ${automatonId}`}
+    aria-label={cogBlock || `Settings for ${automatonId}`}
+    onclick={() => onsettings(automatonId)}
+  >
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"
+      ><circle cx="12" cy="12" r="3.2" /><path
+        d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.9-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1A1.7 1.7 0 0 0 8.9 19a1.7 1.7 0 0 0-1.9.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.9 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1A1.7 1.7 0 0 0 4.6 8.9a1.7 1.7 0 0 0-.3-1.9l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.9.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.9-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.9V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1Z"
+      /></svg
+    ><span>Game settings</span>
+  </button>
 </div>

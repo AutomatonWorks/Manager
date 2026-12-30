@@ -191,7 +191,7 @@ test('one card per game with its account, header, lines, meters and the snapshot
   await expect(cards).toHaveCount(2);
   await expect(cards.nth(0)).toHaveAttribute('data-game', 'genshin');
   await expect(cards.nth(0).locator('.note-title')).toHaveText('Genshin Impact');
-  await expect(cards.nth(0).getByTestId('note-account')).toHaveText('Pilot');
+  await expect(cards.nth(0).locator('h3')).toHaveText('Genshin Impact');
   await expect(cards.nth(0).locator('.sub')).toHaveText('Genshin Impact - Test Pilot - UID 100000001');
   const resin = cards.nth(0).getByTestId('note-line').first();
   await expect(resin.locator('.lbl')).toHaveText('Resin');
@@ -435,7 +435,7 @@ test('the Account filter narrows the cards to one account and is remembered', as
   await page.keyboard.press('Escape');
   await expect(page.getByRole('button', { name: 'Account: Reroll 2' })).toBeFocused();
   await expect(page.getByTestId('note-card')).toHaveCount(1);
-  await expect(page.getByTestId('note-account')).toHaveText('Reroll 2');
+  await expect(page.getByTestId('note-card')).toHaveAttribute('data-key', 'genshin:a2');
 
   await page.reload();
   await expect(page.getByTestId('note-card')).toHaveCount(1);

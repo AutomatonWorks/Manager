@@ -9,6 +9,9 @@
   --line: #262a38;
   --line2: #303548;
   --fg: #f3f5fb;
+  --ice-blue: #d0dbf2;
+  --lavender: #c6abff;
+  --heading: var(--ice-blue);
   --dim: #b4bacb;
   --faint: #8b93a5;
   --accent: #7aa2f7;
@@ -39,6 +42,8 @@
   --line: #e2e5ec;
   --line2: #d3d7e2;
   --fg: #14171f;
+  --heading: #294573;
+  --lavender: #7044ac;
   --dim: #4b5261;
   --faint: #6d7484;
   --accent: #3b5fd9;

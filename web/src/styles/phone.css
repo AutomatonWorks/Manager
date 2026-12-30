@@ -72,10 +72,9 @@
 
   .brand h1 {
     flex: 0 1 auto;
-    font-size: 11px;
+    font-size: 14px;
     font-weight: 600;
-    color: var(--faint);
-    letter-spacing: 0;
+    white-space: normal;
   }
 
   .hdr-view {
@@ -132,8 +131,12 @@
     overflow: visible;
   }
 
-  main[data-view='control'] .queue-head > * {
+  main[data-view='control'] .queue-head > :not(.qs-on, .qs-del) {
     position: static;
+  }
+
+  main[data-view='control'] .client-queue {
+    overflow-x: auto;
   }
 
   /* ---------- the drawer ---------- */
@@ -283,11 +286,7 @@
 
   .drawer-section {
     padding: 6px 18px 4px;
-    font-size: 11px;
     font-weight: 700;
-    letter-spacing: 1px;
-    text-transform: uppercase;
-    color: var(--faint);
   }
 
   .drawer-links .hdr-links {

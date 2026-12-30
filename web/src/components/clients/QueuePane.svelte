@@ -101,17 +101,13 @@
       <button class="primary" disabled={(!client.online) || (problem !== '')} title={problem || undefined} onclick={runQueue}
         >Run queue ({activeSteps(steps).length})</button
       >
-      <button class="quiet" onclick={() => setQueue(client.clientId, [])}>Clear</button>
+      <button onclick={() => setQueue(client.clientId, [])}>Clear</button>
       {#if problem}<span class="sub">{problem}</span>{/if}
     </div>
   {/if}
 </div>
 
 <style>
-  .client-queue :global(.queue-head > *) {
-    text-transform: none;
-  }
-
   @container (430px < width <= 600px) {
     .client-queue :global(.qs-stage) {
       display: none;
@@ -135,7 +131,7 @@
   .client-queue :global(.queue-row .queue-num) {
     background: none;
     color: var(--dim);
-    font-size: 12px;
+    font-size: 15px;
     font-weight: 400;
     font-variant-numeric: tabular-nums;
   }
@@ -145,7 +141,7 @@
       .client-queue {
         grid-template-columns:
           max-content max-content var(--queue-auto, max-content) var(--queue-mode, fit-content(38%))
-          var(--queue-stage, minmax(52px, 1fr)) var(--queue-finish, max-content) max-content max-content;
+          var(--queue-stage, minmax(76px, 1fr)) var(--queue-finish, max-content) auto max-content;
       }
 
       /* Game and account share one header but align independently across rows. */
@@ -168,10 +164,6 @@
         align-items: stretch;
       }
 
-      .client-queue :global(.queue-head > :is(.qs-auto, .qs-mode, .qs-stage, .qs-finish)) {
-        padding-right: 10px;
-      }
-
       .client-queue:global(.sized-game) :global(.qs-auto > .qs-account) {
         max-width: none;
       }
@@ -184,8 +176,8 @@
     @container (430px < width <= 600px) {
       .client-queue {
         grid-template-columns:
-          max-content max-content var(--queue-auto, max-content) var(--queue-stacked, minmax(0, 1fr))
-          0 var(--queue-finish, max-content) max-content max-content;
+          max-content max-content var(--queue-auto, max-content) var(--queue-stacked, minmax(auto, 1fr))
+          0 var(--queue-finish, max-content) auto max-content;
       }
     }
   }

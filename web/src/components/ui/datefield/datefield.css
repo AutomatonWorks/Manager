@@ -250,9 +250,9 @@
 
 /* weekday names over the two month-shaped grids (Day, and the calendar popup) */
 .datefield-dow {
-  font-size: 10px;
+  font-size: 14px;
   font-weight: 600;
-  color: var(--faint);
+  color: var(--heading);
   text-align: center;
   line-height: 1;
   padding-bottom: 2px;

@@ -39,10 +39,6 @@
 }
 
 .cal-dow {
-  font-size: 10px;
-  text-transform: uppercase;
-  letter-spacing: 0.5px;
-  color: var(--faint);
   text-align: center;
   padding: 2px 0;
   font-weight: 700;

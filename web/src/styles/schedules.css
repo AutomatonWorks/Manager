@@ -1,21 +1,32 @@
 /* A card's Schedules tab, the schedule dialog (Ultra's clients.css "this client's schedules" and modals.css
    .sched-days / .daychip) and the one-line text dialog. */
 
-.client-schedules {
-  display: flex;
-  flex-direction: column;
+.client-queue.client-schedules {
+  grid-template-columns: var(--queue-time, max-content) var(--queue-days, fit-content(30%))
+    var(--queue-run, minmax(100px, 1fr)) auto max-content;
 }
 
-.client-schedules .sched-row {
-  padding: 7px 2px;
+.client-schedules .qs-on {
+  grid-column: 4;
 }
 
-.client-schedules .sched-row.off {
-  opacity: 0.5;
+.client-schedules .qs-del {
+  grid-column: 5;
 }
 
-.client-schedules .when {
-  min-width: 46px;
+.client-schedules .queue-row > .qs-time {
+  font-weight: 600;
+}
+
+.client-schedules .queue-row > :is(.qs-days, .qs-run) {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+@container (max-width: 430px) {
+  .client-queue.client-schedules {
+    grid-template-columns: max-content minmax(60px, 1fr) minmax(90px, 2fr) auto max-content;
+  }
 }
 
 #schedModalWhat {

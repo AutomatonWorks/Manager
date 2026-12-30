@@ -49,9 +49,9 @@ describe('nextRunFor', () => {
 
 describe('scheduleSummary', () => {
   it('says the days, what runs and whether it wakes the PC', () => {
-    expect(scheduleSummary(schedule())).toBe('every day - run Test-Automaton - wake first');
-    expect(scheduleSummary(schedule({ days: [0, 6], wake: false }))).toBe('Mon Sun - run Test-Automaton');
-    expect(scheduleSummary(schedule({ steps: [STEP, STEP] }))).toBe('every day - run 2 steps - wake first');
+    expect(scheduleSummary(schedule())).toEqual({ days: 'Every day', run: 'Test-Automaton - wake first' });
+    expect(scheduleSummary(schedule({ days: [0, 6], wake: false }))).toEqual({ days: 'Mon Sun', run: 'Test-Automaton' });
+    expect(scheduleSummary(schedule({ steps: [STEP, STEP] }))).toEqual({ days: 'Every day', run: '2 steps - wake first' });
   });
 });
 

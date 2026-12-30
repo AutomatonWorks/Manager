@@ -134,10 +134,6 @@
 }
 
 .hdr-link-menu-title {
-  font-size: 11px;
-  text-transform: uppercase;
-  letter-spacing: 0.5px;
-  color: var(--faint);
   font-weight: 700;
   padding: 4px 8px 6px;
 }

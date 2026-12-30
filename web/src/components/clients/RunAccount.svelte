@@ -83,7 +83,3 @@
     </button>
   {/if}
 {/if}
-
-<style>
-  .run-account { flex: 1 1 90px; }
-</style>

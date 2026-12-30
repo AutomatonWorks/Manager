@@ -80,9 +80,9 @@ export function windowDates(row: CalendarRow): string {
   const pad = (value: number): string => String(value).padStart(2, '0');
   const format = (seconds: number): string => {
     const date = new Date(seconds * 1000);
-    return `${pad(date.getDate())}/${pad(date.getMonth() + 1)}/${date.getFullYear()} ${pad(date.getHours())}:${pad(date.getMinutes())}`;
+    return `${pad(date.getDate())}/${pad(date.getMonth() + 1)}/${date.getFullYear()}\u00a0${pad(date.getHours())}:${pad(date.getMinutes())}`;
   };
-  return `${format(row.startTime)} - ${format(row.endTime)}`;
+  return `${format(row.startTime)}\u00a0- ${format(row.endTime)}`;
 }
 
 const FIELD_LABELS: Record<string, string> = {

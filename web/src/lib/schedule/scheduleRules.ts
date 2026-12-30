@@ -1,5 +1,5 @@
 /* What a stored schedule says (Ultra's schedules.js, the logic half): when it next comes
-   round, its one-line summary, and the body that creates one. A schedule is a run dispatched at a time: the same step
+   round, its summary columns, and the body that creates one. A schedule is a run dispatched at a time: the same step
    list the queue stores, handed to the same command when the clock comes round. No DOM here. */
 
 import type { QueueStep } from '../dashboard/dashboardState.svelte';
@@ -58,12 +58,12 @@ export function nextRunFor(schedules: Schedule[], automaton: string, now: Date):
   return soonest;
 }
 
-export function scheduleSummary(schedule: Schedule): string {
-  const when = schedule.days.length > 0 ? schedule.days.map((day) => DAYS[day]).join(' ') : 'every day';
+export function scheduleSummary(schedule: Schedule): { days: string; run: string } {
+  const days = schedule.days.length > 0 ? schedule.days.map((day) => DAYS[day]).join(' ') : 'Every day';
   const count = schedule.steps.length;
   const name = schedule.steps[0]?.accountName;
-  const what = count === 1 ? `run ${schedule.steps[0].automaton}${name ? ' (' + name + ')' : ''}` : `run ${count} steps`;
-  return `${when} - ${what}${schedule.wake ? ' - wake first' : ''}`;
+  const what = count === 1 ? `${schedule.steps[0].automaton}${name ? ' (' + name + ')' : ''}` : `${count} steps`;
+  return { days, run: schedule.wake ? `${what} - wake first` : what };
 }
 
 export function scheduleBody(clientId: string, steps: QueueStep[], at: string, days: Set<number>, wake: boolean): ScheduleBody {
