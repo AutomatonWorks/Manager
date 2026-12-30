@@ -8,6 +8,7 @@
      bool         true / false
      number       an int, "min" and "max" (null = no bound); "not_below"? / "not_above"?: key of a number it may not pass
      choice       one of "choices": [{"value", "label"}] (ints or strings, sent back with their own type)
+     multi_choice a list of enabled values from "choices"
      stage        {"type": id, "stage": id} from "stages", or null for none
 
    The automaton checks every value it is sent and refuses the write with the key that failed. */
@@ -22,6 +23,8 @@ export interface Choice {
 export interface FieldDef {
   key: string;
   type: string;
+  /** Generic control using the same JSON values when this widget is unknown. */
+  fallback?: string;
   label: string;
   default: unknown;
   help?: string;
@@ -42,6 +45,7 @@ export interface SettingsGroup {
   tab?: string;
   /** a bool field shown as a switch in the group's header; while it is off the rest of the group is greyed out */
   toggle?: string;
+  team?: { id: number; default_key: string; slot_key: string; mindscape_key: string; labels: string[] };
 }
 
 export interface SettingsTab {
@@ -85,7 +89,14 @@ export interface StagePick {
 
 export type SettingValues = Record<string, unknown>;
 
-export const EDITABLE_TYPES = new Set(['bool', 'number', 'choice', 'stage']);
+const CONTROLS = new Set(['bool', 'number', 'choice', 'stage', 'multi_choice']);
+
+export function controlType(field: FieldDef): string | undefined {
+  if (CONTROLS.has(field.type)) {
+    return field.type;
+  }
+  return field.fallback && CONTROLS.has(field.fallback) ? field.fallback : undefined;
+}
 
 /** The schema, or why it cannot be shown. */
 export function readSchema(raw: Record<string, unknown> | undefined): { schema: SettingsSchema } | { problem: string } {
@@ -144,6 +155,40 @@ export function changedValues(original: SettingValues, current: SettingValues): 
     }
   }
   return changes;
+}
+
+/** Team order can change with the selected account's mindscape, even after the manifest was written. */
+export function accountGroups(groups: SettingsGroup[], values: SettingValues): SettingsGroup[] {
+  const defaultKey = groups.find((group) => group.team)?.team?.default_key;
+  if (!defaultKey) {
+    return groups;
+  }
+  const enabled: Choice[] = [];
+  const titled = groups.map((group) => {
+    const { team, toggle } = group;
+    if (!team || !toggle) {
+      return group;
+    }
+    const title = team.labels[Number(values[team.mindscape_key])] ?? group.title;
+    if (values[toggle] === true) {
+      enabled.push({ value: team.id, label: title });
+    }
+    return { ...group, title };
+  });
+  return titled.map((group) => {
+    if (!group.fields.some((field) => field.key === defaultKey)) {
+      return group;
+    }
+    const fields = group.fields.map((field) => {
+      if (field.key !== defaultKey) {
+        return field;
+      }
+      const none = field.choices?.filter((choice) => choice.value === 0) ?? [];
+      const choices = values[defaultKey] ? enabled : [...none, ...enabled];
+      return { ...field, choices };
+    });
+    return { ...group, fields };
+  });
 }
 
 /** The groups split by tab, General first, the others in the order the schema first names them. */

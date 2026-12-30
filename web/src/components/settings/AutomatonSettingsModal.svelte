@@ -8,25 +8,27 @@
   import { errorText, type ClientInfo } from '../../lib/api';
   import { versionLine } from '../../lib/clients/clients';
   import { showMessage } from '../../lib/dialogs/dialogs.svelte';
-  import { appliedNotice, changedValues, readSchema, settingsColumns, settingsTabs, type SettingValues } from '../../lib/settings/settingsSchema';
+  import { accountGroups, appliedNotice, changedValues, readSchema, settingsColumns, settingsTabs, type SettingValues } from '../../lib/settings/settingsSchema';
   import { writeAccount, type Account, type AccountValues } from '../../lib/settings/settingsSession';
   import { cachedValues, editorAccounts, forgetLocks, forgetValues } from '../../lib/clients/automatonCache';
 
   interface Props {
     clientId: string;
     automatonId: string;
+    initialAccount?: string;
     /** the live client, undefined once it was removed */
     client: ClientInfo | undefined;
     onclose: () => void;
   }
 
-  let { clientId, automatonId, client, onclose }: Props = $props();
+  let { clientId, automatonId, initialAccount, client, onclose }: Props = $props();
 
   const entry = $derived(client?.automatons.find((candidate) => candidate.id === automatonId));
   const hostname = $derived(client?.name || clientId);
   const online = $derived(client?.online === true);
+  let values = $state<SettingValues>({});
   const parsed = $derived(readSchema(entry?.manifest?.remoteSettings));
-  const tabs = $derived('problem' in parsed ? [] : settingsTabs(parsed.schema.groups));
+  const tabs = $derived('problem' in parsed ? [] : settingsTabs(accountGroups(parsed.schema.groups, values)));
   // the tab stays put when the account changes
   let tabKey = $state('');
   const shownTab = $derived(tabs.find((tab) => tab.key === tabKey) ?? tabs[0]);
@@ -38,7 +40,6 @@
   let accounts = $state<Account[]>([]);
   let account = $state('');
   let original = $state<SettingValues>({});
-  let values = $state<SettingValues>({});
   let pending = $state(false);
   let loaded = $state(false);
   let saving = $state(false);
@@ -71,7 +72,7 @@
     const seq = ++readSeq;
     message = `Reading settings from ${hostname}...`;
     editorAccounts(clientId, automatonId, entry?.manifest?.remoteSettings?.includeFirst === true)
-      .then(({ accounts: found, first }) => {
+      .then(({ accounts: found, active, first }) => {
         if (seq !== readSeq) {
           return;
         }
@@ -80,7 +81,12 @@
           message = 'This automaton has no accounts yet.';
           return;
         }
-        void showAccount(found[0].id, first);
+        const selected = initialAccount || active;
+        if (!found.some((item) => item.id === selected)) {
+          message = 'The selected account is no longer available. Choose another account.';
+          return;
+        }
+        void showAccount(selected, selected === found[0].id ? first : undefined);
       })
       .catch((error: unknown) => {
         if (seq === readSeq) {
@@ -94,6 +100,22 @@
 
   function setValue(key: string, value: unknown): void {
     values[key] = value;
+    if ('problem' in parsed) {
+      return;
+    }
+    const team = parsed.schema.groups.find((group) => group.toggle === key)?.team;
+    if (!team) {
+      return;
+    }
+    if (value && !values[team.slot_key]) {
+      values[team.slot_key] = 1;
+    }
+    if (!value) {
+      values[team.slot_key] = original[team.slot_key];
+    }
+    if (!value && (values[team.default_key] === team.id)) {
+      values[team.default_key] = 0;
+    }
   }
 
   async function save(): Promise<void> {
@@ -145,6 +167,9 @@
             <label class="settings-account">
               <span>Account</span>
               <select value={account} disabled={!online || saving} onchange={(event) => void showAccount(event.currentTarget.value)}>
+                {#if !account}
+                  <option value="" disabled>Choose account</option>
+                {/if}
                 {#each accounts as option (option.id)}
                   <option value={option.id}>{option.name}</option>
                 {/each}

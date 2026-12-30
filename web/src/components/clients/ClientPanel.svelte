@@ -9,7 +9,7 @@
 
   interface Props {
     client: ClientInfo;
-    onsettings: (automatonId: string) => void;
+    onsettings: (automatonId: string, account?: string) => void;
     onstage: (automatonId: string, target: StageTarget, open: StageOpen) => void;
     onschedule: (steps: QueueStep[]) => void;
   }

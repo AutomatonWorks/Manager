@@ -4,6 +4,7 @@ import {
   appliedNotice,
   boundedField,
   changedValues,
+  controlType,
   isDisabled,
   isShown,
   isToggledOff,
@@ -27,6 +28,15 @@ const area: FieldDef = {
 };
 const temple: FieldDef = { key: 'Temple', type: 'bool', label: 'Temple', default: false, shown_when: ['Area', 2] };
 const perRun: FieldDef = { key: 'PerRun', type: 'number', label: 'Per run', default: 5, min: 0, max: 99, disabled_by: 'Lock' };
+
+describe('controlType', () => {
+  it('uses a declared fallback for unfamiliar widgets and never guesses from the value', () => {
+    expect(controlType({ ...area, type: 'map', fallback: 'choice' })).toBe('choice');
+    expect(controlType({ ...area, type: 'map' })).toBeUndefined();
+    expect(controlType({ ...area, type: 'map', fallback: 'path' })).toBeUndefined();
+    expect(controlType({ ...area, fallback: 'number' })).toBe('choice');
+  });
+});
 
 describe('boundedField', () => {
   const keep: FieldDef = { key: 'Keep', type: 'number', label: 'Keep', default: 700, min: 0, max: 1000, not_above: 'Start' };

@@ -12,6 +12,10 @@ const team = (id: string, label: string, hero: string): Record<string, unknown> 
   title: label,
   tab: 'Teams',
   toggle: `${id}Enabled`,
+  team: {
+    id: id === 'Miyabi' ? 1 : 2, default_key: 'DefaultTeam', slot_key: `${id}Slot`, mindscape_key: `${id}Mindscape`,
+    labels: id === 'Ysg' ? [label, 'Zhao, Sunna and Ye Shunguang'] : [],
+  },
   fields: [
     { key: `${id}Enabled`, type: 'bool', label: 'Enable', default: false },
     number(`${id}Slot`, 'Squad preset slot', 10),
@@ -21,6 +25,7 @@ const team = (id: string, label: string, hero: string): Record<string, unknown> 
 
 const TEAM_SCHEMA = {
   version: 1,
+  includeFirst: true,
   groups: [
     {
       title: 'Dailies',
@@ -51,6 +56,8 @@ const TEAM_SCHEMA = {
     {
       title: 'Outpost Commissions',
       fields: [
+        { key: 'Agents', type: 'roster', fallback: 'multi_choice', label: 'Hollow Zero agents', default: [11],
+          choices: [{ value: 11, label: 'Anby' }, { value: 22, label: 'Jane' }] },
         { ...number('OutpostMax', 'Commissions per run', 999), help: 'Commissions per run. 0 = no limit.', disabled_by: 'OutpostLock' },
         { key: 'OutpostLock', type: 'bool', label: 'Lock at weekly cap', default: false, help: 'Stop at 1000 weekly points.' },
       ],
@@ -75,6 +82,7 @@ const TEAM_SCHEMA = {
 };
 
 const TEAM_VALUES = {
+  Agents: [11],
   Area: 1, coffee: 80, promoter_column: 3, promoter_row: 1, trainingTarget_column: 2, trainingTarget_row: 1,
   max_cards_per_run: 5, end_screen: 1, OutpostMax: 0, OutpostLock: true, PresetSkip: false, DefaultTeam: 2,
   MiyabiEnabled: false, MiyabiSlot: 2, MiyabiMindscape: 1, YsgEnabled: true, YsgSlot: 3, YsgMindscape: 0,
@@ -89,7 +97,7 @@ async function withTeamAutomaton(page: Page, writes: unknown[]): Promise<void> {
       status: { state: 'idle', macro: '', step: '', run: null, lastEnd: null },
       manifest: {
         app: 'Zed-Automaton', appVersion: '3.3.52', commonsVersion: '2.55.0', launchModes: [], macros: [],
-        remoteOps: ['accounts', 'schema', 'read', 'write'], remoteSettings: TEAM_SCHEMA,
+        accountModes: ['daily'], remoteOps: ['accounts', 'schema', 'read', 'write'], remoteSettings: TEAM_SCHEMA,
       },
     }];
     await route.fulfill({ response, json: body });
@@ -99,9 +107,13 @@ async function withTeamAutomaton(page: Page, writes: unknown[]): Promise<void> {
     const op = request.data.request?.op;
     let result: Record<string, unknown> = { ok: true, applied: 'now' };
     if (op === 'accounts') {
-      result = { ok: true, accounts: [{ id: '0', name: 'Yamato' }] };
+      result = { ok: true, accounts: [{ id: '0', name: 'Yamato' }, { id: '7', name: 'Alt' }], active: '0' };
+      if (request.data.request.includeFirst) {
+        result.first = { values: TEAM_VALUES, pending: false };
+      }
     } else if (op === 'read') {
-      result = { ok: true, values: TEAM_VALUES, pending: false };
+      const values = request.data.request.account === '7' ? { ...TEAM_VALUES, Area: 2, Agents: [22], YsgMindscape: 1 } : TEAM_VALUES;
+      result = { ok: true, values, pending: false };
     } else if (op === 'write') {
       writes.push(request.data.request);
     }
@@ -111,6 +123,27 @@ async function withTeamAutomaton(page: Page, writes: unknown[]): Promise<void> {
 
 test.afterEach(async ({ page }) => {
   await page.unrouteAll({ behavior: 'ignoreErrors' });
+});
+
+test('game settings reads and saves the account picked on the card', async ({ page }) => {
+  const writes: unknown[] = [];
+  await withTeamAutomaton(page, writes);
+  await page.goto('/');
+  await page.locator('#clients .run-account select').selectOption('7');
+  await page.getByRole('button', { name: 'Settings for Zed-Automaton' }).click();
+  const modal = page.getByRole('dialog', { name: 'Zed-Automaton settings' });
+  await expect(modal.getByLabel('Account', { exact: true })).toHaveValue('7');
+  await expect(modal.getByLabel('Dailies area').locator('option:checked')).toHaveText('Waifei');
+  await modal.getByText('Hollow Zero agents', { exact: false }).click();
+  await expect(modal.getByLabel('Jane')).toBeChecked();
+  await expect(modal.getByLabel('Anby')).not.toBeChecked();
+  await modal.getByLabel('Anby').check();
+  await modal.getByRole('tab', { name: 'Teams' }).click();
+  await expect(modal.locator('.line-group-head').getByText('Zhao, Sunna and Ye Shunguang')).toBeVisible();
+  await expect(modal.getByLabel('Default team used').locator('option')).toHaveText(['Zhao, Sunna and Ye Shunguang']);
+  await modal.getByRole('button', { name: 'Save' }).click();
+  await expect(modal).toHaveCount(0);
+  expect(writes).toEqual([{ op: 'write', account: '7', values: { Agents: [11, 22] }, source: 'dashboard' }]);
 });
 
 test('the teams sit on their own tab, each with its switch in the header', async ({ page }) => {

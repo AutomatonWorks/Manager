@@ -28,7 +28,7 @@
     open: StageOpen;
   }
 
-  let settingsTarget = $state<SettingsTarget | null>(null);
+  let settingsTarget = $state<(SettingsTarget & { account?: string }) | null>(null);
   let stageModal = $state<StageModalTarget | null>(null);
   let scheduleTarget = $state<{ clientId: string; steps: QueueStep[] } | null>(null);
 
@@ -68,7 +68,7 @@
       {@const client = current}
       <ClientPanel
         {client}
-        onsettings={(automatonId) => (settingsTarget = { clientId: client.clientId, automatonId })}
+        onsettings={(automatonId, account) => (settingsTarget = { clientId: client.clientId, automatonId, account })}
         onstage={(automatonId, target, open) => {
           // a second request replaces an open one, which counts as cancelled
           stageModal?.open.queue?.resolve(null);
@@ -91,6 +91,7 @@
   <AutomatonSettingsModal
     clientId={settingsTarget.clientId}
     automatonId={settingsTarget.automatonId}
+    initialAccount={settingsTarget.account}
     client={settingsClient}
     onclose={() => (settingsTarget = null)}
   />
