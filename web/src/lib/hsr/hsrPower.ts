@@ -3,12 +3,14 @@
 
 import { sendJson } from '../api';
 import type { Manifest } from '../api';
+import type { AccountLocks } from '../locks/locks';
 import type { SettingValues, StagePick } from '../settings/settingsSchema';
 import type { ItemCount } from '../settings/settingsSession';
 
 const HSR_APP = 'HSR-Automaton';
 const ATTEMPTS_KEY = 'max_attempts_per_run';
 const ATTEMPTS_CAP = 24;
+const ECHO_LOCK = 'EchoOfWar';
 const WEEKLY_ECHO_KEY = 'WeeklyEcho';
 const WEEKLY_ECHO_STAGE_KEY = 'WeeklyEchoStageID';
 export const POWER_MAX = 9999;
@@ -34,7 +36,7 @@ export interface HsrPreviewQuery {
   /** with 40 for each Immersifier in it, like the amount of a pick */
   amount: number;
   immersifiers: number;
-  /** null: HoYoLAB gave no count, so the whole week's attempts are assumed */
+  /** null: neither HoYoLAB nor the automaton gave a count, so the whole week's attempts are assumed */
   echoLeft: number | null;
   attemptsPerRun: number;
   /** the run spends the week's Echo of War attempts before the stage */
@@ -88,6 +90,22 @@ export function savedAttempts(values: SettingValues): number {
 export function hasWeeklyEcho(values: SettingValues): boolean {
   const stage = values[WEEKLY_ECHO_STAGE_KEY];
   return (values[WEEKLY_ECHO_KEY] === true) && (typeof stage === 'number') && (stage > 0);
+}
+
+/** The week's Echo of War attempts left, null when nobody knows: the lower of HoYoLAB's count, which lags behind the
+    game, and the automaton's, which misses what was played by hand. */
+export function echoAttemptsLeft(prefill: HsrPrefill, locks: AccountLocks | null): number | null {
+  const read = prefill.available ? prefill.echoLeft : null;
+  const lock = locks?.locks.find((state) => state.id === ECHO_LOCK);
+  if (lock?.blocks) {
+    return 0;
+  }
+  // an ignored lock stops nothing, so its count does not either
+  if ((lock === undefined) || lock.held || (lock.countMax <= 0)) {
+    return read;
+  }
+  const counted = Math.max(0, lock.countMax - lock.count);
+  return read === null ? counted : Math.min(read, counted);
 }
 
 /** Of the account with this UID, or of the first one without. */

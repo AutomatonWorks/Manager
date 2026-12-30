@@ -8,7 +8,7 @@
 
 import { onMount, untrack } from 'svelte';
 import { errorText, type AutomatonEntry } from '../api';
-import { cachedLocks, cachedValues } from '../clients/automatonCache';
+import { cachedAccounts, cachedLocks, cachedValues } from '../clients/automatonCache';
 import type { PickedStage, StageQueue, StageTarget } from '../clients/clients';
 import { showMessage } from '../dialogs/dialogs.svelte';
 import type { AccountLocks } from '../locks/locks';
@@ -84,6 +84,9 @@ export class StagePicker<Type extends PickerType, Reading, Query, Preview> {
   locks = $state.raw<AccountLocks | null>(null);
   preview = $state.raw<Preview | null>(null);
   previewError = $state('');
+  // what shows is still the previous pick's
+  #previewing = $state(false);
+  #readingLocks = $state(false);
   working = $state(false);
   // another account's settings are on their way: what is picked is still the previous one's
   switching = $state(false);
@@ -98,7 +101,8 @@ export class StagePicker<Type extends PickerType, Reading, Query, Preview> {
     }
     return this.#accountProblem || (this.stageKey === undefined ? 'This automaton has no preset stage setting.' : '');
   });
-  readonly ready = $derived(!this.working && !this.loading && !this.switching && (this.stageId !== null) && (this.problem === ''));
+  readonly ready = $derived(!this.working && !this.loading && !this.switching && !this.#previewing && !this.#readingLocks
+    && (this.stageId !== null) && (this.problem === ''));
 
   readonly #rules: StageRules<Type, Reading, Query, Preview>;
   #previewSeq = 0;
@@ -150,6 +154,7 @@ export class StagePicker<Type extends PickerType, Reading, Query, Preview> {
         this.#placeStage(read.values);
         this.counts = read.counts ?? {};
         this.#placeValues(read.values, read.values);
+        this.#accountProblem = '';
         this.switching = false;
       }
     } catch (error) {
@@ -207,8 +212,9 @@ export class StagePicker<Type extends PickerType, Reading, Query, Preview> {
   #load(): () => void {
     let closed = false;
     Promise.all([this.#rules.types(), this.#loadAccount()])
-      .then(async ([types, saved]) => {
-        const reading = await this.#rules.reading(accountUid(this.accounts, this.account));
+      .then(async ([types, { identified, saved }]) => {
+        const { reading: read, noReading } = this.#rules;
+        const reading = identified ? await read(accountUid(this.accounts, this.account)) : noReading;
         if (closed) {
           return;
         }
@@ -232,28 +238,31 @@ export class StagePicker<Type extends PickerType, Reading, Query, Preview> {
     };
   }
 
-  /** The settings the stage comes from: the queued step's, else the account's; null when they cannot be read. */
-  async #loadAccount(): Promise<SettingValues | null> {
+  /** `saved` is where the stage comes from: the queued step's settings, else the account's; null when they cannot be
+      read. `identified`: the account is known, with or without its settings. */
+  async #loadAccount(): Promise<{ identified: boolean; saved: SettingValues | null }> {
     const { clientId, launchAccount, queue } = this.props;
+    let identified = false;
     try {
-      const loaded = await loadStageAccounts(clientId, this.automaton, launchAccount);
+      const list = await cachedAccounts(clientId, this.automaton);
+      const isListed = (id: string) => list.accounts.some((option) => option.id === id);
       const staged = queue?.initial?.preset;
-      const isStaged = (staged !== undefined) && loaded.accounts.some((option) => option.id === staged.account);
-      const account = launchAccount ?? (isStaged ? staged.account : loaded.account);
-      const { values, counts } = account === loaded.account ? loaded : await cachedValues(clientId, this.automaton, account);
+      const isStaged = (staged !== undefined) && isListed(staged.account);
+      this.accounts = list.accounts;
+      this.account = launchAccount ?? (isStaged ? staged.account : list.active);
+      identified = (list.accounts.length === 0) || isListed(this.account);
+      const { values, counts } = await loadStageAccounts(clientId, this.automaton, this.account);
       const saved = staged?.values ?? values;
-      this.accounts = loaded.accounts;
-      this.account = account;
       this.counts = counts ?? {};
       this.#placeValues(values, saved);
-      if ((loaded.accounts.length === 0) && (staged === undefined)) {
+      if ((list.accounts.length === 0) && (staged === undefined)) {
         this.#accountProblem = 'This automaton has no accounts yet.';
       }
-      return saved;
+      return { identified, saved };
     } catch (error) {
       // a macro only loses the account's settings; the preset flow cannot write without an account
       this.#accountProblem = errorText(error);
-      return null;
+      return { identified, saved: null };
     }
   }
 
@@ -276,9 +285,11 @@ export class StagePicker<Type extends PickerType, Reading, Query, Preview> {
     const account = this.account;
     const seq = ++this.#locksSeq;
     this.locks = null;
+    this.#readingLocks = true;
     void untrack(() => cachedLocks(this.props.clientId, this.props.entry, account)).then((found) => {
       if (seq === this.#locksSeq) {
         this.locks = found;
+        this.#readingLocks = false;
       }
     });
   }
@@ -287,6 +298,7 @@ export class StagePicker<Type extends PickerType, Reading, Query, Preview> {
     const query = this.#rules.query();
     const seq = ++this.#previewSeq;
     this.previewError = '';
+    this.#previewing = query !== null;
     if (query === null) {
       this.preview = null;
       return;
@@ -296,12 +308,14 @@ export class StagePicker<Type extends PickerType, Reading, Query, Preview> {
       .then((reply) => {
         if (seq === this.#previewSeq) {
           this.preview = reply;
+          this.#previewing = false;
         }
       })
       .catch((error: unknown) => {
         if (seq === this.#previewSeq) {
           this.preview = null;
           this.previewError = errorText(error);
+          this.#previewing = false;
         }
       });
   }

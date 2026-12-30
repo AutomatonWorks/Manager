@@ -447,6 +447,107 @@ test("HSR launch mode: each account previews its own power, with the weekly boss
   expect(await page.evaluate(() => JSON.stringify(localStorage))).not.toContain(uids[0]);
 });
 
+test('HSR macro: failed account settings leave the power to the user, never the first account', async ({ page }) => {
+  const seen: Seen = { commands: [], previews: [] };
+  const uids: string[] = [];
+  let isListed = true;
+  await page.route('**/api/hsr/prefill', (route: Route) => {
+    const { uid } = route.request().postDataJSON() as { uid: string };
+    uids.push(uid);
+    return route.fulfill({ json: { available: true, powerCurrent: uid === '800000002' ? 70 : 200, powerMax: 300, echoLeft: 2, stale: null } });
+  });
+  const card = await openCard(page, seen, [STAR_RAIL]);
+  await page.route('**/api/clients/*/command', async (route: Route) => {
+    const op = ((route.request().postDataJSON() as Command).data.request as { op?: string } | undefined)?.op;
+    if ((op === 'read') || ((op === 'accounts') && !isListed)) {
+      return route.fulfill({ json: { ok: true, result: { ok: false, error: 'bad_request', detail: 'no settings' } } });
+    }
+    if (op === 'accounts') {
+      const accounts = [{ id: '0', name: 'Main', uid: '800000001' }, { id: '1', name: 'Alt', uid: '800000002' }];
+      return route.fulfill({ json: { ok: true, result: { ok: true, accounts, active: '1' } } });
+    }
+    return route.fallback();
+  });
+  const modal = page.getByRole('dialog', { name: /^Dailies and power: HSR-Automaton/ });
+  const power = modal.getByLabel('Trailblaze Power');
+
+  await page.reload();
+  await expect(card.locator('select.sel-mode')).toBeEnabled({ timeout: 15_000 });
+  await run(card, 'Dailies and power');
+  await expect(modal.getByRole('option', { name: 'Bud of Memories' })).toBeVisible();
+  await expect(power).toHaveValue('70');
+
+  isListed = false;
+  uids.length = 0;
+  await page.reload();
+  await expect(card.locator('select.sel-mode')).toBeEnabled({ timeout: 15_000 });
+  await run(card, 'Dailies and power');
+  await expect(modal.getByRole('option', { name: 'Bud of Memories' })).toBeVisible();
+  await expect(modal.getByText('No live HoYoLAB Trailblaze Power reading available.')).toBeVisible();
+  await expect(power).toHaveValue('0');
+  expect(uids).toEqual([]);
+});
+
+test('HSR: a held Echo of War lock beats the attempts HoYoLAB still shows', async ({ page }) => {
+  const seen: Seen = { commands: [], previews: [] };
+  await withPower(page);
+  const withLocks = { ...STAR_RAIL, manifest: { ...(STAR_RAIL.manifest as Record<string, unknown>), remoteOps: [...REMOTE_OPS, 'locks'] } };
+  const card = await openCard(page, seen, [withLocks]);
+  await page.route('**/api/clients/*/command', async (route: Route) => {
+    const op = ((route.request().postDataJSON() as Command).data.request as { op?: string } | undefined)?.op;
+    const echo = { id: 'EchoOfWar', held: true, ignored: false, blocks: true, unlocksAt: null, count: 3, countMax: 3 };
+    const answers: Record<string, unknown> = {
+      locks: { locks: [echo], modes: [], macros: [] },
+      read: { values: { PresetStage: { type: 2, stage: 1 }, WeeklyEcho: true, WeeklyEchoStageID: 1 }, pending: false },
+    };
+    const answer = answers[op ?? ''] as Record<string, unknown> | undefined;
+    return answer === undefined ? route.fallback() : route.fulfill({ json: { ok: true, result: { ok: true, ...answer } } });
+  });
+  await page.reload();
+  await expect(card.locator('select.sel-mode')).toBeEnabled({ timeout: 15_000 });
+
+  await run(card, 'Do dailies and battery');
+  const preset = page.getByRole('dialog', { name: /^Do dailies and battery: HSR-Automaton/ });
+  await expect(preset.locator('.zzz-preview')).toContainText('Trailblaze Power spent200');
+  await expect(preset.locator('.zzz-preview')).not.toContainText('Weekly Echo of War');
+  await preset.getByRole('button', { name: 'Cancel' }).click();
+
+  await run(card, 'Dailies and power');
+  const macro = page.getByRole('dialog', { name: /^Dailies and power: HSR-Automaton/ });
+  await macro.getByRole('option', { name: 'Echo of War' }).click();
+  await expect(macro.getByText('Weekly Limit Reached')).toBeVisible();
+  await expect(macro.getByRole('button', { name: 'Start Combat', exact: true })).toBeDisabled();
+});
+
+test('HSR macro: another stage cannot start on the preview of the one before', async ({ page }) => {
+  const seen: Seen = { commands: [], previews: [] };
+  await withPower(page);
+  let release = (): void => undefined;
+  const held = new Promise<void>((resolve) => (release = resolve));
+  await page.route('**/api/hsr/preview', async (route: Route) => {
+    if ((route.request().postDataJSON() as { typeId: number }).typeId === 6) {
+      await held;
+      return route.fulfill({ json: { unavailable: 'Weekly Limit Reached' } });
+    }
+    return route.fallback();
+  });
+  const card = await openCard(page, seen, [STAR_RAIL]);
+  await run(card, 'Dailies and power');
+
+  const modal = page.getByRole('dialog', { name: /^Dailies and power: HSR-Automaton/ });
+  const start = modal.getByRole('button', { name: 'Start Combat', exact: true });
+  await expect(start).toBeEnabled();
+  await modal.getByRole('option', { name: 'Echo of War' }).click();
+  await expect(start).toBeDisabled();
+  // the numbers stay until the new ones arrive
+  await expect(modal.locator('.zzz-preview')).toContainText('Runs1 (200)');
+  release();
+  await expect(modal.getByText('Weekly Limit Reached')).toBeVisible();
+  await expect(start).toBeDisabled();
+  await modal.getByRole('option', { name: 'Calyx (Golden)' }).click();
+  await expect(start).toBeEnabled();
+});
+
 test('HSR: Immersifiers and coupons show the last count the PC read, as approximate', async ({ page }) => {
   const seen: Seen = { commands: [], previews: [] };
   await withPower(page);

@@ -14,8 +14,10 @@ export function preselectedAccount({ accounts, active }: AccountList, cards: Not
   const shown = filterCards(cards, filter);
   const ofGame = shown.filter((card) => card.game === game);
   const keys = new Set(ofGame.map((card) => card.key));
-  // with no card of that game, the name is all there is
-  const names = new Set((ofGame.length > 0 ? ofGame : shown).map((card) => nameKey(card.accountName)));
+  const slotKeys = new Set(accounts.map((account) => `${game}:${account.uid ?? ''}`));
+  // with no card of that game, the name is all there is; a card whose UID a slot has is that slot's alone
+  const named = ofGame.length > 0 ? ofGame.filter((card) => !slotKeys.has(card.key)) : shown;
+  const names = new Set(named.map((card) => nameKey(card.accountName)));
   const matching = accounts.filter((account) =>
     (keys.size > 0) && (account.uid !== undefined) ? keys.has(`${game}:${account.uid}`) : names.has(nameKey(account.name)));
   return (matching.length === 1) ? matching[0].id : active;

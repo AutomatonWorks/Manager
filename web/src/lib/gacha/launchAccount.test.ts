@@ -9,6 +9,7 @@ function card(game: string, account: string, accountName: string): NoteCard {
 }
 
 const MAIN = { id: '0', name: 'Nirvash' };
+const MAIN_AT_1 = { id: '1', name: 'Nirvash' };
 const ALT = { id: '1', name: 'Reroll 2' };
 const SLOTS = { accounts: [ALT, MAIN], active: '1' };
 const ON_MAIN = { ...SLOTS, active: '0' };
@@ -45,6 +46,15 @@ describe('preselectedAccount', () => {
     expect(preselectedAccount({ accounts: [{ ...ALT, uid: '800000002' }, MAIN], active: '1' }, cards, ALL_ACCOUNTS, 'zzz')).toBe('0');
     // no card of the game: back to the names
     expect(preselectedAccount({ ...swapped, active: '1' }, cards, ALL_ACCOUNTS, 'genshin')).toBe('0');
+  });
+
+  it('leaves the name of a card to nobody else once a slot has its UID', () => {
+    const accounts = [{ id: '0', name: 'Old', uid: '800000001' }, MAIN_AT_1, { id: '2', name: 'Third', uid: '800000003' }];
+    const ofMain = card('zzz', '800000001', 'Nirvash');
+    expect(preselectedAccount({ accounts, active: '2' }, [ofMain], ALL_ACCOUNTS, 'zzz')).toBe('0');
+    // a second card that only a name matches makes it two accounts again
+    const named = { accounts: [accounts[0], { id: '1', name: 'Reroll 2' }, accounts[2]], active: '2' };
+    expect(preselectedAccount(named, [ofMain, card('zzz', '800000009', 'Reroll 2')], ALL_ACCOUNTS, 'zzz')).toBe('2');
   });
 
   it('ignores the case and the spaces around a name', () => {

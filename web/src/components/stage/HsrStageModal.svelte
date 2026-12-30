@@ -9,6 +9,7 @@
   import {
     availablePower,
     clampPower,
+    echoAttemptsLeft,
     fetchHsrPreview,
     hasWeeklyEcho,
     hsrPick,
@@ -55,7 +56,7 @@
   // The preset flow spends whatever the game holds; without a reading there is nothing to preview (the run still
   // starts and reads its own).
   function query(): HsrPreviewQuery | null {
-    const { typeId, stageId, preset, reading, values } = picker;
+    const { typeId, stageId, preset, reading, locks, values } = picker;
     if ((typeId === null) || (stageId === null) || (preset && !reading.available)) {
       return null;
     }
@@ -63,7 +64,7 @@
       typeId,
       amount: preset ? available : power,
       immersifiers: immersifiers?.count ?? 0,
-      echoLeft: reading.available ? reading.echoLeft : null,
+      echoLeft: echoAttemptsLeft(reading, locks),
       attemptsPerRun: savedAttempts(values),
       // only the preset runs fight the weekly boss
       weeklyEcho: preset && hasWeeklyEcho(values),

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { availablePower, clampPower, hasWeeklyEcho, hsrPick, hsrPreviewView, NO_POWER_LEFT, NOT_ENOUGH_POWER, powerNote, savedAttempts } from './hsrPower';
+import type { LockState } from '../locks/locks';
+import { availablePower, clampPower, echoAttemptsLeft, hasWeeklyEcho, hsrPick, hsrPreviewView, NO_POWER_LEFT, NOT_ENOUGH_POWER, powerNote, savedAttempts } from './hsrPower';
 
 const NO_ECHO = { echoSpent: 0, echoAttempts: 0, immersifiers: 0 };
 const AT = 1_767_000_000;
@@ -69,6 +70,27 @@ describe('the HSR preset preview', () => {
     expect(savedAttempts({ max_attempts_per_run: 6 })).toBe(6);
     expect(savedAttempts({})).toBe(24);
     expect(savedAttempts({ max_attempts_per_run: 99 })).toBe(24);
+  });
+});
+
+describe('the Echo of War attempts left', () => {
+  const lock = (state: Partial<LockState>) => ({
+    locks: [{ id: 'EchoOfWar', held: false, ignored: false, blocks: false, unlocksAt: null, count: 0, countMax: 3, ...state }],
+    modes: [],
+    macros: [],
+  });
+  const read = (echoLeft: number) => ({ available: true as const, powerCurrent: 200, powerMax: 300, echoLeft, stale: null });
+
+  it.each([
+    ['none past the lock, whatever HoYoLAB says', read(3), lock({ held: true, blocks: true, count: 3 }), 0],
+    ['the automaton counted more', read(3), lock({ count: 2 }), 1],
+    ['HoYoLAB counted more', read(1), lock({ count: 0 }), 1],
+    ['an ignored lock', read(2), lock({ held: true, ignored: true, count: 3 }), 2],
+    ['no locks', read(2), null, 2],
+    ['no reading', { available: false as const }, lock({ count: 1 }), 2],
+    ['neither', { available: false as const }, null, null],
+  ])('%s', (_, prefill, locks, left) => {
+    expect(echoAttemptsLeft(prefill, locks)).toBe(left);
   });
 });
 
