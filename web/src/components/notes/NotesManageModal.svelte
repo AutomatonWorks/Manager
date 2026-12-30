@@ -2,7 +2,7 @@
   /* Game notes > Manage (Ultra's #linesModal, with an accounts tab): Games & accounts (which account and game pairs
      get a card and which notify),
      Lines (a switch per note line, per game) and Layout (Cards per row, applied as you pick and put back when the
-     modal closes without Save; Reset layout). Nothing but the column preview reaches the server until Save is
+     modal closes without Save; Reset sizes, applied at once). Nothing but the column preview reaches the server until Save is
      pressed; a change of cards then asks for a poll, so the new set shows at once. That tab's arrows reorder the
      cards too, saved the same way as dragging them. */
   import { onMount } from 'svelte';
@@ -19,10 +19,12 @@
   import { withCardChange } from '../../lib/notes/layout/noteCardChoices';
   import { resetNoteWidths } from '../../lib/notes/layout/noteLayouts.svelte';
   import {
-    fetchHiddenLines, fetchNoteCards, refreshNotes, saveNotesColumns, saveNotesOrder, setHiddenLine, setNoteCard,
+    fetchHiddenLines, fetchNoteCards, refreshNotes, saveNotesOrder, setHiddenLine, setNoteCard,
   } from '../../lib/notes/notesApi';
-  import { MAX_COLUMNS, MIN_COLUMNS, sortByOrder, withToggle } from '../../lib/notes/notesLines';
-  import { loadNotesColumns, notes, reloadNotesAfterAction } from '../../lib/notes/notes.svelte';
+  import { MAX_COLUMNS, MIN_COLUMNS, draftHidden, sortByOrder, withToggle } from '../../lib/notes/notesLines';
+  import {
+    commitNotesColumns, endNotesColumnsPreview, loadNotesColumns, notes, previewNotesColumns, reloadNotesAfterAction,
+  } from '../../lib/notes/notes.svelte';
   import type { CardChange, CardChoiceGame, HiddenLineChange, HiddenLines } from '../../lib/notes/notesTypes';
   import { resetRowHeights } from '../../lib/dashboard/rowSize';
   import { fetchThresholds, saveThresholds, type ThresholdData } from '../../lib/settings/thresholdsApi';
@@ -80,6 +82,7 @@
       .catch(() => {
         // no thresholds: no boss row
       });
+    return endNotesColumnsPreview;
   });
 
   function bossTargetOf(game: string): number | null {
@@ -87,21 +90,12 @@
       return null;
     }
     const target = thresholds.thresholds.genshin?.weekly_boss?.target;
-    return (typeof target === 'number') ? target : 3;
+    return pendingBossTarget ?? ((typeof target === 'number') ? target : 3);
   }
 
   function pickColumns(columns: number): void {
     pendingColumns = columns;
-    notes.columns = columns;
-  }
-
-  // the column preview is live; an abandoned edit has to snap back
-  function close(): void {
-    if (pendingColumns !== null) {
-      pendingColumns = null;
-      void loadNotesColumns();
-    }
-    onclose();
+    previewNotesColumns(columns);
   }
 
   async function resetLayout(): Promise<boolean> {
@@ -148,7 +142,7 @@
         await setHiddenLine(change);
       }
       if (pendingColumns !== null) {
-        await saveNotesColumns(pendingColumns);
+        await commitNotesColumns(pendingColumns);
         pendingColumns = null;
       }
       if (pendingBossTarget !== null) {
@@ -160,16 +154,16 @@
       await showMessage("Couldn't save", errorText(failure));
       return;
     }
-    close();
+    onclose();
     void reloadNotesAfterAction();
   }
 </script>
 
-<Modal id="linesModal" titleId="linesTitle" onclose={close}>
+<Modal id="linesModal" titleId="linesTitle" {onclose}>
   {#snippet head()}
     <h2 id="linesTitle">Game notes</h2>
     <span class="spacer"></span>
-    <button class="icon quiet" aria-label="Close" onclick={close}>&times;</button>
+    <button class="icon quiet" aria-label="Close" onclick={onclose}>&times;</button>
   {/snippet}
   <div class="tabs settings-tabs" role="tablist" {@attach slidingTabs}>
     {#each TABS as [key, label] (key)}
@@ -187,7 +181,7 @@
         onmove={moveCard}
       />
     {:else if tab === 'lines'}
-      <p class="sub hidden-note">Hidden trackers disappear from the dashboard and never trigger push notifications.</p>
+      <p class="sub hidden-note">Turning off a tracker hides it and stops its push notifications.</p>
       {#if lines === null}
         {#if loadError}
           <div class="empty">{loadError}</div>
@@ -202,7 +196,8 @@
             gameKey={game}
             title={lines.gameLabels[game] ?? game}
             labels={lines.labels[game] ?? []}
-            hidden={lines.hidden[game] ?? []}
+            savedHidden={lines.hidden[game] ?? []}
+            hidden={draftHidden(lines.hidden[game] ?? [], pendingToggles, game)}
             bossTarget={bossTargetOf(game)}
             ontoggle={(label, hidden) => (pendingToggles = withToggle(pendingToggles, { game, label, hidden }))}
             onboss={(target) => (pendingBossTarget = target)}
@@ -213,7 +208,7 @@
       <div class="settings-row">
         <div>
           <div>Cards per row</div>
-          <div class="desc">How many cards sit side by side. Narrow screens use fewer.</div>
+          <div class="desc">Narrow screens may show fewer.</div>
         </div>
         <div class="seg">
           {#each COLUMN_CHOICES as columns (columns)}
@@ -223,10 +218,10 @@
       </div>
       <div class="settings-row">
         <div>
-          <div>Layout</div>
-          <div class="desc">Every card width and row height dragged on this device.</div>
+          <div>Dashboard sizes</div>
+          <div class="desc">Card widths and row heights on this device.</div>
         </div>
-        <AnswerButton label="Reset layout" answer="Layout reset" onpress={resetLayout} />
+        <AnswerButton label="Reset sizes" answer="Sizes reset" onpress={resetLayout} />
       </div>
     {/if}
   </div>

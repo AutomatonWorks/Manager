@@ -4,7 +4,8 @@
      `value` is unix seconds, 0 = empty. It is shown as the wall clock of `utcOffsetHours` (a fixed UTC offset,
      e.g. the game's server time); null or absent = the browser's zone. `onchange` gets the new unix seconds
      (seconds zeroed), or 0 while a segment is still empty. `dateActions` / `timeActions` put the caller's own
-     buttons (class "datefield-btn") beside the date or the time half. */
+     buttons (class "datefield-btn") beside the date or the time half. `errorId` marks every segment invalid and
+     described by that element. */
   import { untrack, type Snippet } from 'svelte';
   import { clampSegment } from '../../../lib/dates/datefieldGrid';
   import {
@@ -22,9 +23,10 @@
     disabled?: boolean;
     dateActions?: Snippet;
     timeActions?: Snippet;
+    errorId?: string;
   }
 
-  let { value, utcOffsetHours = null, onchange, disabled = false, dateActions, timeActions }: Props = $props();
+  let { value, utcOffsetHours = null, onchange, disabled = false, dateActions, timeActions, errorId }: Props = $props();
 
   const desktop = window.matchMedia('(hover: hover) and (pointer: fine)').matches;
 
@@ -93,6 +95,7 @@
     refMonth={month.m}
     {desktop}
     {disabled}
+    {errorId}
     onset={(n, advance) => enterSegment(key, n, advance)}
     ontype={(n, complete) => enterSegment(key, n, complete, !complete)}
     onsettle={settleYear}

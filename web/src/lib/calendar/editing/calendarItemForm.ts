@@ -32,6 +32,16 @@ export interface ItemForm {
   forAccount: string;
 }
 
+/** A field Save can refuse, in the order they are checked. */
+export type FormField = 'name' | 'start' | 'end';
+
+const FORM_FIELDS: readonly FormField[] = ['name', 'start', 'end'];
+
+export interface Refusal {
+  field: FormField;
+  message: string;
+}
+
 export interface ThresholdPlaceholders {
   red: string;
   amber: string;
@@ -158,25 +168,25 @@ function thresholdHours(text: string, shown: string, stored: number | null): num
   return (days === null) ? null : round1(days * 24);
 }
 
-// what stops the form from saving, "" when nothing does
-function formError(form: ItemForm): string {
-  if (form.name.trim() === '') {
-    return 'Message is required.';
+/** What stops one field from saving, "" when nothing does. */
+export function fieldError(form: ItemForm, field: FormField): string {
+  if (field === 'name') {
+    return (form.name.trim() === '') ? 'Message is required.' : '';
   }
-  if ((form.start <= 0) || (form.end <= 0)) {
-    return 'Start and end are required.';
+  if (field === 'start') {
+    return (form.start <= 0) ? 'Start is required.' : '';
   }
-  if (form.end <= form.start) {
-    return 'End must be after start.';
+  if (form.end <= 0) {
+    return 'End is required.';
   }
-  return '';
+  return ((form.start > 0) && (form.end <= form.start)) ? 'End must be after start.' : '';
 }
 
-/** The fields Save sends, or the reason it cannot. initial is the form as it opened. */
-export function buildFields(form: ItemForm, initial: ItemForm, item: CalendarRow | null): ItemFields | string {
-  const error = formError(form);
-  if (error !== '') {
-    return error;
+/** The fields Save sends, or the first field that stops it. initial is the form as it opened. */
+export function buildFields(form: ItemForm, initial: ItemForm, item: CalendarRow | null): ItemFields | Refusal {
+  const refused = FORM_FIELDS.find((field) => fieldError(form, field) !== '');
+  if (refused !== undefined) {
+    return { field: refused, message: fieldError(form, refused) };
   }
   const cadence = Math.max(1, Math.floor(form.cadenceDays) || 7);
   const monthlyDay = Math.min(31, Math.max(1, Math.floor(form.monthlyDay) || 1));

@@ -4,10 +4,12 @@ import { currentSubscription, disablePush, enablePush } from './push';
 import { errorText } from '../api';
 import { showMessage } from '../dialogs/dialogs.svelte';
 
-export const push = $state({ subscribed: false });
+/** `known` is false until the browser has answered, while `subscribed` means nothing yet. */
+export const push = $state({ subscribed: false, known: false });
 
 export async function refreshPush(): Promise<void> {
   push.subscribed = (await currentSubscription()) !== null;
+  push.known = true;
 }
 
 export async function togglePush(): Promise<void> {

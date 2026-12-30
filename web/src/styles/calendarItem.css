@@ -143,6 +143,31 @@
   margin: 0;
 }
 
+.rem-label-line {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.rem-label-note {
+  font-weight: 400;
+}
+
+.rem-derived {
+  margin-left: 8px;
+}
+
+#reminderModal select[aria-invalid='true'] {
+  border-color: var(--urgent);
+}
+
+/* the "Set HH:MM" buttons only fit the dialog's one-line date row at the phone's control size */
+@media (min-width: 641px) {
+  #reminderModal .datefield-row {
+    --df-scale: 1;
+  }
+}
+
 .rem-note {
   margin: -6px 0 0;
 }

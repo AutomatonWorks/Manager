@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { makeRow } from '../calendarFixture';
-import { accountField, buildFields, itemForm, notifyDays, placeholders, recurringEnd, settledEnd, snapToReset } from './calendarItemForm';
+import { accountField, buildFields, fieldError, itemForm, notifyDays, placeholders, recurringEnd, settledEnd, snapToReset } from './calendarItemForm';
 import { applyImported, itemJson, parseItemJson } from './calendarItemJson';
 import { NOTICE_ICON } from '../../icons/iconsValue';
 
@@ -97,11 +97,20 @@ describe('buildFields', () => {
     expect(buildFields({ ...named, monthly: true, monthlyDay: 40 }, form, null)).toMatchObject({ repeatDays: 0, repeatMonthlyDay: 31 });
   });
 
-  it('refuses a missing name or an end before the start', () => {
+  it('refuses the first offending field with its reason', () => {
     const form = itemForm(null, 1, NOW);
-    expect(buildFields({ ...form, name: '  ' }, form, null)).toBe('Message is required.');
-    expect(buildFields({ ...form, name: 'x', end: form.start }, form, null)).toBe('End must be after start.');
-    expect(buildFields({ ...form, name: 'x', start: 0 }, form, null)).toBe('Start and end are required.');
+    expect(buildFields({ ...form, name: '  ', start: 0 }, form, null)).toEqual({ field: 'name', message: 'Message is required.' });
+    expect(buildFields({ ...form, name: 'x', start: 0 }, form, null)).toEqual({ field: 'start', message: 'Start is required.' });
+    expect(buildFields({ ...form, name: 'x', end: 0 }, form, null)).toEqual({ field: 'end', message: 'End is required.' });
+    expect(buildFields({ ...form, name: 'x', end: form.start }, form, null)).toEqual({ field: 'end', message: 'End must be after start.' });
+  });
+
+  it('judges each field on its own, so a correction clears only its own message', () => {
+    const form = itemForm(null, 1, NOW);
+    const broken = { ...form, name: '', end: form.start };
+    expect(fieldError(broken, 'end')).toBe('End must be after start.');
+    expect(fieldError({ ...broken, end: form.end }, 'end')).toBe('');
+    expect(fieldError({ ...broken, end: form.end }, 'name')).toBe('Message is required.');
   });
 
   it('sends Notify only when touched, and 0 or blank clears it', () => {

@@ -261,8 +261,7 @@ test('Cards per row previews at once, snaps back unsaved, and Save sends it with
   await dialog.getByRole('button', { name: '1', exact: true }).click();
   await dialog.getByRole('tab', { name: 'Trackers' }).click();
   await expect(dialog.getByTestId('line-group')).toHaveCount(2);
-  // the switch's checkbox is visually hidden, so the click goes to its track
-  await dialog.locator('[data-game="genshin"]').getByText('Resin').locator('xpath=following-sibling::label').click();
+  await dialog.locator('[data-game="genshin"]').getByText('Resin').click();
   await dialog.getByRole('button', { name: 'Save' }).click();
   await expect(dialog).toHaveCount(0);
   expect(mock.writes.filter((write) => write.method === 'PUT')).toEqual([
@@ -270,6 +269,81 @@ test('Cards per row previews at once, snaps back unsaved, and Save sends it with
     { method: 'PUT', path: '/api/notes_columns', body: { columns: 1 } },
   ]);
   await expect(notes).toHaveAttribute('data-cols', '1');
+});
+
+test('closing unsaved restores Cards per row while the server is not answering', async ({ page }) => {
+  await open(page, mock);
+  const notes = page.locator('#notes');
+  // never answered: the dialog's own load and anything asked on close
+  await page.route('**/api/notes_columns', () => {});
+  await page.getByTitle('Choose which cards and trackers show').click();
+  const dialog = page.getByRole('dialog', { name: 'Game notes' });
+  await dialog.getByRole('tab', { name: 'Layout' }).click();
+  await dialog.getByRole('button', { name: '1', exact: true }).click();
+  await expect(notes).toHaveAttribute('data-cols', '1');
+  await page.keyboard.press('Escape');
+  await expect(notes).toHaveAttribute('data-cols', '2');
+});
+
+test('Cards per row stays saved when a later write of the same Save fails', async ({ page }) => {
+  await page.route('**/api/thresholds', (route) =>
+    (route.request().method() === 'GET')
+      ? route.fulfill({ json: { games: ['genshin'], thresholds: { genshin: { weekly_boss: { target: 3 } } }, fields: {} } })
+      : route.fulfill({ status: 500, json: { error: 'disk full' } }),
+  );
+  await open(page, mock);
+  await page.getByTitle('Choose which cards and trackers show').click();
+  const dialog = page.getByRole('dialog', { name: 'Game notes' });
+  await dialog.getByRole('tab', { name: 'Trackers' }).click();
+  await dialog.getByRole('group', { name: 'Bosses farmed per week' }).getByRole('button', { name: '2' }).click();
+  await dialog.getByRole('tab', { name: 'Layout' }).click();
+  await dialog.getByRole('button', { name: '1', exact: true }).click();
+  await dialog.getByRole('button', { name: 'Save' }).click();
+  await page.getByRole('button', { name: 'OK' }).click();
+  await dialog.getByRole('button', { name: 'Close' }).click();
+  await expect(dialog).toHaveCount(0);
+  await expect(page.locator('#notes')).toHaveAttribute('data-cols', '1');
+});
+
+test('unsaved trackers and boss count survive a tab switch and a failed save', async ({ page }) => {
+  mock.hidden = { genshin: ['Expeditions'] };
+  await page.route('**/api/thresholds', (route) =>
+    route.fulfill({ json: { games: ['genshin'], thresholds: { genshin: { weekly_boss: { target: 3 } } }, fields: {} } }),
+  );
+  await open(page, mock);
+  await page.route('**/api/hidden_lines', (route) =>
+    (route.request().method() === 'PUT') ? route.fulfill({ status: 500, json: { error: 'disk full' } }) : route.fallback(),
+  );
+  await page.getByTitle('Choose which cards and trackers show').click();
+  const dialog = page.getByRole('dialog', { name: 'Game notes' });
+  await dialog.getByRole('tab', { name: 'Trackers' }).click();
+  const genshin = dialog.locator('[data-game="genshin"]');
+  const rows = genshin.locator('.tracker-row');
+  const resin = genshin.getByRole('checkbox', { name: 'Resin' });
+  const expeditions = genshin.getByRole('checkbox', { name: 'Expeditions' });
+  const bosses = genshin.getByRole('group', { name: 'Bosses farmed per week' });
+  const order = await rows.allTextContents();
+
+  await genshin.getByText('Resin').click();
+  await expeditions.press('Space');
+  await bosses.getByRole('button', { name: '2' }).click();
+
+  const expectDraft = async (): Promise<void> => {
+    await expect(resin).not.toBeChecked();
+    await expect(expeditions).toBeChecked();
+    await expect(bosses.getByRole('button', { name: '2' })).toHaveAttribute('aria-pressed', 'true');
+    await expect(bosses.getByRole('button', { name: '3' })).toHaveAttribute('aria-pressed', 'false');
+    expect(await rows.allTextContents()).toEqual(order);
+  };
+  await dialog.getByRole('tab', { name: 'Layout' }).click();
+  await dialog.getByRole('tab', { name: 'Trackers' }).click();
+  await expectDraft();
+
+  await dialog.getByRole('button', { name: 'Save' }).click();
+  await page.getByRole('button', { name: 'OK' }).click();
+  await dialog.getByRole('tab', { name: 'Layout' }).click();
+  await dialog.getByRole('tab', { name: 'Trackers' }).click();
+  await expectDraft();
 });
 
 test('dragging a card by its title onto another moves it there and saves the order', async ({ page }) => {
@@ -300,7 +374,7 @@ test('dragging a card by its title onto another moves it there and saves the ord
   ]);
 });
 
-test('dragging a card edge freezes the widths, and Reset layout puts the grid back', async ({ page }) => {
+test('dragging a card edge freezes the widths, and Reset sizes puts the grid back', async ({ page }) => {
   await open(page, mock);
   const first = page.getByTestId('note-card').first();
   const grip = page.getByTestId('note-grip').first();
@@ -328,7 +402,7 @@ test('dragging a card edge freezes the widths, and Reset layout puts the grid ba
 
   await page.getByTitle('Choose which cards and trackers show').click();
   await page.getByRole('tab', { name: 'Layout' }).click();
-  await page.getByRole('button', { name: 'Reset layout' }).click();
+  await page.getByRole('button', { name: 'Reset sizes' }).click();
   await expect(page.locator('#notes .note-row')).toHaveCount(0);
   expect(await page.evaluate(() => localStorage.getItem('ua_note_card_widths_2'))).toBeNull();
 });
@@ -353,7 +427,7 @@ test('the bottom edge of the row is a handle that adds height and is saved', asy
   expect(await page.evaluate(() => localStorage.getItem('ua_rowh_top'))).not.toBeNull();
 });
 
-test('the events grip makes the cards taller or shorter, and Reset layout puts every row back', async ({ page }) => {
+test('the events grip makes the cards taller or shorter, and Reset sizes puts every row back', async ({ page }) => {
   await open(page, mock);
   const grip = page.locator('#eventsSection').getByTestId('row-grip');
   const card = page.getByTestId('event-card').first();
@@ -391,7 +465,7 @@ test('the events grip makes the cards taller or shorter, and Reset layout puts e
 
   await page.getByTitle('Choose which cards and trackers show').click();
   await page.getByRole('tab', { name: 'Layout' }).click();
-  await page.getByRole('button', { name: 'Reset layout' }).click();
+  await page.getByRole('button', { name: 'Reset sizes' }).click();
   await expect(body).toHaveCSS('overflow-y', 'visible');
   expect(await page.evaluate(() => localStorage.getItem('ua_rowh_events'))).toBeNull();
   expect(Math.abs((await cardHeight()) - before.height)).toBeLessThan(2);
@@ -555,12 +629,48 @@ test('the notifications button in Manage says what it does and moves the header 
   const bell = page.getByTestId('push-bell').first();
   await page.getByTitle('Choose which cards and trackers show').click();
   const row = page.getByRole('dialog', { name: 'Game notes' }).getByTestId('push-row');
-  await row.getByRole('button', { name: 'Enable notifications' }).click();
-  await expect(row.getByRole('button', { name: 'Disable notifications' })).toBeVisible();
+  await expect(row).toContainText('Browser notifications are off');
+  await row.getByRole('button', { name: 'Enable now' }).click();
+  await expect(row.getByRole('button', { name: 'Disable now' })).toBeVisible();
+  await expect(row).toContainText('Browser notifications are on');
   await expect(bell).toHaveAttribute('aria-pressed', 'true');
-  await row.getByRole('button', { name: 'Disable notifications' }).click();
-  await expect(row.getByRole('button', { name: 'Enable notifications' })).toBeVisible();
+  await row.getByRole('button', { name: 'Disable now' }).click();
+  await expect(row.getByRole('button', { name: 'Enable now' })).toBeVisible();
+  await expect(row).toContainText('Browser notifications are off');
   await expect(bell).toHaveAttribute('aria-pressed', 'false');
+});
+
+test('the notifications row claims neither state until the browser has answered', async ({ page }) => {
+  await page.addInitScript(() => {
+    const answered = new Promise<null>((resolve) => Object.assign(window, { answerSubscription: () => resolve(null) }));
+    Object.assign(PushManager.prototype, { getSubscription: () => answered });
+  });
+  await open(page, mock);
+  await page.getByTitle('Choose which cards and trackers show').click();
+  const row = page.getByRole('dialog', { name: 'Game notes' }).getByTestId('push-row');
+  await expect(row).toContainText('Checking browser notifications');
+  await expect(row.getByRole('button')).toBeDisabled();
+  await expect(row).not.toContainText('notifications are off');
+  await page.evaluate(() => (window as unknown as { answerSubscription: () => void }).answerSubscription());
+  await expect(row).toContainText('Browser notifications are off');
+  await expect(row.getByRole('button', { name: 'Enable now' })).toBeEnabled();
+});
+
+test('Manage > Games & accounts offers no reordering to a game with one account', async ({ page }) => {
+  mock.choices = [{
+    key: 'zzz',
+    label: 'Zenless Zone Zero',
+    cards: [{ key: 'zzz:1500000003', account: 'a1', accountName: 'Pilot', nickname: 'Pilot', level: 42, uid: '1500000003', shown: true, notify: true }],
+  }];
+  await open(page, mock);
+  await page.getByTitle('Choose which cards and trackers show').click();
+  const group = page.getByRole('dialog', { name: 'Game notes' }).getByTestId('card-group');
+  await expect(group.getByText('Pilot', { exact: true })).toBeVisible();
+  await expect(group).toContainText('Pilot Lv42 - UID 1500000003');
+  await expect(group.getByTestId('drag-grip')).toHaveCount(0);
+  await expect(group.getByTitle('Drag to reorder')).toHaveCount(0);
+  await expect(group.getByRole('button', { name: /^Move / })).toHaveCount(0);
+  await expect(group.getByRole('checkbox')).toHaveCount(2);
 });
 
 test('Settings > Debug downloads the HoYoLAB export as a JSON file', async ({ page }) => {

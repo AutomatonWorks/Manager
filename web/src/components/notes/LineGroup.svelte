@@ -7,6 +7,9 @@
     gameKey: string;
     title: string;
     labels: string[];
+    /** the saved hidden labels: they fix which rows exist and in what order */
+    savedHidden: string[];
+    /** the hidden labels as the unsaved switches leave them */
     hidden: string[];
     /** the farmed-bosses target, null when the thresholds did not load */
     bossTarget: number | null;
@@ -14,51 +17,58 @@
     onboss: (target: number) => void;
   }
 
-  let { gameKey, title, labels, hidden, bossTarget, ontoggle, onboss }: Props = $props();
+  let { gameKey, title, labels, savedHidden, hidden, bossTarget, ontoggle, onboss }: Props = $props();
 
   const BOSS_LINE = 'Weekly boss discounts';
-  const MIN_BOSSES = 1;
-  const MAX_BOSSES = 3;
+  const BOSS_CHOICES = [1, 2, 3];
 
-  const rows = $derived(manageableLabels(labels, hidden));
-
-  function setBosses(input: HTMLInputElement): void {
-    let target = parseInt(input.value, 10);
-    if (Number.isNaN(target)) {
-      target = MAX_BOSSES;
-    }
-    target = Math.min(MAX_BOSSES, Math.max(MIN_BOSSES, target));
-    input.value = String(target);
-    onboss(target);
-  }
+  const rows = $derived(manageableLabels(labels, savedHidden));
 </script>
 
 <div class="line-group" data-testid="line-group" data-game={gameKey}>
   <div class="line-group-head">{title}</div>
   <div class="line-group-body">
     {#each rows as label (label)}
-      <div class="settings-row">
+      <label class="settings-row tracker-row">
         <div>{label}</div>
-        <label class="switch">
+        <span class="switch">
           <input type="checkbox" aria-label={label} checked={!hidden.includes(label)} onchange={(event) => ontoggle(label, !event.currentTarget.checked)} />
           <span class="track"></span>
-        </label>
-      </div>
+        </span>
+      </label>
       {#if (gameKey === 'genshin') && (label === BOSS_LINE) && (bossTarget !== null)}
-        <div class="settings-row">
+        <div class="settings-row boss-row">
           <div>Bosses farmed per week</div>
-          <input
-            type="number"
-            aria-label="Bosses farmed per week"
-            min={MIN_BOSSES}
-            max={MAX_BOSSES}
-            step="1"
-            style="width: 60px"
-            value={bossTarget}
-            onchange={(event) => setBosses(event.currentTarget)}
-          />
+          <div class="seg" role="group" aria-label="Bosses farmed per week">
+            {#each BOSS_CHOICES as bosses (bosses)}
+              <button type="button" class="seg-btn" class:active={bossTarget === bosses} aria-pressed={bossTarget === bosses} onclick={() => onboss(bosses)}>{bosses}</button>
+            {/each}
+          </div>
         </div>
       {/if}
     {/each}
   </div>
 </div>
+
+<style>
+  .tracker-row {
+    cursor: pointer;
+  }
+
+  /* stays beside its label on a phone, where other rows stack */
+  .boss-row {
+    flex-direction: row;
+    align-items: center;
+    padding-left: 16px;
+  }
+
+  .boss-row .seg {
+    align-self: center;
+    margin: 0;
+  }
+
+  .boss-row .seg-btn {
+    flex: none;
+    padding: 4px 12px;
+  }
+</style>

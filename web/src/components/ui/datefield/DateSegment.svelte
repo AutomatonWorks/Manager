@@ -17,6 +17,8 @@
     refMonth: number;
     desktop: boolean;
     disabled: boolean;
+    /** the element saying why the field was refused */
+    errorId: string | undefined;
     /** a picked or stepped value; `advance` moves focus on to the next segment */
     onset: (value: number, advance: boolean) => void;
     /** a typed value (not repadded under the cursor); `complete` once the field is full */
@@ -25,32 +27,33 @@
     onsettle: () => void;
   }
 
-  let { segKey, value, monthLength, refYear, refMonth, desktop, disabled, onset, ontype, onsettle }: Props = $props();
+  let { segKey, value, monthLength, refYear, refMonth, desktop, disabled, errorId, onset, ontype, onsettle }: Props = $props();
 
   const config = $derived(SEGMENT_CONFIG[segKey]);
   const text = (n: number | null): string => ((n === null) ? '' : formatSegment(segKey, n));
 
-  let input: HTMLInputElement | undefined = $state();
+  // bind:this leaves null behind on unmount
+  let input: HTMLInputElement | null | undefined = $state();
   let open = $state(false);
   // while a keystroke is being typed the field shows what was typed, not the clamped, repadded value
   let typing = false;
 
   $effect(() => {
     const shown = text(value);
-    if ((input !== undefined) && !typing) {
+    if (input && !typing) {
       input.value = shown;
     }
   });
 
   function showSettled(): void {
     typing = false;
-    if (input !== undefined) {
+    if (input) {
       input.value = text(value);
     }
   }
 
   function onInput(): void {
-    if (input === undefined) {
+    if (!input) {
       return;
     }
     const digits = sanitizeTyped(input.value, config.digits);
@@ -65,6 +68,9 @@
   function onBlur(): void {
     // a tick later, so document.activeElement is where focus actually went
     setTimeout(() => {
+      if (!input) {
+        return;
+      }
       showSettled();
       if (segKey === 'y') {
         onsettle();
@@ -116,14 +122,16 @@
     class={(segKey === 'y') ? 'datefield-year' : 'datefield-seg'}
     data-seg={segKey}
     aria-label={SEGMENT_NAMES[segKey]}
+    aria-invalid={errorId !== undefined}
+    aria-describedby={errorId}
     {disabled}
     oninput={onInput}
     onblur={onBlur}
-    onfocus={() => { open = true; }}
+    onfocus={() => { open = !input?.hasAttribute('data-quiet-focus'); }}
     onclick={() => { open = true; }}
     onkeydown={onKeyDown}
   />
-  {#if open && (input !== undefined) && !disabled}
+  {#if open && input && !disabled}
     <DateGridPopup
       anchor={input}
       {segKey}
@@ -140,6 +148,8 @@
     class={(segKey === 'y') ? 'datefield-sel datefield-sel-year' : 'datefield-sel'}
     data-seg={segKey}
     aria-label={SEGMENT_NAMES[segKey]}
+    aria-invalid={errorId !== undefined}
+    aria-describedby={errorId}
     {disabled}
     onchange={onSelect}
   >

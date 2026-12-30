@@ -4,6 +4,7 @@ import {
   agoLabel,
   chunkRows,
   clampColumns,
+  draftHidden,
   isStale,
   manageableLabels,
   notesCols,
@@ -87,6 +88,15 @@ describe('parseLine', () => {
 describe('hidden lines', () => {
   it('keeps a hidden label in the list even when it left the live one', () => {
     expect(manageableLabels(['A', 'B'], ['B', 'C'])).toEqual(['A', 'B', 'C']);
+  });
+
+  it('applies only this game\'s unsaved toggles to its saved hidden lines', () => {
+    const pending = [
+      { game: 'zzz', label: 'A', hidden: false },
+      { game: 'zzz', label: 'C', hidden: true },
+      { game: 'hsr', label: 'B', hidden: false },
+    ];
+    expect(draftHidden(['A', 'B'], pending, 'zzz')).toEqual(['B', 'C']);
   });
 
   it('replaces an earlier toggle of the same line', () => {

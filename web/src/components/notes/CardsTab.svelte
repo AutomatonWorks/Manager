@@ -1,8 +1,9 @@
 <script lang="ts">
   /* Game notes > Manage > Games & accounts: this browser's notifications, then two switches per HoYoLAB account and
      game the clients allow, grouped by game: Show (the card, its events and reminders) and Notify (its alerts and
-     event reminders as pushes). Each works without the other. Dragging a card by its name, or its arrows, moves it within its game in
-     the notes' card order (the one dragging the cards sets); hidden cards keep a place too. */
+     event reminders as pushes). Each works without the other. In a game with several accounts, dragging a card by its name, or
+     its arrows, moves it within its game in the notes' card order (the one dragging the cards sets); hidden cards keep a
+     place too. */
   import DragGrip from '../controls/DragGrip.svelte';
   import DragName from '../controls/DragName.svelte';
   import MoveButtons from '../controls/MoveButtons.svelte';
@@ -39,6 +40,7 @@
   {#each games as game (game.key)}
     {@const cards = inOrder(game.cards, order)}
     {@const keys = cards.map((card) => card.key)}
+    {@const sortable = cards.length > 1}
     <div class="line-group" data-testid="card-group" data-game={game.key}>
       <div class="line-group-head">
         <span class="choice-game">{game.label}</span>
@@ -47,14 +49,24 @@
       </div>
       <div class="line-group-body">
         {#each cards as choice, index (choice.key)}
-          <div class="settings-row choice-row drag-row" data-key={choice.key}>
-            <DragGrip onmove={(from, to) => onmove(keys, from, to)} />
+          <div class="settings-row choice-row" class:drag-row={sortable} data-key={choice.key}>
+            {#if sortable}
+              <DragGrip onmove={(from, to) => onmove(keys, from, to)} />
+            {/if}
             <div class="card-choice">
-              <div class="card-choice-name"><DragName name={choice.accountName} onmove={(from, to) => onmove(keys, from, to)} /></div>
+              <div class="card-choice-name">
+                {#if sortable}
+                  <DragName name={choice.accountName} onmove={(from, to) => onmove(keys, from, to)} />
+                {:else}
+                  {choice.accountName}
+                {/if}
+              </div>
               <div class="desc">{choiceDetail(choice)}</div>
             </div>
             <div class="card-choice-actions">
-              <MoveButtons label={choice.accountName} first={index === 0} last={index === cards.length - 1} onmove={(delta) => onmove(keys, index, index + delta)} />
+              {#if sortable}
+                <MoveButtons label={choice.accountName} first={index === 0} last={index === cards.length - 1} onmove={(delta) => onmove(keys, index, index + delta)} />
+              {/if}
               <div class="choice-col">
                 <label class="switch">
                   <input

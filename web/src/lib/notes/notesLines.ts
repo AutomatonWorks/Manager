@@ -98,6 +98,22 @@ export function withToggle(pending: HiddenLineChange[], change: HiddenLineChange
   return [...others, change];
 }
 
+/** One game's hidden labels with the unsaved toggles applied. */
+export function draftHidden(saved: string[], pending: HiddenLineChange[], game: string): string[] {
+  const hidden = new Set(saved);
+  for (const change of pending) {
+    if (change.game !== game) {
+      continue;
+    }
+    if (change.hidden) {
+      hidden.add(change.label);
+    } else {
+      hidden.delete(change.label);
+    }
+  }
+  return [...hidden];
+}
+
 /** A copy of `items` in the canonical game order; one whose key is not in it (an unwatched or unknown game)
     sinks to the end instead of disappearing. */
 export function sortByOrder<T>(items: T[], order: string[], keyOf: (item: T) => string): T[] {

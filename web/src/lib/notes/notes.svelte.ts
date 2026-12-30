@@ -5,7 +5,7 @@
 import { errorText } from '../api';
 import { showMessage } from '../dialogs/dialogs.svelte';
 import { live } from '../dashboard/live.svelte';
-import { fetchNotes, fetchNotesColumns, refreshNotes, saveNotesOrder } from './notesApi';
+import { fetchNotes, fetchNotesColumns, refreshNotes, saveNotesColumns, saveNotesOrder } from './notesApi';
 import { ALL_ACCOUNTS } from './noteAccounts';
 import { moveCard } from './layout/noteOrder';
 import { clampColumns, isStale } from './notesLines';
@@ -80,14 +80,49 @@ export async function reloadNotesAfterAction(): Promise<void> {
   }
 }
 
-/** Loads the saved Cards per row; the default stays when the route fails. Returns the value now in force. */
-export async function loadNotesColumns(): Promise<number> {
+let savedColumns = DEFAULT_COLUMNS;
+let previewColumns: number | null = null;
+let columnsSaves = 0;
+let columnsLoads = 0;
+let appliedColumnsLoad = 0;
+
+function showColumns(): void {
+  notes.columns = previewColumns ?? savedColumns;
+}
+
+/** Loads the saved Cards per row; the last known value stays when the route fails. */
+export async function loadNotesColumns(): Promise<void> {
+  const savesBefore = columnsSaves;
+  const load = ++columnsLoads;
   try {
-    notes.columns = clampColumns(await fetchNotesColumns());
+    const columns = clampColumns(await fetchNotesColumns());
+    // an answer asked for before a save or an already applied load may still carry an old value
+    if ((savesBefore === columnsSaves) && (load > appliedColumnsLoad)) {
+      appliedColumnsLoad = load;
+      savedColumns = columns;
+      showColumns();
+    }
   } catch {
-    // keeps the current value
+    // keeps the last known value
   }
-  return notes.columns;
+}
+
+/** Shows a Cards per row pick that is not saved yet. */
+export function previewNotesColumns(columns: number): void {
+  previewColumns = columns;
+  showColumns();
+}
+
+export function endNotesColumnsPreview(): void {
+  previewColumns = null;
+  showColumns();
+}
+
+export async function commitNotesColumns(columns: number): Promise<void> {
+  await saveNotesColumns(columns);
+  columnsSaves += 1;
+  savedColumns = columns;
+  showColumns();
 }
 
 /** The Refresh button: a poll cycle now, then the cards. */

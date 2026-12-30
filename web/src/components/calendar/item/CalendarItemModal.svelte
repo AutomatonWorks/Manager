@@ -5,7 +5,7 @@
      prefilled from pasted JSON, a saved one shared as JSON. The origin badge and the foot name where the item came from;
      a saved one can start a filter rule ("Hide events like this...") and a source item can be linked by hand to its
      twin in the other source ("Mark as duplicate"). */
-  import { untrack } from 'svelte';
+  import { tick, untrack } from 'svelte';
   import IconPicker from '../../icons/IconPicker.svelte';
   import Icon from '../../icons/Icon.svelte';
   import Modal from '../../modal/Modal.svelte';
@@ -21,10 +21,9 @@
   import { itemAccountOptions, offersAccountChoice } from '../../../lib/calendar/accounts/calendarAccounts';
   import { createItem, editItem, setReminder } from '../../../lib/calendar/calendarApi';
   import { canLink, ruleLike, sourceLabel } from '../../../lib/calendar/editing/calendarFilters';
-  import { accountField, buildFields, itemForm, notifyDays } from '../../../lib/calendar/editing/calendarItemForm';
+  import { accountField, buildFields, itemForm, notifyDays, type FormField } from '../../../lib/calendar/editing/calendarItemForm';
   import { applyImported, itemJson, parseItemJson } from '../../../lib/calendar/editing/calendarItemJson';
   import type { CalendarRow, GameKey } from '../../../lib/calendar/calendarTypes';
-  import { shake } from '../../../lib/motion/feedback';
   import { NOTICE_ICON } from '../../../lib/icons/iconsValue';
   import { openSettings } from '../../../lib/settings/settingsLaunch.svelte';
 
@@ -53,7 +52,8 @@
   let popup = $state<Popup>('none');
   let error = $state('');
   let saving = $state(false);
-  let errorLine: HTMLParagraphElement;
+  let refused = $state<FormField | null>(null);
+  let generalTab = $state<ItemGeneralTab>();
 
   // a source item is for every account; a user item may be tied to one where the game tracks several
   const accountOptions = $derived.by(() => {
@@ -71,10 +71,13 @@
 
   async function save(): Promise<void> {
     error = '';
+    refused = null;
     const fields = buildFields(form, initial, item);
-    if (typeof fields === 'string') {
-      error = fields;
-      shake(errorLine);
+    if ('field' in fields) {
+      refused = fields.field;
+      tab = 'general';
+      await tick();
+      generalTab?.focusField(fields.field);
       return;
     }
     saving = true;
@@ -182,7 +185,7 @@
   </div>
   <div class="modal-body">
     {#if tab === 'general'}
-      <ItemGeneralTab bind:form offsetHours={offset} edited={item?.editedFields ?? []} onpickicon={() => (popup = 'icon')} {accountOptions} />
+      <ItemGeneralTab bind:this={generalTab} bind:form offsetHours={offset} edited={item?.editedFields ?? []} onpickicon={() => (popup = 'icon')} {accountOptions} {refused} />
     {:else if tab === 'recurrence'}
       <ItemRecurrenceTab bind:form />
     {:else if tab === 'alerts'}
@@ -202,7 +205,7 @@
       >
       <p class="sub rem-note">A push notification that many days from now. 0 or blank clears it.</p>
     {/if}
-    <p class="rem-error" role="alert" bind:this={errorLine}>{error}</p>
+    <p class="rem-error" role="alert">{error}</p>
   </div>
   {#snippet foot()}
     <span class="rem-source" data-testid="item-source">{sourceLabel(item)}</span>
