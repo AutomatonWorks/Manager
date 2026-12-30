@@ -7,7 +7,7 @@
   import Dropdown from '../../controls/Dropdown.svelte';
   import DateField from '../../ui/datefield/DateField.svelte';
   import Icon from '../../icons/Icon.svelte';
-  import { fieldError, settledEnd, snapToReset, type FormField, type ItemForm } from '../../../lib/calendar/editing/calendarItemForm';
+  import { fieldError, settledEnd, snapToReset, type GeneralField, type ItemForm } from '../../../lib/calendar/editing/calendarItemForm';
   import { RESET_HOUR } from '../../../lib/calendar/calendarReset';
   import type { DropdownOption } from '../../../lib/dialogs/dropdown';
   import type { Category } from '../../../lib/calendar/calendarTypes';
@@ -23,7 +23,7 @@
     /** the Accounts field's options; null where the item is for every account whatever the user says */
     accountOptions: DropdownOption[] | null;
     /** the field the last Save refused */
-    refused: FormField | null;
+    refused: GeneralField | null;
   }
 
   let { form = $bindable(), offsetHours, edited, onpickicon, accountOptions, refused }: Props = $props();
@@ -39,9 +39,9 @@
   let startField: HTMLDivElement;
   let endField: HTMLDivElement;
 
-  const errorId = (field: FormField): string | undefined => (((refused === field) && (problem !== '')) ? `rem-error-${field}` : undefined);
+  const errorId = (field: GeneralField): string | undefined => (((refused === field) && (problem !== '')) ? `rem-error-${field}` : undefined);
 
-  export function focusField(field: FormField): void {
+  export function focusField(field: GeneralField): void {
     if (field === 'name') {
       messageInput.focus();
     } else {
@@ -98,7 +98,7 @@
   <button type="button" class="datefield-btn" title={description} aria-label="Set {time}, {description}" {onclick}>Set {time}</button>
 {/snippet}
 
-{#snippet fieldMessage(field: FormField)}
+{#snippet fieldMessage(field: GeneralField)}
   {#if errorId(field) !== undefined}<p class="rem-error" role="alert" id={errorId(field)}>{problem}</p>{/if}
 {/snippet}
 

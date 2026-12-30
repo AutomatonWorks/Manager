@@ -91,6 +91,69 @@ test('a refused Save shows the reason at its field and focuses it, until correct
   await expect(refusal).toHaveCount(0);
 });
 
+test('a duration longer than its cycle is refused from any tab until corrected', async ({ page }) => {
+  const sent: { startTime: number; endTime: number; repeatDays: number }[] = [];
+  await page.route('**/api/calendar/items', (route) => {
+    sent.push(route.request().postDataJSON());
+    return route.fulfill({ status: 500, json: { error: 'Not stored' } });
+  });
+  await openNewItem(page);
+  const dialog = itemDialog(page);
+  const save = dialog.getByRole('button', { name: 'Save' });
+  await dialog.getByLabel('Message').fill('Weekly chore');
+  await dialog.getByRole('tab', { name: 'Recurrence' }).click();
+  await dialog.locator('#remRecurring + .track').click();
+  const duration = dialog.getByLabel('Duration (days)');
+  await expect(duration).toHaveAttribute('placeholder', 'Full cycle');
+  await expect(duration).toHaveAccessibleDescription('Leave duration blank for the full cycle.');
+
+  await duration.fill('10');
+  await expect(duration).toHaveAccessibleDescription('Duration must be a whole number from 1 to 7.');
+  await dialog.getByRole('tab', { name: 'General' }).click();
+  await save.click();
+  await expect(duration).toBeFocused();
+  await expect(duration).toHaveValue('10');
+  await expect(duration).toHaveAttribute('aria-invalid', 'true');
+  expect(sent).toHaveLength(0);
+
+  const interval = dialog.getByLabel('Interval (days)');
+  await interval.fill('');
+  await dialog.getByRole('tab', { name: 'Alert thresholds' }).click();
+  await save.click();
+  await expect(interval).toBeFocused();
+  expect(sent).toHaveLength(0);
+
+  await interval.fill('14');
+  await expect(duration).toHaveAttribute('aria-invalid', 'false');
+  await save.click();
+  await expect.poll(() => sent.length).toBe(1);
+  expect(sent[0].repeatDays).toBe(14);
+  expect(sent[0].endTime - sent[0].startTime).toBe((10 * 86400) - 1);
+});
+
+test('text the browser cannot read as a duration is not taken for a full cycle', async ({ page }) => {
+  await openNewItem(page);
+  const dialog = itemDialog(page);
+  await dialog.getByLabel('Message').fill('Weekly chore');
+  await dialog.getByRole('tab', { name: 'Recurrence' }).click();
+  await dialog.locator('#remRecurring + .track').click();
+  const duration = dialog.getByLabel('Duration (days)');
+  await duration.pressSequentially('-');
+  await expect(duration).toHaveAttribute('aria-invalid', 'true');
+  await dialog.getByRole('button', { name: 'Save' }).click();
+  await expect(duration).toBeFocused();
+  await duration.press('Backspace');
+  await expect(duration).toHaveAttribute('aria-invalid', 'false');
+
+  await duration.pressSequentially('-');
+  await dialog.getByRole('tab', { name: 'General' }).click();
+  await dialog.getByRole('button', { name: 'Save' }).click();
+  await expect(duration).toBeFocused();
+  await expect(duration).toHaveAttribute('aria-invalid', 'true');
+  await duration.blur();
+  await expect(duration).toHaveAttribute('aria-invalid', 'false');
+});
+
 test('a server failure stays visible and keeps the draft', async ({ page }) => {
   await page.route('**/api/calendar/items', (route) => route.fulfill({ status: 500, json: { error: 'Disk full' } }));
   await openNewItem(page);
@@ -119,6 +182,40 @@ for (const [label, width] of [['desktop', 1280], ['phone', 360]] as const) {
     await expect(dialog.getByText('Set by Recurrence')).toBeVisible();
     await expect(dialog.getByRole('button', { name: 'Set 03:59' })).toHaveCount(0);
     await expect(dialog.locator('[data-field="end"] [data-seg="d"]')).toBeDisabled();
+  });
+}
+
+for (const [label, width] of [['desktop', 1280], ['phone', 360]] as const) {
+  test(`the recurrence fields share their rows and fit on ${label}`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 800 });
+    await openNewItem(page);
+    const dialog = itemDialog(page);
+    await dialog.getByRole('tab', { name: 'Recurrence' }).click();
+    await dialog.locator('#remRepeatable + .track').click();
+    await dialog.locator('#remRecurring + .track').click();
+    await expect(dialog.getByRole('checkbox', { name: 'Reset completion daily' })).toBeChecked();
+    await expect(dialog.getByRole('checkbox', { name: 'Repeat on a schedule' })).toBeChecked();
+
+    const limitLabel = await dialog.getByText('Weekly limit', { exact: true }).boundingBox();
+    const limitSelect = await dialog.getByRole('combobox', { name: 'Weekly limit' }).boundingBox();
+    expect(limitSelect!.x).toBeGreaterThan(limitLabel!.x + limitLabel!.width);
+    expect(limitSelect!.y).toBeLessThan(limitLabel!.y + limitLabel!.height);
+
+    const duration = dialog.getByLabel('Duration (days)');
+    for (const [mode, field] of [['Monthly', 'Day of month'], ['Fixed interval', 'Interval (days)']] as const) {
+      await dialog.getByRole('button', { name: mode }).click();
+      const left = await dialog.getByLabel(field).boundingBox();
+      const right = await duration.boundingBox();
+      expect(right!.x).toBeGreaterThanOrEqual(left!.x + left!.width);
+      expect(right!.y).toBeCloseTo(left!.y, 0);
+    }
+    await dialog.getByLabel('Interval (days)').fill('0');
+    await duration.fill('0');
+    const body = dialog.locator('.modal-body');
+    expect(await body.evaluate((element) => element.scrollWidth - element.clientWidth)).toBeLessThanOrEqual(0);
+    if (label === 'desktop') {
+      expect(await body.evaluate((element) => element.scrollHeight - element.clientHeight)).toBeLessThanOrEqual(0);
+    }
   });
 }
 

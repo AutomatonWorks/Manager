@@ -8,6 +8,12 @@ import { NOTICE_ICON, cleanIcon } from '../../icons/iconsValue';
 const DAY = 86400;
 const HOUR = 3600;
 const MAX_THRESHOLD_DAYS = 999;
+// the limit an imported item has too
+const MAX_INTERVAL_DAYS = 3650;
+const MAX_MONTH_DAY = 31;
+
+/** durationDays while the field holds text the browser cannot read as a number: blank would mean a full cycle. */
+export const UNREADABLE_DURATION = 'unreadable';
 
 export interface ItemForm {
   category: Category;
@@ -23,8 +29,9 @@ export interface ItemForm {
   daysPerWeek: number;
   recurring: boolean;
   monthly: boolean;
-  cadenceDays: number;
-  monthlyDay: number;
+  /** null while its field is blank or not a number */
+  cadenceDays: number | null;
+  monthlyDay: number | null;
   /** "" is one full cycle */
   durationDays: string;
   notifyDays: string;
@@ -32,10 +39,17 @@ export interface ItemForm {
   forAccount: string;
 }
 
-/** A field Save can refuse, in the order they are checked. */
-export type FormField = 'name' | 'start' | 'end';
+export type GeneralField = 'name' | 'start' | 'end';
 
-const FORM_FIELDS: readonly FormField[] = ['name', 'start', 'end'];
+export type RecurrenceField = 'interval' | 'monthlyDay' | 'duration';
+
+/** A field Save can refuse. */
+export type FormField = GeneralField | RecurrenceField;
+
+const RECURRENCE_FIELDS: readonly RecurrenceField[] = ['interval', 'monthlyDay', 'duration'];
+
+// the order they are checked in: a recurring item's End follows from its recurrence, so that goes first
+const FORM_FIELDS: readonly FormField[] = ['name', 'start', ...RECURRENCE_FIELDS, 'end'];
 
 export interface Refusal {
   field: FormField;
@@ -136,10 +150,40 @@ export function itemForm(item: CalendarRow | null, offsetHours: number, now: num
   };
 }
 
-/** A recurring item's end is derived: Duration days after the start (blank = one cycle), minus a second. */
+function isWholeBetween(value: number | null, min: number, max: number): value is number {
+  return (value !== null) && Number.isInteger(value) && (value >= min) && (value <= max);
+}
+
+/** The longest Duration the form allows: one cycle, or any interval while the interval itself is wrong. */
+export function maxDuration(form: ItemForm): number {
+  const interval = isWholeBetween(form.cadenceDays, 1, MAX_INTERVAL_DAYS) ? form.cadenceDays : MAX_INTERVAL_DAYS;
+  return cycleDays(form.start, form.monthly, interval);
+}
+
+function recurrenceError(form: ItemForm, field: RecurrenceField): string {
+  if (!form.recurring) {
+    return '';
+  }
+  if (field === 'interval') {
+    return (form.monthly || isWholeBetween(form.cadenceDays, 1, MAX_INTERVAL_DAYS)) ? '' : `Interval must be a whole number from 1 to ${MAX_INTERVAL_DAYS}.`;
+  }
+  if (field === 'monthlyDay') {
+    return (!form.monthly || isWholeBetween(form.monthlyDay, 1, MAX_MONTH_DAY)) ? '' : `Day of month must be a whole number from 1 to ${MAX_MONTH_DAY}.`;
+  }
+  const longest = maxDuration(form);
+  if ((form.durationDays.trim() === '') || isWholeBetween(Number(form.durationDays), 1, longest)) {
+    return '';
+  }
+  return (longest === 1) ? 'Duration must be 1 or blank.' : `Duration must be a whole number from 1 to ${longest}.`;
+}
+
+/** A recurring item's end is derived: Duration days after the start (blank = one cycle), minus a second. It stays
+    where it was while a recurrence field is wrong. */
 export function recurringEnd(form: ItemForm): number {
-  const cycle = cycleDays(form.start, form.monthly, Math.max(1, form.cadenceDays || 7));
-  const days = clampNum(form.durationDays, 1, cycle) ?? cycle;
+  if (RECURRENCE_FIELDS.some((field) => recurrenceError(form, field) !== '')) {
+    return form.end;
+  }
+  const days = (form.durationDays.trim() === '') ? maxDuration(form) : Number(form.durationDays);
   return (form.start + (days * DAY)) - 1;
 }
 
@@ -176,6 +220,9 @@ export function fieldError(form: ItemForm, field: FormField): string {
   if (field === 'start') {
     return (form.start <= 0) ? 'Start is required.' : '';
   }
+  if (field !== 'end') {
+    return recurrenceError(form, field);
+  }
   if (form.end <= 0) {
     return 'End is required.';
   }
@@ -188,8 +235,6 @@ export function buildFields(form: ItemForm, initial: ItemForm, item: CalendarRow
   if (refused !== undefined) {
     return { field: refused, message: fieldError(form, refused) };
   }
-  const cadence = Math.max(1, Math.floor(form.cadenceDays) || 7);
-  const monthlyDay = Math.min(31, Math.max(1, Math.floor(form.monthlyDay) || 1));
   return {
     category: form.category,
     name: form.name.trim(),
@@ -199,8 +244,8 @@ export function buildFields(form: ItemForm, initial: ItemForm, item: CalendarRow
     redH: thresholdHours(form.redDays, initial.redDays, item?.redH ?? null),
     amberH: thresholdHours(form.amberDays, initial.amberDays, item?.amberH ?? null),
     leadH: thresholdHours(form.leadDays, initial.leadDays, item?.leadH ?? null),
-    repeatDays: (form.recurring && !form.monthly) ? cadence : 0,
-    repeatMonthlyDay: (form.recurring && form.monthly) ? monthlyDay : 0,
+    repeatDays: (form.recurring && !form.monthly) ? (form.cadenceDays ?? 0) : 0,
+    repeatMonthlyDay: (form.recurring && form.monthly) ? (form.monthlyDay ?? 0) : 0,
     daysPerWeek: form.repeatable ? (form.daysPerWeek || 7) : 0,
     multiplier: item?.multiplier ?? 0,
   };

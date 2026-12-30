@@ -21,7 +21,7 @@
   import { itemAccountOptions, offersAccountChoice } from '../../../lib/calendar/accounts/calendarAccounts';
   import { createItem, editItem, setReminder } from '../../../lib/calendar/calendarApi';
   import { canLink, ruleLike, sourceLabel } from '../../../lib/calendar/editing/calendarFilters';
-  import { accountField, buildFields, itemForm, notifyDays, type FormField } from '../../../lib/calendar/editing/calendarItemForm';
+  import { accountField, buildFields, itemForm, notifyDays, type FormField, type GeneralField } from '../../../lib/calendar/editing/calendarItemForm';
   import { applyImported, itemJson, parseItemJson } from '../../../lib/calendar/editing/calendarItemJson';
   import type { CalendarRow, GameKey } from '../../../lib/calendar/calendarTypes';
   import { NOTICE_ICON } from '../../../lib/icons/iconsValue';
@@ -52,8 +52,9 @@
   let popup = $state<Popup>('none');
   let error = $state('');
   let saving = $state(false);
-  let refused = $state<FormField | null>(null);
+  let refused = $state<GeneralField | null>(null);
   let generalTab = $state<ItemGeneralTab>();
+  let recurrenceTab = $state<ItemRecurrenceTab>();
 
   // a source item is for every account; a user item may be tied to one where the game tracks several
   const accountOptions = $derived.by(() => {
@@ -69,15 +70,25 @@
     ...((item !== null) ? [['notify', 'Notify'] as [Tab, string]] : []),
   ]);
 
+  async function showRefused(field: FormField): Promise<void> {
+    if ((field === 'name') || (field === 'start') || (field === 'end')) {
+      refused = field;
+      tab = 'general';
+      await tick();
+      generalTab?.focusField(field);
+    } else {
+      tab = 'recurrence';
+      await tick();
+      recurrenceTab?.focusField(field);
+    }
+  }
+
   async function save(): Promise<void> {
     error = '';
     refused = null;
     const fields = buildFields(form, initial, item);
     if ('field' in fields) {
-      refused = fields.field;
-      tab = 'general';
-      await tick();
-      generalTab?.focusField(fields.field);
+      await showRefused(fields.field);
       return;
     }
     saving = true;
@@ -187,7 +198,7 @@
     {#if tab === 'general'}
       <ItemGeneralTab bind:this={generalTab} bind:form offsetHours={offset} edited={item?.editedFields ?? []} onpickicon={() => (popup = 'icon')} {accountOptions} {refused} />
     {:else if tab === 'recurrence'}
-      <ItemRecurrenceTab bind:form />
+      <ItemRecurrenceTab bind:this={recurrenceTab} bind:form />
     {:else if tab === 'alerts'}
       <ItemThresholdsTab bind:form defaults={gameInfo(game)?.eventThresholds ?? FALLBACK_THRESHOLDS} />
     {:else}

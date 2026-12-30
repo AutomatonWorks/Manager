@@ -176,6 +176,18 @@
   padding: 0 0 10px;
 }
 
+/* the label stays beside its select on a phone too */
+#reminderModal .rem-limit-row {
+  flex-direction: row;
+  align-items: center;
+  padding: 0 0 10px;
+  margin-bottom: 10px;
+}
+
+#reminderModal .rem-limit-row > select {
+  align-self: center;
+}
+
 button.danger:hover {
   border-color: var(--urgent);
   color: var(--urgent);

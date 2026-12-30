@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { makeRow } from '../calendarFixture';
-import { accountField, buildFields, fieldError, itemForm, notifyDays, placeholders, recurringEnd, settledEnd, snapToReset } from './calendarItemForm';
+import {
+  UNREADABLE_DURATION, accountField, buildFields, fieldError, itemForm, notifyDays, placeholders, recurringEnd, settledEnd, snapToReset,
+} from './calendarItemForm';
 import { applyImported, itemJson, parseItemJson } from './calendarItemJson';
 import { NOTICE_ICON } from '../../icons/iconsValue';
 
@@ -46,10 +48,16 @@ describe('itemForm', () => {
 describe('end rules', () => {
   const base = itemForm(null, 1, NOW);
 
-  it('derives a recurring end from the duration, capped at the cycle', () => {
+  it('derives a recurring end from the duration, a full cycle when blank', () => {
     expect(recurringEnd({ ...base, recurring: true, cadenceDays: 7, durationDays: '2' })).toBe(base.start + (2 * DAY) - 1);
-    expect(recurringEnd({ ...base, recurring: true, cadenceDays: 7, durationDays: '30' })).toBe(base.start + (7 * DAY) - 1);
+    expect(recurringEnd({ ...base, recurring: true, cadenceDays: 7, durationDays: '7' })).toBe(base.start + (7 * DAY) - 1);
     expect(recurringEnd({ ...base, recurring: true, cadenceDays: 7, durationDays: '' })).toBe(base.start + (7 * DAY) - 1);
+  });
+
+  it('leaves the end alone while a recurrence field is wrong', () => {
+    const recurring = { ...base, recurring: true, cadenceDays: 7 };
+    expect(recurringEnd({ ...recurring, durationDays: '10' })).toBe(base.end);
+    expect(recurringEnd({ ...recurring, cadenceDays: null })).toBe(base.end);
   });
 
   it('uses the month that starts at start for a monthly item', () => {
@@ -94,7 +102,7 @@ describe('buildFields', () => {
     const form = itemForm(null, 1, NOW);
     const named = { ...form, name: 'x', recurring: true };
     expect(buildFields({ ...named, cadenceDays: 14 }, form, null)).toMatchObject({ repeatDays: 14, repeatMonthlyDay: 0 });
-    expect(buildFields({ ...named, monthly: true, monthlyDay: 40 }, form, null)).toMatchObject({ repeatDays: 0, repeatMonthlyDay: 31 });
+    expect(buildFields({ ...named, monthly: true, monthlyDay: 31 }, form, null)).toMatchObject({ repeatDays: 0, repeatMonthlyDay: 31 });
   });
 
   it('refuses the first offending field with its reason', () => {
@@ -111,6 +119,47 @@ describe('buildFields', () => {
     expect(fieldError(broken, 'end')).toBe('End must be after start.');
     expect(fieldError({ ...broken, end: form.end }, 'end')).toBe('');
     expect(fieldError({ ...broken, end: form.end }, 'name')).toBe('Message is required.');
+  });
+
+  it('refuses a duration that is not a whole number of days within the cycle', () => {
+    const form = { ...itemForm(null, 1, NOW), name: 'x', recurring: true, cadenceDays: 7 };
+    const refusal = { field: 'duration', message: 'Duration must be a whole number from 1 to 7.' };
+    for (const durationDays of ['10', '0', '-1', '2.5', UNREADABLE_DURATION]) {
+      expect(buildFields({ ...form, durationDays }, form, null)).toEqual(refusal);
+    }
+    for (const durationDays of ['', '1', '7']) {
+      expect(fieldError({ ...form, durationDays }, 'duration')).toBe('');
+    }
+    expect(fieldError({ ...form, cadenceDays: 1, durationDays: '2' }, 'duration')).toBe('Duration must be 1 or blank.');
+  });
+
+  it('limits a monthly duration to the month that starts at start', () => {
+    const form = { ...itemForm(null, 1, NOW), start: utc(2026, 1, 1, 3), recurring: true, monthly: true };
+    expect(fieldError({ ...form, durationDays: '28' }, 'duration')).toBe('');
+    expect(fieldError({ ...form, durationDays: '29' }, 'duration')).toBe('Duration must be a whole number from 1 to 28.');
+  });
+
+  it('refuses a wrong interval or day of month, before the end that follows from it', () => {
+    const form = { ...itemForm(null, 1, NOW), name: 'x', recurring: true };
+    for (const cadenceDays of [null, 0, 1.5, 3651]) {
+      expect(buildFields({ ...form, cadenceDays, end: form.start }, form, null)).toEqual({ field: 'interval', message: 'Interval must be a whole number from 1 to 3650.' });
+    }
+    for (const monthlyDay of [null, 0, 1.5, 32]) {
+      expect(buildFields({ ...form, monthly: true, monthlyDay }, form, null)).toEqual({ field: 'monthlyDay', message: 'Day of month must be a whole number from 1 to 31.' });
+    }
+  });
+
+  it('ignores recurrence fields that are not in use', () => {
+    const form = { ...itemForm(null, 1, NOW), name: 'x' };
+    expect(buildFields({ ...form, cadenceDays: null, monthlyDay: 0, durationDays: '99' }, form, null)).toMatchObject({ repeatDays: 0, repeatMonthlyDay: 0 });
+    expect(buildFields({ ...form, recurring: true, monthlyDay: null }, form, null)).toMatchObject({ repeatDays: 7 });
+    expect(buildFields({ ...form, recurring: true, monthly: true, cadenceDays: null }, form, null)).toMatchObject({ repeatMonthlyDay: 1 });
+  });
+
+  it('keeps the daily reset and the schedule independent', () => {
+    const form = { ...itemForm(null, 1, NOW), name: 'x', repeatable: true, daysPerWeek: 3 };
+    expect(buildFields(form, form, null)).toMatchObject({ daysPerWeek: 3, repeatDays: 0 });
+    expect(buildFields({ ...form, recurring: true }, form, null)).toMatchObject({ daysPerWeek: 3, repeatDays: 7 });
   });
 
   it('sends Notify only when touched, and 0 or blank clears it', () => {
