@@ -51,6 +51,23 @@ test('General saves its fields, and a backup restores a link deleted after it', 
   expect(await (await page.request.get('/api/calendar/interval')).json()).toEqual({ hours: 3 });
 });
 
+test('A backups folder that cannot be read offers Retry, and an empty one says what to do', async ({ page }) => {
+  let reads = 0;
+  await page.route('**/api/backups', (route) => {
+    reads += 1;
+    return (reads === 1) ? route.fulfill({ status: 500 }) : route.fulfill({ json: { backups: [] } });
+  });
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Settings', exact: true }).click();
+  await page.locator('#settingsModal').getByRole('button', { name: 'Restore', exact: true }).click();
+  const list = page.locator('#backupsModal');
+  await expect(list.getByRole('alert')).toContainText("Couldn't read the backups folder.");
+
+  await list.getByRole('button', { name: 'Retry' }).press('Enter');
+  await expect(list).toContainText('Use "Restore from file" below, or "Back up now" in Settings.');
+  await expect(list.getByRole('button', { name: 'Close', exact: true })).toBeFocused();
+});
+
 test('General saves the run timeouts, and a refused one says why', async ({ page }) => {
   await page.goto('/');
   await page.getByRole('button', { name: 'Settings', exact: true }).click();

@@ -1,4 +1,4 @@
-import { expect, test, type Page, type Route } from '@playwright/test';
+import { expect, test, type Locator, type Page, type Route } from '@playwright/test';
 import { dragRow } from '../dragRow';
 
 // Events & Reminders per HoYoLAB account. The test manager has no HoYoLAB login, so /api/calendar, the accounts
@@ -114,9 +114,9 @@ test('account headings appear only after Manage enables a second account for thi
   const dialog = page.getByRole('dialog', { name: 'Zenless Zone Zero - tracked accounts' });
   const choices = dialog.getByTestId('cal-account-choice');
   await expect(choices).toHaveCount(2);
-  await expect(choices.nth(0)).toContainText('Pilot Lv58 - 1 open');
+  await expect(choices.nth(0)).toContainText('Pilot Lv58 1 open');
   await expect(choices.nth(1)).toContainText('1 open');
-  await expect(dialog).toContainText('An account switched off keeps its progress.');
+  await expect(dialog).toContainText('Progress is kept when tracking is off.');
   await expect(dialog.getByLabel('Zenless Zone Zero: Main')).toBeChecked();
   await expect(dialog.getByLabel('Zenless Zone Zero: Alt')).not.toBeChecked();
 
@@ -182,6 +182,75 @@ test('Manage drags an account by its name, and puts it back when the order canno
   await dragRow(page, choices.nth(0).getByTestId('drag-grip'), choices.nth(1));
   await expect(dialog.getByRole('alert')).toContainText("Couldn't save: disk full");
   await expect(choices.first()).toHaveAttribute('data-account', ALT.id);
+});
+
+async function openManage(page: Page) {
+  await page.goto('/');
+  await zzzCard(page).getByRole('button', { name: 'Manage' }).click();
+  return page.getByRole('dialog', { name: 'Zenless Zone Zero - tracked accounts' });
+}
+
+/** The account routes of a game where only Main is allowed. */
+async function mockOneAccount(page: Page): Promise<void> {
+  const report = accountsReport(newMock([MAIN.id]));
+  report.games[0].accounts = report.games[0].accounts.slice(0, 1);
+  await page.route('**/api/calendar/accounts', (route: Route) => route.fulfill({ json: report }));
+}
+
+test('a switch that cannot be saved goes back and names the account', async ({ page }) => {
+  await mockServer(page, newMock([MAIN.id]));
+  const dialog = await openManage(page);
+  const choices = dialog.getByTestId('cal-account-choice');
+  await expect(choices).toHaveCount(2);
+  await expect(dialog.getByRole('alert')).toHaveCount(0);
+  await page.route('**/api/calendar/accounts', (route: Route) => route.fulfill({ status: 500, json: { detail: 'disk full' } }));
+
+  await choices.nth(1).locator('.track').click();
+  await expect(dialog.getByRole('alert')).toHaveText("Couldn't save Alt: disk full. Tracking is still off.");
+  await expect(dialog.getByLabel('Zenless Zone Zero: Alt')).not.toBeChecked();
+
+  await choices.nth(0).locator('.track').click();
+  await expect(dialog.getByRole('alert')).toHaveText("Couldn't save Main: disk full. Tracking is still on.");
+  await expect(dialog.getByLabel('Zenless Zone Zero: Main')).toBeChecked();
+});
+
+test('accounts that fail to load can be retried in place', async ({ page }) => {
+  await mockServer(page, newMock([MAIN.id]));
+  let failing = true;
+  await page.route('**/api/calendar/accounts', (route: Route) =>
+    failing ? route.fulfill({ status: 500, json: { detail: 'disk busy' } }) : route.fallback());
+  const dialog = await openManage(page);
+  await expect(dialog.getByRole('alert')).toHaveText("Couldn't load the accounts: disk busy");
+  failing = false;
+  await dialog.getByRole('button', { name: 'Retry' }).click();
+  await expect(dialog.getByTestId('cal-account-choice')).toHaveCount(2);
+  await expect(dialog.getByRole('alert')).toHaveCount(0);
+});
+
+test('a single account has nothing to reorder', async ({ page }) => {
+  await mockServer(page, newMock([MAIN.id]));
+  await mockOneAccount(page);
+  const dialog = await openManage(page);
+  await expect(dialog.getByTestId('cal-account-choice')).toHaveCount(1);
+  await expect(dialog.getByTestId('drag-grip')).toHaveCount(0);
+  await expect(dialog.getByRole('button', { name: /^Move / })).toHaveCount(0);
+  await expect(dialog.getByTitle('Drag to reorder')).toHaveCount(0);
+  await expect(dialog.getByLabel('Zenless Zone Zero: Main')).toBeChecked();
+});
+
+test('on a narrow phone each account and the footer stay on one row', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 640 });
+  await mockServer(page, newMock([MAIN.id]));
+  const dialog = await openManage(page);
+  const first = dialog.getByTestId('cal-account-choice').first();
+  const apart = async (one: Locator, other: Locator): Promise<number> => {
+    const [a, b] = [(await one.boundingBox())!, (await other.boundingBox())!];
+    return Math.abs((a.y + (a.height / 2)) - (b.y + (b.height / 2)));
+  };
+  // polled: the sheet is still sliding in when it first shows
+  await expect.poll(() => apart(first.getByTestId('drag-grip'), first.locator('.track'))).toBeLessThan(2);
+  await expect.poll(() => apart(dialog.getByText('Progress is kept'), dialog.getByRole('button', { name: 'Done' }))).toBeLessThan(2);
+  expect(await dialog.locator('.modal-body').evaluate((body) => body.scrollWidth <= body.clientWidth)).toBe(true);
 });
 
 test('with no game on two accounts, the cards say nothing about accounts', async ({ page }) => {

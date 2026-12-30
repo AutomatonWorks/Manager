@@ -66,6 +66,18 @@ def test_DismissedUpdatesAreKeptPerAutomatonAndLeaveTheQueueAlone(client):
     assert entry["queue"] == [step]
 
 
+def test_DismissVersionsTogetherAndKeepOlderAutomatonDismissalsAndPicks(client):
+    _Put(client, {"selection": {"mode": "dailies"}, "dismissedUpdates": {"Other": "1.0"}})
+    body = {"manager": "2.0", "clients": {FAKE_CLIENT_ID: "2.1"}, "automatons": {FAKE_CLIENT_ID: {"Game": "3.0"}}}
+    client.put("/api/dashboard_state/updates/dismiss", json=body).raise_for_status()
+    data = client.get("/api/dashboard_state").json()
+    assert data["dismissedManagerVersion"] == "2.0"
+    entry = data["clients"][FAKE_CLIENT_ID]
+    assert entry["dismissedClientVersion"] == "2.1"
+    assert entry["dismissedUpdates"] == {"Other": "1.0", "Game": "3.0"}
+    assert entry["selection"] == {"mode": "dailies"}
+
+
 def test_ForgettingAClientDropsItsState(client):
     registry = client.app.state.context.registry
     registry.Disconnect(registry.Connect(FAKE_CLIENT_ID, FAKE_CLIENT_NAME, "1.0.0"))

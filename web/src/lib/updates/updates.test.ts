@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { ClientInfo, ClientUpdate } from '../api';
 import type { AutomatonReleases, ServerUpdate } from './updateApi';
-import { isNewer, updateLines } from './updates';
+import { dismissalsFor, isNewer, updateLines } from './updates';
 
 function client(update: ClientUpdate | null | undefined, online = true): ClientInfo {
   return {
@@ -20,7 +20,7 @@ describe('updateLines', () => {
 
   it('says a container server is behind', () => {
     const [line] = updateLines(IMAGE, []);
-    expect(line.text).toBe('Automaton Manager 0.66.160 is available');
+    expect(line).toMatchObject({ name: 'Automaton Manager', current: IMAGE.current, latest: IMAGE.latest });
     expect(line.clientId).toBeNull();
   });
 
@@ -30,7 +30,7 @@ describe('updateLines', () => {
 
   it('lists an online PC with its own version', () => {
     const [line] = updateLines(null, [client({ available: '0.66.160', state: 'idle' })]);
-    expect(line.text).toBe('Desk PC: 0.66.160 is available (has 0.66.151)');
+    expect(line).toMatchObject({ name: 'Desk PC', current: '0.66.151', latest: '0.66.160' });
     expect(line.clientId).toBe('pc1');
     expect(line.downloading).toBe(false);
   });
@@ -49,7 +49,18 @@ describe('updateLines', () => {
 
   it('puts the server line first', () => {
     const lines = updateLines(IMAGE, [client({ available: '0.66.160', state: 'idle' })]);
-    expect(lines.map((line) => line.id)).toEqual(['server', 'pc1']);
+    expect(lines.map((line) => line.id)).toEqual(['server', 'pc/pc1']);
+  });
+
+  it('dismisses the Manager and each PC independently, only for the displayed versions', () => {
+    const pc = client({ available: '0.66.160', state: 'idle' });
+    const lines = updateLines(IMAGE, [pc]);
+    const dismissed = dismissalsFor(lines);
+    expect(updateLines(IMAGE, [pc], null, dismissed)).toEqual([]);
+    expect(updateLines(IMAGE, [pc], null, dismissalsFor([lines[0]]))).toEqual([lines[1]]);
+    expect(updateLines(IMAGE, [{ ...pc, clientId: 'other' }], null, dismissed)).toHaveLength(1);
+    const newer = client({ available: '0.66.161', state: 'idle' });
+    expect(updateLines({ ...IMAGE, latest: '0.66.161' }, [newer], null, dismissed)).toHaveLength(2);
   });
 });
 
@@ -69,18 +80,17 @@ describe('automaton lines', () => {
 
   it('lists an automaton behind its latest release, even on an offline PC, without an Update button', () => {
     const [line] = updateLines(null, [withAutomaton('3.4.53', REPO, false)], RELEASES);
-    expect(line.text).toBe('ZZZ-Automaton on Desk PC: 3.4.60 is available');
-    expect(line.clientId).toBeNull();
+    expect(line).toMatchObject({ name: 'ZZZ-Automaton', onPC: 'Desk PC', current: '3.4.53', latest: '3.4.60' });
   });
 
   it('leaves out a dismissed version, on that PC only, until a newer one comes out', () => {
     const behind = [withAutomaton('3.4.53')];
     const [line] = updateLines(null, behind, RELEASES);
-    expect(line.automatonUpdate).toEqual({ clientId: 'pc1', automaton: 'ZZZ-Automaton', version: '3.4.60' });
-
-    expect(updateLines(null, behind, RELEASES, { pc1: { 'ZZZ-Automaton': '3.4.60' } })).toEqual([]);
-    expect(updateLines(null, behind, RELEASES, { pc1: { 'ZZZ-Automaton': '3.4.59' } })).toHaveLength(1);
-    expect(updateLines(null, behind, RELEASES, { pc2: { 'ZZZ-Automaton': '3.4.60' } })).toHaveLength(1);
+    const dismissed = dismissalsFor([line]);
+    expect(dismissed.automatons).toEqual({ pc1: { 'ZZZ-Automaton': '3.4.60' } });
+    expect(updateLines(null, behind, RELEASES, dismissed)).toEqual([]);
+    expect(updateLines(null, behind, RELEASES, dismissalsFor([{ ...line, latest: '3.4.59' }]))).toHaveLength(1);
+    expect(updateLines(null, behind, RELEASES, dismissalsFor([{ ...line, clientId: 'pc2' }]))).toHaveLength(1);
   });
 
   it('has nothing for an up-to-date automaton, no repo, an unknown repo or no releases', () => {

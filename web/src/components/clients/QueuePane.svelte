@@ -142,8 +142,8 @@
     @container (width > 430px) {
       .client-queue {
         grid-template-columns:
-          max-content max-content var(--queue-auto, max-content) var(--queue-mode, fit-content(38%))
-          var(--queue-stage, minmax(76px, 1fr)) var(--queue-finish, max-content) auto max-content;
+          max-content max-content minmax(auto, var(--queue-auto, max-content)) var(--queue-mode, fit-content(38%))
+          minmax(76px, var(--queue-stage, 150fr)) minmax(auto, var(--queue-finish, max-content)) max-content max-content;
       }
 
       /* Game and account share one header but align independently across rows. */
@@ -166,7 +166,8 @@
         align-items: stretch;
       }
 
-      .client-queue:global(.sized-game) :global(.qs-auto > .qs-account) {
+      .client-queue :global(.qs-auto > .qs-account) {
+        min-width: 40px;
         max-width: none;
       }
 
@@ -178,8 +179,8 @@
     @container (430px < width <= 600px) {
       .client-queue {
         grid-template-columns:
-          max-content max-content var(--queue-auto, max-content) var(--queue-stacked, minmax(auto, 1fr))
-          0 var(--queue-finish, max-content) auto max-content;
+          max-content max-content minmax(auto, var(--queue-auto, max-content)) var(--queue-mode, 1fr)
+          0 minmax(auto, var(--queue-finish, max-content)) max-content max-content;
       }
     }
   }

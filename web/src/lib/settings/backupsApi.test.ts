@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { backupSize, clampWhole, describeCounts, SECTION_KEYS, sectionLabel } from './backupsApi';
+import { backupSize, backupWhen, clampWhole, describeCounts, SECTION_KEYS, sectionLabel } from './backupsApi';
 
 
 describe('clampWhole', () => {
@@ -36,6 +36,13 @@ describe('sections', () => {
     expect(SECTION_KEYS).toEqual(['calendar', 'calendarFilters', 'links', 'thresholds', 'games', 'notes', 'prefs', 'schedules']);
     expect(sectionLabel('schedules')).toBe('Schedules');
     expect(sectionLabel('unknown')).toBe('unknown');
+  });
+});
+
+describe('backupWhen', () => {
+  it('shows the year and the seconds in local time', () => {
+    const at = new Date(2026, 11, 30, 14, 5, 9).getTime() / 1000;
+    expect(backupWhen(at)).toBe('30 Dec 2026 14:05:09');
   });
 });
 

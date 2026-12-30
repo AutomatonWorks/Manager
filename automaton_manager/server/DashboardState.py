@@ -1,12 +1,13 @@
 """What the dashboard remembers per client (Ultra's manager/dashboard_state.py): the automaton, mode and end action
-picked in its dropdowns, the run queue staged but not sent yet, and the automaton updates dismissed from the update
+picked in its dropdowns, the run queue staged but not sent yet, and the versions dismissed from the update
 card, in dashboard_state.json in the data folder.
 
 It lives on the manager, not in each browser, because the dashboard is opened from whichever device is to hand: a
 queue staged on the phone has to be there on the desktop, and a reload must not lose it. Small enough to rewrite
 whole on every change.
 
-  {"clients": {<clientId>: {"selection": {automaton, mode, onFinish}, "queue": [step],
+  {"dismissedManagerVersion": <version>, "clients": {<clientId>: {"dismissedClientVersion": <version>,
+                             "selection": {automaton, mode, onFinish}, "queue": [step],
                              "dismissedUpdates": {<automaton>: <version>}, "updated": <epoch>}}}
   step: {automaton, mode, onFinish, label?, preset?: {account, values}, disabled?: true, waitForUser?: true}
 """
@@ -84,6 +85,11 @@ def _CleanDismissed(raw: object) -> dict[str, str]:
             if isinstance(version, str) and version}
 
 
+def _MergeDismissed(entry: dict, updates: object) -> None:
+    dismissed = {**(entry.get("dismissedUpdates") or {}), **_CleanDismissed(updates)}
+    entry["dismissedUpdates"] = dict(list(dismissed.items())[-MAX_DISMISSED:])
+
+
 class DashboardState:
     def __init__(self, dataDir: Path) -> None:
         self._path = dataDir / FILE_NAME
@@ -114,12 +120,26 @@ class DashboardState:
                 steps = [step for raw in (queue if isinstance(queue, list) else []) if (step := _CleanStep(raw))]
                 entry["queue"] = steps[:MAX_QUEUE]
             if dismissedUpdates is not None:
-                dismissed = {**(entry.get("dismissedUpdates") or {}), **_CleanDismissed(dismissedUpdates)}
-                entry["dismissedUpdates"] = dict(list(dismissed.items())[-MAX_DISMISSED:])
+                _MergeDismissed(entry, dismissedUpdates)
             entry["updated"] = time.time()
             data["clients"][clientId] = entry
             self._Save(data)
             return entry
+
+    def DismissUpdates(self, manager: str | None, clients: dict[str, str], automatons: dict[str, dict[str, str]]) -> None:
+        """Save the releases visible at click time together, leaving picks and queues intact."""
+        with self._lock:
+            data = self.Load()
+            if manager:
+                data["dismissedManagerVersion"] = manager[:MAX_TEXT]
+            for clientId in clients.keys() | automatons.keys():
+                entry = data["clients"].setdefault(clientId, {})
+                if clients.get(clientId):
+                    entry["dismissedClientVersion"] = clients[clientId][:MAX_TEXT]
+                if clientId in automatons:
+                    _MergeDismissed(entry, automatons[clientId])
+                entry["updated"] = time.time()
+            self._Save(data)
 
     def Forget(self, clientId: str) -> None:
         """A client removed from the dashboard takes its staged queue with it. A failed write is only logged: the

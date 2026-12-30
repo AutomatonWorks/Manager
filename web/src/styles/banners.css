@@ -69,29 +69,55 @@ button.banner-export:hover {
 
 .banner-row {
   display: flex;
-  flex-wrap: wrap;
-  gap: 3px 8px;
-  align-items: center;
+  align-items: baseline;
+  gap: 8px;
   margin: 5px 0;
 }
 
-.banner-row .ball {
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
+.banner-rank {
+  display: inline-flex;
+  align-items: center;
+  gap: 1px;
   flex: none;
-  margin-right: 2px;
+  min-width: 2em;
+  font-size: 13px;
+  font-weight: 700;
 }
 
-.banner-row.tier-5 .ball {
-  background: var(--five);
+.banner-rank svg {
+  width: 12px;
+  height: 12px;
+  fill: currentColor;
 }
 
-.banner-row.tier-4 .ball {
-  background: var(--four);
+.banner-row.tier-5 .banner-rank {
+  color: var(--five);
+}
+
+.banner-row.tier-4 .banner-rank {
+  color: var(--four);
+}
+
+.banner-names {
+  display: flex;
+  flex: 1;
+  flex-wrap: wrap;
+  gap: 3px 8px;
+  min-width: 0;
+}
+
+/* a name and the separator after it wrap as one; only a name wider than the whole line breaks */
+.banner-item {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  min-width: 0;
+  max-width: 100%;
 }
 
 .banner-name {
+  min-width: 0;
+  overflow-wrap: anywhere;
   color: var(--fg);
 }
 
@@ -107,11 +133,10 @@ button.banner-export:hover {
 .banner-sep {
   color: var(--faint);
   font-weight: 400;
-  margin: 0 2px;
 }
 
 .banner-timer {
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 600;
   border-radius: var(--radius);
   padding: 2px 9px;

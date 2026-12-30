@@ -6,6 +6,23 @@
 
 #logModal .modal-body {
   padding-top: 10px;
+  container-type: inline-size;
+}
+
+#logModal .modal-head .icon {
+  display: grid;
+  place-items: center;
+  flex: none;
+}
+
+.log-failure {
+  color: var(--urgent);
+  overflow-wrap: anywhere;
+  margin-bottom: 12px;
+}
+
+.log-failure > div {
+  color: var(--dim);
 }
 
 .log-lines {
@@ -17,7 +34,7 @@
   border-radius: var(--radius);
   padding: 10px 12px;
   font-family: ui-monospace, Consolas, monospace;
-  font-size: 12.5px;
+  font-size: 14px;
   line-height: 1.55;
 }
 
@@ -29,17 +46,17 @@
 }
 
 .log-t {
-  color: var(--faint);
+  color: var(--dim);
   flex: none;
 }
 
 .log-lvl {
   flex: none;
-  width: 62px;
+  width: 8ch;
   font-weight: 700;
-  font-size: 11px;
+  font-size: 13px;
   letter-spacing: 0.4px;
-  color: var(--faint);
+  color: var(--dim);
   text-transform: uppercase;
 }
 
@@ -62,6 +79,45 @@
 }
 
 #logState {
-  font-size: 11.5px;
+  font-size: 13px;
   padding: 3px 10px;
+}
+
+#logState.unreachable {
+  color: var(--urgent);
+  background: var(--danger-bg);
+}
+
+@media (max-width: 440px) {
+  #logModal .modal-head {
+    display: grid;
+    grid-template-columns: 1fr auto auto;
+    row-gap: 4px;
+  }
+
+  #logModal .spacer {
+    display: none;
+  }
+
+  #logState {
+    grid-area: 2 / 1 / 3 / -1;
+    justify-self: start;
+  }
+}
+
+@container (max-width: 440px) {
+  .log-line {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    row-gap: 0;
+    padding-block: 4px;
+  }
+
+  .log-t {
+    font-size: 13px;
+  }
+
+  .log-msg {
+    grid-column: 1 / -1;
+  }
 }

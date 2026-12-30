@@ -5,40 +5,57 @@
   function resize(handle: HTMLElement, column: string) {
     const cell = handle.parentElement!;
     const grid = cell.closest<HTMLElement>('.client-queue')!;
-    const header = cell.querySelector<HTMLElement>('.qs-txt')!;
-    const stage = grid.querySelector<HTMLElement>('.queue-head > .qs-stage');
     let startX = 0;
-    let startWidth = 0;
-    let minimum = 0;
+    let columns: { key: string; width: number; minimum: number }[] = [];
+    let index = 0;
+
+    function measure() {
+      const tracks = getComputedStyle(grid).gridTemplateColumns.split(' ').map(parseFloat);
+      const cells = Array.from(cell.parentElement!.querySelectorAll<HTMLElement>('[data-column]'))
+        .filter((item) => item.offsetWidth > 0);
+      index = cells.indexOf(cell);
+      columns = cells.map((item) => {
+        const key = item.dataset.column!;
+        const label = item.querySelector<HTMLElement>('.qs-txt')!;
+        const style = getComputedStyle(item);
+        const labelWidth = label.getBoundingClientRect().width + parseFloat(style.paddingLeft) + parseFloat(style.paddingRight);
+        // Game spans the badge and account tracks. Only the account track resizes.
+        const width = key === 'auto' ? tracks[2] : item.getBoundingClientRect().width;
+        let minimum = Math.max(labelWidth, (key === 'time') || (key === 'days') ? 44 : 76);
+        if (key === 'auto') {
+          minimum = Math.max(grid.querySelector('.qs-account, .qs-auto select') ? 64 : 0, labelWidth - tracks[1]);
+        }
+        // A short name may already fit below the usual drag minimum.
+        return { key, width, minimum: Math.min(minimum, width) };
+      });
+    }
 
     function start(event: PointerEvent): void {
       if ((event.button !== 0) || !event.isPrimary) {
         return;
       }
       startX = event.clientX;
-      // Only the account track grows when dragging the combined Game header.
-      startWidth = column === 'auto'
-        ? parseFloat(getComputedStyle(grid).gridTemplateColumns.split(' ')[2])
-        : cell.getBoundingClientRect().width;
-      const style = getComputedStyle(cell);
-      const labelWidth = header.getBoundingClientRect().width + parseFloat(style.paddingLeft) + parseFloat(style.paddingRight);
-      // Game spans the badge and account tracks. Reserve room for a name only when one is present.
-      if (column === 'auto') {
-        const badgeWidth = cell.getBoundingClientRect().width - startWidth;
-        minimum = Math.max(grid.querySelector('.qs-account, .qs-auto select') ? 64 : 0, labelWidth - badgeWidth);
-      } else {
-        const compact = (column === 'time') || (column === 'days');
-        minimum = Math.max(labelWidth, compact ? 44 : 76);
-      }
+      measure();
       handle.setPointerCapture(event.pointerId);
     }
 
-    function setWidth(width: string): void {
-      if (column === 'auto') {
-        grid.classList.add('sized-game');
+    function redistribute(delta: number) {
+      const widths = columns.map((item) => item.width);
+      const current = columns[index];
+      let remaining = Math.max(delta, current.minimum - current.width);
+      // Trade space with the next column first, then work back from the right edge.
+      const neighbors = columns.map((_, i) => i);
+      for (const i of [...neighbors.slice(index + 1), ...neighbors.slice(0, index).reverse()]) {
+        const change = Math.min(remaining, widths[i] - columns[i].minimum);
+        widths[i] -= change;
+        widths[index] += change;
+        remaining -= change;
+        if (remaining === 0) {
+          break;
+        }
       }
-      const stacked = (column === 'mode') && (stage?.offsetWidth === 0);
-      grid.style.setProperty(stacked ? '--queue-stacked' : '--queue-' + column, width);
+      // Fractions keep the table inside the pane even if a scrollbar appears or the card narrows.
+      columns.forEach(({ key }, i) => grid.style.setProperty('--queue-' + key, widths[i] + 'fr'));
     }
 
     function drag(event: PointerEvent): void {
@@ -49,21 +66,18 @@
       if ((delta === 0) && !handle.classList.contains('dragging')) {
         return;
       }
-      // Freeze the flexible column so the end action's right edge follows the drag.
-      if ((column === 'finish') && stage && !handle.classList.contains('dragging')) {
-        const stacked = stage.offsetWidth === 0;
-        const flexible = stacked ? grid.querySelector<HTMLElement>('.queue-head > .qs-mode')! : stage;
-        grid.style.setProperty(stacked ? '--queue-stacked' : '--queue-stage', flexible.getBoundingClientRect().width + 'px');
-      }
       handle.classList.add('dragging');
-      setWidth(Math.max(minimum, startWidth + delta) + 'px');
+      redistribute(delta);
     }
 
     function fit(): void {
-      setWidth('max-content');
-      if (column !== 'auto') {
-        setWidth(cell.getBoundingClientRect().width + 'px');
-      }
+      measure();
+      grid.style.setProperty('--queue-' + column, 'max-content');
+      const width = column === 'auto'
+        ? parseFloat(getComputedStyle(grid).gridTemplateColumns.split(' ')[2])
+        : cell.getBoundingClientRect().width;
+      columns[index].minimum = Math.min(columns[index].minimum, width);
+      redistribute(width - columns[index].width);
     }
 
     handle.onpointerdown = start;
@@ -74,7 +88,7 @@
 </script>
 
 {#snippet heading(column: string, label: string)}
-  <span class="qs-{column}">
+  <span class="qs-{column}" data-column={column}>
     <span class="qs-txt">{label}</span>
     {#if switches}
       <span class="divider" use:resize={column} title="Drag to resize, double-click to fit"></span>

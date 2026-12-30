@@ -56,11 +56,21 @@ describe('columns', () => {
 describe('parseLine', () => {
   it('splits label and value at the first colon and sizes the meter', () => {
     const line = parseLine('Resin: 57/240 (3h 10m - Tue 14:30)', 'warn');
-    expect(line).toEqual({ level: 'warn', label: 'Resin', value: '57/240 (3h 10m - Tue 14:30)', meterPercent: 24 });
+    expect(line).toEqual({ level: 'warn', label: 'Resin', value: '57/240', detail: '(3h 10m - Tue 14:30)', meterPercent: 24 });
+  });
+
+  it('sets the time of a full resource apart too', () => {
+    expect(parseLine('Realm coins: 2400/2400 (full)', 'urgent')).toMatchObject({ value: '2400/2400', detail: '(full)' });
+  });
+
+  it('spells out the done and not done marks and leaves other text alone', () => {
+    expect(parseLine('Dailies: \u2705', 'done').value).toBe('Complete');
+    expect(parseLine('Periodic Conquest: \u274c', 'warn').value).toBe('Incomplete');
+    expect(parseLine('Expeditions: 5h 00m - 21:00', 'done')).toMatchObject({ value: '5h 00m - 21:00', detail: '' });
   });
 
   it('keeps a text without a label whole and without a meter', () => {
-    expect(parseLine('Nothing to report', 'done')).toEqual({ level: 'done', label: null, value: 'Nothing to report', meterPercent: null });
+    expect(parseLine('Nothing to report', 'done')).toEqual({ level: 'done', label: null, value: 'Nothing to report', detail: '', meterPercent: null });
   });
 
   it('shows no meter for a max of 1 or a value past the max', () => {

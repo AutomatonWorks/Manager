@@ -68,7 +68,7 @@ def test_AWrongPinIsRefusedThenTheRightOneHandsTheTokenOutOnce(client, serverCon
     requestId = _PendingId(client)
     wrong = client.post("/api/pair/approve", json={"id": requestId, "pin": _WrongPin(asked["pin"])})
     assert wrong.status_code == 400
-    assert "Wrong PIN" in wrong.json()["detail"]
+    assert wrong.json()["detail"] == "Wrong PIN. 2 attempts left."
     assert client.get(f"/api/pair/request/{asked['pollId']}").json() == {"state": "pending"}
 
     assert client.post("/api/pair/approve", json={"id": requestId, "pin": asked["pin"]}).json() == {"ok": True}
@@ -82,8 +82,11 @@ def test_ThreeWrongPinsRejectTheRequest(client):
     asked = _Ask(client)
     requestId = _PendingId(client)
     wrong = _WrongPin(asked["pin"])
-    for _attempt in range(3):
-        assert client.post("/api/pair/approve", json={"id": requestId, "pin": wrong}).status_code == 400
+    for attempt in range(3):
+        response = client.post("/api/pair/approve", json={"id": requestId, "pin": wrong})
+        assert response.status_code == 400
+        if attempt == 1:
+            assert response.json()["detail"] == "Wrong PIN. 1 attempt left."
     assert client.get("/api/pair/pending").json() == {"pending": []}
     assert client.post("/api/pair/approve", json={"id": requestId, "pin": asked["pin"]}).status_code == 404
     assert client.get(f"/api/pair/request/{asked['pollId']}").json() == {"state": "rejected"}

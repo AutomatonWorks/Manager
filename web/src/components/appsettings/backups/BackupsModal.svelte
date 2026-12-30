@@ -18,16 +18,24 @@
 
   let backups = $state<StoredBackup[] | null>(null);
   let failed = $state(false);
+  let closeButton: HTMLButtonElement;
 
-  onMount(() => {
-    fetchBackups()
-      .then((list) => {
-        backups = list;
-      })
-      .catch(() => {
-        failed = true;
-      });
-  });
+  async function load(): Promise<void> {
+    failed = false;
+    try {
+      backups = await fetchBackups();
+    } catch {
+      failed = true;
+    }
+  }
+
+  function retry(): void {
+    // Retry disappears while loading: focus must stay inside the dialog
+    closeButton.focus();
+    void load();
+  }
+
+  onMount(() => void load());
 
   async function download(backup: StoredBackup): Promise<void> {
     try {
@@ -42,31 +50,35 @@
   {#snippet head()}
     <h2 id="backupsTitle">Restore a backup</h2>
     <span class="spacer"></span>
-    <button class="icon quiet" aria-label="Close" onclick={onclose}>&times;</button>
+    <button class="icon quiet" aria-label="Close" bind:this={closeButton} onclick={onclose}>&times;</button>
   {/snippet}
   <div class="modal-body">
     {#if failed}
-      <div class="empty">Couldn't read the backups folder.</div>
+      <div class="backups-failed" role="alert">
+        <span class="empty">Couldn't read the backups folder.</span>
+        <button onclick={retry}>Retry</button>
+      </div>
     {:else if backups === null}
       <SkeletonRows />
+    {:else if backups.length === 0}
+      <div class="empty">No backups yet. Use "Restore from file" below, or "Back up now" in Settings.</div>
     {:else}
-      {#each backups as backup (backup.name)}
-        <div class="sched-row" data-backup={backup.name}>
-          <span class="when">{backupWhen(backup.at)}</span>
-          <span class="info">
-            <div class="link-name">{(backup.origin === 'auto') ? 'Automatic' : 'Manual'}</div>
-            <div class="link-games"><span class="tag">{backupSize(backup.size)}</span></div>
-          </span>
-          <button class="quiet" title="Save a copy off this machine" onclick={() => void download(backup)}>Download</button>
-          <button onclick={() => onpick(backup.name)}>Restore</button>
-        </div>
-      {:else}
-        <div class="empty">No backups yet. "Back up now" makes one.</div>
-      {/each}
+      <div class="backup-list">
+        {#each backups as backup (backup.name)}
+          <div class="sched-row" data-backup={backup.name}>
+            <span class="when">{backupWhen(backup.at)}</span>
+            <span class="link-name">{(backup.origin === 'auto') ? 'Automatic' : 'Manual'}</span>
+            <span class="size">{backupSize(backup.size)}</span>
+            <button class="quiet download" title="Save a copy off this machine" onclick={() => void download(backup)}>
+              Download
+            </button>
+            <button class="restore" onclick={() => onpick(backup.name)}>Restore</button>
+          </div>
+        {/each}
+      </div>
     {/if}
   </div>
   {#snippet foot()}
-    <button class="quiet" onclick={onfile}>Restore from file...</button>
-    <button class="quiet" onclick={onclose}>Close</button>
+    <button class="from-file" onclick={onfile}>Restore from file</button>
   {/snippet}
 </Modal>

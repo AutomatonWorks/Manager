@@ -101,8 +101,7 @@ def ApprovePairing(body: ApproveBody, request: Request) -> dict:
         raise HTTPException(400, "Wrong PIN again: the request was rejected. Ask again from that PC.")
     if outcome == PairRequests.APPROVE_WRONG_PIN:
         left = PairRequests.MAX_WRONG_PINS - pairRequest.wrongPins
-        raise HTTPException(400, f"Wrong PIN. Check the one shown on {pairRequest.name} ({left} "
-                                 f"{'try' if (left == 1) else 'tries'} left).")
+        raise HTTPException(400, f"Wrong PIN. {left} {'attempt' if (left == 1) else 'attempts'} left.")
     log.info("pairing of %s (%s) approved", pairRequest.name, pairRequest.clientId)
     return {"ok": True}
 

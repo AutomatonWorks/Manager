@@ -18,6 +18,7 @@ import './styles/calendarItem.css';
 import './styles/calendarFilters.css';
 import './styles/appSettings.css';
 import './styles/links.css';
+import './styles/backups.css';
 import './styles/banners.css';
 import './styles/notes.css';
 import './styles/rowSize.css';

@@ -163,10 +163,6 @@
   background: var(--faint);
 }
 
-#notes .line .lbl.colon::after {
-  content: ':';
-}
-
 #notes .line.done .txt::before {
   background: var(--done);
   box-shadow: inset 0 0 0 1.5px var(--panel);
@@ -247,6 +243,24 @@
 
 #notes .line .val {
   flex: 0 1 auto;
+}
+
+/* Takes only the space left over, so it is gone before any text is cut: the negative margin cancels its extra gap,
+   and the clip gives that gap back while there are dots to draw. */
+#notes .line .leader {
+  flex: 1 1 0;
+  min-width: 0;
+  height: 2px;
+  align-self: center;
+  margin-left: -8px;
+  clip-path: inset(0 0 0 8px);
+  background: radial-gradient(circle, #656d84 0.9px, transparent 1.15px) left center / 6px 2px repeat-x;
+  opacity: 0.64;
+}
+
+#notes .line .val-time {
+  color: var(--dim);
+  font-weight: 400;
 }
 
 /* the title drags the card (lib/notes/layout/noteCardDrag.ts): it follows the pointer and the others make room */

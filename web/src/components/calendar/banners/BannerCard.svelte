@@ -1,10 +1,10 @@
 <script lang="ts">
   /* One game's current banners (Ultra's bannerCard): the version, a countdown coloured by the game's banner
      thresholds, then the 5-star and 4-star characters, the 5-star weapons and a special banner with its own
-     countdown. One ball per line (gold 5-star, purple 4-star), names split by "|". A game between versions keeps
+     countdown. One rank per line (gold 5-star, purple 4-star), names split by "|". A game between versions keeps
      its card, with a placeholder, so the row does not go lopsided. "Export pull history" runs on the PC that plays
      the game (lib/gachaExport). */
-  import { bannerTimer, LIMITED_BANNER_NAME } from '../../../lib/calendar/banners/calendarBanners';
+  import { bannerRank, bannerTimer, bannerVersion, LIMITED_BANNER_NAME } from '../../../lib/calendar/banners/calendarBanners';
   import type { BannerCharacter, GameBanners } from '../../../lib/calendar/calendarTypes';
   import { GACHA_TERM, exportGacha } from '../../../lib/gacha/gachaExport.svelte';
   import { clock } from '../../../lib/dashboard/live.svelte';
@@ -17,6 +17,7 @@
 
   let { game, label, banners }: Props = $props();
 
+  const version = $derived(bannerVersion(banners?.version ?? ''));
   const timer = $derived(banners === null ? null : bannerTimer(banners.endTime, banners.redH, banners.amberH, clock.now));
   const specialTimer = $derived(
     banners?.special ? bannerTimer(banners.special.endTime, banners.redH, banners.amberH, clock.now) : null,
@@ -27,20 +28,30 @@
   }
 </script>
 
-{#snippet bannerRow(items: (BannerCharacter | string)[], tier: number)}
+{#snippet bannerRow(items: (BannerCharacter | string)[], tier: 4 | 5)}
+  {@const rank = bannerRank(game, tier)}
+  {@const listed = names(items)}
   <div class="banner-row tier-{tier}">
-    <span class="ball"></span>
-    {#each names(items) as name, index (index)}
-      {#if index > 0}<span class="banner-sep">|</span>{/if}
-      <span class="banner-name">{name}</span>
-    {/each}
+    <span class="banner-rank" role="img" aria-label={rank.label}
+      >{rank.text}{#if rank.star}<svg viewBox="0 0 24 24" aria-hidden="true"
+          ><path d="M12 2l3 6.5 7 .8-5.2 4.8 1.4 7L12 17.6 5.8 21.1l1.4-7L2 9.3l7-.8z" /></svg
+        >{/if}</span
+    >
+    <div class="banner-names">
+      {#each listed as name, index (index)}
+        <span class="banner-item">
+          <span class="banner-name">{name}</span>
+          {#if index < (listed.length - 1)}<span class="banner-sep">|</span>{/if}
+        </span>
+      {/each}
+    </div>
   </div>
 {/snippet}
 
 <div class="card banner-card" data-testid="banner-card">
   <h3>
     {label}
-    <span class="banner-ver">Banners{banners?.version ? ` ${banners.version}` : ''}</span>
+    {#if version !== ''}<span class="banner-ver">{version}</span>{/if}
     {#if GACHA_TERM[game]}
       <button
         class="quiet banner-export"

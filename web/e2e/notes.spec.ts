@@ -196,6 +196,7 @@ test('one card per game with its account, header, lines, meters and the snapshot
   const resin = cards.nth(0).getByTestId('note-line').first();
   await expect(resin.locator('.lbl')).toHaveText('Resin');
   await expect(resin.locator('.val')).toHaveText('60/200 (9h 20m - Tue 14:30)');
+  await expect(resin.locator('.val-time')).toHaveText('(9h 20m - Tue 14:30)');
   await expect(resin.locator('.meter i')).toHaveCSS('width', /^\d/);
   await expect(resin).toHaveClass(/normal/);
   await expect(cards.nth(0).getByTestId('note-line').nth(1)).toHaveClass(/warn/);

@@ -10,7 +10,6 @@
   import { errorText, type ClientInfo } from '../../lib/api';
   import type { StageOpen, StageTarget } from '../../lib/clients/clients';
   import type { QueueStep } from '../../lib/dashboard/dashboardState.svelte';
-  import { showMessage } from '../../lib/dialogs/dialogs.svelte';
   import { shake } from '../../lib/motion/feedback';
   import { hasSeveralAccounts } from '../../lib/clients/accountLists.svelte';
   import { endsBlock, entryOf, moveStep, queueProblem, stepsToSend } from '../../lib/runs/queue/queueSteps';
@@ -37,9 +36,11 @@
   let wake = $state(true);
   let saving = $state(false);
   let noTime = $state(false);
+  let saveError = $state('');
   let atInput: HTMLInputElement;
 
   const host = $derived(client.name || client.clientId);
+  const everyDay = $derived((days.size === 0) || (days.size === DAYS.length));
   const problem = $derived(queueProblem(steps, client.automatons, (automaton) => hasSeveralAccounts(client.clientId, automaton)));
 
   function toggleDay(day: number): void {
@@ -64,11 +65,13 @@
       return;
     }
     saving = true;
+    saveError = '';
     try {
       await addSchedule(scheduleBody(client.clientId, stepsToSend($state.snapshot(steps), client.automatons), at, days, wake));
       onclose();
     } catch (error) {
-      await showMessage("Couldn't save the schedule", errorText(error));
+      // fetch rejects with a TypeError whose text differs per browser and names no cause
+      saveError = error instanceof TypeError ? "Couldn't reach the manager." : errorText(error);
     } finally {
       saving = false;
     }
@@ -82,65 +85,55 @@
     <button class="icon quiet" aria-label="Close" onclick={onclose}>&times;</button>
   {/snippet}
   <div class="modal-body">
-    <div class="field">
-      <span>What runs</span>
-      <div class="client-queue" id="schedModalWhat">
-        <QueueHead />
-        {#each steps as step, index (keys[index])}
-          <StepRow
-            clientId={client.clientId}
-            online={client.online}
-            rowKey={keys[index]}
-            {step}
-            index={index + 1}
-            number={index + 1}
-            last={index === (steps.length - 1)}
-            endsBlock={endsBlock(steps, index)}
-            entry={entryOf(step, client.automatons)}
-            onchange={(next) => (steps[index] = next)}
-            onmove={move}
-            {onstage}
-          />
-        {/each}
-      </div>
+    <div class="client-queue" id="schedModalWhat" role="group" aria-label="What runs">
+      <QueueHead />
+      {#each steps as step, index (keys[index])}
+        <StepRow
+          clientId={client.clientId}
+          online={client.online}
+          rowKey={keys[index]}
+          {step}
+          index={index + 1}
+          number={index + 1}
+          last={index === (steps.length - 1)}
+          endsBlock={endsBlock(steps, index)}
+          entry={entryOf(step, client.automatons)}
+          onchange={(next) => (steps[index] = next)}
+          onmove={move}
+          {onstage}
+        />
+      {/each}
     </div>
     {#if problem}<p class="sub">{problem}</p>{/if}
-    <label class="field" for="schedModalAt">
-      <span>At</span>
-      <input type="time" id="schedModalAt" aria-invalid={noTime} oninput={() => (noTime = false)} bind:this={atInput} bind:value={at} />
-      {#if noTime}<span class="rem-error" role="alert">Pick a time first.</span>{/if}
-    </label>
-    <div class="field">
-      <span>On</span>
+    <div class="sched-line">
+      <div>
+        <label for="schedModalAt">Time</label>
+        <small id="schedModalClock">Manager clock</small>
+      </div>
+      <input type="time" id="schedModalAt" aria-describedby="schedModalClock" aria-invalid={noTime} oninput={() => (noTime = false)} bind:this={atInput} bind:value={at} />
+    </div>
+    {#if noTime}<p class="rem-error" role="alert">Pick a time first.</p>{/if}
+    <div class="field" role="group" aria-labelledby="schedModalRepeat">
+      <div class="sched-line">
+        <span id="schedModalRepeat">Repeat</span>
+        <button type="button" class="daychip" class:on={everyDay} aria-pressed={everyDay} onclick={() => days.clear()}>Every day</button>
+      </div>
       <div class="sched-days" id="schedModalDays">
         {#each DAYS as label, day (label)}
-          <span
-            class="daychip"
-            class:on={days.has(day)}
-            tabindex="0"
-            role="button"
-            aria-pressed={days.has(day)}
-            onclick={() => toggleDay(day)}
-            onkeydown={(event) => {
-              if ((event.key === 'Enter') || (event.key === ' ')) {
-                event.preventDefault();
-                toggleDay(day);
-              }
-            }}>{label}</span
-          >
+          <button type="button" class="daychip" class:on={days.has(day)} aria-pressed={days.has(day)} onclick={() => toggleDay(day)}>{label}</button>
         {/each}
       </div>
-      <p class="sub sched-days-hint">No day picked means every day.</p>
     </div>
     <div class="settings-row sched-wake">
       <div>
         <div>Wake the PC first</div>
-        <div class="desc">Sends Wake-on-LAN and waits, if the client is offline.</div>
+        <div class="desc">Use Wake-on-LAN if the PC is offline.</div>
       </div>
       <label class="switch"><input type="checkbox" id="schedModalWake" aria-label="Wake the PC first" bind:checked={wake} /><span class="track"></span></label>
     </div>
   </div>
   {#snippet foot()}
+    {#if saveError}<p class="rem-error sched-save-error" role="alert">Couldn't save the schedule: {saveError}</p>{/if}
     <button class="quiet" onclick={onclose}>Cancel</button>
     <button class="primary" disabled={saving || (problem !== '')} title={problem || undefined} onclick={() => void save()}>Schedule</button>
   {/snippet}

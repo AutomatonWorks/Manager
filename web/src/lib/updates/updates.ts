@@ -4,23 +4,20 @@
 import type { AutomatonEntry, ClientInfo } from '../api';
 import type { AutomatonReleases, ServerUpdate } from './updateApi';
 
-/** {clientId: {automaton: version}}: the updates dismissed for good, each until a newer version comes out. */
-export type DismissedUpdates = Record<string, Record<string, string>>;
-
-export interface AutomatonUpdate {
-  clientId: string;
-  automaton: string;
-  version: string;
+export interface DismissedUpdates {
+  manager?: string;
+  clients: Record<string, string>;
+  automatons: Record<string, Record<string, string>>;
 }
 
 export interface UpdateLine {
-  /** the key of the line; a client's id for a PC line */
   id: string;
-  text: string;
-  /** set on a PC line: the one that gets an Update button */
+  name: string;
+  current: string;
+  latest: string;
   clientId: string | null;
-  /** set on an automaton's line: what dismissing it remembers */
-  automatonUpdate: AutomatonUpdate | null;
+  /** Only automaton rows need a separate PC label. */
+  onPC?: string;
   downloading: boolean;
   error: string;
 }
@@ -31,9 +28,10 @@ function serverLine(server: ServerUpdate | null): UpdateLine | null {
   }
   return {
     id: 'server',
-    text: `Automaton Manager ${server.latest} is available`,
+    name: 'Automaton Manager',
+    current: server.current,
+    latest: server.latest,
     clientId: null,
-    automatonUpdate: null,
     downloading: false,
     error: '',
   };
@@ -45,31 +43,30 @@ function clientLine(client: ClientInfo): UpdateLine | null {
     return null;
   }
   return {
-    id: client.clientId,
-    text: `${client.name}: ${update.available} is available (has ${client.version})`,
+    id: `pc/${client.clientId}`,
+    name: client.name,
+    current: client.version,
+    latest: update.available,
     clientId: client.clientId,
-    automatonUpdate: null,
     downloading: update.state === 'downloading',
     error: update.state === 'failed' ? (update.error ?? 'The update failed.') : '',
   };
 }
 
 /* An automaton is never updated from here: started by hand on its PC, it offers its own update. */
-function automatonLine(client: ClientInfo, entry: AutomatonEntry, releases: AutomatonReleases,
-                       dismissed: DismissedUpdates): UpdateLine | null {
+function automatonLine(client: ClientInfo, entry: AutomatonEntry, releases: AutomatonReleases): UpdateLine | null {
   const manifest = entry.manifest;
   const release = manifest?.releaseRepo ? releases[manifest.releaseRepo] : undefined;
   if ((manifest === undefined) || (release === undefined) || !isNewer(release.version, manifest.appVersion)) {
     return null;
   }
-  if (dismissed[client.clientId]?.[entry.id] === release.version) {
-    return null;
-  }
   return {
-    id: `${client.clientId}/${entry.id}`,
-    text: `${entry.id} on ${client.name}: ${release.version} is available`,
-    clientId: null,
-    automatonUpdate: { clientId: client.clientId, automaton: entry.id, version: release.version },
+    id: `automaton/${client.clientId}/${entry.id}`,
+    name: entry.id,
+    onPC: client.name,
+    current: manifest.appVersion,
+    latest: release.version,
+    clientId: client.clientId,
     downloading: false,
     error: '',
   };
@@ -97,11 +94,35 @@ export function isNewer(candidate: string, current: string): boolean {
   return candidateParts.length > currentParts.length;
 }
 
+export function dismissalsFor(lines: UpdateLine[]): DismissedUpdates {
+  const updates: DismissedUpdates = { clients: Object.create(null), automatons: Object.create(null) };
+  for (const line of lines) {
+    if (line.clientId === null) {
+      updates.manager = line.latest;
+    } else if (line.onPC === undefined) {
+      updates.clients[line.clientId] = line.latest;
+    } else {
+      const apps = updates.automatons[line.clientId] ??= Object.create(null);
+      apps[line.name] = line.latest;
+    }
+  }
+  return updates;
+}
+
+function isDismissed(line: UpdateLine, dismissed: DismissedUpdates): boolean {
+  if (line.clientId === null) {
+    return dismissed.manager === line.latest;
+  }
+  return line.onPC === undefined
+    ? dismissed.clients[line.clientId] === line.latest
+    : dismissed.automatons[line.clientId]?.[line.name] === line.latest;
+}
+
 export function updateLines(server: ServerUpdate | null, clients: ClientInfo[],
                             releases: AutomatonReleases | null = null,
-                            dismissed: DismissedUpdates = {}): UpdateLine[] {
+                            dismissed?: DismissedUpdates): UpdateLine[] {
   const automatons = clients.flatMap((client) =>
-    client.automatons.map((entry) => automatonLine(client, entry, releases ?? {}, dismissed)));
+    client.automatons.map((entry) => automatonLine(client, entry, releases ?? {})));
   const lines = [serverLine(server), ...clients.map(clientLine), ...automatons];
-  return lines.filter((line): line is UpdateLine => line !== null);
+  return lines.filter((line): line is UpdateLine => (line !== null) && (!dismissed || !isDismissed(line, dismissed)));
 }

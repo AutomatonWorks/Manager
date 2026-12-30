@@ -3,8 +3,9 @@
      open and on Refresh. It follows the tail while the run goes, unless the user has scrolled up to read. */
   import { onMount, tick } from 'svelte';
   import Modal from './Modal.svelte';
+  import Icon from '../icons/Icon.svelte';
   import SkeletonRows from '../ui/loading/SkeletonRows.svelte';
-  import { errorText, sendCommand } from '../../lib/api';
+  import { errorText, refusalText, sendCommand } from '../../lib/api';
   import { closeLogModal, type LogTarget } from '../../lib/runs/log/runLog.svelte';
   import { levelClass, logClock, type LogLine } from '../../lib/runs/log/runLogLines';
 
@@ -17,25 +18,33 @@
   // null until the first answer
   let lines = $state<LogLine[] | null>(null);
   let failure = $state('');
-  let running = $state(false);
-  let stateText = $state('idle');
+  let stateText = $state<'loading' | 'running' | 'idle' | 'unreachable'>('loading');
+  let refreshing = $state(false);
   let box: HTMLDivElement;
 
   async function refresh(): Promise<void> {
+    if (refreshing) {
+      return;
+    }
+    refreshing = true;
     try {
       const result = await sendCommand(target.clientId, 'get_log', {});
+      if (result.ok === false) {
+        throw new Error(refusalText(result));
+      }
       const atBottom = box.scrollHeight - box.scrollTop - box.clientHeight < TAIL_SLACK_PX;
       lines = (result.lines as LogLine[] | undefined) ?? [];
-      running = Boolean(result.running);
       failure = '';
-      stateText = running ? 'running' : 'idle';
-      if (running && atBottom) {
+      stateText = result.running ? 'running' : 'idle';
+      if (result.running && atBottom) {
         await tick();
         box.scrollTop = box.scrollHeight;
       }
     } catch (error) {
       failure = errorText(error);
       stateText = 'unreachable';
+    } finally {
+      refreshing = false;
     }
   }
 
@@ -49,32 +58,36 @@
 <Modal id="logModal" titleId="logTitle" onclose={closeLogModal}>
   {#snippet head()}
     <h2 id="logTitle">Run log: {target.label}</h2>
-    <span class="state-pill {running ? 'online' : 'offline'}" id="logState">{stateText}</span>
+    <span class="state-pill" class:online={stateText === 'running'} class:offline={stateText === 'idle' || stateText === 'loading'}
+      class:unreachable={stateText === 'unreachable'} id="logState">{stateText}</span>
     <span class="spacer"></span>
-    <button class="icon quiet" title="Refresh now" aria-label="Refresh the log" onclick={() => void refresh()}>&#8635;</button>
+    <button class="icon quiet" title="Refresh now" aria-label="Refresh the log" disabled={refreshing} onclick={() => void refresh()}>
+      <Icon glyph="refresh" size="17px" />
+    </button>
     <button class="icon quiet" aria-label="Close" onclick={closeLogModal}>&times;</button>
   {/snippet}
   <div class="modal-body">
+    {#if stateText === 'unreachable'}
+      <div class="log-failure" role="status">
+        Couldn't read the log: {failure}
+        <div>{lines?.length ? 'Showing the last received entries. ' : ''}Retrying automatically...</div>
+      </div>
+    {/if}
     <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
     <div class="log-lines" id="logLines" tabindex="0" role="log" aria-live="polite" bind:this={box}>
-      {#if failure}
-        <div class="empty">Couldn't read the log: {failure}</div>
-      {:else if lines === null}
-        <SkeletonRows rows={4} />
-      {:else}
+      {#if lines?.length}
         {#each lines as line, index (index)}
           <div class="log-line {levelClass(line.level)}">
             <span class="log-t">{logClock(line.t)}</span><span class="log-lvl">{line.level ?? ''}</span><span class="log-msg"
               >{line.msg ?? ''}</span
             >
           </div>
-        {:else}
-          <div class="empty">Nothing logged yet on this client.</div>
         {/each}
+      {:else if stateText === 'loading'}
+        <SkeletonRows rows={4} />
+      {:else if stateText !== 'unreachable'}
+        <div class="empty">Nothing logged yet on this client.</div>
       {/if}
     </div>
   </div>
-  {#snippet foot()}
-    <button class="quiet" onclick={closeLogModal}>Close</button>
-  {/snippet}
 </Modal>

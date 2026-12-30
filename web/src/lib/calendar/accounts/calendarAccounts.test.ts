@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
-  accountDetail,
   accountSections,
+  accountWho,
   effectiveTracking,
   hasSeveralTracked,
   itemAccountOptions,
@@ -65,11 +65,18 @@ describe('card sections', () => {
 });
 
 describe('Manage and the item modal', () => {
-  it('describes an account by nickname, level and open items as far as known', () => {
+  it('describes an account by nickname and level as far as known', () => {
     const base = { id: 'one', name: 'Main', nickname: 'Zelda', level: 42, open: 3, tracked: true };
-    expect(accountDetail(base)).toBe('Zelda Lv42 - 3 open');
-    expect(accountDetail({ ...base, nickname: null, level: null })).toBe('3 open');
-    expect(accountDetail({ ...base, nickname: null })).toBe('Lv42 - 3 open');
+    expect(accountWho(base)).toBe('Zelda Lv42');
+    expect(accountWho({ ...base, nickname: null, level: null })).toBe('');
+    expect(accountWho({ ...base, nickname: null })).toBe('Lv42');
+  });
+
+  it('leaves out a nickname that only repeats the account name', () => {
+    const base = { id: 'one', name: ' Main ', nickname: '  mAIN ', level: 42, open: 3, tracked: true };
+    expect(accountWho(base)).toBe('Lv42');
+    expect(accountWho({ ...base, level: null })).toBe('');
+    expect(accountWho({ ...base, nickname: 'Main 2' })).toBe('Main 2 Lv42');
   });
 
   it('offers a user item one account or all of the game\'s, only with several accounts', () => {

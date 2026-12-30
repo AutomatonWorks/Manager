@@ -3,6 +3,7 @@
   GET    /api/clients                        -> {clients: [...]}
   DELETE /api/clients/{clientId}             forgets the client and its staged queue
   GET    /api/dashboard_state                -> {clients: {<clientId>: {selection, queue, dismissedUpdates, updated}}}
+  PUT    /api/dashboard_state/updates/dismiss  remembers the listed Manager, PC and automaton versions
   PUT    /api/dashboard_state/{clientId}     {selection?, queue?, dismissedUpdates?} -> that client's slice, merged
 
 The dropdowns and the staged queue live on the manager on purpose: the same queue has to be visible from the phone
@@ -24,6 +25,18 @@ class DashboardStateRequest(BaseModel):
     queue: list | None = None
     # {automaton: version}: its update line is not shown again for that version
     dismissedUpdates: dict | None = None
+
+
+class DismissUpdatesRequest(BaseModel):
+    manager: str | None = None
+    clients: dict[str, str]
+    automatons: dict[str, dict[str, str]]
+
+
+@router.put("/api/dashboard_state/updates/dismiss")
+def DismissUpdates(body: DismissUpdatesRequest, request: Request) -> dict:
+    ServerContext.FromRequest(request).dashboard.DismissUpdates(body.manager, body.clients, body.automatons)
+    return {"ok": True}
 
 
 @router.get("/api/clients")

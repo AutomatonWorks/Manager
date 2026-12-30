@@ -26,19 +26,26 @@ test('approving needs the PIN the PC shows: a wrong one is refused, the right on
   const asked = await ask(page.request, 'TEST-PAIR-A');
   await page.goto('/');
   const notice = page.getByTestId('pair-notice').filter({ hasText: 'TEST-PAIR-A' });
-  await expect(notice).toContainText('TEST-PAIR-A wants to connect to this manager. Type the PIN shown on that PC.', {
-    timeout: 15_000,
-  });
+  await expect(notice.getByRole('heading')).toHaveText('TEST-PAIR-A wants to connect', { timeout: 15_000 });
+  await expect(notice).toContainText('Enter the 4-digit PIN shown on that PC.');
   const approve = notice.getByRole('button', { name: 'Approve' });
   await expect(approve).toBeDisabled();
 
-  await notice.getByLabel('PIN').fill(wrongPin(asked.pin));
+  const field = notice.getByLabel('PIN');
+  await field.fill(wrongPin(asked.pin));
+  await page.route('**/api/pair/approve', (route) => route.abort('connectionfailed'), { times: 1 });
   await approve.click();
-  await expect(notice.getByRole('alert')).toContainText('Wrong PIN');
+  await expect(notice.getByRole('alert')).toContainText("Couldn't reach Manager");
+  await expect(field).toHaveValue(wrongPin(asked.pin));
+  await approve.click();
+  await expect(notice.getByRole('alert')).toHaveText('Wrong PIN. 2 attempts left.');
+  await expect(field).toHaveValue('');
+  await expect(field).toBeFocused();
+  await expect(field).toHaveAttribute('aria-invalid', 'true');
   expect(await pollState(page.request, asked)).toEqual({ state: 'pending' });
 
-  await notice.getByLabel('PIN').fill(asked.pin);
-  await notice.getByLabel('PIN').press('Enter');
+  await field.fill(asked.pin);
+  await field.press('Enter');
   await expect(notice).toHaveCount(0);
   const approved = await pollState(page.request, asked);
   expect(approved.state).toBe('approved');

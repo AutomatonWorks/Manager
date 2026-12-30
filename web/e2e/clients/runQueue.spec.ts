@@ -191,6 +191,29 @@ test('steps are staged with + Queue, kept on the manager, edited in place and ru
   await expect(queue).toContainText('Nothing queued. Stage runs with + Queue.');
 });
 
+test('queue dividers share the available width after dragging and fitting', async ({ page }) => {
+  const card = await openCard(page, { automatons: [automaton('closed', false)], run: null, runAge: null }, []);
+  await card.locator('select.sel-mode').selectOption({ label: 'Do dailies' });
+  await card.getByRole('button', { name: '+ Queue' }).click();
+  const queue = card.getByTestId('client-queue');
+  await expect(queue).toBeVisible();
+  const fits = () => queue.evaluate((grid) => grid.parentElement!.scrollWidth <= grid.parentElement!.clientWidth);
+  const game = queue.locator('.queue-head .qs-auto');
+  const divider = game.locator('.divider');
+  await divider.dblclick();
+  const initial = await game.evaluate((cell) => cell.clientWidth);
+  const grip = (await divider.boundingBox())!;
+  await page.mouse.move(grip.x + 4, grip.y + 4);
+  await page.mouse.down();
+  await page.mouse.move(grip.x + 900, grip.y + 4);
+  await page.mouse.up();
+  expect(await game.evaluate((cell) => cell.clientWidth)).toBeGreaterThan(initial);
+  expect(await fits()).toBe(true);
+  await divider.dblclick();
+  expect(await game.evaluate((cell) => cell.clientWidth)).toBeLessThanOrEqual(initial + 1);
+  expect(await fits()).toBe(true);
+});
+
 test('dragging a step by its number moves it there while the others make room, and the manager keeps the order', async ({ page }) => {
   const commands: Command[] = [];
   const card = await openCard(page, { automatons: [automaton('closed', false)], run: null, runAge: null }, commands);
@@ -264,7 +287,7 @@ test('a step switched off keeps its place and is left out of the run and of a sc
   await expect(card.getByTestId('client-queue')).toContainText('Every step is off');
 });
 
-test('Log shows what the run has logged so far, and says when the client cannot be read', async ({ page }) => {
+test('Log keeps the last entries during an outage and recovers on the next poll', async ({ page }) => {
   const commands: Command[] = [];
   const scene: Scene = { automatons: [automaton('open', false)], run: { state: 'running', automaton: 'Test-Automaton', step: 1, total: 1 }, runAge: 5 };
   const card = await openCard(page, scene, commands);
@@ -277,8 +300,15 @@ test('Log shows what the run has logged so far, and says when the client cannot 
       { t: at + 60, level: 'WARNING', msg: 'Stop requested; finishing the current step...' },
     ],
   };
+  let releaseLog!: () => void;
+  const firstRead = new Promise<void>((resolve) => { releaseLog = resolve; });
   // registered last, so it answers before the scene's route
   await page.route('**/api/clients/*/command', async (route: Route) => {
+    if (route.request().postDataJSON().action !== 'get_log') {
+      await route.fallback();
+      return;
+    }
+    await firstRead;
     if (reply === null) {
       await route.fulfill({ status: 504, json: { detail: 'client did not respond in time' } });
       return;
@@ -288,6 +318,8 @@ test('Log shows what the run has logged so far, and says when the client cannot 
 
   await card.getByRole('button', { name: 'Log', exact: true }).click();
   const modal = page.getByRole('dialog', { name: /^Run log: / });
+  await expect(modal.locator('#logState')).toHaveText('loading');
+  releaseLog();
   await expect(modal.locator('#logState')).toHaveText('running');
   await expect(modal.locator('.log-line')).toHaveCount(2);
   await expect(modal.locator('.log-line').first()).toContainText('09:05:03');
@@ -296,13 +328,21 @@ test('Log shows what the run has logged so far, and says when the client cannot 
   reply = null;
   await modal.getByRole('button', { name: 'Refresh the log' }).click();
   await expect(modal.locator('#logState')).toHaveText('unreachable');
+  await expect(modal.locator('#logState')).not.toHaveClass(/online/);
   await expect(modal).toContainText("Couldn't read the log:");
+  await expect(modal).toContainText('Retrying automatically');
+  await expect(modal.locator('.log-line')).toHaveCount(2);
+
+  reply = { ok: false, detail: 'The client sent no reply' };
+  await modal.getByRole('button', { name: 'Refresh the log' }).click();
+  await expect(modal).toContainText('The client sent no reply');
+  await expect(modal.locator('.log-line')).toHaveCount(2);
 
   reply = { ok: true, running: false, lines: [] };
-  await modal.getByRole('button', { name: 'Refresh the log' }).click();
-  await expect(modal).toContainText('Nothing logged yet on this client.');
+  await expect(modal).toContainText('Nothing logged yet on this client.', { timeout: 10_000 });
+  await expect(modal.locator('.log-failure')).toHaveCount(0);
   await expect(modal.locator('#logState')).toHaveText('idle');
-  await modal.locator('.modal-foot button', { hasText: 'Close' }).click();
+  await modal.getByRole('button', { name: 'Close', exact: true }).click();
   await expect(modal).toHaveCount(0);
 });
 

@@ -46,14 +46,16 @@ export interface Selection extends RunAccount {
 }
 
 interface DashboardStateBody {
-  clients: Record<string, { selection?: Selection; queue?: QueueStep[]; dismissedUpdates?: Record<string, string> }>;
+  dismissedManagerVersion?: string;
+  clients: Record<string, {
+    selection?: Selection; queue?: QueueStep[]; dismissedUpdates?: Record<string, string>; dismissedClientVersion?: string;
+  }>;
 }
 
 export const board = $state({
   selection: {} as Record<string, Selection>,
   queue: {} as Record<string, QueueStep[]>,
-  /** as the manager has it; written by dismissUpdate (lib/updates/updateApi.ts) */
-  dismissedUpdates: {} as DismissedUpdates,
+  dismissedUpdates: null as DismissedUpdates | null,
 });
 
 // clients whose local edit has not landed yet, so the next poll does not overwrite it
@@ -101,8 +103,14 @@ export function saveClientState(clientId: string): void {
 /** A change made on another device shows up here on the next poll; skipped for a client mid-save, so a slow round
     trip cannot undo a local pick. A client that is gone takes its pick and its queue with it. */
 export function applyDashboardState(body: DashboardStateBody, keep: string[]): void {
+  const dismissed: DismissedUpdates = { manager: body.dismissedManagerVersion, clients: {}, automatons: {} };
   for (const [clientId, entry] of Object.entries(body.clients)) {
-    board.dismissedUpdates[clientId] = entry.dismissedUpdates ?? {};
+    if (entry.dismissedClientVersion) {
+      dismissed.clients[clientId] = entry.dismissedClientVersion;
+    }
+    if (entry.dismissedUpdates) {
+      dismissed.automatons[clientId] = entry.dismissedUpdates;
+    }
     if (pending[clientId]) {
       continue;
     }
@@ -111,7 +119,8 @@ export function applyDashboardState(body: DashboardStateBody, keep: string[]): v
     }
     board.queue[clientId] = entry.queue ?? [];
   }
-  for (const store of [board.selection, board.queue, board.dismissedUpdates]) {
+  board.dismissedUpdates = dismissed;
+  for (const store of [board.selection, board.queue]) {
     for (const clientId of Object.keys(store)) {
       if (!keep.includes(clientId)) {
         delete store[clientId];

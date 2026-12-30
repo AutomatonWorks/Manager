@@ -1,0 +1,71 @@
+/* Settings > Backup > Restore: the stored backups, in columns shared by every row. */
+
+#backupsModal .backup-list {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr) max-content max-content max-content;
+  column-gap: 12px;
+}
+
+#backupsModal .sched-row {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
+}
+
+#backupsModal .when {
+  color: var(--heading);
+  font-variant-numeric: tabular-nums;
+}
+
+#backupsModal .size {
+  font-size: 12.5px;
+  font-variant-numeric: tabular-nums;
+  color: var(--dim);
+  text-align: right;
+}
+
+#backupsModal .backups-failed {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+#backupsModal .from-file {
+  margin-right: auto;
+}
+
+@media (max-width: 640px) {
+  #backupsModal .backup-list {
+    display: block;
+  }
+
+  #backupsModal .sched-row {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-areas:
+      'when when'
+      'origin size'
+      'download restore';
+    gap: 6px 10px;
+  }
+
+  #backupsModal .when {
+    grid-area: when;
+  }
+
+  #backupsModal .link-name {
+    grid-area: origin;
+  }
+
+  #backupsModal .size {
+    grid-area: size;
+  }
+
+  #backupsModal .download {
+    grid-area: download;
+  }
+
+  #backupsModal .restore {
+    grid-area: restore;
+  }
+}

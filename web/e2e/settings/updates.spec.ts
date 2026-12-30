@@ -21,9 +21,9 @@ async function saved(page: Page, click: () => Promise<void>): Promise<void> {
   expect((await answer).ok()).toBe(true);
 }
 
-async function open(page: Page, stub: Stub): Promise<void> {
+async function open(page: Page, stub: Stub, managerVersion = '0.66.160'): Promise<void> {
   await page.route('**/api/update', async (route: Route) => {
-    await route.fulfill({ json: { current: '0.66.151', latest: '0.66.160', available: true, kind: 'image' } });
+    await route.fulfill({ json: { current: '0.66.151', latest: managerVersion, available: true, kind: 'image' } });
   });
   await page.route('**/api/clients', async (route: Route) => {
     const response = await route.fetch();
@@ -45,8 +45,8 @@ test('the card lists the server and a PC, and Update asks the PC to update itsel
 
   const card = page.getByTestId('update-card');
   await expect(card).toBeVisible({ timeout: 15_000 });
-  await expect(card.getByText('Automaton Manager 0.66.160 is available', { exact: true })).toBeVisible();
-  await expect(card.getByText('is available (has 0.66.151)', { exact: false })).toBeVisible();
+  await expect(card.getByText('Automaton Manager', { exact: true })).toBeVisible();
+  await expect(card.getByText('0.66.151 to 0.66.160', { exact: true })).toHaveCount(2);
 
   // while the PC reports it is downloading, the button stays off
   stub.clientUpdate = { available: '0.66.160', state: 'downloading' };
@@ -67,7 +67,7 @@ test('a refused update says why, under the line', async ({ page }) => {
   const card = page.getByTestId('update-card');
   await card.getByRole('button', { name: 'Update', exact: true }).click();
   await expect(card.getByText('A run is in progress on this PC.', { exact: true })).toBeVisible();
-  await expect(card.getByRole('button', { name: 'Update', exact: true })).toBeEnabled();
+  await expect(card.getByRole('button', { name: 'Retry', exact: true })).toBeEnabled();
 });
 
 test('a failed update shows its error and can be retried', async ({ page }) => {
@@ -80,22 +80,38 @@ test('a failed update shows its error and can be retried', async ({ page }) => {
 
   const card = page.getByTestId('update-card');
   await expect(card.getByText('Not enough disk space.', { exact: true })).toBeVisible({ timeout: 15_000 });
-  await expect(card.getByRole('button', { name: 'Update', exact: true })).toBeEnabled();
+  await card.getByRole('button', { name: 'Retry', exact: true }).click();
+  await expect.poll(() => stub.sent.length).toBe(1);
 });
 
-test('OK hides the card, and the page under it stays usable', async ({ page }) => {
+test('Hide until reload is temporary', async ({ page }) => {
   const stub: Stub = { sent: [], commandReply: { ok: true }, clientUpdate: { available: '0.66.160', state: 'idle' } };
   await open(page, stub);
 
   const card = page.getByTestId('update-card');
   await expect(card).toBeVisible({ timeout: 15_000 });
-  await card.getByRole('button', { name: 'OK', exact: true }).click();
+  await card.getByRole('button', { name: 'Hide until reload' }).click();
   await expect(card).toHaveCount(0);
   // the next poll still reports the update; the card stays away until the page reloads
   await page.waitForResponse((response) => new URL(response.url()).pathname === '/api/clients', { timeout: 15_000 });
   await expect(card).toHaveCount(0);
   await page.reload();
   await expect(card).toBeVisible({ timeout: 15_000 });
+});
+
+test('Dismiss all remembers both Manager and PC versions on reload', async ({ page }) => {
+  const stub: Stub = { sent: [], commandReply: { ok: true }, clientUpdate: { available: '0.66.172', state: 'idle' } };
+  await open(page, stub, '0.66.171');
+  const card = page.getByTestId('update-card');
+  await expect(card.locator('.update-line')).toHaveCount(2, { timeout: 15_000 });
+  await saved(page, () => card.getByRole('button', { name: 'Dismiss all' }).click());
+  await page.reload();
+  await expect(page.getByTestId('client-card')).toHaveCount(1, { timeout: 15_000 });
+  await page.waitForResponse((response) => new URL(response.url()).pathname === '/api/clients', { timeout: 15_000 });
+  await expect(card).toHaveCount(0);
+  stub.clientUpdate = { available: '0.66.173', state: 'idle' };
+  await expect(card.locator('.update-line')).toHaveCount(1, { timeout: 15_000 });
+  await expect(card).toContainText('0.66.173');
 });
 
 async function openWithAutomatons(page: Page, version: string): Promise<void> {
@@ -128,10 +144,10 @@ test('a dismissed automaton update stays away after a reload, until a newer vers
   await saved(page, () => card.getByRole('button', { name: /^Dismiss Genshin-Automaton/ }).click());
   await expect(card.locator('.update-line')).toHaveCount(1);
   await page.reload();
-  await expect(card.getByText('ZZZ-Automaton on', { exact: false })).toBeVisible({ timeout: 15_000 });
+  await expect(card.getByText('ZZZ-Automaton', { exact: true })).toBeVisible({ timeout: 15_000 });
   await expect(card.locator('.update-line')).toHaveCount(1);
 
-  await saved(page, () => card.getByRole('button', { name: 'OK', exact: true }).click());
+  await saved(page, () => card.getByRole('button', { name: /^Dismiss ZZZ-Automaton/ }).click());
   await expect(card).toHaveCount(0);
   await page.reload();
   await expect(page.getByTestId('client-card')).toHaveCount(1, { timeout: 15_000 });

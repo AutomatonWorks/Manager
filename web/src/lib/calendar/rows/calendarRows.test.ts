@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { bannerTimer } from '../banners/calendarBanners';
+import { bannerRank, bannerTimer, bannerVersion } from '../banners/calendarBanners';
 import { doneBody } from '../tracking/calendarDone';
 import { makeRow } from '../calendarFixture';
 import { currentServerReset, currentWeekStart, nextServerReset } from '../calendarReset';
@@ -177,5 +177,20 @@ describe('bannerTimer', () => {
 
   it('counts down with the local end time', () => {
     expect(bannerTimer(now + (50 * HOUR), 24, 72, now)?.text).toMatch(/^Ends in 2d 2h \(.+\)$/);
+  });
+});
+
+describe('banner labels', () => {
+  it('writes the version with a single v, and nothing without one', () => {
+    expect(bannerVersion('2.5')).toBe('v2.5');
+    expect(bannerVersion('v2.5')).toBe('v2.5');
+    expect(bannerVersion('')).toBe('');
+  });
+
+  it('ranks ZZZ by letter and the other games by stars', () => {
+    expect(bannerRank('zzz', 5)).toEqual({ text: 'S', star: false, label: 'S-Rank' });
+    expect(bannerRank('zzz', 4)).toEqual({ text: 'A', star: false, label: 'A-Rank' });
+    expect(bannerRank('genshin', 5)).toEqual({ text: '5', star: true, label: '5-star' });
+    expect(bannerRank('hsr', 4)).toEqual({ text: '4', star: true, label: '4-star' });
   });
 });

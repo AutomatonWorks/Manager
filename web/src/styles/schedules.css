@@ -3,7 +3,7 @@
 
 .client-queue.client-schedules {
   grid-template-columns: var(--queue-time, max-content) var(--queue-days, fit-content(30%))
-    var(--queue-run, minmax(100px, 1fr)) auto max-content;
+    var(--queue-run, minmax(100px, 1fr)) max-content max-content;
 }
 
 .client-schedules .qs-on {
@@ -15,7 +15,9 @@
 }
 
 .client-schedules .queue-row > .qs-time {
-  font-weight: 600;
+  font-size: 17px;
+  font-weight: 700;
+  white-space: nowrap;
 }
 
 .client-schedules .queue-row > :is(.qs-days, .qs-run) {
@@ -30,36 +32,81 @@
 }
 
 #schedModalWhat {
-  margin: 0;
+  margin: 0 0 12px;
+}
+
+.sched-line {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.sched-line label,
+.sched-line > span {
+  font-size: 14px;
+  color: var(--heading);
+  font-weight: 600;
+}
+
+.sched-line small {
+  display: block;
+  font-size: 13px;
+  color: var(--dim);
+}
+
+.sched-line input[type='time'] {
+  flex: none;
+  font: inherit;
+  font-size: 17px;
+  font-weight: 700;
+  color: var(--fg);
+  background: var(--panel2);
+  border: 1px solid var(--line2);
+  border-radius: var(--radius);
+  padding: 4px 8px;
+}
+
+.sched-line input[type='time'][aria-invalid='true'] {
+  border-color: var(--urgent);
+}
+
+.sched-line + .rem-error {
+  text-align: right;
+}
+
+.sched-line + .field,
+.sched-line + .rem-error + .field {
+  margin-top: 12px;
 }
 
 .sched-days {
-  display: flex;
-  gap: 5px;
-  margin-bottom: 6px;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 4px;
 }
 
-.daychip {
-  font-size: 11.5px;
-  padding: 5px 11px;
-  border-radius: 999px;
-  border: 1px solid var(--line2);
-  background: var(--panel2);
-  color: var(--dim);
-  cursor: pointer;
-  user-select: none;
-  transition: 0.12s;
+button.daychip {
+  height: 36px;
+  min-height: 0;
+  padding: 0;
+  font-size: 12.5px;
+  white-space: nowrap;
 }
 
-.daychip.on {
+.sched-line button.daychip {
+  padding: 0 12px;
+}
+
+button.daychip.on {
   background: var(--accent);
   border-color: var(--accent);
   color: #fff;
 }
 
-.sched-days-hint {
-  margin: 0;
+.sched-save-error {
+  flex-basis: 100%;
+  overflow-wrap: anywhere;
 }
 
 .sched-wake {

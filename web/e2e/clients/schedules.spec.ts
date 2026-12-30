@@ -77,11 +77,22 @@ test('the current pick is scheduled from the Schedules tab, then disabled and de
   const modal = page.locator('#schedModal');
   await expect(modal.getByRole('heading')).toHaveText(/^Schedule: /);
   await expect(modal.getByTestId('queue-row')).toHaveCount(1);
-  await expect(modal.locator('#schedModalAt')).toHaveValue('05:00');
+  await expect(modal.getByLabel('Time', { exact: true })).toHaveValue('05:00');
+  await expect(modal.getByLabel('Time', { exact: true })).toHaveAccessibleDescription('Manager clock');
+  await expect(modal.getByRole('group', { name: 'What runs' }).getByTestId('queue-row')).toHaveCount(1);
+  const everyDay = modal.getByRole('button', { name: 'Every day' });
+  await expect(everyDay).toHaveAttribute('aria-pressed', 'true');
+  for (const day of ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']) {
+    await modal.getByRole('button', { name: day, exact: true }).press('Space');
+  }
+  await expect(everyDay).toHaveAttribute('aria-pressed', 'true');
+  await everyDay.click();
+  await expect(modal.locator('#schedModalDays [aria-pressed="true"]')).toHaveCount(0);
   await modal.locator('#schedModalAt').fill('06:30');
   await modal.locator('.daychip', { hasText: 'Mon' }).click();
   await modal.locator('.daychip', { hasText: 'Fri' }).click();
   await expect(modal.locator('.daychip.on')).toHaveCount(2);
+  await expect(everyDay).toHaveAttribute('aria-pressed', 'false');
   await modal.getByRole('button', { name: 'Schedule', exact: true }).click();
   await expect(modal).toBeHidden();
 
@@ -126,6 +137,63 @@ test('a macro is Run-only: Schedule run is greyed out and says why', async ({ pa
   const scheduleRun = card.getByRole('button', { name: 'Schedule run' });
   await expect(scheduleRun).toBeDisabled({ timeout: 15_000 });
   await expect(scheduleRun).toHaveAttribute('title', 'Macros need the game already open, so they can only be run now');
+});
+
+test('a save that fails says why in the dialog and keeps the draft for a retry', async ({ page }) => {
+  const card = await openCard(page, { online: true });
+  await card.locator('select.sel-mode').selectOption({ label: 'Do dailies' });
+  await card.getByRole('tab', { name: 'Schedules' }).click();
+  await card.getByRole('button', { name: 'Schedule run' }).click();
+  let failing = true;
+  await page.route('**/api/schedules', async (route: Route) => {
+    if (failing && (route.request().method() === 'POST')) {
+      await route.fulfill({ status: 400, json: { detail: 'the schedule was refused' } });
+    } else {
+      await route.fallback();
+    }
+  });
+
+  const modal = page.locator('#schedModal');
+  await modal.getByLabel('Time', { exact: true }).fill('07:45');
+  await modal.getByRole('button', { name: 'Tue', exact: true }).click();
+  await modal.locator('.sched-wake .switch').click();
+  await modal.getByRole('button', { name: 'Schedule', exact: true }).click();
+  await expect(modal.getByRole('alert')).toHaveText("Couldn't save the schedule: the schedule was refused");
+  await expect(page.locator('#confirmModal')).toBeHidden();
+  await expect(modal.getByLabel('Time', { exact: true })).toHaveValue('07:45');
+  await expect(modal.getByRole('button', { name: 'Tue', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  await expect(modal.getByRole('checkbox', { name: 'Wake the PC first' })).not.toBeChecked();
+  await expect(modal.getByTestId('queue-row')).toHaveCount(1);
+
+  failing = false;
+  await modal.getByRole('button', { name: 'Schedule', exact: true }).click();
+  await expect(modal).toBeHidden();
+  const stored = (await (await page.request.get('/api/schedules')).json()).schedules;
+  expect(stored).toMatchObject([{ at: '07:45', days: [1], wake: false }]);
+});
+
+test('the schedule dialog keeps its days and wake switch on one line at 320px', async ({ page }) => {
+  const card = await openCard(page, { online: true });
+  await card.locator('select.sel-mode').selectOption({ label: 'Do dailies' });
+  await card.getByRole('tab', { name: 'Schedules' }).click();
+  await card.getByRole('button', { name: 'Schedule run' }).click();
+  await page.setViewportSize({ width: 320, height: 700 });
+
+  const modal = page.locator('#schedModal');
+  const boxes = await modal.locator('#schedModalDays button').evaluateAll((buttons) =>
+    buttons.map((button) => {
+      const box = button.getBoundingClientRect();
+      return { top: box.top, width: Math.round(box.width), height: box.height, clipped: button.scrollWidth > button.clientWidth };
+    }),
+  );
+  expect(boxes).toHaveLength(7);
+  expect(new Set(boxes.map((box) => box.top)).size).toBe(1);
+  expect(new Set(boxes.map((box) => box.width)).size).toBe(1);
+  expect(boxes.every((box) => (box.height === 36) && !box.clipped)).toBe(true);
+
+  const text = (await modal.getByText('Use Wake-on-LAN if the PC is offline.').boundingBox())!;
+  const toggle = (await modal.locator('.sched-wake .switch').boundingBox())!;
+  expect(toggle.x).toBeGreaterThan(text.x + text.width - 1);
 });
 
 test('the staged queue is scheduled as one run, with no wake', async ({ page }) => {

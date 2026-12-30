@@ -33,7 +33,8 @@ export async function loadSchedules(): Promise<void> {
 
 export async function addSchedule(body: ScheduleBody): Promise<void> {
   await request('/api/schedules', { method: 'POST', headers: JSON_HEADERS, body: JSON.stringify(body) });
-  await loadSchedules();
+  // Already saved: reporting a failed refresh would invite a duplicate, and the dashboard poll catches up
+  await loadSchedules().catch(() => {});
 }
 
 export async function patchSchedule(id: string, body: Partial<Pick<Schedule, 'enabled' | 'at' | 'days' | 'wake'>>): Promise<void> {

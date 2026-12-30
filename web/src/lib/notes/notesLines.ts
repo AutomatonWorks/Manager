@@ -10,6 +10,9 @@ export const MAX_COLUMNS = 3;
 
 const LEVELS: readonly string[] = ['normal', 'done', 'warn', 'urgent', 'error'];
 const METER_PATTERN = /(\d+)\s*\/\s*(\d+)/;
+const AMOUNT_TIME_PATTERN = /^(\d+\s*\/\s*\d+)\s+(\(.*\))$/;
+// the manager's done / not done marks (hoyolab/NoteClock.py)
+const COMPLETION_WORDS: Record<string, string> = { '\u2705': 'Complete', '\u274c': 'Incomplete' };
 
 export function isStale(ageSeconds: number | null): boolean {
   return (ageSeconds !== null) && (ageSeconds > STALE_AFTER_SECONDS);
@@ -56,6 +59,8 @@ export interface ParsedLine {
   /** the text before the first ": ", null when the line has none */
   label: string | null;
   value: string;
+  /** the "(countdown - time)" after an N/M amount, "" without one */
+  detail: string;
   /** 0-100 when the text holds a real N/M pair */
   meterPercent: number | null;
 }
@@ -65,7 +70,10 @@ export function parseLine(text: string, level: string): ParsedLine {
   const known = (LEVELS.includes(level) ? level : 'normal') as NoteLevel;
   const split = text.indexOf(': ');
   const label = (split >= 0) ? text.slice(0, split) : null;
-  const value = (split >= 0) ? text.slice(split + 2) : text;
+  const rest = (split >= 0) ? text.slice(split + 2) : text;
+  const timed = AMOUNT_TIME_PATTERN.exec(rest);
+  const value = timed?.[1] ?? COMPLETION_WORDS[rest] ?? rest;
+  const detail = timed?.[2] ?? '';
   const pair = METER_PATTERN.exec(text);
   let meterPercent: number | null = null;
   if (pair !== null) {
@@ -75,7 +83,7 @@ export function parseLine(text: string, level: string): ParsedLine {
       meterPercent = Math.round((current / max) * 100);
     }
   }
-  return { level: known, label, value, meterPercent };
+  return { level: known, label, value, detail, meterPercent };
 }
 
 /** The live labels plus the already-hidden ones: a hidden label vanishes from the live list but must stay

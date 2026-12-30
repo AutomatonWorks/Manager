@@ -2,7 +2,7 @@
    those, and the "update yourself" command for a PC. */
 
 import { errorText, request, sendCommand } from '../api';
-import type { AutomatonUpdate } from './updates';
+import type { DismissedUpdates } from './updates';
 
 export interface ServerUpdate {
   current: string;
@@ -38,11 +38,11 @@ export async function fetchAutomatonReleases(): Promise<AutomatonReleases | null
 }
 
 /** Kept on the manager with the rest of the dashboard's state, so every device stops showing it. */
-export async function dismissUpdate(update: AutomatonUpdate): Promise<void> {
-  await request(`/api/dashboard_state/${encodeURIComponent(update.clientId)}`, {
+export async function dismissUpdates(updates: DismissedUpdates): Promise<void> {
+  await request('/api/dashboard_state/updates/dismiss', {
     method: 'PUT',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ dismissedUpdates: { [update.automaton]: update.version } }),
+    body: JSON.stringify(updates),
   });
 }
 

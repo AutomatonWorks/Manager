@@ -93,11 +93,13 @@ export function accountSections(accounts: TrackedAccount[], rows: CalendarRow[])
   return accounts.map((account) => ({ account, rows: rows.filter((row) => row.account === account.id) }));
 }
 
-/** Manage's second line: "Zelda Lv42 - 3 open", or what of it is known. */
-export function accountDetail(account: AllowedAccount): string {
+/** Manage's second line before the open count: "Zelda Lv42", or what of it is known. A nickname that only repeats
+    the account's name is left out. */
+export function accountWho(account: AllowedAccount): string {
+  const nickname = (account.nickname ?? '').trim();
+  const repeated = nickname.toLowerCase() === account.name.trim().toLowerCase();
   const level = (account.level === null) ? '' : `Lv${account.level}`;
-  const who = [account.nickname ?? '', level].filter((part) => part !== '').join(' ');
-  return (who === '') ? openLabel(account.open) : `${who} - ${openLabel(account.open)}`;
+  return [repeated ? '' : nickname, level].filter((part) => part !== '').join(' ');
 }
 
 /** The item modal's Accounts field: every account of the game, or one of them. */

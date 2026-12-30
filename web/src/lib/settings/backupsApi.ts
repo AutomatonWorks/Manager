@@ -71,10 +71,10 @@ export function describeCounts(result: ApplyResult): string {
   return lines.join('\n');
 }
 
-/** "03 Dec 14:05:09": seconds included, or two manual backups in the same minute look identical. */
+/** "03 Dec 2026 14:05:09": seconds included, or two manual backups in the same minute look identical. */
 export function backupWhen(at: number): string {
   const date = new Date(at * 1000);
-  const day = date.toLocaleDateString(LOCALE, { day: '2-digit', month: 'short' });
+  const day = date.toLocaleDateString(LOCALE, { day: '2-digit', month: 'short', year: 'numeric' });
   const time = date.toLocaleTimeString(LOCALE, { hour: '2-digit', minute: '2-digit', second: '2-digit' });
   return `${day} ${time}`;
 }

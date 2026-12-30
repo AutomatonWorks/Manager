@@ -19,6 +19,20 @@ export const LIMITED_BANNER_NAME: Record<string, string> = {
   hsr: 'Event Warp',
 };
 
+/** "v2.5" for "2.5" or "v2.5", "" when the source names no version. */
+export function bannerVersion(version: string): string {
+  return version === '' ? '' : `v${version.replace(/^v/i, '')}`;
+}
+
+/** The rarity as the game words it: ZZZ ranks S and A where the others count stars. */
+export function bannerRank(game: string, tier: 4 | 5): { text: string; star: boolean; label: string } {
+  if (game === 'zzz') {
+    const rank = tier === 5 ? 'S' : 'A';
+    return { text: rank, star: false, label: `${rank}-Rank` };
+  }
+  return { text: `${tier}`, star: true, label: `${tier}-star` };
+}
+
 /** "18:00", or "12/12 18:00" when that is not today. */
 export function localEndLabel(endTime: number, now: number): string {
   const end = new Date(endTime * 1000);
