@@ -37,10 +37,13 @@
       {#if field.help}
         <div class="desc">{field.help}</div>
       {/if}
+      {#if (control === 'bool') && (fixed !== undefined)}
+        <div class="desc">{fixed}</div>
+      {/if}
     </div>
     {#if control === 'bool'}
       <label class="switch">
-        <input id={controlId} type="checkbox" checked={value === true} {disabled} onchange={(event) => onchange(event.currentTarget.checked)} />
+        <input id={controlId} type="checkbox" checked={value === true} disabled={disabled || (fixed !== undefined)} onchange={(event) => onchange(event.currentTarget.checked)} />
         <span class="track"></span>
       </label>
     {:else if control === 'number'}
