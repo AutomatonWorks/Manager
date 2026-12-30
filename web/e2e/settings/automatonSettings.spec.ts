@@ -132,7 +132,7 @@ test('game settings reads and saves the account picked on the card', async ({ pa
   await page.locator('#clients .run-account select').selectOption('7');
   await page.getByRole('button', { name: 'Settings for Zed-Automaton' }).click();
   const modal = page.getByRole('dialog', { name: 'Zed-Automaton settings' });
-  await expect(modal.getByLabel('Account', { exact: true })).toHaveValue('7');
+  await expect(modal.getByRole('combobox', { name: 'Account', exact: true })).toHaveValue('7');
   await expect(modal.getByLabel('Dailies area').locator('option:checked')).toHaveText('Waifei');
   await modal.getByText('Hollow Zero agents', { exact: false }).click();
   await expect(modal.getByLabel('Jane')).toBeChecked();
@@ -152,6 +152,8 @@ test('the teams sit on their own tab, each with its switch in the header', async
   await page.goto('/');
   const cog = page.getByRole('button', { name: 'Settings for Zed-Automaton' });
   await expect(cog).toBeEnabled({ timeout: 15_000 });
+  // the manager remembers the account an earlier test picked
+  await page.locator('#clients .run-account select').selectOption('0');
   await cog.click();
   const modal = page.getByRole('dialog', { name: 'Zed-Automaton settings' });
 

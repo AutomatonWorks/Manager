@@ -70,7 +70,7 @@ def test_TheFirstLookIsQuietAndARiseIsPushed(service, hoyolab, pushes):
     assert pushes == []
     hoyolab.notes["zzz"] = ZzzNote(restore=3600)
     service.RefreshOnce()
-    [(title, body, tag)] = pushes
+    [(title, body, _tag)] = pushes
     assert title == "Zenless Zone Zero notice"
     assert body.startswith("Battery: 100/240 (1h 00m - ")
 

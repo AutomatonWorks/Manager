@@ -11,6 +11,8 @@ interface Stub {
   sent: unknown[];
   commandReply: Record<string, unknown>;
   clientUpdate: Record<string, unknown> | null;
+  /** what the PC reports once it has been sent a command */
+  updateAfterCommand?: Record<string, unknown>;
 }
 
 /** Waits until the manager has what the click saves, so a reload reads it. */
@@ -34,6 +36,7 @@ async function open(page: Page, stub: Stub, managerVersion = '0.66.160'): Promis
   });
   await page.route('**/api/clients/*/command', async (route: Route) => {
     stub.sent.push(route.request().postDataJSON());
+    stub.clientUpdate = stub.updateAfterCommand ?? stub.clientUpdate;
     await route.fulfill({ json: { ok: true, result: stub.commandReply } });
   });
   await page.goto('/');
@@ -49,7 +52,7 @@ test('the card lists the server and a PC, and Update asks the PC to update itsel
   await expect(card.getByText('0.66.151 to 0.66.160', { exact: true })).toHaveCount(2);
 
   // while the PC reports it is downloading, the button stays off
-  stub.clientUpdate = { available: '0.66.160', state: 'downloading' };
+  stub.updateAfterCommand = { available: '0.66.160', state: 'downloading' };
   await card.getByRole('button', { name: 'Update', exact: true }).click();
   await expect.poll(() => stub.sent.length).toBe(1);
   expect(stub.sent[0]).toMatchObject({ action: 'self_update' });
