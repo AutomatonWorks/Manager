@@ -86,7 +86,7 @@ def _Update(data: object) -> dict | None:
 
 async def _RunEvent(context: ServerContext.ServerContext, clientId: str, state: dict) -> None:
     if context.registry.SetRunState(clientId, state):
-        await RunAlerts.RunEnded(context.push.Notify, context.registry.Name(clientId), state)
+        await RunAlerts.RunEnded(context.push.Notify, clientId, context.registry.Name(clientId), state)
 
 
 async def _Received(context: ServerContext.ServerContext, clientId: str, message: WireProtocol.Message) -> None:

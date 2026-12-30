@@ -28,10 +28,10 @@ class FakeNotify:
     def __init__(self, delivered: int = 0, error: Exception | None = None) -> None:
         self.delivered = delivered
         self.error = error
-        self.pushed: list[tuple[str, str]] = []
+        self.pushed: list[tuple[str, str, str]] = []
 
-    def __call__(self, title: str, body: str) -> int:
-        self.pushed.append((title, body))
+    def __call__(self, title: str, body: str, tag: str) -> int:
+        self.pushed.append((title, body, tag))
         if self.error is not None:
             raise self.error
         return self.delivered
@@ -62,7 +62,7 @@ def test_ADueReminderIsPushedWithTheGameAndName(service):
     key = _Put(service, 5, 48)
     notify = FakeNotify(delivered=1)
     assert TickAndPush(service, notify) == [(key, "")]
-    assert notify.pushed == [("Zenless Zone Zero event reminder", "Invented rerun")]
+    assert notify.pushed == [("Zenless Zone Zero event reminder", "Invented rerun", f"event::{key}")]
     assert _Item(service, key)["remind_at"] is None
 
 
@@ -102,7 +102,7 @@ def test_APushThatRaisesIsRetried(service):
 def test_AReminderClearedByTheUserIsNotRetried(service, clock):
     key = _Put(service, 5, 48)
 
-    def ClearThenFail(title: str, body: str) -> int:
+    def ClearThenFail(title: str, body: str, tag: str) -> int:
         service.Edit(lambda data: ItemEdits.SetReminder(data, key, "", None, clock.now))
         return 0
 
@@ -114,7 +114,7 @@ def test_ANewReminderSetMeanwhileIsKept(service, clock):
     key = _Put(service, 5, 48)
     later = NOW + DAY
 
-    def SetNewThenFail(title: str, body: str) -> int:
+    def SetNewThenFail(title: str, body: str, tag: str) -> int:
         service.Edit(lambda data: ItemEdits.SetReminder(data, key, "", 1, clock.now))
         return 0
 

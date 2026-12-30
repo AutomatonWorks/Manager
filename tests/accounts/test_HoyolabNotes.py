@@ -26,8 +26,8 @@ ZZZ_URL = GAMES["zzz"]["baseUrl"]
 
 
 class Pushes(list):
-    def Notify(self, title: str, body: str) -> int:
-        self.append((title, body))
+    def Notify(self, title: str, body: str, tag: str) -> int:
+        self.append((title, body, tag))
         return 1
 
 
@@ -60,7 +60,7 @@ def ApiFixture(serverConfig, dataDir, hoyolab):
 
 
 def _Bodies(pushes: Pushes) -> list[str]:
-    return [body for _title, body in pushes]
+    return [body for _title, body, tag in pushes]
 
 
 # ---- the poll cycle ----
@@ -70,9 +70,26 @@ def test_TheFirstLookIsQuietAndARiseIsPushed(service, hoyolab, pushes):
     assert pushes == []
     hoyolab.notes["zzz"] = ZzzNote(restore=3600)
     service.RefreshOnce()
-    [(title, body)] = pushes
+    [(title, body, tag)] = pushes
     assert title == "Zenless Zone Zero notice"
     assert body.startswith("Battery: 100/240 (1h 00m - ")
+
+
+def test_AFullBatteryReplacesItsEarlierWarning(service, hoyolab, pushes):
+    service.RefreshOnce()
+    hoyolab.notes["zzz"] = ZzzNote(restore=3600, current=220)
+    service.RefreshOnce()
+    hoyolab.notes["zzz"] = ZzzNote(restore=0, current=240)
+    service.RefreshOnce()
+    assert [tag for title, body, tag in pushes] == [f"note:{CardOf('zzz')}:Battery"] * 2
+
+
+def test_SimultaneousMilestonesHaveIndependentTags(service, hoyolab, pushes):
+    service.RefreshOnce()
+    hoyolab.notes["genshin"] = GenshinNote(resin_recovery_time=0, home_coin_recovery_time=0)
+    service.RefreshOnce()
+    card = CardOf("genshin")
+    assert {tag for title, body, tag in pushes} == {f"note:{card}:Resin", f"note:{card}:Realm coins"}
 
 
 def test_AFullResourceIsPushedOnceAsItsMilestone(service, hoyolab, pushes):

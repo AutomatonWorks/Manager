@@ -28,7 +28,7 @@ log = logging.getLogger("automaton_manager.server")
 type ReleaseLookup = Callable[[str, str], Release | None]
 # the clients as ClientRegistry.List gives them
 type KnownClients = Callable[[], list[dict]]
-type Notify = Callable[[str, str], int]
+type Notify = Callable[[str, str, str], int]
 
 
 def LatestRelease(repo: str, asset: str) -> Release | None:
@@ -85,7 +85,7 @@ class AutomatonUpdates:
                 self._releases[repo] = {"version": release.version, "url": release.pageUrl}
             behind = any(Versions.IsNewer(release.version, version) for version in installed.versions)
             if behind and (notified.get(repo) != release.version):
-                self._notify(f"{installed.app} {release.version} is available", "")
+                self._notify(f"{installed.app} {release.version} is available", "", f"update:{repo}")
                 notified[repo] = release.version
                 self._SetNotified(notified)
 

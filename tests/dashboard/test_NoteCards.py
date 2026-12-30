@@ -22,8 +22,8 @@ ALT_ZZZ = f"zzz:{ALT_ZZZ_UID}"
 
 
 class Pushes(list):
-    def Notify(self, title: str, body: str) -> int:
-        self.append((title, body))
+    def Notify(self, title: str, body: str, tag: str) -> int:
+        self.append((title, body, tag))
         return 1
 
 
@@ -84,7 +84,8 @@ def test_TwoCardsOfAGameNameTheAccountInTheirPushes(service, hoyolab, pushes):
     service.RefreshOnce()
     hoyolab.notes["zzz"] = ZzzNote(restore=3600)
     service.RefreshOnce()
-    assert sorted(title for title, _body in pushes) == ["Zenless Zone Zero (Main) notice",
+    assert len({tag for title, body, tag in pushes}) == 2
+    assert sorted(title for title, _body, tag in pushes) == ["Zenless Zone Zero (Main) notice",
                                                         "Zenless Zone Zero (Proxy) notice"]
 
 
@@ -168,7 +169,7 @@ def test_AHiddenCardThatNotifiesSendsAlertsAndStaysOffTheDashboard(service, hoyo
     service.RefreshOnce()
     hoyolab.notes["zzz"] = ZzzNote(restore=3600)
     service.RefreshOnce()
-    assert [title for title, _body in pushes] == ["Zenless Zone Zero notice"]
+    assert [title for title, _body, tag in pushes] == ["Zenless Zone Zero notice"]
     snapshot, _updated, _error = service.Snapshot()
     assert (snapshot["pairs"], snapshot["cards"], snapshot["notes"]) == ({}, {}, {})
 

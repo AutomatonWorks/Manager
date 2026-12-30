@@ -26,8 +26,8 @@ from automaton_manager.server.ServerConfig import MIN_POLL_SECONDS, ServerConfig
 
 log = logging.getLogger("automaton_manager.notes")
 
-# (title, body) -> how many browsers took it; webpush.PushSender.Notify
-type Notify = Callable[[str, str], int]
+# (title, body, tag) -> how many browsers took it; webpush.PushSender.Notify
+type Notify = Callable[[str, str, str], int]
 
 
 class NotesService:
@@ -115,9 +115,11 @@ class NotesService:
         self._Store(result, self._ShownKeys(allowed))
         notified = self._NotifiedKeys(allowed)
         escalations = self._watch.Check(result, self.config.notesHidden, self.EffectiveThresholds())
-        for key, lines in escalations.items():
+        for key, messages in escalations.items():
             if key in notified:
-                self._Push(self._PushTitle(result["pairs"], key), lines)
+                title = self._PushTitle(result["pairs"], key)
+                for label, message in messages.items():
+                    self._Push(title, message, f"note:{key}:{label}")
         return result
 
     def _PushTitle(self, pairs: dict, key: str) -> str:
@@ -128,10 +130,9 @@ class NotesService:
             return f"{label} ({pair['accountName']}) notice"
         return f"{label} notice"
 
-    def _Push(self, title: str, lines: list[tuple[str, str]]) -> None:
-        body = "; ".join(text for text, _level in lines)
+    def _Push(self, title: str, body: str, tag: str) -> None:
         try:
-            sent = self._notify(title, body)
+            sent = self._notify(title, body, tag)
         except Exception as error:
             log.warning("webpush send failed: %s", error)
             return

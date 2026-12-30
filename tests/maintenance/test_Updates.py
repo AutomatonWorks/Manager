@@ -55,12 +55,12 @@ def test_LatestReleaseFindsTheExe():
 
 def test_ServerAnnouncesANewImageOnce(tmp_path):
     pushes = []
-    updates = ServerUpdates(tmp_path, lambda: NEWER, lambda title, body: pushes.append(title), inContainer=True)
+    updates = ServerUpdates(tmp_path, lambda: NEWER, lambda title, body, tag: pushes.append(title), inContainer=True)
     updates.CheckOnce()
     updates.CheckOnce()
     assert len(pushes) == 1
     # a restart reads what was announced
-    ServerUpdates(tmp_path, lambda: NEWER, lambda title, body: pushes.append(title), inContainer=True).CheckOnce()
+    ServerUpdates(tmp_path, lambda: NEWER, lambda title, body, tag: pushes.append(title), inContainer=True).CheckOnce()
     assert len(pushes) == 1
     assert updates.State() == {"current": VERSION, "latest": NEWER, "available": True, "kind": "image"}
 
@@ -73,7 +73,7 @@ def test_AFailedImageLookupKeepsTheLastAnswer(tmp_path):
             raise OSError("offline")
         return answers.pop()
 
-    updates = ServerUpdates(tmp_path, Latest, lambda title, body: 0, inContainer=True)
+    updates = ServerUpdates(tmp_path, Latest, lambda title, body, tag: 0, inContainer=True)
     updates.CheckOnce()
     updates.CheckOnce()
     assert updates.State()["latest"] == NEWER

@@ -295,7 +295,7 @@ def _DueItem(service, name, game="zzz"):
 
 def _Pushed(service):
     pushed = []
-    TickAndPush(service, lambda title, body: pushed.append(body) or 1)
+    TickAndPush(service, lambda title, body, tag: pushed.append(body) or 1)
     return pushed
 
 

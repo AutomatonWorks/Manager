@@ -225,7 +225,7 @@ def _DueReminderTitles(api, account: str, key: str) -> list[str]:
     calendar.Edit(lambda data: ItemEdits.SetReminder(data, key, account, 1, now - (2 * DAY)))
     titles: list[str] = []
 
-    def Notify(title: str, _body: str) -> int:
+    def Notify(title: str, _body: str, tag: str) -> int:
         titles.append(title)
         return 1
 

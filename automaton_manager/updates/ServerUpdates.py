@@ -28,7 +28,7 @@ NOTIFIED_FILE = "update_notified.json"
 log = logging.getLogger("automaton_manager.server")
 
 type LatestImage = Callable[[], str | None]
-type Notify = Callable[[str, str], int]
+type Notify = Callable[[str, str, str], int]
 
 
 def InContainer() -> bool:
@@ -61,7 +61,7 @@ class ServerUpdates:
         with self._lock:
             self._latest = latest
         if (latest is not None) and Versions.IsNewer(latest, VERSION) and (latest != self._Notified()):
-            self._notify(f"Automaton Manager {latest} is available", "")
+            self._notify(f"Automaton Manager {latest} is available", "", "update:manager")
             self._SetNotified(latest)
 
     async def RunChecks(self) -> None:

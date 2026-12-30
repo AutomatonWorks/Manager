@@ -42,7 +42,7 @@ class Accounts:
 
 
 class Pushes(list):
-    def __call__(self, title: str, body: str) -> int:
+    def __call__(self, title: str, body: str, tag: str) -> int:
         self.append((title, body))
         return 1
 

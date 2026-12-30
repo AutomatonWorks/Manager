@@ -118,7 +118,7 @@ def test_AForeignEndpointAlreadyInTheFileIsNeverPosted(dataDir):
     foreign = _Subscription(FOREIGN_ENDPOINTS[0])
     (dataDir / SUBSCRIPTIONS_FILE).write_text(json.dumps([{**foreign, "userId": "u"}]), encoding="utf-8")
     post = RecordingPost()
-    assert PushSender(dataDir, post).Notify("Invented title", "Invented body") == 0
+    assert PushSender(dataDir, post).Notify("Invented title", "Invented body", "example") == 0
     assert post.endpoints == []
 
 
@@ -155,8 +155,9 @@ def test_TheSentBodyOpensWithTheSubscribersKey(dataDir):
         bodies.append(body)
         return 201
 
-    assert PushSender(dataDir, Post).Notify("Invented title", "Invented body") == 1
+    assert PushSender(dataDir, Post).Notify("Invented title", "Invented body", "example") == 1
     payload = json.loads(_Decrypt(bodies[0], subscriberKey, INVENTED_AUTH))
+    assert payload["tag"] == "example"
     assert (payload["title"], payload["body"]) == ("Invented title", "Invented body")
 
 
@@ -169,14 +170,14 @@ def test_ASubscriptionThePushServiceCallsGoneIsRemoved(dataDir, status):
     def Post(endpoint: str, body: bytes, headers: dict[str, str]) -> int:
         return status if (endpoint == ALLOWED_ENDPOINT) else 201
 
-    assert PushSender(dataDir, Post).Notify("t", "b") == 1
+    assert PushSender(dataDir, Post).Notify("t", "b", "test") == 1
     assert _StoredEndpoints(dataDir) == [OTHER_ALLOWED_ENDPOINT]
 
 
 @pytest.mark.parametrize("status", [400, 413, 429, 500, 503])
 def test_OtherFailuresKeepTheSubscription(dataDir, status):
     SubscriptionStore(dataDir).Add(_Subscription(ALLOWED_ENDPOINT), "invented-user")
-    assert PushSender(dataDir, RecordingPost(status)).Notify("t", "b") == 0
+    assert PushSender(dataDir, RecordingPost(status)).Notify("t", "b", "test") == 0
     assert _StoredEndpoints(dataDir) == [ALLOWED_ENDPOINT]
 
 
@@ -186,7 +187,7 @@ def test_ANetworkFailureKeepsTheSubscription(dataDir):
     def Post(endpoint: str, body: bytes, headers: dict[str, str]) -> int:
         raise OSError("tests never reach the network")
 
-    assert PushSender(dataDir, Post).Notify("t", "b") == 0
+    assert PushSender(dataDir, Post).Notify("t", "b", "test") == 0
     assert _StoredEndpoints(dataDir) == [ALLOWED_ENDPOINT]
 
 

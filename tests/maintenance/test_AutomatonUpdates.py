@@ -37,21 +37,25 @@ def test_ANewerReleaseIsAnnouncedOncePerVersion(tmp_path):
         asked.append((repo, asset))
         return _Release("1.3.0")
 
-    updates = AutomatonUpdates(tmp_path, lambda: clients, Latest, lambda title, body: pushes.append((title, body)))
+    def Notify(title, body, tag):
+        pushes.append((title, body, tag))
+        return 1
+
+    updates = AutomatonUpdates(tmp_path, lambda: clients, Latest, Notify)
     updates.CheckOnce()
     updates.CheckOnce()
     # a restart reads what was announced
-    AutomatonUpdates(tmp_path, lambda: clients, Latest, lambda title, body: pushes.append((title, body))).CheckOnce()
+    AutomatonUpdates(tmp_path, lambda: clients, Latest, Notify).CheckOnce()
 
     assert asked[0] == (REPO, "Fake-Automaton.exe")
-    assert pushes == [("Fake-Automaton 1.3.0 is available", "")]
+    assert pushes == [("Fake-Automaton 1.3.0 is available", "", f"update:{REPO}")]
     assert updates.Releases() == {REPO: {"version": "1.3.0", "url": "https://example.invalid/1.3.0"}}
 
 
 def test_NothingIsAnnouncedWhenEveryPcIsUpToDate(tmp_path):
     pushes = []
     updates = AutomatonUpdates(tmp_path, lambda: [_Client("Desk PC", _Manifest("1.3.0"))],
-                               lambda repo, asset: _Release("1.3.0"), lambda title, body: pushes.append(title))
+                               lambda repo, asset: _Release("1.3.0"), lambda title, body, tag: pushes.append(title))
     updates.CheckOnce()
     assert pushes == []
     assert updates.Releases()[REPO]["version"] == "1.3.0"
@@ -62,7 +66,7 @@ def test_AManifestWithoutARepoIsNeverLookedUp(tmp_path):
         raise AssertionError("looked up")
 
     updates = AutomatonUpdates(tmp_path, lambda: [_Client("Desk PC", _Manifest("1.2.3", repo=""))], Latest,
-                               lambda title, body: 0)
+                               lambda title, body, tag: 0)
     updates.CheckOnce()
     assert updates.Releases() == {}
 
@@ -76,7 +80,7 @@ def test_AFailedLookupKeepsTheLastAnswer(tmp_path):
         return answers.pop()
 
     updates = AutomatonUpdates(tmp_path, lambda: [_Client("Desk PC", _Manifest("1.2.3"))], Latest,
-                               lambda title, body: 0)
+                               lambda title, body, tag: 0)
     updates.CheckOnce()
     updates.CheckOnce()
     assert updates.Releases()[REPO]["version"] == "1.3.0"

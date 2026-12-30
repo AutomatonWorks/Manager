@@ -19,8 +19,8 @@ from automaton_manager.eventcalendar.timing.Timing import CurrentOccurrence
 
 log = logging.getLogger("automaton_manager.calendar")
 
-# (title, body) -> how many browsers took it; webpush.PushSender.Notify
-type Notify = Callable[[str, str], int]
+# (title, body, tag) -> how many browsers took it; webpush.PushSender.Notify
+type Notify = Callable[[str, str, str], int]
 
 
 @dataclass(frozen=True)
@@ -88,7 +88,8 @@ def PushReminders(service: CalendarService, reminders: list[DueReminder], notify
         if not service.Tracking().Notifies(reminder.game, reminder.account):
             continue
         try:
-            sent = notify(reminder.title, reminder.name or "event")
+            tag = f"event:{reminder.account}:{reminder.key}"
+            sent = notify(reminder.title, reminder.name or "event", tag)
         except Exception as error:
             log.warning("event reminder push failed: %s", error)
             sent = 0

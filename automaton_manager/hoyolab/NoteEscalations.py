@@ -9,14 +9,13 @@ from __future__ import annotations
 
 import logging
 
-from automaton_manager.eventcalendar.items.Levels import LEVEL_URGENT
 from automaton_manager.hoyolab.Milestones import ActiveMilestones
 from automaton_manager.hoyolab.NoteLevels import EscalatedLines, LineLabel, LineLevels
 from automaton_manager.hoyolab.NoteLines import FormatLines
 
 log = logging.getLogger("automaton_manager.notes")
 
-type Lines = list[tuple[str, str]]
+type Messages = dict[str, str]
 
 
 class EscalationWatch:
@@ -26,10 +25,10 @@ class EscalationWatch:
         # {cardKey: {line label}} of the milestones active at the last look
         self._previousMilestones: dict[str, set] = {}
 
-    def Check(self, result: dict, hidden: dict, thresholds: dict) -> dict[str, Lines]:
-        """{cardKey: [(text, level), ...]} to notify about. Errors and stale notes are skipped; hidden lines are per
+    def Check(self, result: dict, hidden: dict, thresholds: dict) -> dict[str, Messages]:
+        """{cardKey: {label: message}} to notify about. Errors and stale notes are skipped; hidden lines are per
         game."""
-        out: dict[str, Lines] = {}
+        out: dict[str, Messages] = {}
         pairs = result.get("pairs", {})
         for key, note in result.get("notes", {}).items():
             if ("error" in note) or note.get("stale"):
@@ -45,7 +44,8 @@ class EscalationWatch:
                 out[key] = escalated
         return out
 
-    def _CheckCard(self, key: str, game: str, data: dict, uid: str, hiddenLabels: set[str], thresholds: dict) -> Lines:
+    def _CheckCard(self, key: str, game: str, data: dict, uid: str, hiddenLabels: set[str],
+                   thresholds: dict) -> Messages:
         # a line hidden on the dashboard must not push either
         lines = [(text, level) for text, level in FormatLines(game, data, uid, thresholds)
                  if LineLabel(text) not in hiddenLabels]
@@ -53,11 +53,12 @@ class EscalationWatch:
         escalated = EscalatedLines(self._previousLevels.get(key, {}), lines)
         self._previousLevels[key] = LineLevels(lines)
         reached = self._ReachedMilestones(key, game, data, uid, hiddenLabels)
-        if reached:
-            # the milestone says the same thing as its line, only better
-            escalated = [(text, level) for text, level in escalated if LineLabel(text) not in reached]
-            escalated += [(message, LEVEL_URGENT) for message in reached.values()]
-        return [] if firstSight else escalated
+        if firstSight:
+            return {}
+        # The milestone says the same thing as its line, only better.
+        messages = {LineLabel(text): text for text, level in escalated}
+        messages.update(reached)
+        return messages
 
     def _ReachedMilestones(self, key: str, game: str, data: dict, uid: str, hiddenLabels: set[str]) -> dict[str, str]:
         """{label: message} of the milestones this card reached since the last look."""

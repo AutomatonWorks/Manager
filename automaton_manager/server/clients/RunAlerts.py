@@ -12,11 +12,12 @@ ALERTS = {"login_limit": "Logins blocked, queue stopped on {pc}"}
 log = logging.getLogger("automaton_manager.server")
 
 
-async def RunEnded(notify: Callable[[str, str], int], pc: str, state: dict) -> None:
+async def RunEnded(notify: Callable[[str, str, str], int], clientId: str, pc: str, state: dict) -> None:
     title = ALERTS.get(str(state.get("haltedBy") or ""))
     if title is None:
         return
     try:
-        await asyncio.to_thread(notify, title.format(pc=pc), str(state.get("reason") or ""))
+        tag = f"queue:{clientId}:{state['haltedBy']}"
+        await asyncio.to_thread(notify, title.format(pc=pc), str(state.get("reason") or ""), tag)
     except Exception as error:
         log.warning("queue halted push failed: %s", error)

@@ -58,14 +58,14 @@ class PushSender:
     def PublicKey(self) -> str:
         return VapidKeys.LoadOrCreate(self._dataDir)["public"]
 
-    def Notify(self, title: str, body: str, url: str = "/") -> int:
+    def Notify(self, title: str, body: str, tag: str, *, url: str = "/") -> int:
         """Pushes to every subscribed browser; returns how many push services took it."""
         subscriptions = self.subscriptions.All()
         if not subscriptions:
             return 0
         keys = VapidKeys.LoadOrCreate(self._dataDir)
         signer = VapidKeys.PrivateKey(keys)
-        payload = json.dumps({"title": title, "body": body, "url": url}).encode()
+        payload = json.dumps({"title": title, "body": body, "tag": tag, "url": url}).encode()
         sent = 0
         gone: set[str] = set()
         for subscription in subscriptions:
