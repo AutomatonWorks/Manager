@@ -9,10 +9,11 @@ an automaton without game_exe watches no game.
 from __future__ import annotations
 
 import ntpath
+from dataclasses import dataclass
 from types import SimpleNamespace
 from typing import TYPE_CHECKING
 
-from automaton_manager.agent.automatons import AutomatonConf
+from automaton_manager.agent.automatons.AutomatonConf import GameExe
 
 if TYPE_CHECKING:
     from automaton_manager.agent.automatons.LocalAutomatons import LocalAutomaton
@@ -23,35 +24,37 @@ STUCK = "stuck"
 CLOSED = "closed"
 
 
-def GameExe(automaton: LocalAutomaton) -> str:
-    """The full path of the game exe the automaton launches, or "" when its conf names none."""
-    return AutomatonConf.General(automaton, "game_exe")
-
-
 def GameImage(automaton: LocalAutomaton) -> str:
     """The game's exe name, what its process is called."""
-    exe = GameExe(automaton)
+    return _Image(GameExe(automaton))
+
+
+def _Image(exe: str) -> str:
     # a forward-slash path (pasted from a URL-style source) must still give the file name
     return ntpath.basename(exe.replace("/", "\\")) if exe else ""
 
 
-def GameStates(platform: SimpleNamespace, automatons: list[LocalAutomaton]) -> dict[str, str]:
-    """{automaton id: open | stuck | closed} for the automatons whose game is known."""
-    images = {automaton.automatonId: image for automaton in automatons if (image := GameImage(automaton))}
-    if not images:
-        return {}
-    withProcess = platform.RunningImageNames(images.values())
-    withWindow = platform.ImagesWithWindow(images.values())
-    states = {}
-    for automatonId, image in images.items():
+@dataclass(frozen=True)
+class Presence:
+    exe: str
+    image: str
+    state: str
+    automatonRunning: bool
+
+
+def Inspect(platform: SimpleNamespace, automatons: list[LocalAutomaton]) -> list[Presence]:
+    """Resolve paths and process ownership once, so every field describes the same poll."""
+    paths = [GameExe(automaton) for automaton in automatons]
+    names = platform.NamesByPid() if any(paths) else {}
+    running = {name.casefold() for name in names.values()}
+    visible = platform.ImagesWithWindow(names) if names else set()
+    result = []
+    for automaton, path in zip(automatons, paths, strict=True):
+        image = _Image(path)
         key = image.casefold()
-        if key in withWindow:
-            states[automatonId] = OPEN
-        elif key in withProcess:
-            states[automatonId] = STUCK
-        else:
-            states[automatonId] = CLOSED
-    return states
+        state = OPEN if key in visible else (STUCK if key in running else CLOSED)
+        result.append(Presence(path, image, state, automaton.exe.name.casefold() in running))
+    return result
 
 
 def _AnswersItsPipe(platform: SimpleNamespace, automaton: LocalAutomaton) -> bool:
@@ -61,24 +64,16 @@ def _AnswersItsPipe(platform: SimpleNamespace, automaton: LocalAutomaton) -> boo
     return platform.SendRequest(automaton.manifest.remoteApi.pipe, {"v": 1, "op": "status"}) is not None
 
 
-def MissingAutomatons(platform: SimpleNamespace, automatons: list[LocalAutomaton], states: dict[str, str]) -> list[str]:
-    """The automatons whose game is open (not stuck) while the automaton itself is not running."""
-    openOnes = [automaton for automaton in automatons if states.get(automaton.automatonId) == OPEN]
-    running = platform.RunningImageNames(automaton.exe.name for automaton in openOnes)
-    return [automaton.automatonId for automaton in openOnes
-            if (automaton.exe.name.casefold() not in running) and (not _AnswersItsPipe(platform, automaton))]
-
-
 def StartAutomaton(platform: SimpleNamespace, automaton: LocalAutomaton) -> str:
     """Starts the automaton beside its already open game; "" when it started, else why not. With the game open and
     no remote run asked for, the automaton only arms its hotkeys."""
     name = automaton.automatonId
     if not automaton.exe.is_file():
         return f"executable not found: {automaton.exe}"
-    states = GameStates(platform, [automaton])
-    if states.get(name) != OPEN:
+    [game] = Inspect(platform, [automaton])
+    if game.state != OPEN:
         return f"{name}'s game isn't open"
-    if name not in MissingAutomatons(platform, [automaton], states):
+    if game.automatonRunning or _AnswersItsPipe(platform, automaton):
         return f"{name} is already running"
     try:
         platform.StartPlain(str(automaton.exe))

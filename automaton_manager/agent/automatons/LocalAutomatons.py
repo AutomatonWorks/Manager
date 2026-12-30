@@ -37,6 +37,7 @@ class LocalAutomaton:
     problem: str = ""
     # the manifest file as it was last read
     manifestStamp: tuple[Path, int] | None = None
+    gameExeCache: tuple[tuple[Path, int, int, int], str] | None = None
 
     @property
     def automatonId(self) -> str:
@@ -57,7 +58,7 @@ def DefaultPlatform() -> SimpleNamespace:
     return SimpleNamespace(
         SendRequest=AutomatonPipe.SendRequest, ExportManifest=AutomatonProcess.ExportManifest,
         StartRun=AutomatonProcess.StartRun, SettingsCli=AutomatonProcess.RemoteSettingsCli,
-        StartPlain=AutomatonProcess.StartPlain, RunningImageNames=Processes.RunningImageNames,
+        StartPlain=AutomatonProcess.StartPlain, NamesByPid=Processes.NamesByPid,
         PidsByName=Processes.PidsByName, AnyProcessByName=Processes.AnyProcessByName, IsAlive=Processes.IsAlive,
         KillProcessesByName=Processes.KillProcessesByName, ImagesWithWindow=GameWindows.ImagesWithWindow,
         WindowsByProcess=GameWindows.WindowsByProcess, ForegroundWindow=GameWindows.ForegroundWindow,
@@ -193,14 +194,14 @@ class LocalAutomatons:
         # the platform loads pywin32: a PC with no automatons (the Linux e2e agent) must never ask for it
         if not self.automatons:
             return []
-        states = GamePresence.GameStates(self.platform, self.automatons)
-        missing = set(GamePresence.MissingAutomatons(self.platform, self.automatons, states))
+        games = GamePresence.Inspect(self.platform, self.automatons)
         snapshot = []
-        for automaton in self.automatons:
-            entry = {"id": automaton.automatonId, "status": self.Status(automaton),
-                     "game": {"state": states.get(automaton.automatonId, GamePresence.CLOSED),
-                              "exe": GamePresence.GameExe(automaton), "image": GamePresence.GameImage(automaton)},
-                     "missing": automaton.automatonId in missing}
+        for automaton, game in zip(self.automatons, games, strict=True):
+            status = self.Status(automaton)
+            missing = (game.state == GamePresence.OPEN) and not game.automatonRunning and (status["state"] in ("closed", "broken"))
+            entry = {"id": automaton.automatonId, "status": status,
+                     "game": {"state": game.state, "exe": game.exe, "image": game.image},
+                     "missing": missing}
             if automaton.manifest is not None:
                 entry["manifest"] = automaton.manifest.ToJson()
             snapshot.append(entry)

@@ -1,14 +1,14 @@
 /* What the stage pickers and the lock warning read from an automaton, kept for five minutes so the Run click finds it
-   ready: hovering a client card warms the picked automaton (warmAutomaton). Only answers worth keeping are kept; a
+   ready: hovering Run warms the picked automaton (warmAutomaton). Only answers worth keeping are kept; a
    failure, a missing reading or a missing lock list is asked again next time. A write to an account forgets that
    account's values, and starting a run forgets the automaton's locks, the two things a user changes on purpose. The
-   settings editor never reads through here: it always shows the automaton's own current values. */
+   settings editor shares in-flight reads but always bypasses completed entries. */
 
 import type { AutomatonEntry } from '../api';
 import { fetchHsrPrefill, isHsr, type HsrPrefill } from '../hsr/hsrPower';
 import type { AccountLocks } from '../locks/locks';
 import { fetchLocks } from '../locks/locksApi';
-import { loadAccounts, readAccount, type AccountList, type AccountValues } from '../settings/settingsSession';
+import { loadAccounts, readAccount, type AccountList, type AccountResponse, type AccountValues } from '../settings/settingsSession';
 import { fetchPrefill, fetchStages, type Prefill, type StageTypeInfo } from '../stages/stageApi';
 import { rememberAccounts } from './accountLists.svelte';
 
@@ -17,6 +17,7 @@ export const CACHE_TTL_MS = 5 * 60 * 1000;
 interface Kept {
   at: number;
   value: Promise<unknown>;
+  pending: boolean;
 }
 
 const kept = new Map<string, Kept>();
@@ -26,15 +27,17 @@ function automatonKey(clientId: string, automaton: string): string {
 }
 
 /** The kept answer while it is fresh, else a new load; `keep` says whether an answer is worth keeping. */
-function remember<T>(key: string, load: () => Promise<T>, keep: (value: T) => boolean = () => true): Promise<T> {
+function remember<T>(key: string, load: () => Promise<T>, keep: (value: T) => boolean = () => true, fresh = false): Promise<T> {
   const found = kept.get(key);
-  if ((found !== undefined) && ((Date.now() - found.at) < CACHE_TTL_MS)) {
+  if (found && (found.pending || (!fresh && ((Date.now() - found.at) < CACHE_TTL_MS)))) {
     return found.value as Promise<T>;
   }
   const value = load();
-  kept.set(key, { at: Date.now(), value });
+  const item = { at: Date.now(), value, pending: true };
+  kept.set(key, item);
   value.then(
     (answer) => {
+      item.pending = false;
       if (!keep(answer) && (kept.get(key)?.value === value)) {
         kept.delete(key);
       }
@@ -48,10 +51,15 @@ function remember<T>(key: string, load: () => Promise<T>, keep: (value: T) => bo
   return value;
 }
 
-async function readAccounts(clientId: string, automaton: string): Promise<AccountList> {
-  const list = await loadAccounts(clientId, automaton);
-  rememberAccounts(clientId, automaton, list);
+async function readAccounts(clientId: string, automaton: string, includeFirst = false): Promise<AccountResponse> {
+  const list = await loadAccounts(clientId, automaton, includeFirst);
+  rememberAccounts(clientId, automaton, { accounts: list.accounts, active: list.active });
   return list;
+}
+
+export function editorAccounts(clientId: string, automaton: string, includeFirst: boolean): Promise<AccountResponse> {
+  const key = automatonKey(clientId, automaton) + 'accounts';
+  return remember(key, () => readAccounts(clientId, automaton, includeFirst), undefined, true);
 }
 
 /** Fresh enough to run on; what only shows the accounts reads knownAccounts instead. */
@@ -59,8 +67,8 @@ export function cachedAccounts(clientId: string, automaton: string): Promise<Acc
   return remember(automatonKey(clientId, automaton) + 'accounts', () => readAccounts(clientId, automaton));
 }
 
-export function cachedValues(clientId: string, automaton: string, account: string): Promise<AccountValues> {
-  return remember(`${automatonKey(clientId, automaton)}values\u0000${account}`, () => readAccount(clientId, automaton, account));
+export function cachedValues(clientId: string, automaton: string, account: string, fresh = false): Promise<AccountValues> {
+  return remember(`${automatonKey(clientId, automaton)}values\u0000${account}`, () => readAccount(clientId, automaton, account), undefined, fresh);
 }
 
 export function cachedLocks(clientId: string, entry: AutomatonEntry, account: string): Promise<AccountLocks | null> {

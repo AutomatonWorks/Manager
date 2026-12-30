@@ -10,9 +10,10 @@ from __future__ import annotations
 import ipaddress
 import json
 import logging
+import secrets
 import threading
 import time
-from dataclasses import asdict, dataclass, field
+from dataclasses import dataclass, field
 from pathlib import Path
 
 from automaton_manager.shared import WireProtocol
@@ -60,9 +61,14 @@ def _PowerActions(value: object) -> list[str]:
     return [action for action in WireProtocol.POWER_ACTIONS if action in value]
 
 
+def _Manifests(entries: list) -> list:
+    return [(entry.get("id"), entry.get("manifest")) for entry in entries if isinstance(entry, dict)]
+
+
 class ClientRegistry:
     def __init__(self, dataDir: Path | None = None) -> None:
-        self._lock = threading.Lock()
+        self._lock = threading.RLock()
+        self._manifestRevision = secrets.token_hex(12)
         self._path = None if (dataDir is None) else (dataDir / FILE_NAME)
         self._clients: dict[str, ClientRecord] = {}
         self._known: dict[str, dict] = self._LoadKnown()
@@ -121,6 +127,8 @@ class ClientRegistry:
         with self._lock:
             record = self._clients.get(clientId)
             if record is not None:
+                if _Manifests(record.automatons) != _Manifests(automatons):
+                    self._manifestRevision = secrets.token_hex(12)
                 record.automatons = automatons
                 self._Remember(record)
 
@@ -167,6 +175,7 @@ class ClientRegistry:
             if clientId not in self._known:
                 return False
             del self._known[clientId]
+            self._manifestRevision = secrets.token_hex(12)
             if self._path is not None:
                 WriteTextAtomic(self._path, json.dumps(self._known, ensure_ascii=False, indent=1) + "\n")
             return True
@@ -187,6 +196,16 @@ class ClientRegistry:
             mac = record.mac if (record is not None) else self._known.get(clientId, {}).get("mac", "")
         return mac or None
 
+    def Poll(self, revision: str) -> dict:
+        with self._lock:
+            clients = self.List()
+            current = self._manifestRevision
+        if revision == current:
+            for client in clients:
+                client["automatons"] = [{k: v for k, v in entry.items() if k != "manifest"}
+                                        for entry in client["automatons"]]
+        return {"clients": clients, "manifestRevision": current}
+
     def List(self) -> list[dict]:
         """Every known client, connected or not: {clientId, name, version, mac, ip, online, connectedAt, lastSeen,
         automatons, accountGames, run, runAge, hostReachable, update, power}. An offline client keeps the automatons it last had; their state is
@@ -195,7 +214,8 @@ class ClientRegistry:
         app update it reported ({available, state, error?}), None offline or with none. power: the power menu actions
         it can do, [] offline or from an agent that reports none."""
         with self._lock:
-            entries = [{**asdict(record), "online": True} for record in self._clients.values()]
+            # Agent snapshots are replaced as a unit. Keep their static schemas out of the copy.
+            entries = [{**vars(record), "online": True} for record in self._clients.values()]
             for clientId, known in self._known.items():
                 if clientId not in self._clients:
                     entries.append({"clientId": clientId, "name": known.get("name", ""),

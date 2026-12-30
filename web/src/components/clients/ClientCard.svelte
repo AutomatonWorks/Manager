@@ -8,13 +8,11 @@
   import RunRow from './RunRow.svelte';
   import SchedulesPane from './SchedulesPane.svelte';
   import type { ClientInfo } from '../../lib/api';
-  import { warmAutomaton } from '../../lib/clients/automatonCache';
   import type { StageOpen, StageTarget } from '../../lib/clients/clients';
   import { pulse } from '../../lib/motion/feedback';
   import { slidingTabs } from '../../lib/motion/slidingTabs';
-  import { board, queueOf, type QueueStep } from '../../lib/dashboard/dashboardState.svelte';
+  import { queueOf, type QueueStep } from '../../lib/dashboard/dashboardState.svelte';
   import { runFacts } from '../../lib/runs/commands/runFacts';
-  import { currentPick } from '../../lib/runs/commands/runPick';
   import { activeSteps } from '../../lib/runs/queue/queueSteps';
   import { schedulesFor } from '../../lib/schedule/schedules.svelte';
 
@@ -35,7 +33,6 @@
   ];
   let tab = $state<CardTab>('run');
 
-  let cardEl: HTMLDivElement | undefined = $state();
   const countEls = $state<Partial<Record<CardTab, HTMLElement | null>>>({});
 
   // the manager sends how long the run has been going; the start is placed on this browser's clock when it lands
@@ -62,23 +59,9 @@
     pulse(countEls.queue);
   }
 
-  // The pointer reaching the card is the cue the user is about to run something: what the Run click on the picked
-  // automaton will read starts loading while the pointer is on its way there. A listener, not a template handler:
-  // hovering is no interaction, so the card keeps no ARIA role for it.
-  function warm(): void {
-    if (client.online) {
-      warmAutomaton(client.clientId, currentPick(client, board.selection[client.clientId] ?? {}).entry);
-    }
-  }
-
-  $effect(() => {
-    const element = cardEl;
-    element?.addEventListener('pointerenter', warm);
-    return () => element?.removeEventListener('pointerenter', warm);
-  });
 </script>
 
-<div class="card" bind:this={cardEl}>
+<div class="card">
   <div class="card-top">
     <div class="tabs card-tabs" role="tablist" {@attach slidingTabs}>
       {#each CARD_TABS as [key, label] (key)}

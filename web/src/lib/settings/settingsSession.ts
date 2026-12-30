@@ -33,11 +33,16 @@ export interface AccountList {
   active: string;
 }
 
-export async function loadAccounts(clientId: string, automaton: string): Promise<AccountList> {
-  const result = await ask(clientId, automaton, { op: 'accounts' });
+export interface AccountResponse extends AccountList {
+  first?: AccountValues;
+}
+
+export async function loadAccounts(clientId: string, automaton: string, includeFirst = false): Promise<AccountResponse> {
+  const result = await ask(clientId, automaton, includeFirst ? { op: 'accounts', includeFirst } : { op: 'accounts' });
   const accounts = (result.accounts as Account[] | undefined) ?? [];
   const named = accounts.find((account) => account.id === result.active);
-  return { accounts, active: named?.id ?? accounts[0]?.id ?? '' };
+  const first = result.first as AccountValues | undefined;
+  return { accounts, active: named?.id ?? accounts[0]?.id ?? '', first };
 }
 
 export async function readAccount(clientId: string, automaton: string, account: string): Promise<AccountValues> {

@@ -76,15 +76,11 @@ class FakePlatform(SimpleNamespace):
         self.processes[self.nextPid + 1] = Path(exe).name
         return self.nextPid + 1
 
-    def _Names(self) -> set[str]:
-        return {name.casefold() for name in self.processes.values()}
+    def NamesByPid(self):
+        return dict(self.processes)
 
-    def RunningImageNames(self, images):
-        return {image.casefold() for image in images if image} & self._Names()
-
-    def ImagesWithWindow(self, images):
-        owners = {self.processes.get(window.pid, "").casefold() for window in self.windows}
-        return {image.casefold() for image in images if image} & owners
+    def ImagesWithWindow(self, names):
+        return {names[window.pid].casefold() for window in self.windows if window.pid in names}
 
     def PidsByName(self, image):
         return {pid for pid, name in self.processes.items() if name.casefold() == image.casefold()}

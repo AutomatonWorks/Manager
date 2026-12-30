@@ -9,8 +9,8 @@
   import { versionLine } from '../../lib/clients/clients';
   import { showMessage } from '../../lib/dialogs/dialogs.svelte';
   import { appliedNotice, changedValues, readSchema, settingsColumns, settingsTabs, type SettingValues } from '../../lib/settings/settingsSchema';
-  import { loadAccounts, readAccount, writeAccount, type Account } from '../../lib/settings/settingsSession';
-  import { forgetLocks, forgetValues } from '../../lib/clients/automatonCache';
+  import { writeAccount, type Account, type AccountValues } from '../../lib/settings/settingsSession';
+  import { cachedValues, editorAccounts, forgetLocks, forgetValues } from '../../lib/clients/automatonCache';
 
   interface Props {
     clientId: string;
@@ -45,13 +45,13 @@
   // a reply for an account (or a dialog) that is no longer the one shown is dropped
   let readSeq = 0;
 
-  async function showAccount(id: string): Promise<void> {
+  async function showAccount(id: string, first?: AccountValues): Promise<void> {
     const seq = ++readSeq;
     account = id;
     loaded = false;
     message = `Reading settings from ${hostname}...`;
     try {
-      const read = await readAccount(clientId, automatonId, id);
+      const read = first ?? await cachedValues(clientId, automatonId, id, true);
       if (seq !== readSeq) {
         return;
       }
@@ -70,8 +70,8 @@
   onMount(() => {
     const seq = ++readSeq;
     message = `Reading settings from ${hostname}...`;
-    loadAccounts(clientId, automatonId)
-      .then(({ accounts: found }) => {
+    editorAccounts(clientId, automatonId, entry?.manifest?.remoteSettings?.includeFirst === true)
+      .then(({ accounts: found, first }) => {
         if (seq !== readSeq) {
           return;
         }
@@ -80,7 +80,7 @@
           message = 'This automaton has no accounts yet.';
           return;
         }
-        void showAccount(found[0].id);
+        void showAccount(found[0].id, first);
       })
       .catch((error: unknown) => {
         if (seq === readSeq) {

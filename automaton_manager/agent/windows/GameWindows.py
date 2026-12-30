@@ -83,15 +83,9 @@ def WindowsByProcess(imageName: str) -> list[GameWindow]:
     return [window for window in _VisibleWindows() if names.get(window.pid, "").casefold() == target]
 
 
-def ImagesWithWindow(imageNames) -> set[str]:
-    """Casefolded subset of `imageNames` owning at least one visible window, in one pass. Stricter than a process
-    check: a process left behind without a window (Processes.RunningImageNames) is not the game being open."""
-    targets = {name.casefold() for name in imageNames if name}
-    if not targets:
-        return set()
-    names = Processes.NamesByPid()
-    owners = {names.get(window.pid, "").casefold() for window in _VisibleWindows()}
-    return owners & targets
+def ImagesWithWindow(names: dict[int, str]) -> set[str]:
+    """Visible owners from the same process snapshot used to detect stuck games."""
+    return {names[window.pid].casefold() for window in _VisibleWindows() if window.pid in names}
 
 
 def MinimizeWindow(hwnd: int) -> None:

@@ -20,14 +20,23 @@ def ConfPath(automaton: LocalAutomaton) -> Path | None:
     return automaton.dataDir / f"{automaton.manifest.app}.conf"
 
 
-def General(automaton: LocalAutomaton, key: str, default: str = "") -> str:
-    """[General] `key` of the automaton's conf, or `default` when it has none (or no conf)."""
+def GameExe(automaton: LocalAutomaton) -> str:
+    """The full game path, refreshed when the conf changes or is replaced."""
     path = ConfPath(automaton)
     if path is None:
-        return default
-    parser = configparser.ConfigParser(interpolation=None, strict=False)
+        return ""
     try:
-        parser.read(path, encoding="utf-8-sig")
-    except (configparser.Error, UnicodeDecodeError):
-        return default
-    return parser.get(SECTION, key, fallback=default).strip()
+        stat = path.stat()
+        stamp = (path, stat.st_ino, stat.st_mtime_ns, stat.st_size)
+        cached = automaton.gameExeCache
+        if (cached is not None) and (cached[0] == stamp):
+            return cached[1]
+        parser = configparser.ConfigParser(interpolation=None, strict=False)
+        with path.open(encoding="utf-8-sig") as handle:
+            parser.read_file(handle)
+        exe = parser.get(SECTION, "game_exe", fallback="").strip()
+        automaton.gameExeCache = (stamp, exe)
+        return exe
+    except (OSError, configparser.Error, UnicodeDecodeError):
+        automaton.gameExeCache = None
+        return ""

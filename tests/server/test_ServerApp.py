@@ -29,6 +29,27 @@ def test_NoClientsUntilAnAgentSaysHello(client):
     assert client.get("/api/clients").json() == {"clients": []}
 
 
+def test_ClientPollOmitsOnlyUnchangedManifests(client):
+    registry = client.app.state.context.registry
+    registry.Connect("pc", "PC", "1")
+    entry = {"id": "game", "status": {"state": "closed"}, "manifest": {"remoteSettings": {"version": 1}}}
+    registry.SetAutomatons("pc", [entry])
+    first = client.get("/api/clients", headers={"X-Manifest-Revision": "-"}).json()
+    assert first["clients"][0]["automatons"] == [entry]
+    headers = {"X-Manifest-Revision": first["manifestRevision"]}
+    running = {**entry, "status": {"state": "running"}}
+    registry.SetAutomatons("pc", [running])
+    poll = client.get("/api/clients", headers=headers).json()
+    assert poll["manifestRevision"] == first["manifestRevision"]
+    assert poll["clients"][0]["automatons"] == [{"id": "game", "status": running["status"]}]
+    assert client.get("/api/clients").json()["clients"][0]["automatons"] == [running]
+    changed = {**running, "manifest": {"remoteSettings": {"version": 2}}}
+    registry.SetAutomatons("pc", [changed])
+    updated = client.get("/api/clients", headers=headers).json()
+    assert updated["manifestRevision"] != first["manifestRevision"]
+    assert updated["clients"][0]["automatons"] == [changed]
+
+
 def test_WrongTokenIsRefusedBeforeTheHandshake(client):
     with (pytest.raises(WebSocketDisconnect) as refused,
           client.websocket_connect("/ws/agent", headers={"Authorization": "Bearer wrong"})):

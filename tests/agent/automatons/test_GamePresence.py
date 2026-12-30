@@ -4,6 +4,9 @@ game, Start missing automaton and Close game."""
 
 from __future__ import annotations
 
+from configparser import ConfigParser
+from unittest.mock import Mock
+
 import pytest
 from FakeAutomatons import FakePlatform, FakeWindow, InstallFake, SetGameExe
 
@@ -31,6 +34,29 @@ def pc(tmp_path):
 def _Game(automatons: LocalAutomatons) -> tuple[dict, bool]:
     [entry] = automatons.Snapshot()
     return entry["game"], entry["missing"]
+
+
+def test_EachPollReadsProcessesAndStatusOnceAndOnlyParsesChangedConfigs(pc, monkeypatch):
+    automatons, platform, _engine, exe = pc
+    platform.processes[GAME_PID] = GAME
+    platform.windows.append(FakeWindow(1, "Fake Game", GAME_PID))
+    platform.NamesByPid = Mock(wraps=platform.NamesByPid)
+    parses = []
+    read = ConfigParser.read_file
+
+    def Read(parser, handle):
+        parses.append(handle.name)
+        return read(parser, handle)
+
+    monkeypatch.setattr(ConfigParser, "read_file", Read)
+    for _ in range(2):
+        assert _Game(automatons)[1]
+    assert len(parses) == 1
+    assert platform.NamesByPid.call_count == 2
+    assert len([call for call in platform.calls if call[0] == "pipe"]) == 2
+    SetGameExe(exe, "D:/Other/NewGame.exe")
+    assert _Game(automatons)[0]["image"] == "NewGame.exe"
+    assert len(parses) == 2
 
 
 def test_AGameWithAWindowIsOpenAndItsAutomatonMissing(pc):

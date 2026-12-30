@@ -202,8 +202,42 @@ export function sendJson<T>(path: string, method: string, body: unknown): Promis
   return request<T>(path, { method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
 }
 
+interface ManifestCache {
+  revision: string;
+  byClient: Map<string, Map<string, Manifest>>;
+}
+
+let manifests: ManifestCache | undefined;
+
 export async function fetchClients(): Promise<ClientInfo[]> {
-  const body = await request<{ clients: ClientInfo[] }>('/api/clients');
+  // A concurrent poll may finish first. Restore from the exact revision sent with this request.
+  const sent = manifests;
+  const body = await request<{ clients: ClientInfo[]; manifestRevision?: string }>('/api/clients', {
+    headers: { 'X-Manifest-Revision': sent?.revision ?? '-' },
+  });
+  if (sent && (body.manifestRevision === sent.revision)) {
+    for (const client of body.clients) {
+      const known = sent.byClient.get(client.clientId);
+      for (const entry of client.automatons) {
+        const manifest = known?.get(entry.id);
+        if (manifest) {
+          entry.manifest = manifest;
+        }
+      }
+    }
+  } else if (body.manifestRevision && (manifests === sent)) {
+    const byClient = new Map<string, Map<string, Manifest>>();
+    for (const client of body.clients) {
+      const entries = new Map<string, Manifest>();
+      for (const entry of client.automatons) {
+        if (entry.manifest) {
+          entries.set(entry.id, entry.manifest);
+        }
+      }
+      byClient.set(client.clientId, entries);
+    }
+    manifests = { revision: body.manifestRevision, byClient };
+  }
   return body.clients;
 }
 

@@ -28,7 +28,11 @@ class DashboardStateRequest(BaseModel):
 
 @router.get("/api/clients")
 def ListClients(request: Request) -> dict:
-    return {"clients": ServerContext.FromRequest(request).registry.List()}
+    registry = ServerContext.FromRequest(request).registry
+    revision = request.headers.get("X-Manifest-Revision")
+    if revision is not None:
+        return registry.Poll(revision)
+    return {"clients": registry.List()}
 
 
 @router.delete("/api/clients/{clientId}")

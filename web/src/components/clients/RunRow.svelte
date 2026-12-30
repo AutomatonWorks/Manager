@@ -6,6 +6,7 @@
      machine about to be woken is the point. */
   import { type ClientInfo } from '../../lib/api';
   import RunAccount from './RunAccount.svelte';
+  import { warmAutomaton } from '../../lib/clients/automatonCache';
   import { hasSeveralAccounts } from '../../lib/clients/accountLists.svelte';
   import { automatonLabels, isMacroPick, modeKey, runData, settingsBlock, stageTarget, type StageOpen, type StageTarget } from '../../lib/clients/clients';
   import { board, queueOf, setQueue, setSelection, type QueueStep } from '../../lib/dashboard/dashboardState.svelte';
@@ -27,6 +28,13 @@
   let { client, onsettings, onstage, onqueued }: Props = $props();
 
   let sending = $state(false);
+
+  // Crossing the card to reach Settings should not start a closed game automaton.
+  function warm(): void {
+    if (client.online) {
+      warmAutomaton(client.clientId, entry);
+    }
+  }
 
   const saved = $derived(board.selection[client.clientId] ?? {});
   const picked = $derived(currentPick(client, saved));
@@ -180,6 +188,8 @@
     >
   </button>
   <button class="primary" disabled={!client.online || (pick === '') || sending || needsAccount}
+    onpointerenter={warm} onfocus={warm}
     title={needsAccount ? CHOOSE_ACCOUNT : ''} onclick={run}>Run</button>
-  <button disabled={(pick === '') || macro || needsAccount} title={macro ? MACRO_ONLY_NOW : needsAccount ? CHOOSE_ACCOUNT : QUEUE_TITLE} onclick={queue}>+ Queue</button>
+  <button disabled={(pick === '') || macro || needsAccount} onpointerenter={warm} onfocus={warm}
+    title={macro ? MACRO_ONLY_NOW : needsAccount ? CHOOSE_ACCOUNT : QUEUE_TITLE} onclick={queue}>+ Queue</button>
 </div>

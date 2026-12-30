@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { AutomatonEntry } from '../api';
-import { CACHE_TTL_MS, cachedAccounts, cachedLocks, cachedValues, forgetAll, forgetLocks, forgetValues, warmAutomaton } from './automatonCache';
+import { CACHE_TTL_MS, cachedAccounts, cachedLocks, cachedValues, editorAccounts, forgetAll, forgetLocks, forgetValues, warmAutomaton } from './automatonCache';
+import { knownAccounts } from './accountLists.svelte';
 
 const ENTRY: AutomatonEntry = {
   id: 'ZZZ-Automaton',
@@ -62,6 +63,29 @@ describe('the automaton cache', () => {
     await cachedValues('pc', 'ZZZ-Automaton', '1');
     await cachedValues('other', 'ZZZ-Automaton', '0');
     expect(asked).toEqual(['read', 'read', 'read']);
+  });
+
+  it('opens the editor in one request and keeps values out of the stored account list', async () => {
+    const first = { values: { boost: 80 }, pending: true };
+    const accounts = [{ id: '0', name: 'Main' }];
+    const asked = serve({ accounts: { ok: true, accounts, active: '0', first } });
+    const result = await editorAccounts('pc', ENTRY.id, true);
+    expect(result.first).toEqual(first);
+    expect(knownAccounts('pc', ENTRY.id)).toEqual({ accounts, active: '0' });
+    expect(asked).toEqual(['accounts']);
+    expect(vi.mocked(fetch).mock.calls[0][1]?.body).toContain('"includeFirst":true');
+    await editorAccounts('pc', ENTRY.id, true);
+    expect(asked).toEqual(['accounts', 'accounts']);
+  });
+
+  it('shares in-flight preloads, but older automatons receive plain requests', async () => {
+    const asked = serve({ accounts: { ok: true, accounts: [] }, read: { ok: true, values: {} } });
+    await Promise.all([cachedAccounts('pc', ENTRY.id), editorAccounts('pc', ENTRY.id, false)]);
+    await Promise.all([cachedValues('pc', ENTRY.id, '0'), cachedValues('pc', ENTRY.id, '0', true)]);
+    expect(asked).toEqual(['accounts', 'read']);
+    expect(vi.mocked(fetch).mock.calls[0][1]?.body).not.toContain('includeFirst');
+    await cachedValues('pc', ENTRY.id, '0', true);
+    expect(asked).toEqual(['accounts', 'read', 'read']);
   });
 
   it('never keeps a failure', async () => {

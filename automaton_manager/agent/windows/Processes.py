@@ -72,17 +72,6 @@ def AnyProcessByName(imageName: str) -> bool:
     return bool(PidsByName(imageName))
 
 
-def RunningImageNames(imageNames) -> set[str]:
-    """Casefolded subset of `imageNames` with at least one live process; one scan however many are asked about.
-
-    A process existing is NOT the game being open: HoYoverse titles leave an anti-cheat or crash handler process
-    behind under the same exe name after the game window closed. GameWindows.ImagesWithWindow says "open"."""
-    targets = {name.casefold() for name in imageNames if name}
-    if not targets:
-        return set()
-    return {name.casefold() for _pid, _parent, name in Snapshot() if name.casefold() in targets}
-
-
 def ExePathsByName(imageName: str) -> list[str]:
     """The full exe path of every live process named `imageName`; one this process may not open is left out."""
     paths = []
