@@ -106,3 +106,87 @@
     </div>
   {/if}
 </div>
+
+<style>
+  .client-queue :global(.queue-head > *) {
+    text-transform: none;
+  }
+
+  @container (430px < width <= 600px) {
+    .client-queue :global(.qs-stage) {
+      display: none;
+    }
+
+    .client-queue :global(.qs-detail) {
+      display: block;
+    }
+
+    .client-queue :global(.qs-detail > .qs-txt) {
+      display: block;
+    }
+
+    @media (width <= 640px) {
+      .client-queue :global(.qs-mode) {
+        grid-column: 3 / 5;
+      }
+    }
+  }
+
+  .client-queue :global(.queue-row .queue-num) {
+    background: none;
+    color: var(--dim);
+    font-size: 12px;
+    font-weight: 400;
+    font-variant-numeric: tabular-nums;
+  }
+
+  @media (width > 640px) {
+    @container (width > 430px) {
+      .client-queue {
+        grid-template-columns:
+          max-content max-content var(--queue-auto, max-content) var(--queue-mode, fit-content(38%))
+          var(--queue-stage, minmax(52px, 1fr)) var(--queue-finish, max-content) max-content max-content;
+      }
+
+      /* Game and account share one header but align independently across rows. */
+      .client-queue :global(.qs-auto) {
+        grid-column: 2 / 4;
+      }
+
+      .client-queue :global(.queue-row > .qs-auto) {
+        display: grid;
+        grid-template-columns: subgrid;
+      }
+
+      .client-queue :global(.qs-mode) { grid-column: 4; }
+      .client-queue :global(.qs-stage) { grid-column: 5; }
+      .client-queue :global(.qs-finish) { grid-column: 6; }
+      .client-queue :global(.qs-on) { grid-column: 7; }
+      .client-queue :global(.qs-del) { grid-column: 8; }
+
+      .client-queue :global(.queue-head > .qs-mode) {
+        align-items: stretch;
+      }
+
+      .client-queue :global(.queue-head > :is(.qs-auto, .qs-mode, .qs-stage, .qs-finish)) {
+        padding-right: 10px;
+      }
+
+      .client-queue:global(.sized-game) :global(.qs-auto > .qs-account) {
+        max-width: none;
+      }
+
+      .client-queue :global(.qs-account > .qs-txt) {
+        display: block;
+      }
+    }
+
+    @container (430px < width <= 600px) {
+      .client-queue {
+        grid-template-columns:
+          max-content max-content var(--queue-auto, max-content) var(--queue-stacked, minmax(0, 1fr))
+          0 var(--queue-finish, max-content) max-content max-content;
+      }
+    }
+  }
+</style>
