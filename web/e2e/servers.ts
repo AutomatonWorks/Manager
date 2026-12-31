@@ -3,8 +3,8 @@ import { closeSync, mkdirSync, mkdtempSync, openSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
-import type { FullConfig } from '@playwright/test';
-import { saveFirstSession } from './authState';
+import { request, type FullConfig } from '@playwright/test';
+import { saveFirstSession, stateFile } from './authState';
 
 // Global setup: one real manager in standalone mode per worker, each on its own empty data folder and port, so what
 // a Settings spec changes is only seen by the specs of its own worker, which run one after another.
@@ -60,6 +60,22 @@ async function waitUntilUp(server: ChildProcess, url: string): Promise<void> {
   }
 }
 
+/** The server answers before its own agent connects, and until then the client list is empty. */
+async function waitForAgent(url: string, worker: number): Promise<void> {
+  const deadline = Date.now() + START_TIMEOUT_MS;
+  const api = await request.newContext({ baseURL: url, storageState: stateFile(worker) });
+  try {
+    while ((await (await api.get('/api/clients')).json()).clients.length === 0) {
+      if (Date.now() > deadline) {
+        throw new Error(`the local agent never reached the e2e manager on ${url}, see its log in test-results`);
+      }
+      await delay(POLL_MS);
+    }
+  } finally {
+    await api.dispose();
+  }
+}
+
 export default async function startServers(config: FullConfig): Promise<() => void> {
   const urls = Array.from({ length: config.workers }, (_, worker) => serverUrl(worker));
   const taken = (await Promise.all(urls.map(answers))).indexOf(true);
@@ -74,6 +90,7 @@ export default async function startServers(config: FullConfig): Promise<() => vo
     await Promise.all(servers.map(async (server, worker) => {
       await waitUntilUp(server, urls[worker]);
       await saveFirstSession(urls[worker], worker);
+      await waitForAgent(urls[worker], worker);
     }));
   } catch (error) {
     stopAll();

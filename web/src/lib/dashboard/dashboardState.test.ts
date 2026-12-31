@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { applyDashboardState, board, setSelection } from './dashboardState.svelte';
+import { applyDashboardState, board, setSelection, trackEdits } from './dashboardState.svelte';
 
 const DEBOUNCE_MS = 400;
 
@@ -29,11 +29,26 @@ describe('saving a client', () => {
     expect(sent).toEqual(['first', 'third']);
 
     const older = { clients: { pc: { selection: { mode: 'first' } } } };
-    applyDashboardState(older, ['pc']);
+    applyDashboardState(older, ['pc'], trackEdits());
     expect(board.selection.pc.mode).toBe('third');
     answers[1]();
     await vi.advanceTimersByTimeAsync(0);
-    applyDashboardState(older, ['pc']);
+    applyDashboardState(older, ['pc'], trackEdits());
     expect(board.selection.pc.mode).toBe('first');
+  });
+
+  it('keeps a pick saved while an older answer was on its way', async () => {
+    vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(new Response('{}'))));
+    const older = { clients: { pc: { selection: { mode: 'before' } } } };
+
+    const askedBeforeTheEdit = trackEdits();
+    setSelection('pc', { mode: 'picked' });
+    const askedBeforeTheSave = trackEdits();
+    await vi.advanceTimersByTimeAsync(DEBOUNCE_MS);
+
+    applyDashboardState(older, ['pc'], askedBeforeTheEdit);
+    expect(board.selection.pc.mode).toBe('picked');
+    applyDashboardState(older, ['pc'], askedBeforeTheSave);
+    expect(board.selection.pc.mode).toBe('picked');
   });
 });

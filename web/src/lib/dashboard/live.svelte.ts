@@ -3,7 +3,7 @@
 
 import { ApiError, fetchClients, fetchHealth, fetchWolMacs, type ClientInfo } from '../api';
 import { withDeadline } from '../deadline';
-import { applyDashboardState, fetchDashboardState } from './dashboardState.svelte';
+import { applyDashboardState, fetchDashboardState, trackEdits } from './dashboardState.svelte';
 import { preloadAccounts } from '../clients/accountPreload';
 import { fetchPendingPairs, type PendingPair } from '../clients/pairApi';
 import { applySchedules, fetchSchedules } from '../schedule/schedules.svelte';
@@ -67,6 +67,7 @@ export function startUnreachable(): void {
 }
 
 async function pass(): Promise<void> {
+  const editedSince = trackEdits();
   try {
     const [clients, pairs, dashboard, wolMacs, schedules] = await withDeadline(Promise.all([
       fetchClients(),
@@ -75,7 +76,7 @@ async function pass(): Promise<void> {
       fetchWolMacs(),
       fetchSchedules(),
     ]), PASS_TIMEOUT_MS);
-    applyDashboardState(dashboard, clients.map((client) => client.clientId));
+    applyDashboardState(dashboard, clients.map((client) => client.clientId), editedSince);
     live.clients = clients;
     preloadAccounts(clients);
     live.pairs = pairs;

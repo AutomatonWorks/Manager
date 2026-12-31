@@ -100,9 +100,17 @@ export function saveClientState(clientId: string): void {
   }, SAVE_DEBOUNCE_MS);
 }
 
-/** A change made on another device shows up here on the next poll; skipped for a client mid-save, so a slow round
-    trip cannot undo a local pick. A client that is gone takes its pick and its queue with it. */
-export function applyDashboardState(body: DashboardStateBody, keep: string[]): void {
+/** Call before asking for the state. The result tells which clients that answer may be too old for: a save had not
+    landed when it was asked for, or there was an edit since, even one already saved. */
+export function trackEdits(): (clientId: string) => boolean {
+  const unsaved = { ...pending };
+  const before = { ...editSeq };
+  return (clientId) => (unsaved[clientId] === true) || (editSeq[clientId] !== before[clientId]);
+}
+
+/** A change made on another device shows up here on the next poll; skipped for a client edited meanwhile, so a slow
+    round trip cannot undo a local pick. A client that is gone takes its pick and its queue with it. */
+export function applyDashboardState(body: DashboardStateBody, keep: string[], editedSince: (clientId: string) => boolean): void {
   const dismissed: DismissedUpdates = { manager: body.dismissedManagerVersion, clients: {}, automatons: {} };
   for (const [clientId, entry] of Object.entries(body.clients)) {
     if (entry.dismissedClientVersion) {
@@ -111,7 +119,7 @@ export function applyDashboardState(body: DashboardStateBody, keep: string[]): v
     if (entry.dismissedUpdates) {
       dismissed.automatons[clientId] = entry.dismissedUpdates;
     }
-    if (pending[clientId]) {
+    if (editedSince(clientId)) {
       continue;
     }
     if ((entry.selection !== undefined) && (Object.keys(entry.selection).length > 0)) {
