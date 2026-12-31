@@ -1,4 +1,7 @@
-"""Runs every gate of CI on this PC, from the repo root: `uv run python scripts/RunGates.py` (`--no-e2e` leaves e2e out)."""
+"""Runs every gate of CI on this PC, from the repo root: `uv run python scripts/RunGates.py` (`--no-e2e` leaves e2e out).
+
+With WSL the e2e tests run on Linux too, where CI runs them: text and scrolling differ from Windows.
+"""
 
 from __future__ import annotations
 
@@ -10,6 +13,7 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from typing import NamedTuple
 
+from LinuxE2e import HasLinux
 from WebBuild import ROOT, WEB, WEB_MIRROR, BuildWeb
 
 # beside pytest, which has processes of its own
@@ -56,6 +60,8 @@ def _Passes(gate: Gate) -> bool:
 
 
 def Main() -> int:
+    # redirected output is not UTF-8 on Windows, and Playwright's reports need it
+    sys.stdout.reconfigure(encoding="utf-8")
     start = time.monotonic()
     BuildWeb(lambda step: None)
     with ThreadPoolExecutor(STATIC_AT_ONCE) as static, ThreadPoolExecutor(1) as tests:
@@ -65,6 +71,10 @@ def Main() -> int:
     # alone: its specs have timeouts that a busy PC could miss
     if "--no-e2e" not in sys.argv[1:]:
         results.append(_Passes(_Pnpm("e2e", "e2e")))
+        if HasLinux():
+            results.append(_Passes(_Python("e2e on Linux", "scripts/LinuxE2e.py")))
+        elif sys.platform == "win32":
+            print("skipped e2e on Linux: it needs WSL", flush=True)
     print(f"{'All gates passed' if all(results) else 'Some gates FAILED'} in {time.monotonic() - start:.0f} s")
     return 0 if all(results) else 1
 

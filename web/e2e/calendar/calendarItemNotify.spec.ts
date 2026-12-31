@@ -89,9 +89,12 @@ async function captureReminders(page: Page): Promise<SentReminder[]> {
   return sent;
 }
 
+/** Until the calendar is read again too: it is after the dialog closes, and an item opened before shows its old data. */
 async function save(page: Page): Promise<void> {
+  const reloaded = page.waitForResponse((answer) => new URL(answer.url()).pathname === '/api/calendar');
   await notifyTab(page).save.click();
   await expect(itemDialog(page)).toHaveCount(0);
+  await reloaded;
 }
 
 async function removeItem(page: Page, name: string): Promise<void> {
