@@ -62,7 +62,7 @@ export function durationError(text: string, shown: string, maxHours = MAX_THRESH
 }
 
 /** The field's text after its minus (-1) or plus (1) button, from the hours in effect. */
-export function steppedDuration(hours: number, direction: -1 | 1, maxHours = MAX_THRESHOLD_HOURS): string {
+export function steppedDuration(hours: number, direction: -1 | 1, maxHours = MAX_THRESHOLD_HOURS, minHours = 0): string {
   const next = withoutNoise(hours + (direction * STEP_HOURS));
-  return durationText(Math.min(maxHours, Math.max(0, next)));
+  return durationText(Math.min(maxHours, Math.max(minHours, next)));
 }

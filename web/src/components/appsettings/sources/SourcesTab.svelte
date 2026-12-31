@@ -7,7 +7,7 @@
   import FilterRulesList from './FilterRulesList.svelte';
   import { SOURCE_LABELS } from '../../../lib/calendar/editing/calendarFilters';
   import { absDate } from '../../../lib/calendar/rows/calendarRows';
-  import type { FilterRule, GameKey, SourceName, SourceReport, SourceStatus } from '../../../lib/calendar/calendarTypes';
+  import type { FilterRule, GameKey, SourceName, SourceReport } from '../../../lib/calendar/calendarTypes';
   import type { SourcesDraft } from '../../../lib/settings/sourcesDraft';
 
   interface Props {
@@ -27,19 +27,13 @@
 
   const SOURCES: SourceName[] = ['ennead', 'automatonworks'];
 
-  function statusText(info: SourceStatus): string {
-    const fetched = (info.okAt !== null) ? `Fetched ${absDate(info.okAt)}` : 'Never fetched';
-    return info.enabled ? `${fetched}, ${info.shown} item${(info.shown === 1) ? '' : 's'} shown` : `${fetched}, off`;
-  }
-
   function gameLabel(game: GameKey): string {
     return games.find((entry) => entry.key === game)?.label ?? game;
   }
 </script>
 
-<p class="sub settings-intro">Source of the calendar events and rules that hide or mute some of them.</p>
 <div class="line-group">
-  <div class="line-group-head"><span>All games</span></div>
+  <div class="line-group-head"><span>Calendar sources for all games</span></div>
   <div class="line-group-body">
     {#each SOURCES as source (source)}
       {@const info = report[source]}
@@ -47,12 +41,15 @@
         <div>
           <span>{SOURCE_LABELS[source]}</span>
           {#if info !== undefined}
-            <span class="sub">{statusText(info)}</span>
+            <span class="sub">{info.okAt === null ? 'Never fetched' : `Fetched ${absDate(info.okAt)}`}</span>
             {#each info.errors as failure (failure.game)}
               <span class="source-error">{gameLabel(failure.game)}: {failure.error}</span>
             {/each}
           {/if}
         </div>
+        {#if info !== undefined}
+          <span class="source-count">{info.shown} shown</span>
+        {/if}
         <label class="switch"
           ><input type="checkbox" aria-label={SOURCE_LABELS[source]} bind:checked={draft.switches[source]} /><span class="track"></span></label
         >
@@ -62,9 +59,3 @@
 </div>
 <ClearSourcesGroup {games} {onreport} />
 <FilterRulesList bind:draft {startRule} {onstarted} />
-
-<style>
-  .settings-intro {
-    margin: 0 0 10px;
-  }
-</style>

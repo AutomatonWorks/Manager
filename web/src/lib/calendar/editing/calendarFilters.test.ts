@@ -100,11 +100,12 @@ describe('originBadge', () => {
 });
 
 describe('ruleSummary', () => {
-  it('reads as one line', () => {
+  it('separates the action and title condition from the scope', () => {
     const rule = { ...ruleLike(makeRow({ category: 'event', name: 'TCG' })), source: 'automatonworks' as const };
-    expect(ruleSummary(rule, { zzz: 'ZZZ' }, { event: 'Events' })).toBe(
-      'Hide: ZZZ, Events, AutomatonWorks API, contains "tcg"');
+    expect(ruleSummary(rule, { zzz: 'ZZZ' }, { event: 'Events' })).toEqual({
+      action: 'Hide', condition: 'if title contains "tcg"', scope: 'ZZZ, Events, AutomatonWorks API',
+    });
     expect(ruleSummary({ ...rule, game: 'any', category: 'any', match: 'regex', text: '^x', action: 'mute' }, {}, {}))
-      .toBe('Mute: Any game, Any type, AutomatonWorks API, matches /^x/');
+      .toEqual({ action: 'Mute', condition: 'if title matches /^x/', scope: 'Any game, Any type, AutomatonWorks API' });
   });
 });

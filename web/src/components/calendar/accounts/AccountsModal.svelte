@@ -124,9 +124,7 @@
             </div>
             <div class="cal-account-actions">
               {#if sortable}
-                <div class="cal-account-moves">
-                  <MoveButtons label={account.name} first={index === 0} last={index === entry.accounts.length - 1} onmove={(delta) => void move(index, index + delta)} />
-                </div>
+                <MoveButtons label={account.name} first={index === 0} last={index === entry.accounts.length - 1} onmove={(delta) => void move(index, index + delta)} />
               {/if}
               <label class="switch">
                 <input
@@ -190,23 +188,8 @@
   .cal-account-actions {
     display: flex;
     align-items: center;
-    gap: 7px;
+    gap: 16px;
     flex: none;
-  }
-
-  .cal-account-moves {
-    display: flex;
-    gap: 2px;
-  }
-
-  .cal-account-moves :global(button.icon) {
-    width: 34px;
-    padding-left: 0;
-    padding-right: 0;
-  }
-
-  .cal-account-actions .switch {
-    margin-left: 4px;
   }
 
   .cal-account-failure {

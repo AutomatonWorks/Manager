@@ -1,5 +1,6 @@
 <script lang="ts">
   /* Up / down for one row of a list that is also reordered by dragging (lib/motion/listDrag.ts). */
+  import ArrowButton from './ArrowButton.svelte';
   import { slideList } from '../../lib/motion/listDrag';
 
   interface Props {
@@ -17,5 +18,15 @@
   }
 </script>
 
-<button class="icon quiet" title="Move up" aria-label={`Move ${label} up`} disabled={first} onclick={(event) => move(event, -1)}>&#9650;</button>
-<button class="icon quiet" title="Move down" aria-label={`Move ${label} down`} disabled={last} onclick={(event) => move(event, 1)}>&#9660;</button>
+<span class="move-buttons">
+  <ArrowButton direction="up" title="Move up" aria-label={`Move ${label} up`} disabled={first} onclick={(event) => move(event, -1)} />
+  <ArrowButton direction="down" title="Move down" aria-label={`Move ${label} down`} disabled={last} onclick={(event) => move(event, 1)} />
+</span>
+
+<style>
+  .move-buttons {
+    display: flex;
+    flex: none;
+    gap: 6px;
+  }
+</style>

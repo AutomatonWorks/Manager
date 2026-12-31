@@ -1,6 +1,6 @@
 <script lang="ts">
   /* Settings > General > Backup's buttons (Ultra's backup.js): Back up now stores a backup in the manager's own
-     backups folder, Restore picks a stored one (or a file) and Clear empties the chosen sections. None of them wait
+     backups folder, Restore picks a stored one (or a file) and Clear data empties the chosen sections. None of them wait
      for the modal's Save. */
   import BackupApplyModal from './BackupApplyModal.svelte';
   import BackupsModal from './BackupsModal.svelte';
@@ -71,7 +71,7 @@
 <div class="sched-form">
   <AnswerButton label="Back up now" answer="Backed up" disabled={busy} onpress={backUp} />
   <button onclick={() => (listing = true)}>Restore</button>
-  <button class="danger-solid" onclick={() => (applying = { mode: 'clear' })}>Clear</button>
+  <button class="clear-data" onclick={() => (applying = { mode: 'clear' })}>Clear data...</button>
   <input type="file" accept=".json" hidden data-testid="backup-file" bind:this={fileInput} onchange={() => void pickFile()} />
 </div>
 
@@ -85,3 +85,16 @@
     onclose={() => (applying = null)}
   />
 {/if}
+
+<style>
+  .clear-data {
+    margin-left: auto;
+    color: var(--danger);
+    border-color: var(--danger);
+    background: transparent;
+  }
+
+  .clear-data:hover {
+    background: var(--danger-bg);
+  }
+</style>

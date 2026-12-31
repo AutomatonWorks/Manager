@@ -31,18 +31,15 @@
     {#if coffee.claimed}
       <p class="zzz-coffee-claimed">Coffee already claimed</p>
     {:else}
-      <span class="zzz-coffee-heading">Coffee selection</span>
-      <div class="zzz-coffee-row" class:disabled={coffee.locked}>
-        <label>
-          <input
-            type="checkbox"
-            checked={espresso && !coffee.locked}
-            disabled={coffee.locked}
-            onchange={(event) => onespresso(event.currentTarget.checked)}
-          />
-          <span>{coffee.label}</span>
-        </label>
-      </div>
+      <span class="zzz-coffee-heading" id="coffeeHeading">Coffee</span>
+      {#if coffee.locked}
+        <div class="zzz-coffee-row">Special only (+80)</div>
+      {:else}
+        <div class="stage-options" role="group" aria-labelledby="coffeeHeading">
+          <button type="button" aria-pressed={!espresso} onclick={() => onespresso(false)}>Special<br />+80</button>
+          <button type="button" aria-pressed={espresso} onclick={() => onespresso(true)}>Espresso<br />+60</button>
+        </div>
+      {/if}
     {/if}
   </div>
 {/if}

@@ -6,19 +6,19 @@
   import { fetchAuthState } from '../../../lib/session/authApi';
 
   let changing = $state(false);
-  let email = $state('');
+  let email = $state<string | null | undefined>();
 
   onMount(() => {
-    void fetchAuthState().then((state) => {
-      email = state.email ?? '';
-    });
+    void fetchAuthState()
+      .then((state) => { email = state.email; })
+      .catch(() => { email = null; });
   });
 </script>
 
 <div class="settings-row">
   <div>
-    <div>Dashboard password</div>
-    <div class="desc" data-testid="access-email">Logged in as {email}.</div>
+    <h3>Signed in as</h3>
+    <div class="desc email" data-testid="access-email">{email === undefined ? 'Loading...' : email ?? 'Email unavailable'}</div>
   </div>
   <button onclick={() => (changing = true)}>Change password</button>
 </div>
@@ -26,3 +26,15 @@
 {#if changing}
   <ChangePasswordModal onclose={() => (changing = false)} />
 {/if}
+
+<style>
+  h3 {
+    margin: 0;
+  }
+
+  .settings-row .email {
+    font-size: 14px;
+    color: var(--fg);
+    overflow-wrap: anywhere;
+  }
+</style>

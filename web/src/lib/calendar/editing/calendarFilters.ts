@@ -1,6 +1,6 @@
 /* The calendar's source switches, filter rules and "Mark as duplicate" links as the web shows them: which rows a list
    shows, the rule a "Hide events like this..." starts from, the items a link can pair with, the origin badge's text
-   and a rule's one-line summary. No I/O here; calendarFiltersApi.ts has the routes. */
+   and a rule's summary. No I/O here; calendarFiltersApi.ts has the routes. */
 
 import type { CalendarRow, Category, FilterRule, GameKey, Origin, SourceName } from '../calendarTypes';
 
@@ -124,12 +124,14 @@ export function originBadge(row: CalendarRow | null): OriginBadge {
   return { kind: (row.origin === 'api') ? 'ennead' : 'ours', tip };
 }
 
-/** "Hide: ZZZ, Events, AutomatonWorks API, contains "tcg"" */
+/** Keep the title condition separate from the games, categories and sources it applies to. */
 export function ruleSummary(rule: FilterRule, gameLabels: Partial<Record<GameKey, string>>,
-  categoryLabels: Partial<Record<Category, string>>): string {
+  categoryLabels: Partial<Record<Category, string>>): { action: string; condition: string; scope: string } {
   const game = (rule.game === 'any') ? 'Any game' : (gameLabels[rule.game] ?? rule.game);
   const category = (rule.category === 'any') ? 'Any type' : (categoryLabels[rule.category] ?? rule.category);
-  const verb = (rule.action === 'hide') ? 'Hide' : 'Mute';
-  const match = (rule.match === 'contains') ? `contains "${rule.text}"` : `matches /${rule.text}/`;
-  return `${verb}: ${game}, ${category}, ${RULE_SOURCE_LABELS[rule.source]}, ${match}`;
+  return {
+    action: (rule.action === 'hide') ? 'Hide' : 'Mute',
+    condition: (rule.match === 'contains') ? `if title contains "${rule.text}"` : `if title matches /${rule.text}/`,
+    scope: `${game}, ${category}, ${RULE_SOURCE_LABELS[rule.source]}`,
+  };
 }

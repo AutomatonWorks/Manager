@@ -2,7 +2,7 @@
   /* The Settings modal (Ultra's #settingsModal), opened from the header, with Ultra's six tabs plus Sources (the
      calendar's source switches and filter rules). Tabs edit a draft; Save sends every loaded tab, Cancel drops
      them. Access and Debug act at once instead. "Hide events like this..." opens it on Sources with a rule. */
-  import { onMount, untrack } from 'svelte';
+  import { onMount, tick, untrack } from 'svelte';
   import AccessTab from './access/AccessTab.svelte';
   import DebugTab from './DebugTab.svelte';
   import GamesTab, { type GameDraft } from './GamesTab.svelte';
@@ -28,7 +28,7 @@
   import { applyDraft, beginDraft, putLink, type DraftLink, type LinksDraft, type LinksWriter } from '../../lib/links/linksDraft';
   import type { SettingsTab } from '../../lib/settings/settingsLaunch.svelte';
   import { applySourcesDraft, beginSourcesDraft, type SourcesDraft, type SourcesWriter } from '../../lib/settings/sourcesDraft';
-  import { clampedTable, fetchThresholds, saveThresholds, type ThresholdData } from '../../lib/settings/thresholdsApi';
+  import { editedThresholds, fetchThresholds, leadProblem, saveThresholds, type SharedEdits, type ThresholdData } from '../../lib/settings/thresholdsApi';
 
   interface Props {
     /** the tab it opens on */
@@ -66,6 +66,8 @@
   let general = $state<GeneralDraft | null>(null);
   let games = $state<GameDraft[] | null>(null);
   let thresholds = $state<ThresholdData | null>(null);
+  let shared = $state<SharedEdits>({ events: {}, banner: {} });
+  let thresholdTab: ThresholdsTab | undefined = $state();
   let links = $state<LinksDraft | null>(null);
   let linkStyle = $state<IconSettings | null>(null);
   let linkTypes = $state<Record<string, string>>({});
@@ -111,6 +113,12 @@
     if ((general === null) || (games === null) || (thresholds === null) || (links === null) || (linkStyle === null) || (sources === null)) {
       return;
     }
+    if (leadProblem(shared.leadText)) {
+      tab = 'thresholds';
+      await tick();
+      await thresholdTab?.focusLead();
+      return;
+    }
     saving = true;
     error = '';
     try {
@@ -121,7 +129,7 @@
       await saveRunTimeouts(general.launchMinutes, general.stallMinutes);
       await saveSchedule({ auto: general.backupAuto, intervalHours: general.backupIntervalHours, keep: general.backupKeep });
       await setGameLayout(games.map((game) => ({ key: game.key, enabled: game.enabled })));
-      await saveThresholds(clampedTable($state.snapshot(thresholds.thresholds)));
+      await saveThresholds(editedThresholds($state.snapshot(thresholds), $state.snapshot(shared)));
       await saveStyle($state.snapshot(linkStyle));
       await applyDraft(links, LINKS_WRITER);
       await applySourcesDraft(sources, SOURCES_WRITER);
@@ -166,7 +174,7 @@
     {:else if tab === 'games'}
       <GamesTab bind:games />
     {:else if tab === 'thresholds'}
-      <ThresholdsTab bind:data={thresholds} />
+      <ThresholdsTab bind:this={thresholdTab} bind:data={thresholds} bind:shared />
     {:else if tab === 'links'}
       <LinksTab bind:draft={links} bind:style={linkStyle} types={linkTypes} onedit={(link) => (editing = link)} />
     {:else if tab === 'sources'}

@@ -186,17 +186,17 @@ test('combat: pick a stage, see the preview, and Run sends the macro with the pi
   await expect(picker.locator('option', { hasText: 'Watch' })).toHaveCount(0);
   await run(card, 'Farm mats');
 
-  const modal = page.getByRole('dialog', { name: /^Farm mats: Zed-Automaton @ / });
+  const modal = page.getByRole('dialog', { name: /^Farm mats Zed-Automaton / });
   await modal.getByRole('option', { name: 'Basic Material' }).click();
   await expect(modal.locator('.zzz-img-wrap')).toHaveCount(0);
   await modal.getByRole('option', { name: 'Beta' }).click();
   await expect(modal.locator('.zzz-img-wrap img')).toHaveAttribute('src', '/api/zzz/stage-image/Basic-002');
-  await expect(modal.getByText('Coffee selection')).toHaveCount(0);
+  await expect(modal.getByRole('group', { name: 'Coffee' })).toHaveCount(0);
 
   await modal.getByLabel('Battery').fill('160');
   await expect(modal.locator('.zzz-preview')).toContainText('Battery spent160');
-  await expect(modal.getByRole('button', { name: 'Start Combat', exact: true })).toBeEnabled();
-  await modal.getByRole('button', { name: 'Start Combat', exact: true }).click();
+  await expect(modal.getByRole('button', { name: 'Start combat', exact: true })).toBeEnabled();
+  await modal.getByRole('button', { name: 'Start combat', exact: true }).click();
 
   await expect(modal).toHaveCount(0);
   expect(writesAndRuns(seen)).toEqual([
@@ -213,7 +213,7 @@ test('keyboard: each list is one Tab stop and the arrows pick inside it', async 
   const card = await openCard(page, seen, [ZZZ]);
   await run(card, 'Farm mats');
 
-  const modal = page.getByRole('dialog', { name: /^Farm mats:/ });
+  const modal = page.getByRole('dialog', { name: /^Farm mats / });
   const option = (name: string) => modal.getByRole('option', { name, exact: true });
   await option('Area Patrol').click();
   await page.keyboard.press('ArrowDown');
@@ -235,10 +235,10 @@ test('combat: below one battery step the preview says so and the amount still go
   const card = await openCard(page, seen, [ZZZ]);
   await run(card, 'Farm mats');
 
-  const modal = page.getByRole('dialog', { name: /^Farm mats:/ });
+  const modal = page.getByRole('dialog', { name: /^Farm mats / });
   await modal.getByLabel('Battery').fill('7');
   await expect(modal.getByRole('alert')).toHaveText('Not enough battery for a run.');
-  await modal.getByRole('button', { name: 'Start Combat Anyway' }).click();
+  await modal.getByRole('button', { name: 'Start combat anyway' }).click();
 
   await expect(modal).toHaveCount(0);
   expect(writesAndRuns(seen)[0]).toMatchObject({ kind: 'run', data: { pick: { amount: 7 } } });
@@ -249,22 +249,29 @@ test('interactive: the coffee rides in the pick, and Optimize saves the cards be
   const card = await openCard(page, seen, [ZZZ]);
   await run(card, 'Dailies and energy');
 
-  const modal = page.getByRole('dialog', { name: /^Dailies and energy:/ });
+  const modal = page.getByRole('dialog', { name: /^Dailies and energy / });
   await modal.getByRole('option', { name: 'Basic Material' }).click();
   await modal.getByLabel('Battery').fill('160');
-  await expect(modal.getByText('Special (+80)')).toBeVisible();
+  const special = modal.getByRole('button', { name: 'Special +80' });
+  const espresso = modal.getByRole('button', { name: 'Espresso +60' });
+  await expect(special).toHaveAttribute('aria-pressed', 'true');
+  await espresso.click();
+  await expect(espresso).toHaveAttribute('aria-pressed', 'true');
+  await expect(special).toHaveAttribute('aria-pressed', 'false');
+  await special.click();
+  await expect(special).toHaveAttribute('aria-pressed', 'true');
 
   await modal.getByRole('option', { name: 'Area Patrol' }).click();
   await expect(modal.getByText('Special only')).toBeVisible();
   await modal.getByRole('option', { name: 'Notorious Hunt' }).click();
-  await expect(modal.getByText('Coffee selection')).toHaveCount(0);
+  await expect(modal.getByRole('group', { name: 'Coffee' })).toHaveCount(0);
   await expect(modal.getByRole('button', { name: 'Optimize runs' })).toBeDisabled();
   await expect(modal.getByLabel('Runs')).toBeVisible();
 
   await modal.getByRole('option', { name: 'Basic Material' }).click();
   await modal.getByRole('button', { name: 'Optimize runs' }).click();
-  await expect(modal.getByText('Espresso (+60)')).toBeVisible();
-  await modal.getByRole('button', { name: 'Start Combat', exact: true }).click();
+  await expect(espresso).toHaveAttribute('aria-pressed', 'true');
+  await modal.getByRole('button', { name: 'Start combat', exact: true }).click();
 
   await expect(modal).toHaveCount(0);
   const [cards, started] = writesAndRuns(seen);
@@ -279,7 +286,7 @@ test('interactive: the Dailies lock keeps the coffee claimed while the client li
   const card = await openCard(page, seen, [withLocks]);
   await run(card, 'Dailies and energy');
 
-  const modal = page.getByRole('dialog', { name: /^Dailies and energy:/ });
+  const modal = page.getByRole('dialog', { name: /^Dailies and energy / });
   await modal.getByRole('option', { name: 'Basic Material' }).click();
   await expect(modal.getByText('Coffee already claimed')).toBeVisible();
 
@@ -293,7 +300,7 @@ test('interactive: the Dailies lock keeps the coffee claimed while the client li
     await response.finished();
   }
   await expect(modal.getByText('Coffee already claimed')).toBeVisible();
-  await expect(modal.getByText('Coffee selection')).toHaveCount(0);
+  await expect(modal.getByRole('group', { name: 'Coffee' })).toHaveCount(0);
   expect(seen.commands.filter((command) => command.data.request?.op === 'locks')).toHaveLength(1);
 });
 
@@ -302,7 +309,7 @@ test('preset: the launch mode goes out carrying the stage, with no pick and no w
   const card = await openCard(page, seen, [ZZZ]);
   await run(card, 'Do dailies and battery');
 
-  const modal = page.getByRole('dialog', { name: /^Do dailies and battery: Zed-Automaton/ });
+  const modal = page.getByRole('dialog', { name: /^Do dailies and battery Zed-Automaton/ });
   // the saved preset stage is where the picker starts; Expert Challenge and Notorious Hunt cannot be a preset
   await expect(modal.getByRole('option', { name: 'Alpha' })).toHaveAttribute('aria-selected', 'true');
   await expect(modal.getByRole('option', { name: 'Notorious Hunt' })).toHaveCount(0);
@@ -311,7 +318,7 @@ test('preset: the launch mode goes out carrying the stage, with no pick and no w
   await expect(modal.getByLabel('Battery')).toHaveCount(0);
 
   await modal.getByRole('option', { name: 'Beta' }).click();
-  await modal.getByRole('button', { name: 'Start Combat', exact: true }).click();
+  await modal.getByRole('button', { name: 'Start combat', exact: true }).click();
 
   await expect(modal).toHaveCount(0);
   expect(writesAndRuns(seen)).toEqual([
@@ -352,20 +359,31 @@ test('HSR macro: the pick carries the Trailblaze Power, previewed with the rules
   const card = await openCard(page, seen, [STAR_RAIL]);
   await run(card, 'Dailies and power');
 
-  const modal = page.getByRole('dialog', { name: /^Dailies and power: HSR-Automaton/ });
+  const modal = page.getByRole('dialog', { name: /^Dailies and power HSR-Automaton/ });
   await expect(modal.getByLabel('Trailblaze Power')).toHaveValue('200');
   await expect(modal.getByText('Coffee')).toHaveCount(0);
   await expect(modal.locator('.zzz-img-wrap img')).toHaveAttribute('src', '/api/hsr/stage-image/CalyxGold-001');
-  await expect(modal.locator('.zzz-preview')).toContainText('Runs1 (200)');
-  await modal.getByRole('checkbox', { name: 'Weekly limits' }).check();
-  await expect(modal.getByRole('checkbox', { name: 'Use coupons' })).toBeChecked();
+  await expect(modal.locator('.zzz-preview-line')).toContainText(['Runs1', 'Power per run200']);
+  const weekly = modal.getByRole('button', { name: 'Weekly rules' });
+  const override = modal.getByRole('button', { name: 'Ignore limits' });
+  const warning = modal.getByText('May spend reserved coupons.');
+  await expect(weekly).toHaveAttribute('aria-pressed', 'true');
+  await expect(warning).toHaveCount(0);
+  await override.click();
+  await expect(warning).toBeVisible();
+  await weekly.click();
+  await expect(warning).toHaveCount(0);
+  await expect(modal.locator('.zzz-preview')).toContainText('Power per run200');
+  await override.click();
+  await expect(override).toHaveAttribute('aria-pressed', 'true');
   await expect(modal.locator('.zzz-preview')).not.toContainText('Runs');
   await modal.getByRole('option', { name: 'Echo of War' }).click();
   await expect(modal.getByText('Quick Farm')).toHaveCount(0);
+  await expect(warning).toHaveCount(0);
   await expect(modal.locator('.zzz-preview')).toContainText('Attempts2');
   await modal.getByLabel('Trailblaze Power').fill('30');
   await expect(modal.locator('.zzz-preview')).toContainText('Attempts1');
-  await modal.getByRole('button', { name: 'Start Combat', exact: true }).click();
+  await modal.getByRole('button', { name: 'Start combat', exact: true }).click();
 
   await expect(modal).toHaveCount(0);
   expect(writesAndRuns(seen)).toEqual([
@@ -380,14 +398,14 @@ test('HSR launch mode: the preset stage is never Echo of War', async ({ page }) 
   const card = await openCard(page, seen, [STAR_RAIL]);
   await run(card, 'Do dailies and battery');
 
-  const modal = page.getByRole('dialog', { name: /^Do dailies and battery: HSR-Automaton/ });
+  const modal = page.getByRole('dialog', { name: /^Do dailies and battery HSR-Automaton/ });
   await expect(modal.getByRole('option', { name: 'Bud of Memories' })).toHaveAttribute('aria-selected', 'true');
   await expect(modal.getByLabel('Trailblaze Power')).toHaveCount(0);
   await expect(modal.getByRole('listbox', { name: 'Stage type' }).getByRole('option')).toHaveText(['Calyx (Golden)']);
   await expect(modal.locator('.zzz-preview')).toContainText('Trailblaze Power spent200');
 
   await modal.getByRole('option', { name: 'Bud of Aether' }).click();
-  await modal.getByRole('button', { name: 'Start Combat', exact: true }).click();
+  await modal.getByRole('button', { name: 'Start combat', exact: true }).click();
   await expect(modal).toHaveCount(0);
   expect(writesAndRuns(seen)).toEqual([
     { kind: 'run', data: { automaton: 'HSR-Automaton', mode: 'preset_dailies', onFinish: 'none',
@@ -404,10 +422,10 @@ test('HSR macro: a held lock asks first, and too little power still starts', asy
   const card = await openCard(page, seen, [withLocks]);
   await run(card, 'Dailies and power');
 
-  const modal = page.getByRole('dialog', { name: /^Dailies and power: HSR-Automaton/ });
+  const modal = page.getByRole('dialog', { name: /^Dailies and power HSR-Automaton/ });
   await modal.getByLabel('Trailblaze Power').fill('5');
   await expect(modal.getByText('Not enough Trailblaze Power for a run.')).toBeVisible();
-  await modal.getByRole('button', { name: 'Start Combat Anyway' }).click();
+  await modal.getByRole('button', { name: 'Start combat anyway' }).click();
   await page.getByRole('button', { name: 'Run anyway' }).click();
   await expect(modal).toHaveCount(0);
   expect(writesAndRuns(seen)[0].data).toMatchObject({ pick: { typeId: 2, stageId: 1, amount: 5 }, ignoreLocks: true });
@@ -437,7 +455,7 @@ test("HSR launch mode: each account previews its own power, with the weekly boss
   await expect(card.locator('select.sel-mode')).toBeEnabled({ timeout: 15_000 });
   await run(card, 'Do dailies and battery');
 
-  const modal = page.getByRole('dialog', { name: /^Do dailies and battery: HSR-Automaton/ });
+  const modal = page.getByRole('dialog', { name: /^Do dailies and battery HSR-Automaton/ });
   const preview = modal.locator('.zzz-preview');
   await expect(preview).toContainText('Trailblaze Power spent200');
   await expect(preview).not.toContainText('Weekly Echo of War');
@@ -468,7 +486,7 @@ test('HSR macro: failed account settings leave the power to the user, never the 
     }
     return route.fallback();
   });
-  const modal = page.getByRole('dialog', { name: /^Dailies and power: HSR-Automaton/ });
+  const modal = page.getByRole('dialog', { name: /^Dailies and power HSR-Automaton/ });
   const power = modal.getByLabel('Trailblaze Power');
 
   await page.reload();
@@ -483,7 +501,7 @@ test('HSR macro: failed account settings leave the power to the user, never the 
   await expect(card.locator('select.sel-mode')).toBeEnabled({ timeout: 15_000 });
   await run(card, 'Dailies and power');
   await expect(modal.getByRole('option', { name: 'Bud of Memories' })).toBeVisible();
-  await expect(modal.getByText('No live HoYoLAB Trailblaze Power reading available.')).toBeVisible();
+  await expect(modal.getByText('No HoYoLAB reading. Enter power manually.')).toBeVisible();
   await expect(power).toHaveValue('0');
   expect(uids).toEqual([]);
 });
@@ -507,16 +525,16 @@ test('HSR: a held Echo of War lock beats the attempts HoYoLAB still shows', asyn
   await expect(card.locator('select.sel-mode')).toBeEnabled({ timeout: 15_000 });
 
   await run(card, 'Do dailies and battery');
-  const preset = page.getByRole('dialog', { name: /^Do dailies and battery: HSR-Automaton/ });
+  const preset = page.getByRole('dialog', { name: /^Do dailies and battery HSR-Automaton/ });
   await expect(preset.locator('.zzz-preview')).toContainText('Trailblaze Power spent200');
   await expect(preset.locator('.zzz-preview')).not.toContainText('Weekly Echo of War');
   await preset.getByRole('button', { name: 'Cancel' }).click();
 
   await run(card, 'Dailies and power');
-  const macro = page.getByRole('dialog', { name: /^Dailies and power: HSR-Automaton/ });
+  const macro = page.getByRole('dialog', { name: /^Dailies and power HSR-Automaton/ });
   await macro.getByRole('option', { name: 'Echo of War' }).click();
   await expect(macro.getByText('Weekly Limit Reached')).toBeVisible();
-  await expect(macro.getByRole('button', { name: 'Start Combat', exact: true })).toBeDisabled();
+  await expect(macro.getByRole('button', { name: 'Start combat', exact: true })).toBeDisabled();
 });
 
 test('HSR macro: another stage cannot start on the preview of the one before', async ({ page }) => {
@@ -534,13 +552,13 @@ test('HSR macro: another stage cannot start on the preview of the one before', a
   const card = await openCard(page, seen, [STAR_RAIL]);
   await run(card, 'Dailies and power');
 
-  const modal = page.getByRole('dialog', { name: /^Dailies and power: HSR-Automaton/ });
-  const start = modal.getByRole('button', { name: 'Start Combat', exact: true });
+  const modal = page.getByRole('dialog', { name: /^Dailies and power HSR-Automaton/ });
+  const start = modal.getByRole('button', { name: 'Start combat', exact: true });
   await expect(start).toBeEnabled();
   await modal.getByRole('option', { name: 'Echo of War' }).click();
   await expect(start).toBeDisabled();
   // the numbers stay until the new ones arrive
-  await expect(modal.locator('.zzz-preview')).toContainText('Runs1 (200)');
+  await expect(modal.locator('.zzz-preview-line')).toContainText(['Runs1', 'Power per run200']);
   release();
   await expect(modal.getByText('Weekly Limit Reached')).toBeVisible();
   await expect(start).toBeDisabled();
@@ -568,22 +586,22 @@ test('HSR: Immersifiers and coupons show the last count the PC read, as approxim
   await expect(card.locator('select.sel-mode')).toBeEnabled({ timeout: 15_000 });
   await run(card, 'Dailies and power');
 
-  const modal = page.getByRole('dialog', { name: /^Dailies and power: HSR-Automaton/ });
+  const modal = page.getByRole('dialog', { name: /^Dailies and power HSR-Automaton/ });
   const preview = modal.locator('.zzz-preview');
   await modal.getByRole('option', { name: 'Calyx (Golden)' }).click();
   await expect(modal.getByLabel('Trailblaze Power')).toHaveValue('200');
   await expect(preview).toContainText('Coupons~850');
-  await modal.getByRole('checkbox', { name: 'Weekly limits' }).check();
-  await expect(preview).toContainText('Coupons20 of ~850');
+  await modal.getByRole('button', { name: 'Ignore limits' }).click();
+  await expect(preview).toContainText('Coupons used20 of ~850');
   await modal.getByRole('option', { name: 'Ornament Extraction' }).click();
   // 200 power and 3 Immersifiers worth 40 each
   await expect(modal.getByLabel('Trailblaze Power')).toHaveValue('320');
   await expect(preview).toContainText('Immersifiers~3');
   await expect(preview).toContainText('Attempts~8');
-  await expect(preview).toContainText('Runs~2 (40, 160)');
+  await expect(preview.locator('.zzz-preview-line')).toContainText(['Runs~2', 'Power per run~40 + 160']);
   await modal.getByLabel('Trailblaze Power').fill('80');
   await expect(preview).toContainText('Trailblaze Power spent~0');
-  await modal.getByRole('button', { name: 'Start Combat', exact: true }).click();
+  await modal.getByRole('button', { name: 'Start combat', exact: true }).click();
   await expect(modal).toHaveCount(0);
   expect(writesAndRuns(seen)[0].data).toMatchObject({ pick: { typeId: 1, stageId: 1, amount: 80 } });
 });
@@ -609,7 +627,7 @@ for (const [game, entry, stages] of [
     await expect(card.locator('select.sel-mode')).toBeEnabled({ timeout: 15_000 });
     await card.locator('select.sel-mode').selectOption({ label: 'Do dailies and battery' });
 
-    const modal = page.getByRole('dialog', { name: /^Do dailies and battery:/ });
+    const modal = page.getByRole('dialog', { name: /^Do dailies and battery[ :]/ });
     const picked = modal.getByRole('listbox', { name: 'Stage', exact: true }).getByRole('option', { selected: true });
     const add = card.getByRole('button', { name: '+ Queue' });
     // a cancel queues nothing
@@ -623,7 +641,7 @@ for (const [game, entry, stages] of [
     await modal.getByLabel('Account').selectOption({ label: 'Alt' });
     await expect(picked).toHaveText(stages[1]);
     await modal.getByRole('option', { name: stages[0] }).click();
-    await modal.getByRole('button', { name: 'Add to Queue' }).click();
+    await modal.getByRole('button', { name: 'Add to queue', exact: true }).click();
 
     const row = card.getByTestId('queue-row');
     await expect(row).toHaveCount(1);
@@ -664,7 +682,7 @@ test('Escape closes the stage modal without sending anything', async ({ page }) 
   const seen: Seen = { commands: [], previews: [] };
   const card = await openCard(page, seen, [ZZZ]);
   await run(card, 'Farm mats');
-  const modal = page.getByRole('dialog', { name: /^Farm mats:/ });
+  const modal = page.getByRole('dialog', { name: /^Farm mats / });
   await expect(modal).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(modal).toHaveCount(0);

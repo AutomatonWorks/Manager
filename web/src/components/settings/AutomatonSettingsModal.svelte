@@ -46,13 +46,52 @@
   // a reply for an account (or a dialog) that is no longer the one shown is dropped
   let readSeq = 0;
 
-  async function showAccount(id: string, first?: AccountValues): Promise<void> {
+  const changes = $derived(changedValues(original, values));
+  const dirty = $derived(loaded && Object.keys(changes).length > 0);
+  const accountName = $derived(accounts.find((item) => item.id === account)?.name || account);
+  let switchTo = $state<Account>();
+  let readFailed = $state(false);
+
+  function chooseAccount(select: HTMLSelectElement): void {
+    const id = select.value;
+    if (dirty) {
+      select.value = account;
+      switchTo = accounts.find((item) => item.id === id && id !== account);
+    } else if (id !== account) {
+      void loadSettings(id);
+    }
+  }
+
+  async function loadSettings(id = ''): Promise<void> {
     const seq = ++readSeq;
+    switchTo = undefined;
     account = id;
     loaded = false;
+    readFailed = false;
     message = `Reading settings from ${hostname}...`;
     try {
-      const read = first ?? await cachedValues(clientId, automatonId, id, true);
+      let first: AccountValues | undefined;
+      if (!id) {
+        const result = await editorAccounts(clientId, automatonId, entry?.manifest?.remoteSettings?.includeFirst === true);
+        if (seq !== readSeq) {
+          return;
+        }
+        accounts = result.accounts;
+        if (!accounts.length) {
+          message = 'This automaton has no accounts yet.';
+          return;
+        }
+        const selected = initialAccount || result.active;
+        if (!accounts.some((item) => item.id === selected)) {
+          message = 'The selected account is no longer available. Choose another account.';
+          return;
+        }
+        account = selected;
+        if (selected === accounts[0].id) {
+          first = result.first;
+        }
+      }
+      const read = first ?? await cachedValues(clientId, automatonId, account, true);
       if (seq !== readSeq) {
         return;
       }
@@ -63,42 +102,21 @@
       message = '';
     } catch (error) {
       if (seq === readSeq) {
-        message = errorText(error);
+        readFailed = true;
+        message = `Could not load ${accountName || 'accounts'}. ${errorText(error)}`;
       }
     }
   }
 
   onMount(() => {
-    const seq = ++readSeq;
-    message = `Reading settings from ${hostname}...`;
-    editorAccounts(clientId, automatonId, entry?.manifest?.remoteSettings?.includeFirst === true)
-      .then(({ accounts: found, active, first }) => {
-        if (seq !== readSeq) {
-          return;
-        }
-        accounts = found;
-        if (found.length === 0) {
-          message = 'This automaton has no accounts yet.';
-          return;
-        }
-        const selected = initialAccount || active;
-        if (!found.some((item) => item.id === selected)) {
-          message = 'The selected account is no longer available. Choose another account.';
-          return;
-        }
-        void showAccount(selected, selected === found[0].id ? first : undefined);
-      })
-      .catch((error: unknown) => {
-        if (seq === readSeq) {
-          message = errorText(error);
-        }
-      });
+    void loadSettings();
     return () => {
       readSeq += 1;
     };
   });
 
   function setValue(key: string, value: unknown): void {
+    switchTo = undefined;
     values[key] = value;
     if ('problem' in parsed) {
       return;
@@ -120,8 +138,8 @@
   }
 
   async function save(): Promise<void> {
-    const changes = changedValues(original, values);
-    if (Object.keys(changes).length === 0) {
+    switchTo = undefined;
+    if (!dirty) {
       onclose();
       return;
     }
@@ -146,17 +164,19 @@
 
 <Modal id="automatonSettingsModal" titleId="autoSetTitle" {onclose}>
   {#snippet head()}
-    <h2 id="autoSetTitle">{automatonId} settings</h2>
-    {#if entry?.manifest}
-      <span class="sub">{versionLine(entry.manifest)}</span>
-    {/if}
-    <span class="spacer"></span>
+    <div class="settings-title">
+      <h2 id="autoSetTitle">{automatonId} settings</h2>
+      <span>{hostname}</span>
+      {#if entry?.manifest}
+        <span class="sub">{versionLine(entry.manifest)}</span>
+      {/if}
+    </div>
     <button class="icon quiet" aria-label="Close" onclick={onclose}>&times;</button>
   {/snippet}
   <div class="modal-body" class:settings-wide={wide}>
     {#if !online}
       <p class="settings-notice" role="status">
-        {hostname} is offline: its settings can only be read and changed while it is on.
+        {hostname} is offline. Reconnect to edit settings.
       </p>
     {/if}
     {#if 'problem' in parsed}
@@ -167,7 +187,7 @@
           {#if accounts.length > 0}
             <label class="settings-account">
               <span>Account</span>
-              <select value={account} disabled={!online || saving} onchange={(event) => void showAccount(event.currentTarget.value)}>
+              <select value={account} disabled={!online || saving} onchange={(event) => chooseAccount(event.currentTarget)}>
                 {#if !account}
                   <option value="" disabled>Choose account</option>
                 {/if}
@@ -187,12 +207,25 @@
           {/if}
         </div>
       {/if}
-      {#if message}
+      {#if switchTo}
+        {@const target = switchTo}
+        <div class="settings-notice notice-actions">
+          <span role="alert">Discard changes to {accountName} and switch to {target.name}?</span>
+          <button onclick={() => (switchTo = undefined)}>Stay</button>
+          <button class="discard" disabled={!online || saving} onclick={() => void loadSettings(target.id)}>Discard and switch</button>
+        </div>
+      {/if}
+      {#if readFailed}
+        <div class="settings-notice notice-actions">
+          <span role="alert">{message}</span>
+          <button disabled={!online || saving} onclick={() => void loadSettings(account)}>Retry</button>
+        </div>
+      {:else if message}
         <div class="empty">{message}</div>
       {/if}
       {#if loaded && shownTab}
         {#if pending}
-          <p class="settings-notice">Changes made while a macro runs are waiting for it to end; they take effect on the next run.</p>
+          <p class="settings-notice">Saved changes apply on the next run.</p>
         {/if}
         <fieldset class="settings-groups" disabled={!online || saving}>
           {#each shownTab.groups.filter((group) => !group.title) as group, index (index)}
@@ -212,12 +245,51 @@
     {/if}
   </div>
   {#snippet foot()}
-    <button class="quiet" onclick={onclose}>Cancel</button>
+    {#if dirty}
+      <span class="unsaved" role="status">Unsaved changes</span>
+    {/if}
+    <button onclick={onclose}>Cancel</button>
     <button class="primary" disabled={!loaded || !online || saving} onclick={save}>Save</button>
   {/snippet}
 </Modal>
 
 <style>
+  .settings-title, .notice-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px 12px;
+    overflow-wrap: anywhere;
+  }
+
+  .settings-title {
+    flex: 1;
+    min-width: 0;
+    color: var(--dim);
+  }
+
+  .settings-title h2 {
+    color: var(--fg);
+  }
+
+  .settings-title .sub {
+    margin-left: auto;
+  }
+
+  .notice-actions span, .unsaved {
+    margin-right: auto;
+  }
+
+  .unsaved {
+    align-self: center;
+    color: var(--warn);
+  }
+
+  .discard {
+    border-color: var(--danger);
+    color: var(--danger);
+  }
+
   .settings-groups {
     border: none;
     margin: 0;
@@ -248,6 +320,7 @@
   }
 
   .settings-account {
+    max-width: 100%;
     display: flex;
     align-items: center;
     gap: 10px;
@@ -260,6 +333,10 @@
   }
 
   @media (max-width: 760px) {
+    .settings-title .sub {
+      flex-basis: 100%;
+    }
+
     .settings-columns {
       grid-auto-flow: row;
     }

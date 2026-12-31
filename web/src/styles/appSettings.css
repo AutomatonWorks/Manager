@@ -41,91 +41,143 @@ button.foot-logout:hover {
   margin: 0 0 14px;
 }
 
-.th-row {
-  display: flex;
+.th-upcoming {
+  border-bottom: 2px solid var(--line2);
+  margin-bottom: 14px;
+  padding-bottom: 8px;
+}
+
+.th-upcoming h3 {
+  margin: 0;
+}
+
+.th-columns, .th-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 144px 144px;
   align-items: center;
-  justify-content: space-between;
   gap: 12px;
+}
+
+.th-columns {
+  color: var(--heading);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.th-columns .amber {
+  color: var(--warn);
+  text-align: center;
+}
+
+.th-columns .red {
+  color: var(--urgent);
+  text-align: center;
+}
+
+.th-row {
   padding: 9px 0;
   border-bottom: 1px solid var(--line);
 }
 
-.th-row:last-child {
-  border-bottom: none;
+.th-title .sub {
+  display: block;
 }
 
-.th-title {
-  display: flex;
-  flex-direction: column;
-  flex: none;
-  min-width: 0;
-}
-
-/* the unit the line's Urgent / Warn count in, said once instead of in every label; the steppers show it too */
-.th-unit-note {
-  font-size: 12px;
+.th-na {
+  text-align: center;
   color: var(--faint);
 }
 
-/* the Events row has a third field (Lead time): it wraps to a second line instead of overflowing */
-.th-inputs {
-  display: flex;
-  align-items: center;
-  gap: 14px;
-  flex: 1 1 0;
-  flex-wrap: wrap;
-  justify-content: flex-end;
-  row-gap: 6px;
-}
-
-/* the labels differ in length; a fixed width keeps the steppers in one column */
 .th-field-label {
-  display: inline-block;
-  width: 64px;
-  flex: none;
-  text-align: right;
-  margin-right: 6px;
+  display: none;
 }
 
-/* Phone: the title with its unit on one line, then two columns of label above stepper, each stepper as wide as
-   its column */
+.th-row .th-field {
+  flex-direction: column;
+  align-items: stretch;
+  min-width: 0;
+  gap: 4px;
+  font-size: 14px;
+}
+
+.th-row .num-value {
+  flex: 1;
+}
+
+.th-row .num-wrap input[type='number'] {
+  font-size: 16px;
+}
+
+.th-row .num-unit {
+  font-size: 13px;
+  color: var(--dim);
+}
+
+.th-row .num-btn, .th-upcoming .num-btn {
+  width: 30px;
+  font-size: 16px;
+}
+
+.th-upcoming .rem-th-box input[type='text'] {
+  width: 82px;
+  padding: 0 2px;
+  font-size: 16px;
+}
+
+/* A mixed value has no starting point for the step buttons. */
+.th-field.mixed .num-btn, .th-upcoming.mixed .num-btn {
+  display: none;
+}
+
+.th-upcoming.mixed .rem-th-box input[type='text'] {
+  width: 142px;
+}
+
+.th-row .mixed .num-wrap input[type='number'] {
+  width: 6ch;
+}
+
 @media (max-width: 640px) {
+  .th-games.seg {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+
+  .th-games .seg-btn {
+    padding-inline: 2px;
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+
+  .th-columns {
+    display: none;
+  }
+
   .th-row {
-    flex-direction: column;
-    align-items: stretch;
-    gap: 8px;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 4px 10px;
+    align-items: end;
   }
 
   .th-title {
-    flex-direction: row;
-    align-items: baseline;
-    justify-content: space-between;
-    gap: 8px;
+    grid-column: 1 / -1;
   }
 
-  .th-inputs {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 8px 12px;
-  }
-
-  .th-inputs .th-field {
-    flex-direction: column;
-    align-items: stretch;
-    gap: 4px;
+  .th-na {
+    line-height: 38px;
   }
 
   .th-field-label {
-    width: auto;
-    text-align: left;
-    margin-right: 0;
+    display: block;
+  }
+}
+
+@media (max-width: 380px) {
+  .th-row .num-btn {
+    width: 24px;
   }
 
-  .th-inputs .num-wrap {
-    display: flex;
-  }
-
-  .th-inputs .num-value {
-    flex: 1;
+  .th-games .seg-btn {
+    font-size: 12px;
   }
 }

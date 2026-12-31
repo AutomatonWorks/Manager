@@ -36,7 +36,7 @@ export function typedMinutesToSeconds(label: string, text: string): number {
 
 export async function saveRunTimeouts(launchMinutes: string, stallMinutes: string): Promise<void> {
   const body: RunTimeouts = {
-    launchTimeout: typedMinutesToSeconds('Run time limit', launchMinutes),
+    launchTimeout: typedMinutesToSeconds('Max run time', launchMinutes),
     stallTimeout: typedMinutesToSeconds('Stall timeout', stallMinutes),
   };
   await request<RunTimeouts>('/api/run_timeouts', {

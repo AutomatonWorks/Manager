@@ -85,6 +85,8 @@
 }
 
 .zzz-col-preview {
+  min-width: min(100%, 268px);
+  overflow-y: auto;
   flex: 1 1 0;
   align-items: stretch;
 }
@@ -108,11 +110,19 @@
   object-fit: contain;
 }
 
-/* Battery and the coffee choice are both per-run inputs, so they sit together. Either can hide on its own and the
-   other just takes the width. */
+/* Keep the amount and its two options together when the preview column has room. */
+.hsr-picker .zzz-col-preview {
+  min-width: min(100%, 280px);
+}
+
+.hsr-picker .zzz-inline {
+  column-gap: 6px;
+}
+
 .zzz-inline {
   display: flex;
-  gap: 12px;
+  flex-wrap: wrap;
+  gap: 0 12px;
   align-items: flex-start;
 }
 
@@ -122,7 +132,7 @@
 
 .zzz-inline > .zzz-coffee-col {
   flex: 1;
-  min-width: 0;
+  min-width: 142px;
 }
 
 .zzz-field {
@@ -132,15 +142,15 @@
 .zzz-field label,
 .zzz-coffee-heading {
   display: block;
-  font-size: 12px;
-  color: var(--dim);
+  font-size: 14px;
+  color: var(--heading);
   margin-bottom: 5px;
   font-weight: 600;
 }
 
 .zzz-prefill-note {
-  font-size: 11.5px;
-  color: var(--faint);
+  font-size: 13px;
+  color: var(--dim);
   margin: 0 0 10px;
 }
 
@@ -170,33 +180,35 @@
   background: var(--panel2);
 }
 
-.zzz-coffee-row label {
+.stage-options {
   display: flex;
-  align-items: center;
-  gap: 8px;
-  font-size: 13px;
-  cursor: pointer;
+  margin-bottom: 10px;
+}
+
+.stage-options button {
   flex: 1;
-  margin: 0;
+  padding: 4px 2px;
+  min-height: 46px;
+  border-radius: var(--radius) 0 0 var(--radius);
 }
 
-.zzz-coffee-row input[type='checkbox'] {
-  width: 16px;
-  height: 16px;
-  accent-color: var(--accent);
-  flex: none;
+.stage-options button + button {
+  border-radius: 0 var(--radius) var(--radius) 0;
 }
 
-.zzz-coffee-row.disabled {
-  opacity: 0.6;
+.stage-options button[aria-pressed='true'] {
+  color: var(--heading);
+  border-color: var(--accent);
+  background: var(--accent-bg);
+  font-weight: 700;
 }
 
-.zzz-coffee-row.disabled label {
-  cursor: default;
+.zzz-inline:has(.stage-options) .num-wrap {
+  min-height: 46px;
 }
 
 .zzz-preview {
-  font-size: 12.5px;
+  font-size: 13px;
   color: var(--dim);
   border-top: 1px solid var(--line);
   padding-top: 10px;
@@ -206,6 +218,19 @@
   display: flex;
   justify-content: space-between;
   padding: 2px 0;
+  gap: 8px;
+  align-items: baseline;
+  font-variant-numeric: tabular-nums;
+}
+
+.zzz-preview-line span:last-child {
+  text-align: right;
+}
+
+.zzz-preview-line:not(.breakdown) span:last-child {
+  color: var(--fg);
+  font-size: 15px;
+  font-weight: 700;
 }
 
 /* Why the run cannot start, or only starts "Anyway": pinned to the bottom of the pane, right above the button. The

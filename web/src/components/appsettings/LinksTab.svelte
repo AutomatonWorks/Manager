@@ -23,6 +23,15 @@
   let { draft = $bindable(), style = $bindable(), types, onedit }: Props = $props();
 
   const games = $derived(calendar.payload?.games ?? []);
+  const headerSample = $derived(draft.links.find((link) => link.url && iconSrc(link)));
+  const noteSample = $derived(draft.links.find((link) => Object.keys(link.gameLinks).length && iconSrc(link)));
+
+  function useDefaultIcon(event: Event): void {
+    const image = event.currentTarget as HTMLImageElement;
+    if (image.getAttribute('src') !== '/icon.svg') {
+      image.src = '/icon.svg';
+    }
+  }
 
   function shortLabel(key: string): string {
     return games.find((game) => game.key === key)?.shortLabel ?? key;
@@ -59,32 +68,33 @@
   }
 </script>
 
-<p class="sub settings-intro">Shown as small icons in the header.</p>
-<div class="settings-row icon-sizes">
-  <label class="size-field"
-    ><span>Header icon size</span>
-    <NumberStepper id="linkIconSize" value={style.size} min={MIN_ICON_SIZE} max={MAX_ICON_SIZE} unit="px" disabled={false}
-      onchange={(value) => setSize('size', value)} /></label
-  >
-  <label class="size-field"
-    ><span>Game note icon size</span>
-    <NumberStepper id="noteLinkIconSize" value={style.noteSize} min={MIN_ICON_SIZE} max={MAX_ICON_SIZE} unit="px" disabled={false}
-      onchange={(value) => setSize('noteSize', value)} /></label
-  >
+{#snippet sizeField(field: 'size' | 'noteSize', id: string, label: string, sample: DraftLink | undefined)}
+  {@const pixels = clampIconSize(style[field])}
+  <div class="size-field">
+    <label for={id}>{label}</label>
+    <img class:grayscale-preview={(field === 'size') && style.restyle} alt="" referrerpolicy="no-referrer"
+      src={sample ? iconSrc(sample) : '/icon.svg'} width={pixels} height={pixels} onerror={useDefaultIcon} />
+    <NumberStepper {id} label={`${label} icon size`} value={style[field]} min={MIN_ICON_SIZE} max={MAX_ICON_SIZE} unit="px" disabled={false}
+      onchange={(value) => setSize(field, value)} />
+  </div>
+{/snippet}
+
+<h3>Icon size</h3>
+<div class="icon-sizes">
+  {@render sizeField('size', 'linkIconSize', 'Header', headerSample)}
+  {@render sizeField('noteSize', 'noteLinkIconSize', 'Game Notes', noteSample)}
 </div>
 <div class="settings-row">
-  <div>
-    <div>Restyle icons</div>
-    <div class="desc">Grayscale filter the favicons.</div>
-  </div>
+  <label for="linkIconRestyle">Grayscale icons in header and mobile menu</label>
   <label class="switch"
-    ><input type="checkbox" id="linkIconRestyle" aria-label="Restyle icons" checked={style.restyle} onchange={(event) => setRestyle(event.currentTarget.checked)} /><span
+    ><input type="checkbox" id="linkIconRestyle" checked={style.restyle} onchange={(event) => setRestyle(event.currentTarget.checked)} /><span
       class="track"
     ></span></label
   >
 </div>
 <hr class="settings-sep" />
 <div class="sched-form">
+  <h3>Links</h3>
   <button class="primary" onclick={() => onedit(null)}>Add link</button>
 </div>
 <div class="links-list">
@@ -94,13 +104,12 @@
       <span class="when"><img src={iconSrc(link) || undefined} alt="" referrerpolicy="no-referrer" /></span>
       <span class="info">
         <div class="link-name"><DragName name={link.name} onmove={move} /></div>
-        {#if Object.keys(link.gameLinks).length}
-          <div class="link-games">
-            {#each sortGameKeys(Object.keys(link.gameLinks), games.map((game) => game.key)) as game (game)}
-              <span class="tag">{shortLabel(game)}</span>
-            {/each}
-          </div>
-        {/if}
+        <div class="link-games">
+          {#if link.url}<span class="tag">Header</span>{/if}
+          {#each sortGameKeys(Object.keys(link.gameLinks), games.map((game) => game.key)) as game (game)}
+            <span class="tag">{shortLabel(game)}</span>
+          {/each}
+        </div>
       </span>
       <span class="link-type">{types[link.type] ?? ''}</span>
       <MoveButtons label={link.name} first={index === 0} last={index === draft.links.length - 1} onmove={(delta) => move(index, index + delta)} />
@@ -113,13 +122,31 @@
 </div>
 
 <style>
-  .settings-intro {
-    margin: 0 0 10px;
+  h3 {
+    margin: 0;
+  }
+
+  .sched-form {
+    justify-content: space-between;
+  }
+
+  .icon-sizes {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 270px), 1fr));
+    gap: 8px 16px;
+    padding: 10px 0;
+    border-bottom: 1px solid var(--line);
   }
 
   .size-field {
-    display: flex;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 64px auto;
     align-items: center;
-    gap: 10px;
+    gap: 6px;
+  }
+
+  .size-field img {
+    justify-self: center;
+    border-radius: 3px;
   }
 </style>

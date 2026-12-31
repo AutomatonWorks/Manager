@@ -36,7 +36,7 @@ describe('the amount field', () => {
 });
 
 describe('the coffee row', () => {
-  const choose = { espresso: false, dailiesDone: false, presetChoice: true };
+  const choose = { dailiesDone: false, presetChoice: true };
 
   it('is never there for the combat flow', () => {
     expect(coffeeView('combat', 'choose', choose)).toBeNull();
@@ -44,17 +44,16 @@ describe('the coffee row', () => {
   });
 
   it('is the claimed coffee for the interactive bonus', () => {
-    expect(coffeeView('interactive', 'choose', choose)).toEqual({ claimed: false, locked: false, label: 'Special (+80)' });
-    expect(coffeeView('interactive', 'choose', { ...choose, espresso: true })).toEqual({ claimed: false, locked: false, label: 'Espresso (+60)' });
+    expect(coffeeView('interactive', 'choose', choose)).toEqual({ claimed: false, locked: false });
   });
 
   it('is gone for a type with no bonus and locked for a type fixed to Special', () => {
     expect(coffeeView('interactive', 'hidden', choose)).toBeNull();
-    expect(coffeeView('interactive', 'off', { ...choose, espresso: true })).toEqual({ claimed: false, locked: true, label: 'Special only' });
+    expect(coffeeView('interactive', 'off', choose)).toEqual({ claimed: false, locked: true });
   });
 
   it('is the coffee the preset run drinks, for any type, when the automaton offers it', () => {
-    expect(coffeeView('preset', 'off', { ...choose, espresso: true })).toEqual({ claimed: false, locked: false, label: 'Espresso (60)' });
+    expect(coffeeView('preset', 'off', choose)).toEqual({ claimed: false, locked: false });
     expect(coffeeView('preset', 'choose', { ...choose, presetChoice: false })).toBeNull();
   });
 
@@ -94,11 +93,19 @@ describe('the preview', () => {
     expect(previewView(reply)).toEqual({
       lines: [
         { label: 'Battery spent', value: '160' },
-        { label: 'Runs', value: '2 (80, 80)' },
+        { label: 'Runs', value: '2' },
+        { label: 'Battery per run', value: '2 \u00d7 80', breakdown: true },
       ],
       note: '',
       insufficient: false,
     });
+  });
+
+  it('groups equal costs and keeps the remaining run separate', () => {
+    const runs = Array<number>(20).fill(100);
+    expect(previewView({ batterySpent: 2000, runs }).lines[2].value).toBe('20 \u00d7 100');
+    expect(previewView({ batterySpent: 2060, runs: [...runs, 60] }).lines[2].value).toBe('20 \u00d7 100 + 60');
+    expect(previewView({ batterySpent: 80, runs: [80] }).lines[2].value).toBe('80');
   });
 
   it('says there is not enough battery instead of a run that cannot happen', () => {
@@ -110,8 +117,8 @@ describe('the preview', () => {
   });
 
   it('turns the button into Start Combat Anyway only once insufficient is confirmed', () => {
-    expect(confirmLabel(false)).toBe('Start Combat');
-    expect(confirmLabel(true)).toBe('Start Combat Anyway');
+    expect(confirmLabel(false)).toBe('Start combat');
+    expect(confirmLabel(true)).toBe('Start combat anyway');
   });
 });
 

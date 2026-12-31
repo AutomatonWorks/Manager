@@ -73,6 +73,26 @@
   display: block;
 }
 
+.source-row > :first-child {
+  overflow-wrap: anywhere;
+}
+
+.source-count {
+  flex: none;
+  white-space: nowrap;
+  font-size: 14px;
+}
+
+button.source-danger {
+  color: var(--danger);
+  border-color: var(--danger);
+  background: transparent;
+}
+
+button.source-danger:hover {
+  background: var(--danger-bg);
+}
+
 .source-error {
   display: block;
   color: var(--urgent);
@@ -93,14 +113,26 @@
 }
 
 .rule-text {
-  flex: 1;
+  flex: 1 1 180px;
   min-width: 0;
   overflow-wrap: anywhere;
 }
 
+.rule-text strong {
+  color: var(--heading);
+  font-weight: 600;
+}
+
 .rule-actions {
   display: flex;
-  gap: 4px;
+  gap: 6px;
+  margin-left: auto;
+}
+
+@media (max-width: 480px) {
+  .rule-item {
+    flex-wrap: wrap;
+  }
 }
 
 /* ---------- the "Mark as duplicate" picker ---------- */

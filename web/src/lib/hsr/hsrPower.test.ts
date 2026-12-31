@@ -10,7 +10,17 @@ describe('the HSR preset preview', () => {
     expect(hsrPreviewView({ powerSpent: 280, attempts: 7, runs: [240, 40], ...NO_ECHO }).lines).toEqual([
       { label: 'Trailblaze Power spent', value: '280' },
       { label: 'Attempts', value: '7' },
-      { label: 'Runs', value: '2 (240, 40)' },
+      { label: 'Runs', value: '2' },
+      { label: 'Power per run', value: '240 + 40', breakdown: true },
+    ]);
+  });
+
+  it('groups equal costs without conflating attempts and runs', () => {
+    const view = hsrPreviewView({ powerSpent: 600, attempts: 60, runs: [200, 200, 200], ...NO_ECHO });
+    expect(view.lines.slice(1)).toEqual([
+      { label: 'Attempts', value: '60' },
+      { label: 'Runs', value: '3' },
+      { label: 'Power per run', value: '3 \u00d7 200', breakdown: true },
     ]);
   });
 
@@ -25,7 +35,8 @@ describe('the HSR preset preview', () => {
     expect(hsrPreviewView({ powerSpent: 140, attempts: 14, runs: [140], ...NO_ECHO, echoSpent: 60, echoAttempts: 2 }).lines).toEqual([
       echo,
       { label: 'Preset stage', value: '140 (14x)' },
-      { label: 'Runs', value: '1 (140)' },
+      { label: 'Runs', value: '1' },
+      { label: 'Power per run', value: '140', breakdown: true },
     ]);
     expect(hsrPreviewView({ powerSpent: 0, attempts: 0, runs: [], ...NO_ECHO, echoSpent: 60, echoAttempts: 2 })).toEqual({ lines: [echo], note: NO_POWER_LEFT, blocked: false, insufficient: false });
   });
@@ -46,7 +57,7 @@ describe('the HSR preset preview', () => {
     const reply = { powerSpent: 200, attempts: 8, runs: [120, 80], ...NO_ECHO, immersifiers: 3 };
     const view = hsrPreviewView(reply, { quickFarm: false, immersifiers: { count: 3, at: AT } });
     expect(view.lines.map((line) => [line.label, line.value])).toEqual([
-      ['Immersifiers', '~3'], ['Trailblaze Power spent', '~200'], ['Attempts', '~8'], ['Runs', '~2 (120, 80)'],
+      ['Immersifiers', '~3'], ['Trailblaze Power spent', '~200'], ['Attempts', '~8'], ['Runs', '~2'], ['Power per run', '~120 + 80'],
     ]);
     expect(view.lines[0].title).toContain('Last read in game: ');
   });
@@ -57,10 +68,10 @@ describe('the HSR preset preview', () => {
   });
 
   it.each([
-    [850, false, [['Coupons', '~850'], ['Runs', '1 (240)']]],
-    [850, true, [['Coupons', '24 of ~850']]],
+    [850, false, [['Coupons', '~850'], ['Runs', '1'], ['Power per run', '240']]],
+    [850, true, [['Coupons used', '24 of ~850']]],
     // 3 coupons an attempt: 10 of them pay for three
-    [10, true, [['Coupons', '9 of ~10'], ['Attempts left to fight', '~5']]],
+    [10, true, [['Coupons used', '9 of ~10'], ['Attempts left to fight', '~5']]],
   ])('shows the last %i coupons, Quick Farm %s', (count, quickFarm, expected) => {
     const lines = hsrPreviewView({ powerSpent: 240, attempts: 8, runs: [240], ...NO_ECHO }, { quickFarm, coupons: { count, at: AT } }).lines;
     expect(lines.slice(2).map((line) => [line.label, line.value])).toEqual(expected);

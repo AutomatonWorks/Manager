@@ -23,13 +23,11 @@
   }
 </script>
 
-<p class="sub settings-intro">
-  Tracked games and the order they are displayed, from left to right.
-</p>
+<h3>Dashboard order</h3>
 {#each games as game, index (game.key)}
-  <div class="settings-row drag-row" data-key={game.key} data-game={game.key}>
+  <div class="settings-row drag-row game-row" data-key={game.key} data-game={game.key}>
     <DragGrip onmove={move} />
-    <div><DragName name={game.label} onmove={move} /></div>
+    <div class:off={!game.enabled}><DragName name={game.label} onmove={move} /></div>
     <div class="game-row-actions">
       <MoveButtons label={game.label} first={index === 0} last={index === games.length - 1} onmove={(delta) => move(index, index + delta)} />
       <label class="switch"
@@ -40,13 +38,23 @@
 {/each}
 
 <style>
-  .settings-intro {
-    margin: 0 0 10px;
+  h3 {
+    margin: 0;
+    line-height: 1.3;
+  }
+
+  .game-row {
+    --drag-dots-color: var(--dim);
+    --drag-dots-opacity: 1;
+  }
+
+  .off {
+    color: var(--dim);
   }
 
   .game-row-actions {
     display: flex;
     align-items: center;
-    gap: 6px;
+    gap: 16px;
   }
 </style>

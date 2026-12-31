@@ -112,6 +112,7 @@
 
   .card-choice {
     min-width: 0;
+    overflow-wrap: anywhere;
   }
 
   /* a row on phones too: the switches have to stay under their titles */
@@ -139,6 +140,22 @@
     .line-group-head,
     .card-choice-actions {
       gap: 0;
+    }
+  }
+
+  /* too narrow for the account beside the arrows and both switches: they go under it */
+  @media (max-width: 380px) {
+    .settings-row.choice-row.drag-row {
+      flex-wrap: wrap;
+      row-gap: 6px;
+    }
+
+    .choice-row.drag-row > .card-choice {
+      flex: 1 1 calc(100% - 22px);
+    }
+
+    .choice-row.drag-row > .card-choice-actions {
+      margin-left: auto;
     }
   }
 </style>

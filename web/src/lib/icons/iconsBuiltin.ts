@@ -51,6 +51,8 @@ const GLYPHS = {
   // a run's report
   report: { strokeWidth: 1.8, body: '<path d="M5 3h10l4 4v14H5z"/><path d="M14 3v5h5M8 13h8M8 17h6"/>' },
   chevron: { strokeWidth: 2, body: '<path d="m9 6 6 6-6 6"/>' },
+  chevronUp: { strokeWidth: 2, body: '<path d="m6 15 6-6 6 6"/>' },
+  chevronDown: { strokeWidth: 2, body: '<path d="m6 9 6 6 6-6"/>' },
   // the empty state of the "choose an icon" button
   face: {
     strokeWidth: 1.7,

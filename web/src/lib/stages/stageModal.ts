@@ -33,17 +33,16 @@ export type CoffeeView =
   /** today's coffee is already claimed (dailies done), so there is nothing to choose */
   | { claimed: true }
   /** locked: the type fixes the coffee (Area Patrol is always Special) */
-  | { claimed: false; locked: boolean; label: string };
+  | { claimed: false; locked: boolean };
 
 export interface CoffeeState {
-  espresso: boolean;
   dailiesDone: boolean;
   /** the automaton offers its preset coffee as a setting the preset flow can write */
   presetChoice: boolean;
 }
 
 /** The coffee section (Ultra's zzz/coffee.js), or null when there is none: the combat flow ignores the coffee and
-    Notorious Hunt has no bonus. The interactive checkbox is the bonus the macro claims; the preset one is the coffee
+    Notorious Hunt has no bonus. The interactive choice is the bonus the macro claims; the preset one is the coffee
     the preset run drinks, for every type. */
 export function coffeeView(flow: PreviewFlow, mode: CoffeeMode, state: CoffeeState): CoffeeView | null {
   if ((flow === 'combat') || ((flow === 'interactive') && (mode === 'hidden'))) {
@@ -53,12 +52,9 @@ export function coffeeView(flow: PreviewFlow, mode: CoffeeMode, state: CoffeeSta
     return { claimed: true };
   }
   if (flow === 'preset') {
-    return state.presetChoice ? { claimed: false, locked: false, label: state.espresso ? 'Espresso (60)' : 'Special (80)' } : null;
+    return state.presetChoice ? { claimed: false, locked: false } : null;
   }
-  if (mode === 'off') {
-    return { claimed: false, locked: true, label: 'Special only' };
-  }
-  return { claimed: false, locked: false, label: state.espresso ? 'Espresso (+60)' : 'Special (+80)' };
+  return { claimed: false, locked: mode === 'off' };
 }
 
 export interface PrefillNote {
@@ -73,16 +69,24 @@ export function prefillNote(flow: PreviewFlow, type: StageTypeInfo | undefined, 
     return null;
   }
   if (!prefill.available) {
-    return { text: 'No live HoYoLAB battery reading available. Enter an amount manually.', stale: false };
+    return { text: 'No HoYoLAB reading. Enter battery manually.', stale: false };
   }
   return prefill.stale === null ? null : { text: `HoYoLAB reading is stale (as of ${prefill.stale})`, stale: true };
 }
 
 export interface PreviewView {
-  lines: { label: string; value: string }[];
+  lines: { label: string; value: string; breakdown?: boolean }[];
   note: string;
   /** a preview CONFIRMED the battery does not pay for one run; unknown (not loaded yet) is never insufficient */
   insufficient: boolean;
+}
+
+export function costPerRun(runs: number[]): string {
+  const counts = new Map<number, number>();
+  for (const cost of runs) {
+    counts.set(cost, (counts.get(cost) ?? 0) + 1);
+  }
+  return Array.from(counts, ([cost, count]) => count === 1 ? String(cost) : `${count} \u00d7 ${cost}`).join(' + ');
 }
 
 export function previewView(reply: PreviewReply | null): PreviewView {
@@ -98,7 +102,8 @@ export function previewView(reply: PreviewReply | null): PreviewView {
   return {
     lines: [
       { label: 'Battery spent', value: String(reply.batterySpent) },
-      { label: 'Runs', value: `${reply.runs.length} (${reply.runs.join(', ')})` },
+      { label: 'Runs', value: String(reply.runs.length) },
+      { label: 'Battery per run', value: costPerRun(reply.runs), breakdown: true },
     ],
     note: '',
     insufficient: false,
@@ -106,7 +111,7 @@ export function previewView(reply: PreviewReply | null): PreviewView {
 }
 
 export function confirmLabel(insufficient: boolean): string {
-  return insufficient ? 'Start Combat Anyway' : 'Start Combat';
+  return insufficient ? 'Start combat anyway' : 'Start combat';
 }
 
 export interface PickState {

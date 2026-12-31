@@ -65,7 +65,8 @@
 }
 
 /* restyled (the default): favicons flattened to grayscale, tuned per theme */
-.hdr-links:not(.no-restyle) .hdr-link img {
+.hdr-links:not(.no-restyle) .hdr-link img,
+.grayscale-preview {
   filter: grayscale(1) contrast(1.15) brightness(1.05);
   opacity: 0.85;
   transition:
@@ -78,7 +79,8 @@
   filter: grayscale(1) contrast(1.2) brightness(1.15);
 }
 
-:root[data-theme='light'] .hdr-links:not(.no-restyle) .hdr-link img {
+:root[data-theme='light'] .hdr-links:not(.no-restyle) .hdr-link img,
+:root[data-theme='light'] .grayscale-preview {
   filter: grayscale(1) contrast(1.25) brightness(0.55);
 }
 
@@ -222,13 +224,15 @@
 
 .sched-row .info {
   flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
   font-size: 12.5px;
   color: var(--dim);
 }
 
 .sched-row .link-name {
   color: var(--fg);
-  font-size: 13px;
+  font-size: 15px;
 }
 
 /* a link's games, as the badge a client card uses for its automatons */
@@ -250,6 +254,14 @@
   text-align: right;
   white-space: nowrap;
   padding-right: 6px;
+}
+
+@media (max-width: 640px) {
+  .sched-row.drag-row > .link-type {
+    white-space: normal;
+    overflow-wrap: anywhere;
+    padding-right: 0;
+  }
 }
 
 .cal-del {

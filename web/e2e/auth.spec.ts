@@ -44,6 +44,53 @@ test('the login screen refuses a wrong password, lets the right one in and logs 
   await expect(page.locator('#loginScreen')).toBeVisible();
 });
 
+test('Access identifies the account and points to the password field that needs correcting', async ({ page }) => {
+  await openLoginScreen(page);
+  await logIn(page, PASSWORD);
+  await openAccessTab(page);
+  const settings = page.locator('#settingsModal');
+  await expect(settings.getByRole('heading', { name: 'Signed in as' })).toBeVisible();
+  await expect(settings.getByTestId('access-email')).toHaveText(EMAIL);
+  await settings.getByRole('button', { name: 'Change password' }).click();
+  const dialog = page.locator('#passwordModal');
+  const current = dialog.getByLabel('Current password');
+  const next = dialog.getByLabel('New password', { exact: true });
+  const confirm = dialog.getByLabel('Confirm new password');
+  const submit = dialog.getByRole('button', { name: 'Change password' });
+  const invalid = dialog.locator('[aria-invalid="true"]');
+  const alert = dialog.getByRole('alert');
+  await current.fill('incorrect');
+  await next.fill('short');
+  await expect(next).toHaveAccessibleDescription('8+ characters');
+  await expect(dialog.getByText('8+ characters')).toBeVisible();
+  await submit.click();
+  await expect(invalid).toHaveCount(1);
+  await expect(next).toBeFocused();
+  await expect(next).toHaveAccessibleDescription(/needs at least 8 characters/);
+  await confirm.fill('different');
+  await expect(alert).toContainText('at least 8 characters');
+
+  await next.fill(OTHER_PASSWORD);
+  await expect(alert).toHaveCount(0);
+  await submit.click();
+  await expect(invalid).toHaveCount(1);
+  await expect(confirm).toBeFocused();
+  await expect(confirm).toHaveAccessibleDescription("The passwords don't match.");
+
+  await confirm.fill(OTHER_PASSWORD);
+  await expect(alert).toHaveCount(0);
+  await submit.click();
+  await expect(current).toHaveAccessibleDescription('The current password is wrong.');
+  await expect(current).toBeFocused();
+  await expect(invalid).toHaveCount(1);
+  await current.clear();
+  await expect(alert).toHaveCount(0);
+  await expect(dialog.getByText('Other browsers will be signed out.')).toBeVisible();
+  await dialog.getByRole('button', { name: 'Cancel' }).click();
+  await expect(dialog).toHaveCount(0);
+  await expect(settings).toBeVisible();
+});
+
 test('Settings > Access changes the password and this browser stays in', async ({ page, baseURL }) => {
   await openLoginScreen(page);
   await logIn(page, PASSWORD);

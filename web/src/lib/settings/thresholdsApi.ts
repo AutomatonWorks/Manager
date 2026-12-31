@@ -3,6 +3,7 @@
 
 import { request } from '../api';
 import type { GameKey } from '../calendar/calendarTypes';
+import { durationError, parseDuration } from '../calendar/editing/thresholdDuration';
 
 export type ThresholdLine = Record<string, number | boolean>;
 export type ThresholdTable = Partial<Record<GameKey, Record<string, ThresholdLine>>>;
@@ -14,19 +15,57 @@ export interface ThresholdData {
   fields: Partial<Record<GameKey, { line: string; label: string }[]>>;
 }
 
-/** [field, colour class, label, unit, min, max, step]: one control per numeric field a line has, in this order. */
-export const FIELD_SHAPES: [string, string, string, string, number, number, number][] = [
+export const MAX_LEAD_HOURS = 720;
+
+/** [field, colour class, label, unit, min, max, step], in display order. */
+export const FIELD_SHAPES = [
+  ['amber_h', 'amber', 'Warning', 'h', 1, 168, 0.5],
   ['red_h', 'red', 'Urgent', 'h', 1, 168, 0.5],
-  ['amber_h', 'amber', 'Warn', 'h', 1, 168, 0.5],
+  ['warn_pct', 'amber', 'Warning', '%', 0, 100, 1],
   ['urgent_pct', 'red', 'Urgent', '%', 0, 100, 1],
-  ['warn_pct', 'amber', 'Warn', '%', 0, 100, 1],
-  // not a traffic-light stage: how far before an item's start it moves from Upcoming onto the card
-  ['lead_h', '', 'Lead time', 'h', 1, 720, 1],
+] as const;
+
+const RANGES = [
+  ...FIELD_SHAPES.map(([key, , , , min, max]) => [key, min, max] as const),
+  ['lead_h', 1, MAX_LEAD_HOURS] as const,
 ];
 
-/** What a line's Urgent / Warn count: hours left, or the share of an item's time left (the events line). */
-export function thresholdUnitNote(values: Record<string, unknown>): string {
-  return ('urgent_pct' in values) ? '% of time remaining' : 'hours remaining';
+/** Only explicit edits apply across games. Empty fields keep each game's original value. */
+export interface SharedEdits {
+  leadText?: string;
+  events: Record<string, number>;
+  banner: Record<string, number>;
+}
+
+export function commonValue(data: ThresholdData, line: string, field: string): number | null {
+  const values = data.games.map((game) => data.thresholds[game]?.[line]?.[field]);
+  const first = values[0];
+  return ((typeof first === 'number') && values.every((value) => value === first)) ? first : null;
+}
+
+export function leadProblem(text = ''): string {
+  const problem = durationError(text, '', MAX_LEAD_HOURS);
+  const hours = parseDuration(text);
+  return ((hours !== null) && (hours < 1)) ? 'Enter at least 1h.' : problem;
+}
+
+export function editedThresholds(data: ThresholdData, edits: SharedEdits): ThresholdTable {
+  const table = structuredClone(data.thresholds);
+  const lead = parseDuration(edits.leadText ?? '');
+  for (const game of data.games) {
+    const lines = table[game];
+    if (lines?.events) {
+      Object.assign(lines.events, edits.events);
+      if (lead !== null) {
+        lines.events.lead_h = lead;
+      }
+    }
+    if (lines?.banner) {
+      Object.assign(lines.banner, edits.banner);
+    }
+  }
+  clampFields(table);
+  return table;
 }
 
 /** A value clamped to the field's range and rounded to one decimal. */
@@ -34,12 +73,11 @@ export function clampedField(value: number, min: number, max: number): number {
   return Math.round(Math.min(max, Math.max(min, value)) * 10) / 10;
 }
 
-/** The table with every numeric field clamped to its range, as Save sends it. */
-export function clampedTable(table: ThresholdTable): ThresholdTable {
-  const result: ThresholdTable = structuredClone(table);
-  for (const lines of Object.values(result)) {
+/** Clamp the copy sent by Save, leaving the draft as typed. */
+function clampFields(table: ThresholdTable): void {
+  for (const lines of Object.values(table)) {
     for (const values of Object.values(lines)) {
-      for (const [field, , , , min, max] of FIELD_SHAPES) {
+      for (const [field, min, max] of RANGES) {
         const value = values[field];
         if (typeof value === 'number') {
           values[field] = clampedField(value, min, max);
@@ -47,7 +85,6 @@ export function clampedTable(table: ThresholdTable): ThresholdTable {
       }
     }
   }
-  return result;
 }
 
 export function fetchThresholds(): Promise<ThresholdData> {

@@ -88,10 +88,11 @@ const TEAM_VALUES = {
   MiyabiEnabled: false, MiyabiSlot: 2, MiyabiMindscape: 1, YsgEnabled: true, YsgSlot: 3, YsgMindscape: 0,
 };
 
-async function withTeamAutomaton(page: Page, writes: unknown[]): Promise<void> {
+async function withTeamAutomaton(page: Page, writes: unknown[], pending = false): Promise<void> {
   await page.route('**/api/clients', async (route: Route) => {
     const response = await route.fetch();
     const body = await response.json();
+    body.clients[0].name = 'Desktop-Yamato';
     body.clients[0].automatons = [{
       id: 'Zed-Automaton',
       status: { state: 'idle', macro: '', step: '', run: null, lastEnd: null },
@@ -109,7 +110,7 @@ async function withTeamAutomaton(page: Page, writes: unknown[]): Promise<void> {
     if (op === 'accounts') {
       result = { ok: true, accounts: [{ id: '0', name: 'Yamato' }, { id: '7', name: 'Alt' }], active: '0' };
       if (request.data.request.includeFirst) {
-        result.first = { values: TEAM_VALUES, pending: false };
+        result.first = { values: TEAM_VALUES, pending };
       }
     } else if (op === 'read') {
       const values = request.data.request.account === '7' ? { ...TEAM_VALUES, Area: 2, Agents: [22], YsgMindscape: 1 } : TEAM_VALUES;
@@ -123,6 +124,72 @@ async function withTeamAutomaton(page: Page, writes: unknown[]): Promise<void> {
 
 test.afterEach(async ({ page }) => {
   await page.unrouteAll({ behavior: 'ignoreErrors' });
+});
+
+test('switching accounts preserves edits until discard is confirmed', async ({ page }) => {
+  const writes: unknown[] = [];
+  await withTeamAutomaton(page, writes, true);
+  await page.goto('/');
+  await page.locator('#clients .run-account select').selectOption('0');
+  await page.getByRole('button', { name: 'Settings for Zed-Automaton' }).click();
+  const modal = page.getByRole('dialog', { name: 'Zed-Automaton settings', exact: true });
+  const account = modal.getByRole('combobox', { name: 'Account', exact: true });
+  const coffee = modal.getByLabel('Daily coffee');
+  const unsaved = modal.getByText('Unsaved changes');
+  await expect(modal.getByText('Desktop-Yamato')).toBeVisible();
+  await expect(modal.getByText('v3.3.52 - commons 2.55.0')).toBeVisible();
+  await expect(modal.getByText('Saved changes apply on the next run.')).toBeVisible();
+  await expect(modal.getByText('Coffee to drink daily.')).toBeVisible();
+  await coffee.selectOption({ label: '60' });
+  await expect(unsaved).toBeVisible();
+  await account.selectOption('7');
+  await expect(account).toHaveValue('0');
+  await expect(modal.getByText('Discard changes to Yamato and switch to Alt?')).toBeVisible();
+  await page.setViewportSize({ width: 375, height: 720 });
+  await expect(modal.getByRole('button', { name: 'Close' })).toBeInViewport();
+  await modal.getByRole('button', { name: 'Stay' }).click();
+  await expect(coffee.locator('option:checked')).toHaveText('60');
+  await coffee.selectOption({ label: '80' });
+  await expect(unsaved).toHaveCount(0);
+  await account.selectOption('7');
+  await expect(modal.getByLabel('Dailies area').locator('option:checked')).toHaveText('Waifei');
+  await coffee.selectOption({ label: '60' });
+  await account.selectOption('0');
+  await modal.getByRole('button', { name: 'Discard and switch' }).click();
+  await expect(coffee.locator('option:checked')).toHaveText('80');
+  await expect(account).toHaveValue('0');
+  await expect(unsaved).toHaveCount(0);
+  await coffee.selectOption({ label: '60' });
+  await account.selectOption('7');
+  await modal.getByRole('button', { name: 'Save' }).click();
+  await expect(modal).toHaveCount(0);
+  expect(writes).toEqual([{ op: 'write', account: '0', values: { coffee: 60 }, source: 'dashboard' }]);
+});
+
+test('retry repeats the failed account list or individual settings read', async ({ page }) => {
+  await withTeamAutomaton(page, []);
+  await page.goto('/');
+  await page.locator('#clients .run-account select').selectOption('0');
+  const failures = new Set(['accounts', 'read']);
+  await page.route('**/api/clients/*/command', async (route) => {
+    const request = route.request().postDataJSON().data.request;
+    if ((request?.includeFirst || request?.account === '7') && failures.delete(request.op)) {
+      await route.fulfill({ json: { ok: true, result: { ok: false, error: 'Connection timed out.' } } });
+      return;
+    }
+    await route.fallback();
+  });
+  await page.getByRole('button', { name: 'Settings for Zed-Automaton' }).click();
+  const modal = page.getByRole('dialog', { name: 'Zed-Automaton settings' });
+  const retry = modal.getByRole('button', { name: 'Retry' });
+  await expect(modal.getByText('Could not load accounts. Connection timed out.')).toBeVisible();
+  await retry.click();
+  await expect(modal.getByLabel('Daily coffee')).toBeVisible();
+  await modal.getByRole('combobox', { name: 'Account', exact: true }).selectOption('7');
+  await expect(modal.getByText('Could not load Alt. Connection timed out.')).toBeVisible();
+  await retry.click();
+  await expect(modal.getByLabel('Dailies area').locator('option:checked')).toHaveText('Waifei');
+  await expect(retry).toHaveCount(0);
 });
 
 test('game settings reads and saves the account picked on the card', async ({ page }) => {

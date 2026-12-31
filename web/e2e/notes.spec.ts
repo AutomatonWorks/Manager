@@ -1,5 +1,6 @@
 import { expect, test, type Locator, type Page, type Request } from './test';
 import { dragRow } from './dragRow';
+import { expectMoveButtons } from './moveButtons';
 
 // The Game notes panel with the notes routes mocked: the data is invented, the manager's own calendar and clients
 // stay real. Every PUT / POST the panel makes is recorded.
@@ -475,7 +476,7 @@ test('Settings > General edits the notes refresh interval in minutes', async ({ 
   await open(page, mock);
   await page.getByRole('button', { name: 'Settings', exact: true }).click();
   const dialog = page.locator('#settingsModal');
-  const input = dialog.getByLabel('Game notes refresh interval');
+  const input = dialog.getByLabel('Game notes (HoYoLAB)');
   await expect(input).toHaveValue('5');
   await input.fill('7');
   await dialog.getByRole('button', { name: 'Save' }).click();
@@ -575,6 +576,11 @@ test('Manage > Games & accounts arrows move a card within its game and Save send
   expect(mock.writes.filter((write) => write.path === '/api/notes_order').map((write) => write.body)).toEqual([
     { keys: ['zzz:1500000077', 'zzz:1500000003'] },
   ]);
+});
+
+test('Manage > Games & accounts has the shared move buttons', async ({ page }) => {
+  const dialog = await openTwoCards(page, { shown: true, notify: true });
+  await expectMoveButtons(page, dialog.locator('[data-testid="card-group"] .settings-row').first());
 });
 
 test('Manage > Games & accounts drags a card by its account name, and Save sends the new card order', async ({ page }) => {

@@ -82,7 +82,7 @@
   const amount = $derived(type?.unit === 'runs' ? runs : battery);
   // HoYoLAB lags behind the game, so the automaton's own Dailies lock counts too
   const dailiesDone = $derived((picker.reading.available && picker.reading.dailiesDone) || dailiesLocked(picker.locks));
-  const coffee = $derived(coffeeView(flow, type?.coffee ?? 'choose', { espresso, dailiesDone, presetChoice: coffeeKey !== undefined }));
+  const coffee = $derived(coffeeView(flow, type?.coffee ?? 'choose', { dailiesDone, presetChoice: coffeeKey !== undefined }));
 
   function selectType(id: number): void {
     picker.selectType(id);

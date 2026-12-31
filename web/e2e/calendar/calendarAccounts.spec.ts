@@ -1,5 +1,6 @@
 import { expect, test, type Locator, type Page, type Route } from '../test';
 import { dragRow } from '../dragRow';
+import { expectMoveButtons } from '../moveButtons';
 
 // Events & Reminders per HoYoLAB account. The test manager has no HoYoLAB login, so /api/calendar, the accounts
 // routes and the done route are answered by page.route: two accounts on the ZZZ card, each with its own copy of
@@ -225,6 +226,12 @@ test('accounts that fail to load can be retried in place', async ({ page }) => {
   await dialog.getByRole('button', { name: 'Retry' }).click();
   await expect(dialog.getByTestId('cal-account-choice')).toHaveCount(2);
   await expect(dialog.getByRole('alert')).toHaveCount(0);
+});
+
+test('the accounts have the shared move buttons', async ({ page }) => {
+  await mockServer(page, newMock([MAIN.id]));
+  const dialog = await openManage(page);
+  await expectMoveButtons(page, dialog.getByTestId('cal-account-choice').first());
 });
 
 test('a single account has nothing to reorder', async ({ page }) => {

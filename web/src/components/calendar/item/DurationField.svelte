@@ -13,7 +13,8 @@
     text: string;
     placeholder: string;
     /** the hours in effect, which the buttons step from */
-    hours: number;
+    hours: number | null;
+    minHours?: number;
     maxHours?: number;
     /** what stepping down to nothing writes */
     zeroText?: string;
@@ -25,7 +26,7 @@
   }
 
   let {
-    id, label, stepLabel = label, colour = '', text, placeholder, hours, maxHours = MAX_THRESHOLD_HOURS, zeroText = durationText(0), problem, describedBy, onchange,
+    id, label, stepLabel = label, colour = '', text, placeholder, hours, minHours = 0, maxHours = MAX_THRESHOLD_HOURS, zeroText = durationText(0), problem, describedBy, onchange,
   }: Props = $props();
 
   let input: HTMLInputElement;
@@ -48,7 +49,10 @@
   }
 
   function step(direction: -1 | 1): void {
-    const next = steppedDuration(hours, direction, maxHours);
+    if (hours === null) {
+      return;
+    }
+    const next = steppedDuration(hours, direction, maxHours, minHours);
     onchange((next === durationText(0)) ? zeroText : next);
   }
 </script>
@@ -61,7 +65,7 @@
       class="num-btn num-minus"
       title="Decrease {stepLabel} by 12 hours"
       aria-label="Decrease {stepLabel} by 12 hours"
-      disabled={invalid || (hours <= 0)}
+      disabled={invalid || (hours === null) || (hours <= minHours)}
       onclick={() => step(-1)}>&minus;</button
     >
     <input
@@ -82,7 +86,7 @@
       class="num-btn num-plus"
       title="Increase {stepLabel} by 12 hours"
       aria-label="Increase {stepLabel} by 12 hours"
-      disabled={invalid || (hours >= maxHours)}
+      disabled={invalid || (hours === null) || (hours >= maxHours)}
       onclick={() => step(1)}>+</button
     >
   </span>

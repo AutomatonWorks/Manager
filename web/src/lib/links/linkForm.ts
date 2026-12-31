@@ -33,7 +33,7 @@ export function linkForm(link: LinkFields | null, defaultType: string, gameOrder
   };
 }
 
-/** With a per-game URL set the header icon opens a menu and the general URL is only its "Home" row. */
+/** Per-game links open from Game Notes on desktop and the link menu on phones. */
 export function hasGameUrls(form: LinkForm): boolean {
   return Object.values(form.gameUrls).some((url) => url.trim() !== '');
 }

@@ -6,6 +6,7 @@ import type { Manifest } from '../api';
 import type { AccountLocks } from '../locks/locks';
 import type { SettingValues, StagePick } from '../settings/settingsSchema';
 import type { ItemCount } from '../settings/settingsSession';
+import { costPerRun } from '../stages/stageModal';
 
 const HSR_APP = 'HSR-Automaton';
 const ATTEMPTS_KEY = 'max_attempts_per_run';
@@ -44,7 +45,7 @@ export interface HsrPreviewQuery {
 }
 
 export interface HsrPreviewView {
-  lines: { label: string; value: string; title?: string }[];
+  lines: { label: string; value: string; title?: string; breakdown?: boolean }[];
   /** "Weekly Limit Reached" or "not enough", else '' */
   note: string;
   /** the type cannot run at all this week: Run is greyed out */
@@ -75,7 +76,7 @@ export function availablePower(prefill: HsrPrefill, immersifiers: ItemCount | un
 /** The line under the amount of a macro run; null when the reading is live. */
 export function powerNote(prefill: HsrPrefill): { text: string; stale: boolean } | null {
   if (!prefill.available) {
-    return { text: 'No live HoYoLAB Trailblaze Power reading available. Enter an amount manually.', stale: false };
+    return { text: 'No HoYoLAB reading. Enter power manually.', stale: false };
   }
   return prefill.stale === null ? null : { text: `HoYoLAB reading is stale (as of ${prefill.stale})`, stale: true };
 }
@@ -144,7 +145,7 @@ function couponLines(reply: Spent, coupons: ItemCount, quickFarm: boolean): HsrP
   const farmed = Math.min(reply.attempts, Math.floor(coupons.count / perAttempt));
   const left = reply.attempts - farmed;
   return [
-    stockLine('Coupons', coupons, `${farmed * perAttempt} of ~${coupons.count}`),
+    stockLine('Coupons used', coupons, `${farmed * perAttempt} of ~${coupons.count}`),
     ...(left > 0 ? [{ label: 'Attempts left to fight', value: `~${left}` }] : []),
   ];
 }
@@ -176,7 +177,10 @@ export function hsrPreviewView(reply: HsrPreview | null, { quickFarm, immersifie
             { label: 'Attempts', value: `${about}${reply.attempts}` },
           ]),
       ...(coupons === undefined ? [] : couponLines(reply, coupons, quickFarm)),
-      ...(quickFarm ? [] : [{ label: 'Runs', value: `${about}${reply.runs.length} (${reply.runs.join(', ')})` }]),
+      ...(quickFarm ? [] : [
+        { label: 'Runs', value: `${about}${reply.runs.length}` },
+        { label: 'Power per run', value: `${about}${costPerRun(reply.runs)}`, breakdown: true },
+      ]),
     ],
     note: '',
     blocked: false,

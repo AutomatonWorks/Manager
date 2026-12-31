@@ -1,5 +1,5 @@
 <script lang="ts">
-  /* The filter rules of Settings > Sources: each rule on one line with Edit and Delete, and Add. A rule HIDEs what
+  /* The filter rules of Settings > Sources: each rule with Edit and Delete, and Add. A rule HIDEs what
      it matches (shown nowhere, never notifies) or MUTEs it (shown, never notifies). Rules apply when the calendar
      is shown, never when it is stored, so deleting one brings its items straight back once saved. */
   import { onMount, untrack } from 'svelte';
@@ -30,8 +30,8 @@
   });
 
   async function remove(rule: FilterRule): Promise<void> {
-    const summary = ruleSummary(rule, gameLabels, categoryLabels);
-    if (await askConfirm('Delete the rule?', `Delete "${summary}"?`, 'Delete')) {
+    const { action, condition, scope } = ruleSummary(rule, gameLabels, categoryLabels);
+    if (await askConfirm('Delete the rule?', `${action} ${condition}\n${scope}`, 'Delete')) {
       removeRule(draft, rule.id);
     }
   }
@@ -45,11 +45,15 @@
   </div>
   <div class="line-group-body">
     {#each draft.rules as rule (rule.id)}
+      {@const summary = ruleSummary(rule, gameLabels, categoryLabels)}
       <div class="rule-item" data-rule={rule.id}>
-        <span class="rule-text">{ruleSummary(rule, gameLabels, categoryLabels)}</span>
+        <div class="rule-text">
+          <div><strong>{summary.action}</strong> {summary.condition}</div>
+          <div class="sub">{summary.scope}</div>
+        </div>
         <span class="rule-actions">
-          <button class="quiet" onclick={() => (editing = rule)}>Edit</button>
-          <button class="quiet danger" onclick={() => void remove(rule)}>Delete</button>
+          <button onclick={() => (editing = rule)}>Edit</button>
+          <button class="source-danger" onclick={() => void remove(rule)}>Delete</button>
         </span>
       </div>
     {:else}

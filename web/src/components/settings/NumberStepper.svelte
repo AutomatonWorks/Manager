@@ -14,11 +14,12 @@
     unit?: string;
     /** the input's accessible name, when no <label> wraps the stepper */
     label?: string;
+    placeholder?: string;
     disabled: boolean;
     onchange: (value: number | string) => void;
   }
 
-  let { id, value, min, max, step: stepSize = 1, unit = '', label, disabled, onchange }: Props = $props();
+  let { id, value, min, max, step: stepSize = 1, unit = '', label, placeholder, disabled, onchange }: Props = $props();
 
   // wait HOLD_DELAY after the first step, then repeat, speeding up to the REPEAT_MIN floor
   const HOLD_DELAY = 350;
@@ -63,6 +64,7 @@
     <input
       {id}
       aria-label={label}
+      {placeholder}
       bind:this={input}
       type="number"
       step={stepSize}

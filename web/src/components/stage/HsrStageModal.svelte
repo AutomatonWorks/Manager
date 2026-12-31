@@ -75,21 +75,35 @@
 <StageModalFrame {picker} game="hsr" energy="Trailblaze Power" {view} note={powerNote(picker.reading)}>
   {#snippet inputs()}
     {#if !picker.preset}
-      <div class="zzz-field" id="zzzAmountRow">
+      <div class="zzz-field hsr-power">
         <label for="hsrAmount">Trailblaze Power</label>
         <NumberStepper id="hsrAmount" value={power} min={0} max={POWER_MAX} disabled={false} onchange={(value) => (typed = clampPower(value))} />
       </div>
     {/if}
     {#if quickFarm !== null}
       <div class="zzz-coffee-col">
-        <span class="zzz-coffee-heading">Quick Farm</span>
-        <div class="zzz-coffee-row">
-          <label>
-            <input type="checkbox" bind:checked={quickFarmOn} />
-            <span>{quickFarm ? 'Use coupons' : 'Weekly limits'}</span>
-          </label>
+        <span class="zzz-coffee-heading" id="quickFarmHeading">Quick Farm</span>
+        <div class="stage-options" role="group" aria-labelledby="quickFarmHeading">
+          <button type="button" aria-pressed={!quickFarm} onclick={() => (quickFarmOn = false)}>Weekly<br />rules</button>
+          <button type="button" aria-pressed={quickFarm} onclick={() => (quickFarmOn = true)}>Ignore<br />limits</button>
         </div>
       </div>
+      {#if quickFarm}
+        <p class="reserve-warning" role="status">May spend reserved coupons.</p>
+      {/if}
     {/if}
   {/snippet}
 </StageModalFrame>
+
+<style>
+  .hsr-power {
+    flex: 0 0 max-content;
+  }
+
+  .reserve-warning {
+    flex-basis: 100%;
+    color: var(--warn);
+    font-size: 13px;
+    margin: 0 0 10px;
+  }
+</style>

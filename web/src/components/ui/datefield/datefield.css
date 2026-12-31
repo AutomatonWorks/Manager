@@ -152,12 +152,11 @@
 .datefield-arrows {
   display: inline-flex;
   flex-direction: column;
-  border: 1px solid var(--line2);
-  border-radius: var(--radius);
-  overflow: hidden;
+  gap: 6px;
   flex: none;
 }
 
+/* the calendar popup's previous / next month */
 .datefield-arrow {
   background: var(--panel3);
   border: none;
@@ -183,13 +182,10 @@
   color: var(--accent);
 }
 
-.datefield-arrows .datefield-arrow:first-child {
-  border-bottom: 1px solid var(--line2);
-}
-
 /* the floating popup itself: fixed position (placed in script), portalled to <body> */
 .datefield-popup {
   position: fixed;
+  max-width: calc(100% - 16px);
   z-index: 70;
   background: var(--panel);
   border: 1px solid var(--line2);
@@ -207,12 +203,14 @@
 
 .datefield-grid {
   display: grid;
-  grid-template-columns: repeat(var(--datefield-cols), 1fr);
+  grid-template-columns: repeat(var(--datefield-cols), minmax(0, 1fr));
   gap: 4px;
+  min-width: 0;
 }
 
 .datefield-cell {
   width: 30px;
+  max-width: 100%;
   height: 26px;
   min-height: 0;
   border: 1px solid var(--line2);
@@ -256,6 +254,13 @@
   text-align: center;
   line-height: 1;
   padding-bottom: 2px;
+}
+
+/* the days give way to the arrows, and their weekday names have to fit the narrower columns */
+@media (max-width: 340px) {
+  .datefield-grid .datefield-dow {
+    font-size: 11px;
+  }
 }
 
 /* the calendar-month popup: a real Monday-first week grid */

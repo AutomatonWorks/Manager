@@ -13,7 +13,7 @@
     const below = (spaceBelow >= (panelBox.height + EDGE)) || (spaceBelow >= anchorBox.top);
     const top = below ? (anchorBox.bottom + GAP) : (anchorBox.top - panelBox.height - GAP);
     const centred = (anchorBox.left + (anchorBox.width / 2)) - (panelBox.width / 2);
-    const left = Math.max(EDGE, Math.min(centred, window.innerWidth - panelBox.width - EDGE));
+    const left = Math.max(EDGE, Math.min(centred, document.documentElement.clientWidth - panelBox.width - EDGE));
     panel.style.top = `${Math.max(EDGE, top)}px`;
     panel.style.left = `${left}px`;
     panel.style.transformOrigin = below ? 'top' : 'bottom';

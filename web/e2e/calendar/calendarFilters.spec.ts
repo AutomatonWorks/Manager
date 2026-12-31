@@ -50,8 +50,30 @@ test('one switch per source for every game, saved with Settings', async ({ page 
 
   await page.getByRole('button', { name: 'Settings', exact: true }).click();
   await settings.getByRole('tab', { name: 'Sources' }).click();
-  await expect(settings.locator('.source-row[data-source="ennead"] .sub').first()).toContainText(', off');
+  await expect(settings.locator('.source-row[data-source="ennead"] .source-count')).toHaveText('0 shown');
   await expect(ennead).not.toBeChecked();
+});
+
+test('Sources separates fetch status from counts and fits long rules on a narrow phone', async ({ page }) => {
+  const sources = {
+    ennead: { enabled: true, okAt: null, shown: 0, errors: [{ game: 'zzz', error: 'Timed out' }] },
+    automatonworks: { enabled: true, okAt: 1767139200, shown: 123, errors: [] },
+  };
+  const rules = [{ id: 'example', game: 'any', category: 'any', source: 'any', action: 'mute', match: 'regex', text: '^' + 'x'.repeat(50) }];
+  await page.route('**/api/calendar/sources', (route) => route.fulfill({ json: { sources } }));
+  await page.route('**/api/calendar/rules', (route) => route.fulfill({ json: { rules } }));
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Settings', exact: true }).click();
+  const settings = page.locator('#settingsModal');
+  await settings.getByRole('tab', { name: 'Sources' }).click();
+  await expect(settings.locator('.source-count')).toHaveText(['0 shown', '123 shown']);
+  await expect(settings.locator('.source-row .sub')).toHaveText(['Never fetched', /^Fetched /]);
+  await expect(settings.locator('.source-error')).toHaveText('Zenless Zone Zero: Timed out');
+  await expect(settings.locator('.rule-text')).toContainText('Mute if title matches /^x');
+  await page.setViewportSize({ width: 320, height: 640 });
+  for (const row of await settings.locator('.source-row, .rule-item, [data-clear-game]').all()) {
+    expect(await row.evaluate((node) => node.scrollWidth > node.clientWidth)).toBe(false);
+  }
 });
 
 test('Hide events like this, the hidden toggle, and the rule list in Sources', async ({ page }) => {
@@ -81,7 +103,8 @@ test('Hide events like this, the hidden toggle, and the rule list in Sources', a
   await editor.getByRole('button', { name: 'Add' }).click();
   await expect(editor).toHaveCount(0);
   const rule = settings.getByTestId('filter-rules').locator('.rule-item');
-  await expect(rule).toHaveText(/Hide: ZZZ, Events, Any source, contains "e2e genius tcg"/);
+  await expect(rule.getByText('Hide if title contains "e2e genius tcg"', { exact: true })).toBeVisible();
+  await expect(rule.locator('.sub')).toHaveText('ZZZ, Events, Any source');
   await expect(settings.getByLabel('AutomatonWorks API', { exact: true })).toBeChecked();
   await settings.getByRole('button', { name: 'Save', exact: true }).click();
   await expect(settings).toHaveCount(0);
@@ -178,7 +201,7 @@ test('Mark as duplicate links an Ennead item with its AutomatonWorks API twin, a
   await expect(cardRow(page, API_KEY)).toBeVisible();
 });
 
-test('Clear asks first, then clears one game and updates the source report', async ({ page }) => {
+test('Reset explains what is lost, then resets only the chosen game and updates the source report', async ({ page }) => {
   const sent: unknown[] = [];
   await page.route('**/api/calendar/sources/clear', async (route: Route) => {
     sent.push(route.request().postDataJSON());
@@ -190,13 +213,18 @@ test('Clear asks first, then clears one game and updates the source report', asy
   const settings = page.locator('#settingsModal');
   await settings.getByRole('tab', { name: 'Sources' }).click();
   const zzz = settings.locator('[data-clear-game="zzz"]');
-  await zzz.getByRole('button', { name: 'Clear' }).click();
-  await page.getByRole('dialog', { name: 'Clear Zenless Zone Zero?' }).getByRole('button', { name: 'Cancel' }).click();
+  await expect(settings.getByText('Delete and fetch imported events again. Custom events stay.')).toHaveCount(1);
+  const reset = zzz.getByRole('button', { name: 'Reset...' });
+  const dialog = page.getByRole('dialog', { name: 'Reset imported events for Zenless Zone Zero?' });
+  await reset.click();
+  await expect(dialog).toContainText('edits, reminders, snoozes, completion marks and duplicate links');
+  await expect(dialog).toContainText('Custom events and filter rules stay.');
+  await dialog.getByRole('button', { name: 'Cancel' }).click();
   expect(sent).toEqual([]);
 
-  await zzz.getByRole('button', { name: 'Clear' }).click();
-  await page.getByRole('dialog', { name: 'Clear Zenless Zone Zero?' }).getByRole('button', { name: 'Clear' }).click();
-  await expect(zzz.getByRole('status')).toHaveText('37 events cleared and fetched again.');
+  await reset.click();
+  await dialog.getByRole('button', { name: 'Reset events' }).click();
+  await expect(zzz.getByRole('status')).toHaveText('37 imported events removed.');
   expect(sent).toEqual([{ game: 'zzz' }]);
   await expect(settings).toBeVisible();
 });

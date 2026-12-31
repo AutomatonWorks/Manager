@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '../test';
+import { ARROW_SCREENS, expectArrowPair } from '../moveButtons';
 
 // The item modal against the real manager: create, edit, save unchanged, delete. The item's name is unique per run,
 // so a rerun against the same data folder never finds a leftover from an earlier one.
@@ -89,6 +90,35 @@ test('a refused Save shows the reason at its field and focuses it, until correct
   await expect(message).toHaveValue('Kept draft');
   await endYear.fill(String(Number(startYear) + 1));
   await expect(refusal).toHaveCount(0);
+});
+
+test('the date grid steps with the shared arrow buttons, one over the other, and fits the screen', async ({ page }) => {
+  await openNewItem(page);
+  const day = itemDialog(page).locator('[data-field="end"] [data-seg="d"]');
+  const popup = page.locator('.datefield-popup', { has: page.locator('.datefield-grid-d') });
+  await day.fill('15');
+  for (const { viewport, button } of ARROW_SCREENS) {
+    await page.setViewportSize(viewport);
+    await day.click();
+    await expect(popup).toHaveCount(1);
+    await expect(popup).toBeInViewport({ ratio: 1 });
+    await expectArrowPair(popup.locator('.datefield-arrows button'), button, true);
+    expect(await popup.evaluate((node) => node.scrollWidth > node.clientWidth)).toBe(false);
+    const cutLabels = await popup.locator('.datefield-dow, .datefield-cell')
+      .evaluateAll((nodes) => nodes.filter((node) => node.scrollWidth > node.clientWidth).map((node) => node.textContent));
+    expect(cutLabels).toEqual([]);
+    const grid = (await popup.locator('.datefield-grid').boundingBox())!;
+    const previous = popup.getByRole('button', { name: 'Previous', exact: true });
+    expect((await previous.boundingBox())!.x).toBeGreaterThan(grid.x + grid.width);
+
+    await previous.click();
+    await expect(day).toHaveValue('14');
+    await expect(day).toBeFocused();
+    await popup.getByRole('button', { name: 'Next', exact: true }).click();
+    await expect(day).toHaveValue('15');
+    await page.keyboard.press('Escape');
+    await expect(popup).toHaveCount(0);
+  }
 });
 
 test('a duration longer than its cycle is refused from any tab until corrected', async ({ page }) => {
