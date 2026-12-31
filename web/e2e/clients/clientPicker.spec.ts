@@ -1,4 +1,4 @@
-import { expect, test, type Page, type Route } from '@playwright/test';
+import { expect, test, type Page, type Route } from '../test';
 
 // One PC on screen at a time and the picker between them. The standalone manager has one client, so the second PC
 // is invented by page.route.

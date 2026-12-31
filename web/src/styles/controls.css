@@ -305,11 +305,13 @@ input[aria-invalid='true'] {
   transition: 0.15s;
 }
 
+.switch.on .track,
 .switch input:checked + .track {
   background: var(--accent);
   border-color: var(--accent);
 }
 
+.switch.on .track::before,
 .switch input:checked + .track::before {
   transform: translateX(17px);
   background: #fff;

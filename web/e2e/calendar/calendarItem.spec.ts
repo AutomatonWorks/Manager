@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page } from '../test';
 
 // The item modal against the real manager: create, edit, save unchanged, delete. The item's name is unique per run,
 // so a rerun against the same data folder never finds a leftover from an earlier one.

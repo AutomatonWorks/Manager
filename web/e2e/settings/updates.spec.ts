@@ -1,4 +1,4 @@
-import { expect, test, type Page, type Route } from '@playwright/test';
+import { expect, test, type Page, type Route } from '../test';
 
 // The update card: /api/update and the clients' `update` field are stubbed, since a real manager here is neither in
 // a container nor has a PC with a newer app.

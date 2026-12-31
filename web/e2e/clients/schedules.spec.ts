@@ -1,4 +1,4 @@
-import { expect, test, type Locator, type Page, type Route } from '@playwright/test';
+import { expect, test, type Locator, type Page, type Route } from '../test';
 
 // Schedules and Wake-on-LAN with real clicks: the Schedules tab, the schedule dialog, Disable / delete, the MAC set
 // from the hostname and Wake PC. The manager runs standalone with no automatons, so the automaton and the PC's

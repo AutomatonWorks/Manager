@@ -1,4 +1,4 @@
-import { expect, test, type Locator, type Page, type Request } from '@playwright/test';
+import { expect, test, type Locator, type Page, type Request } from './test';
 import { dragRow } from './dragRow';
 
 // The Game notes panel with the notes routes mocked: the data is invented, the manager's own calendar and clients

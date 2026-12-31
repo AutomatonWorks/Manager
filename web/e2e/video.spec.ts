@@ -1,4 +1,4 @@
-import { expect, test, type Page, type Route } from '@playwright/test';
+import { expect, test, type Page, type Route } from './test';
 
 // The live player against mocked video routes: the real local agent has no automatons and no media here, so
 // /api/clients gets one invented automaton and the offer / ice_servers / DELETE routes are answered by the test.

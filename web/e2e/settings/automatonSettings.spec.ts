@@ -1,4 +1,4 @@
-import { expect, test, type Page, type Route } from '@playwright/test';
+import { expect, test, type Page, type Route } from '../test';
 
 // The per-automaton settings modal with a team block: General and Teams tabs, the default team on top of the
 // Teams tab and each team's switch in its group header. The automaton and its agent's replies are invented and

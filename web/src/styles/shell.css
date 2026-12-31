@@ -49,8 +49,8 @@ header {
 }
 
 .brand .ver {
-  font-size: 11px;
-  color: var(--faint);
+  font-size: 13px;
+  color: var(--dim);
   font-weight: 600;
   white-space: nowrap;
 }

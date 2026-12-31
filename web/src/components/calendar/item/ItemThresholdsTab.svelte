@@ -3,11 +3,11 @@
      when it warns / turns urgent before its end. A blank field takes the game's threshold (Settings > Alert
      thresholds), which its placeholder shows for this item's own window. Text that is no duration stays in the field
      with the reason under it, and Save refuses it. */
+  import DurationField from './DurationField.svelte';
   import { THRESHOLD_FIELDS, thresholdError, type ItemForm, type ThresholdField } from '../../../lib/calendar/editing/calendarItemForm';
   import { effectiveThresholds, hasOverrides, inheritedThresholds, isWarningSkipped } from '../../../lib/calendar/editing/calendarItemThresholds';
-  import { MAX_THRESHOLD_HOURS, durationText, steppedDuration } from '../../../lib/calendar/editing/thresholdDuration';
+  import { durationText } from '../../../lib/calendar/editing/thresholdDuration';
   import type { CalendarRow, EventThresholds } from '../../../lib/calendar/calendarTypes';
-  import { shake } from '../../../lib/motion/feedback';
 
   interface Props {
     form: ItemForm;
@@ -19,8 +19,7 @@
 
   let { form = $bindable(), initial, item, defaults }: Props = $props();
 
-  // the field being typed in: half a duration is no mistake yet
-  let typing = $state<ThresholdField | null>(null);
+  const fields = $state<Partial<Record<ThresholdField, DurationField>>>({});
 
   const inherited = $derived(inheritedThresholds(form, defaults, Date.now() / 1000));
   const effective = $derived(effectiveThresholds(form, initial, item, inherited));
@@ -32,9 +31,7 @@
   const skipped = $derived((problems.amberText === '') && (problems.redText === '') && isWarningSkipped(effective));
 
   export function focusField(field: ThresholdField): void {
-    typing = null;
-    document.getElementById(`rem-${field}`)?.focus();
-    shake(document.getElementById(`rem-error-${field}`));
+    fields[field]?.focus();
   }
 
   function reset(): void {
@@ -42,54 +39,20 @@
       form[field] = '';
     }
   }
-
-  function type(field: ThresholdField, text: string): void {
-    typing = field;
-    form[field] = text;
-  }
-
-  function step(field: ThresholdField, hours: number, direction: -1 | 1): void {
-    form[field] = steppedDuration(hours, direction);
-  }
 </script>
 
 {#snippet thresholdRow(field: ThresholdField, label: string, colour: string, inheritedHours: number, hours: number)}
-  {@const invalid = problems[field] !== ''}
-  {@const shownProblem = (typing === field) ? '' : problems[field]}
-  <div class="rem-th-row">
-    <label class="rem-th-name {colour}" for="rem-{field}">{label}</label>
-    <span class="num-wrap rem-th-box" class:invalid={shownProblem !== ''}>
-      <button
-        type="button"
-        class="num-btn num-minus"
-        title="Decrease {label} by 12 hours"
-        aria-label="Decrease {label} by 12 hours"
-        disabled={invalid || (hours <= 0)}
-        onclick={() => step(field, hours, -1)}>&minus;</button
-      >
-      <input
-        type="text"
-        id="rem-{field}"
-        autocomplete="off"
-        spellcheck="false"
-        aria-invalid={shownProblem !== ''}
-        aria-describedby={(shownProblem === '') ? undefined : `rem-error-${field}`}
-        placeholder={durationText(inheritedHours)}
-        value={form[field]}
-        oninput={(event) => type(field, event.currentTarget.value)}
-        onblur={() => (typing = null)}
-      />
-      <button
-        type="button"
-        class="num-btn num-plus"
-        title="Increase {label} by 12 hours"
-        aria-label="Increase {label} by 12 hours"
-        disabled={invalid || (hours >= MAX_THRESHOLD_HOURS)}
-        onclick={() => step(field, hours, 1)}>+</button
-      >
-    </span>
-  </div>
-  {#if shownProblem !== ''}<p class="rem-error rem-th-error" role="alert" id="rem-error-{field}">{shownProblem}</p>{/if}
+  <DurationField
+    bind:this={fields[field]}
+    id={field}
+    {label}
+    {colour}
+    text={form[field]}
+    placeholder={durationText(inheritedHours)}
+    {hours}
+    problem={problems[field]}
+    onchange={(text) => (form[field] = text)}
+  />
 {/snippet}
 
 <section class="rem-th-group">

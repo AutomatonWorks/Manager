@@ -1,4 +1,4 @@
-import { expect, test, type Page, type Route } from '@playwright/test';
+import { expect, test, type Page, type Route } from '../test';
 
 // Playwright drives Chromium through CDP Input.dispatchMouseEvent: trusted pointer events with real hit
 // testing, not element.click(). A button hidden under another element fails here like it would for a user.
@@ -40,6 +40,23 @@ test('removing a client asks first, and Escape or Cancel keep it', async ({ page
   await dialog.getByRole('button', { name: 'Cancel' }).click();
   await expect(dialog).toHaveCount(0);
   await expect(card).toHaveCount(1);
+});
+
+test('the header actions are evenly spaced, with the refresh spinner slot before them', async ({ page }) => {
+  await page.goto('/');
+  const actions = page.locator('.hdr-actions');
+  await expect(actions.getByRole('button')).toHaveCount(3);
+  const [spinner, bell, theme, settings] = await actions.locator(':scope > *').evaluateAll((items) =>
+    items.map((item) => {
+      const { left, right, width } = item.getBoundingClientRect();
+      return { left, right, width, busy: item.classList.contains('hdr-busy') };
+    }),
+  );
+  expect(spinner.busy).toBe(true);
+  // reserved while idle too, so a refresh moves nothing
+  expect(spinner.width).toBeGreaterThan(0);
+  expect(spinner.right).toBeLessThan(bell.left);
+  expect(theme.left - bell.right).toBeCloseTo(settings.left - theme.right, 1);
 });
 
 test('the theme toggle flips light and dark', async ({ page }) => {

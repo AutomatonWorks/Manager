@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page } from '../test';
 
 // The calendar against the real manager. A user item is seeded through the API: whatever Ennead or the
 // AutomatonWorks API add (if the network is up) is left alone, the test only looks at its own item.

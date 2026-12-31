@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page } from './test';
 
 // The phone layout: one view of the dashboard at a time, picked in the drawer that the burger or a swipe from the
 // left edge opens.
@@ -38,6 +38,7 @@ test.beforeEach(async ({ page }) => {
 });
 
 test('the overview holds the notes and the events, and the drawer switches to the other views', async ({ page }) => {
+  await expect(page.locator('.brand .ver')).toHaveCSS('font-size', '13px');
   await expect(page.locator('#notesSection')).toBeVisible();
   await expect(page.locator('#clientsSection')).toBeHidden();
   await expect(page.locator('#bannersSection')).toBeHidden();
@@ -108,4 +109,85 @@ test('a tap on a link with game pages opens its menu, and its entries open a new
   } finally {
     await page.request.delete(`/api/links/${id}`);
   }
+});
+
+test('without links the drawer offers one Add a link button, which opens the editor', async ({ page }) => {
+  await page.route('**/api/links', (route) => route.fulfill({ json: { links: [], types: {}, defaultType: '' } }));
+  await page.reload();
+  await page.getByRole('button', { name: 'Menu' }).click();
+  await expect(drawer(page).getByRole('button', { name: 'Add a link' })).toHaveCount(1);
+  await expect(drawer(page).getByText('Links', { exact: true })).toHaveCount(0);
+  await drawer(page).getByRole('button', { name: '+ Add a link', exact: true }).click();
+  await expect(drawer(page)).not.toHaveClass(/open/);
+  await expect(page.locator('#linkModal')).toBeVisible();
+  await page.unrouteAll({ behavior: 'ignoreErrors' });
+});
+
+test('with links the drawer keeps its heading and the icon strip', async ({ page }) => {
+  const link = { id: 'e2e', name: 'E2E Wiki', url: 'https://wiki.example/', favicon: '/icon-192.png', type: '', gameLinks: {} };
+  await page.route('**/api/links', (route) => route.fulfill({ json: { links: [link], types: {}, defaultType: '' } }));
+  await page.reload();
+  await page.getByRole('button', { name: 'Menu' }).click();
+  await expect(drawer(page).getByText('Links', { exact: true })).toBeVisible();
+  await expect(drawer(page).getByRole('link', { name: 'E2E Wiki' })).toBeVisible();
+  await expect(drawer(page).getByRole('button', { name: 'Add a link' })).toHaveCount(1);
+  await expect(drawer(page).getByText('+ Add a link')).toHaveCount(0);
+  await page.unrouteAll({ behavior: 'ignoreErrors' });
+});
+
+test('the drawer theme row is a switch, pressed anywhere on it or from the keyboard', async ({ page }) => {
+  await page.getByRole('button', { name: 'Menu' }).click();
+  const html = page.locator('html');
+  const row = drawer(page).getByRole('switch', { name: 'Dark theme' });
+  const wasDark = (await html.getAttribute('data-theme')) === 'dark';
+  await expect(row).toBeChecked({ checked: wasDark });
+  await row.getByText('Dark theme').click();
+  await expect(row).toBeChecked({ checked: !wasDark });
+  await expect(html).toHaveAttribute('data-theme', wasDark ? 'light' : 'dark');
+  await row.press('Space');
+  await expect(row).toBeChecked({ checked: wasDark });
+  await expect(html).toHaveAttribute('data-theme', wasDark ? 'dark' : 'light');
+});
+
+test('the drawer notifications row is a switch that follows the subscription', async ({ page }) => {
+  // Chromium under test has no push service: the browser's side is a stand-in
+  await page.addInitScript(() => {
+    const subscription = {
+      endpoint: 'https://push.example/invented',
+      toJSON: () => ({ endpoint: 'https://push.example/invented', keys: {} }),
+      unsubscribe: () => {
+        current = null;
+        return Promise.resolve(true);
+      },
+    };
+    let current: typeof subscription | null = null;
+    Notification.requestPermission = () => Promise.resolve('granted');
+    Object.assign(PushManager.prototype, {
+      getSubscription: () => Promise.resolve(current),
+      subscribe: () => {
+        current = subscription;
+        return Promise.resolve(current);
+      },
+    });
+  });
+  await page.route('**/api/push/*', (route) => route.fulfill({ json: { ok: true, key: 'AAAA' } }));
+  await page.reload();
+  await page.getByRole('button', { name: 'Menu' }).click();
+  const row = drawer(page).getByRole('switch', { name: 'Notifications' });
+  await expect(row).not.toBeChecked();
+  await row.click();
+  await expect(row).toBeChecked();
+  await row.press('Enter');
+  await expect(row).not.toBeChecked();
+  await page.unrouteAll({ behavior: 'ignoreErrors' });
+});
+
+test('the drawer has no notifications row where push cannot work', async ({ page }) => {
+  await page.addInitScript(() => {
+    delete (window as unknown as { PushManager?: unknown }).PushManager;
+  });
+  await page.reload();
+  await page.getByRole('button', { name: 'Menu' }).click();
+  await expect(drawer(page).getByRole('switch', { name: 'Dark theme' })).toBeVisible();
+  await expect(drawer(page).getByText('Notifications')).toHaveCount(0);
 });

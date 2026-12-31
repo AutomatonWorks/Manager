@@ -1,4 +1,4 @@
-import { expect, test, type BrowserContext, type Page } from '@playwright/test';
+import { expect, test, type BrowserContext, type Page } from './test';
 
 // The manager's name still points at an address nobody answers on: requests hang instead of failing.
 

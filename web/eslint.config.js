@@ -55,6 +55,15 @@ export default tseslint.config(
     },
   },
   {
+    files: ['e2e/**/*.spec.ts'],
+    rules: {
+      'no-restricted-imports': ['error', {
+        name: '@playwright/test',
+        message: 'Import from e2e/test.ts, which gives every page the bundled font.',
+      }],
+    },
+  },
+  {
     // the service worker: plain JS served as-is, outside the TypeScript project
     files: ['public/**/*.js'],
     languageOptions: {

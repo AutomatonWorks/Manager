@@ -201,8 +201,8 @@
   }
 
   .drawer-ver {
-    font-size: 11px;
-    color: var(--faint);
+    font-size: 13px;
+    color: var(--dim);
   }
 
   .drawer-reload {
@@ -251,31 +251,8 @@
     color: var(--accent);
   }
 
-  .drawer-check {
-    position: relative;
-    width: 18px;
-    height: 18px;
+  .drawer-row .switch {
     margin-left: auto;
-    flex: none;
-    border: 1px solid var(--line2);
-    border-radius: 3px;
-  }
-
-  .drawer-check.on {
-    background: var(--accent);
-    border-color: var(--accent);
-  }
-
-  .drawer-check.on::after {
-    content: '';
-    position: absolute;
-    left: 5px;
-    top: 1px;
-    width: 5px;
-    height: 10px;
-    border: solid var(--panel);
-    border-width: 0 2px 2px 0;
-    transform: rotate(45deg);
   }
 
   .drawer-rule {
@@ -287,6 +264,12 @@
   .drawer-section {
     padding: 6px 18px 4px;
     font-weight: 700;
+  }
+
+  .drawer-add-link {
+    flex: none;
+    align-self: flex-start;
+    margin: 6px 18px;
   }
 
   .drawer-links .hdr-links {

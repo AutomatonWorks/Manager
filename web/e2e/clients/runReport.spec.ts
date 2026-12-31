@@ -1,4 +1,4 @@
-import { expect, test, type Locator, type Page, type Route } from '@playwright/test';
+import { expect, test, type Locator, type Page, type Route } from '../test';
 
 // The Report button of the Run and Queue tabs. The run and its reports are invented by page.route.
 

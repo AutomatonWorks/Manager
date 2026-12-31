@@ -193,6 +193,40 @@
   margin-top: 12px;
 }
 
+.rem-notify {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 62px;
+  margin-top: 8px;
+  padding-top: 14px;
+  border-top: 1px solid var(--line);
+}
+
+.rem-notify > button {
+  flex: none;
+}
+
+.rem-notify-when {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.rem-notify-state {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: 12px;
+  font-size: 13px;
+  color: var(--dim);
+}
+
+.rem-notify-date {
+  font-size: 16px;
+}
+
 /* the foot's "AutomatonWorks API" / "Ennead API" / "Custom" */
 .rem-source {
   align-self: center;
@@ -317,6 +351,12 @@ button.danger:hover {
 
   .rem-th-box input[type='text'] {
     width: 90px;
+    padding: 0 4px;
+  }
+
+  /* a delay can be a digit longer than a threshold */
+  #rem-notifyText {
+    width: 100px;
   }
 
   #reminderModal .modal-body {
@@ -332,5 +372,12 @@ button.danger:hover {
 
   .seg-btn {
     flex: 1 0 auto;
+  }
+}
+
+@media (max-width: 340px) {
+  /* a wide system font would wrap "Show before start" onto a third line and scroll the dialog */
+  .rem-th-name {
+    font-size: 15px;
   }
 }

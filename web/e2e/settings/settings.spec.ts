@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from '../test';
 import { dragRow } from '../dragRow';
 
 // Settings > Games against the real manager. The other specs expect every game card, so every game is enabled

@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from '../test';
 
 // Settings > General against the real manager: the saved fields, then Back up now and Restore. Whatever happens here,
 // every section a backup holds goes back to its defaults (Clear does exactly that) and so does the schedule.

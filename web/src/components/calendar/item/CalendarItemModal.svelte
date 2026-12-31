@@ -11,6 +11,7 @@
   import Modal from '../../modal/Modal.svelte';
   import ItemGeneralTab from './ItemGeneralTab.svelte';
   import ItemJsonPopup from './ItemJsonPopup.svelte';
+  import ItemNotifyTab from './ItemNotifyTab.svelte';
   import ItemRecurrenceTab from './ItemRecurrenceTab.svelte';
   import ItemThresholdsTab from './ItemThresholdsTab.svelte';
   import OriginBadge from './OriginBadge.svelte';
@@ -21,7 +22,8 @@
   import { itemAccountOptions, offersAccountChoice } from '../../../lib/calendar/accounts/calendarAccounts';
   import { createItem, editItem, setReminder } from '../../../lib/calendar/calendarApi';
   import { canLink, ruleLike, sourceLabel } from '../../../lib/calendar/editing/calendarFilters';
-  import { THRESHOLD_FIELDS, accountField, buildFields, itemForm, notifyDays, type GeneralField, type Refusal, type ThresholdField } from '../../../lib/calendar/editing/calendarItemForm';
+  import { THRESHOLD_FIELDS, accountField, buildFields, itemForm, type GeneralField, type Refusal, type ThresholdField } from '../../../lib/calendar/editing/calendarItemForm';
+  import { notifyDays } from '../../../lib/calendar/editing/calendarItemNotify';
   import { applyImported, itemJson, parseItemJson } from '../../../lib/calendar/editing/calendarItemJson';
   import type { CalendarRow, GameKey } from '../../../lib/calendar/calendarTypes';
   import { NOTICE_ICON } from '../../../lib/icons/iconsValue';
@@ -56,6 +58,8 @@
   let generalTab = $state<ItemGeneralTab>();
   let recurrenceTab = $state<ItemRecurrenceTab>();
   let thresholdsTab = $state<ItemThresholdsTab>();
+  let notifyTab = $state<ItemNotifyTab>();
+  let clearedNotify = $state<string | null>(null);
 
   // a source item is for every account; a user item may be tied to one where the game tracks several
   const accountOptions = $derived.by(() => {
@@ -85,6 +89,10 @@
       tab = 'alerts';
       await tick();
       thresholdsTab?.focusField(field);
+    } else if (field === 'notifyText') {
+      tab = 'notify';
+      await tick();
+      notifyTab?.focusField();
     } else {
       tab = 'recurrence';
       await tick();
@@ -211,19 +219,7 @@
     {:else if tab === 'alerts'}
       <ItemThresholdsTab bind:this={thresholdsTab} bind:form {initial} {item} defaults={gameInfo(game)?.eventThresholds ?? FALLBACK_THRESHOLDS} />
     {:else}
-      <label class="field"
-        ><span>Notify me</span>
-        <input
-          type="number"
-          aria-label="Notify me"
-          min="0"
-          step="1"
-          placeholder="Days from now"
-          value={form.notifyDays}
-          oninput={(event) => (form.notifyDays = event.currentTarget.value)}
-        /></label
-      >
-      <p class="sub rem-note">A push notification that many days from now. 0 or blank clears it.</p>
+      <ItemNotifyTab bind:this={notifyTab} bind:form bind:cleared={clearedNotify} {initial} {item} />
     {/if}
     <p class="rem-error" role="alert">{error}</p>
   </div>

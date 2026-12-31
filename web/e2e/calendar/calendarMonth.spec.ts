@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page } from '../test';
 
 // The month view against the real manager: a busy day is seeded through the API (more items than a desktop cell
 // can show), and the expanded day must list every one of them. Whatever else the sources add is left alone.

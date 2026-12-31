@@ -1,4 +1,4 @@
-/* The text of an alert threshold field: "2d 12h", "36h" or a bare number of days, against the hours the store keeps. */
+/* The text of an alert threshold or Notify field: "2d 12h", "36h" or a bare number of days, against the hours the store keeps. */
 
 const DAY_HOURS = 24;
 const STEP_HOURS = 12;
@@ -50,7 +50,7 @@ export function parseDuration(text: string): number | null {
 }
 
 /** Why a field cannot be saved, "" when it can. shown is the text it opened with, always fine to keep. */
-export function durationError(text: string, shown: string): string {
+export function durationError(text: string, shown: string, maxHours = MAX_THRESHOLD_HOURS): string {
   if ((text === shown) || (text.trim() === '')) {
     return '';
   }
@@ -58,11 +58,11 @@ export function durationError(text: string, shown: string): string {
   if (hours === null) {
     return 'Enter a time like 2d 12h or 36h.';
   }
-  return (hours > MAX_THRESHOLD_HOURS) ? `Enter ${durationText(MAX_THRESHOLD_HOURS)} or less.` : '';
+  return (hours > maxHours) ? `Enter ${durationText(maxHours)} or less.` : '';
 }
 
 /** The field's text after its minus (-1) or plus (1) button, from the hours in effect. */
-export function steppedDuration(hours: number, direction: -1 | 1): string {
+export function steppedDuration(hours: number, direction: -1 | 1, maxHours = MAX_THRESHOLD_HOURS): string {
   const next = withoutNoise(hours + (direction * STEP_HOURS));
-  return durationText(Math.min(MAX_THRESHOLD_HOURS, Math.max(0, next)));
+  return durationText(Math.min(maxHours, Math.max(0, next)));
 }

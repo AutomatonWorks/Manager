@@ -4,9 +4,10 @@
 
 import type { CalendarRow, Category, GameKey } from '../calendarTypes';
 import { NOTICE_ICON, cleanIcon } from '../../icons/iconsValue';
-import { durationValue, notifyText, thresholdText, type ItemForm } from './calendarItemForm';
+import { durationValue, thresholdText, type ItemForm } from './calendarItemForm';
 
-const FIVE_YEARS = 5 * 365 * 86400;
+const DAY = 86400;
+const FIVE_YEARS = 5 * 365 * DAY;
 const CATEGORIES = new Set<string>(['reminder', 'event', 'challenge', 'notice']);
 
 export interface ItemJson {
@@ -29,7 +30,6 @@ export type ImportedItem = Omit<ItemJson, 'game' | 'notify_days'>;
 export type ImportResult = { ok: true; data: ImportedItem } | { ok: false; error: string };
 
 export function itemJson(item: CalendarRow, now: number): ItemJson {
-  const notify = notifyText(item.remindAt, now);
   return {
     game: item.game,
     category: item.category,
@@ -42,7 +42,7 @@ export function itemJson(item: CalendarRow, now: number): ItemJson {
     lead_h: item.leadH,
     repeat_days: item.repeatDays,
     repeat_monthly_day: item.repeatMonthlyDay,
-    notify_days: (notify === '') ? null : Number(notify),
+    notify_days: (item.remindAt === null) ? null : Math.max(1, Math.round((item.remindAt - now) / DAY)),
   };
 }
 

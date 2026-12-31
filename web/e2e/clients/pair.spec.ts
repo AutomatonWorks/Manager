@@ -1,4 +1,4 @@
-import { expect, test, type APIRequestContext } from '@playwright/test';
+import { expect, test, type APIRequestContext } from '../test';
 
 // PIN pairing with the real server: the "PC" is this spec asking through the open /api/pair routes, the user is
 // the page typing the PIN that PC was given. The names are invented.

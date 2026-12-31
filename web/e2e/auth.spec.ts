@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page } from './test';
 import { EMAIL, PASSWORD, renewSharedState } from './authState';
 
 // These start logged out: no shared session cookie.

@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from './test';
 import { dragRow } from './dragRow';
 
 // Settings > Links against the real manager. The favicon is the manager's own icon, so caching it never leaves the

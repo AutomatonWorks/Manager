@@ -8,6 +8,7 @@
   import { reloadApp } from '../../lib/session/appReload';
   import { live } from '../../lib/dashboard/live.svelte';
   import { registerDialog } from '../../lib/dialogs/modalStack';
+  import { headerLinks } from '../../lib/links/links.svelte';
   import { PHONE_VIEWS, phoneNav, setDrawerOpen, showView } from '../../lib/mobile/phoneNav.svelte';
   import { logOut } from '../../lib/session/session.svelte';
   import { openSettings } from '../../lib/settings/settingsLaunch.svelte';
@@ -75,8 +76,12 @@
   {/each}
 
   <div class="drawer-rule"></div>
-  <div class="drawer-section">Links</div>
-  <div class="drawer-links"><HeaderLinks onadd={addLink} /></div>
+  {#if headerLinks.links.length}
+    <div class="drawer-section">Links</div>
+    <div class="drawer-links"><HeaderLinks onadd={addLink} /></div>
+  {:else}
+    <button class="drawer-add-link" onclick={addLink}>+ Add a link</button>
+  {/if}
 
   <div class="drawer-rule"></div>
   <PushBell label="Notifications" />

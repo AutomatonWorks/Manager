@@ -1,4 +1,4 @@
-import { expect, test, type Page, type Route } from '@playwright/test';
+import { expect, test, type Page, type Route } from './test';
 
 // Export pull history on a banner card: the local PC is given an invented automaton whose game is Star Rail, and the
 // agent's replies are mocked, since the real export runs stardb.gg's script in PowerShell on a Windows PC.

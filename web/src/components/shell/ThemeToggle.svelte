@@ -3,7 +3,7 @@
   import { wipeTheme } from '../../lib/motion/themeWipe';
   import { currentTheme, toggleTheme, type Theme } from '../../lib/theme';
 
-  /** label given: the phone drawer's row form, with an on / off box for "dark" */
+  /** label given: the phone drawer's row form, with a switch for "dark" */
   let { extraClass = '', label = '' }: { extraClass?: string; label?: string } = $props();
 
   let theme = $state<Theme>(currentTheme());
@@ -17,8 +17,10 @@
 <button
   class="{label ? 'drawer-row' : 'icon quiet'} {extraClass}"
   type="button"
-  title="Toggle light / dark"
-  aria-label="Toggle light / dark"
+  title={label ? undefined : 'Toggle light / dark'}
+  aria-label={label || 'Toggle light / dark'}
+  role={label ? 'switch' : undefined}
+  aria-checked={label ? (theme === 'dark') : undefined}
   onclick={toggle}
 >
   {#if theme === 'light'}
@@ -34,6 +36,6 @@
   {/if}
   {#if label}
     <span>{label}</span>
-    <span class="drawer-check" class:on={theme === 'dark'}></span>
+    <span class="switch" class:on={theme === 'dark'} aria-hidden="true"><span class="track"></span></span>
   {/if}
 </button>

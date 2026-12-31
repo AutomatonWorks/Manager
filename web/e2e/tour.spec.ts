@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page } from './test';
 
 // The multi-account tour: Game notes mocked with cards from invented accounts, /api/tours mocked as never seen and the
 // calendar's multiAccount set from those cards; the rest of the calendar stays real and has no HoYoLAB account, so

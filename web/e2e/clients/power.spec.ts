@@ -1,4 +1,4 @@
-import { expect, test, type Locator, type Page, type Route } from '@playwright/test';
+import { expect, test, type Locator, type Page, type Route } from '../test';
 
 // The power menu with real CDP clicks. The manager runs standalone, so the local PC is the one client; its power list,
 // name, state and run are invented by page.route, and EVERY /command is answered here: a power order never reaches

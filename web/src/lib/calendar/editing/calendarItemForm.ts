@@ -4,6 +4,7 @@
 import { RESET_HOUR, nextServerReset } from '../calendarReset';
 import type { CalendarRow, Category, ItemFields } from '../calendarTypes';
 import { NOTICE_ICON, cleanIcon } from '../../icons/iconsValue';
+import { notifyError, notifyText } from './calendarItemNotify';
 import { durationError, durationText, parseDuration } from './thresholdDuration';
 
 const DAY = 86400;
@@ -34,7 +35,8 @@ export interface ItemForm {
   monthlyDay: number | null;
   /** "" is one full cycle */
   durationDays: string;
-  notifyDays: string;
+  /** the reminder's delay as typed ("2d 6h"); "" is no reminder */
+  notifyText: string;
   /** a user item's one account, "" for every account the game tracks */
   forAccount: string;
 }
@@ -56,20 +58,8 @@ const RECURRENCE_FIELDS: readonly RecurrenceField[] = ['interval', 'monthlyDay',
 const FORM_FIELDS: readonly FormField[] = ['name', 'start', ...RECURRENCE_FIELDS, 'end'];
 
 export interface Refusal {
-  field: FormField | ThresholdField;
+  field: FormField | ThresholdField | 'notifyText';
   message: string;
-}
-
-/** A number typed into a field, clamped to [min, max]; null for a blank or non-numeric one. */
-export function clampNum(text: string, min: number, max: number): number | null {
-  if (text.trim() === '') {
-    return null;
-  }
-  const value = parseFloat(text);
-  if (Number.isNaN(value)) {
-    return null;
-  }
-  return Math.min(max, Math.max(min, value));
 }
 
 /** What a threshold field shows for the stored hours, blank for the game default. */
@@ -93,14 +83,6 @@ export function durationValue(start: number, end: number, monthly: boolean, cade
   return (days < cycleDays(start, monthly, cadenceDays)) ? String(days) : '';
 }
 
-/** Days from now to a reminder, as the Notify field shows it. */
-export function notifyText(remindAt: number | null, now: number): string {
-  if (remindAt === null) {
-    return '';
-  }
-  return String(Math.max(1, Math.round((remindAt - now) / DAY)));
-}
-
 /** What the modal opens as: the item's stored window, or a new item spanning the next full game day. */
 export function itemForm(item: CalendarRow | null, offsetHours: number, now: number): ItemForm {
   if (item === null) {
@@ -108,7 +90,7 @@ export function itemForm(item: CalendarRow | null, offsetHours: number, now: num
     return {
       category: 'reminder', name: '', icon: '', start, end: start + DAY - 60,
       redText: '', amberText: '', leadText: '', repeatable: false, daysPerWeek: 7,
-      recurring: false, monthly: false, cadenceDays: 7, monthlyDay: 1, durationDays: '', notifyDays: '',
+      recurring: false, monthly: false, cadenceDays: 7, monthlyDay: 1, durationDays: '', notifyText: '',
       forAccount: '',
     };
   }
@@ -130,7 +112,7 @@ export function itemForm(item: CalendarRow | null, offsetHours: number, now: num
     cadenceDays: (recurring && !monthly) ? item.repeatDays : 7,
     monthlyDay: monthly ? item.repeatMonthlyDay : 1,
     durationDays: recurring ? durationValue(item.baseStart, item.baseEnd, monthly, item.repeatDays) : '',
-    notifyDays: notifyText(item.remindAt, now),
+    notifyText: notifyText(item.remindAt, now),
     forAccount: item.forAccount ?? '',
   };
 }
@@ -229,6 +211,10 @@ export function buildFields(form: ItemForm, initial: ItemForm, item: CalendarRow
   if (refusedThreshold !== undefined) {
     return { field: refusedThreshold, message: thresholdError(form, initial, refusedThreshold) };
   }
+  const refusedNotify = notifyError(form, initial);
+  if (refusedNotify !== '') {
+    return { field: 'notifyText', message: refusedNotify };
+  }
   return {
     category: form.category,
     name: form.name.trim(),
@@ -243,15 +229,6 @@ export function buildFields(form: ItemForm, initial: ItemForm, item: CalendarRow
     daysPerWeek: form.repeatable ? (form.daysPerWeek || 7) : 0,
     multiplier: item?.multiplier ?? 0,
   };
-}
-
-/** The Notify field as Save sends it: undefined when untouched, null to clear, or days from now. */
-export function notifyDays(form: ItemForm, initial: ItemForm): number | null | undefined {
-  if (form.notifyDays === initial.notifyDays) {
-    return undefined;
-  }
-  const days = clampNum(form.notifyDays, 0, 3650);
-  return ((days === null) || (days === 0)) ? null : days;
 }
 
 /** The Accounts field as Save sends it: always on a create (null is every account), on a user item's edit only once

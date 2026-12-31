@@ -1,4 +1,4 @@
-import { expect, test, type Locator, type Page, type Route } from '@playwright/test';
+import { expect, test, type Locator, type Page, type Route } from '../test';
 
 // The run engine's side of the dashboard with real CDP clicks: game presence, Start missing automaton, Close game,
 // the End action, the staged queue (kept on the manager), Stop, the run log and the run facts. The manager runs standalone with

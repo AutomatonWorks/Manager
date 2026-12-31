@@ -1,8 +1,9 @@
 <script lang="ts">
   /* Ultra's header: brand + version, the manager status, the custom links strip, and the action icons on the right,
-     in Ultra's order: the push-notifications bell, the theme toggle, the busy spinner, then Settings (Log out is in its footer). On a phone the
-     header is the burger, the brand and the current view, and the rest moves into PhoneDrawer. The modals sit
-     outside <header>: its backdrop-filter would pin a fixed child to it. */
+     the busy spinner first so its empty slot leaves no gap between them: the push-notifications bell, the theme
+     toggle, then Settings (Log out is in its footer). On a phone the header is the burger, the brand and the current
+     view, and the rest moves into PhoneDrawer. The modals sit outside <header>: its backdrop-filter would pin a
+     fixed child to it. */
   import { MediaQuery } from 'svelte/reactivity';
   import SettingsModal from '../appsettings/SettingsModal.svelte';
   import HeaderLinks from '../links/HeaderLinks.svelte';
@@ -37,9 +38,9 @@
     </span>
     <HeaderLinks generalOnly onadd={() => (addingLink = true)} />
     <div class="hdr-actions">
+      <span class="spinner hdr-busy" class:show={live.busy} role="status" aria-label="Refreshing" title="Refreshing..."></span>
       <PushBell />
       <ThemeToggle />
-      <span class="spinner hdr-busy" class:show={live.busy} role="status" aria-label="Refreshing" title="Refreshing..."></span>
       <button class="icon quiet" title="Settings" aria-label="Settings" onclick={() => openSettings()}>
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"
           ><line x1="4" y1="7" x2="20" y2="7" /><circle cx="9.5" cy="7" r="2.1" /><line x1="4" y1="17" x2="20" y2="17" /><circle

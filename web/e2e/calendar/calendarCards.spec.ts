@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page } from '../test';
 import { makePayload, makeRow } from '../../src/lib/calendar/calendarFixture';
 
 // The banner cards and the event rows' layout, with the calendar mocked: names long enough to force wrapping.

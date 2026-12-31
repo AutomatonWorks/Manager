@@ -1,4 +1,4 @@
-import { expect, test, type Page, type Route } from '@playwright/test';
+import { expect, test, type Page, type Route } from '../test';
 
 // Calendar filters against the real manager: "Hide events like this..." on a seeded user item opens Settings >
 // Sources with the rule prefilled, the "N hidden" toggle, and the rule list there (a bad regex refused with the

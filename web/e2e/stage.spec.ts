@@ -1,4 +1,4 @@
-import { expect, test, type Locator, type Page, type Route } from '@playwright/test';
+import { expect, test, type Locator, type Page, type Route } from './test';
 
 // The stage modals, end to end with real CDP clicks. The manager runs standalone with no automatons, so the
 // automatons here are invented and put into the client list by page.route, like clients.spec.ts does; the

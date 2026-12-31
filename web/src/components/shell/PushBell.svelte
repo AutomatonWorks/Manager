@@ -5,7 +5,7 @@
   import { bellTitle, pushSupported } from '../../lib/notifications/push';
   import { push, refreshPush, togglePush } from '../../lib/notifications/pushState.svelte';
 
-  /** given, the bell renders as a phone drawer row: icon, this label, and an on / off box */
+  /** given, the bell renders as a phone drawer row: icon, this label, and a switch */
   let { label = '' }: { label?: string } = $props();
 
   const supported = pushSupported();
@@ -21,9 +21,11 @@
   <button
     class="{label ? 'drawer-row' : 'icon quiet'} bell"
     class:on={push.subscribed}
-    title={bellTitle(push.subscribed)}
-    aria-label={bellTitle(push.subscribed)}
-    aria-pressed={push.subscribed}
+    title={label ? undefined : bellTitle(push.subscribed)}
+    aria-label={label || bellTitle(push.subscribed)}
+    role={label ? 'switch' : undefined}
+    aria-checked={label ? push.subscribed : undefined}
+    aria-pressed={label ? undefined : push.subscribed}
     data-testid="push-bell"
     onclick={() => void togglePush()}
   >
@@ -32,7 +34,7 @@
     >
     {#if label}
       <span>{label}</span>
-      <span class="drawer-check" class:on={push.subscribed}></span>
+      <span class="switch" class:on={push.subscribed} aria-hidden="true"><span class="track"></span></span>
     {/if}
   </button>
 {/if}

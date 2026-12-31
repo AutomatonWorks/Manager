@@ -1,13 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { makeRow } from '../calendarFixture';
 import {
-  UNREADABLE_DURATION, accountField, buildFields, fieldError, itemForm, notifyDays, recurringEnd, settledEnd, snapToReset,
+  UNREADABLE_DURATION, accountField, buildFields, fieldError, itemForm, recurringEnd, settledEnd, snapToReset,
 } from './calendarItemForm';
 import { applyImported, itemJson, parseItemJson } from './calendarItemJson';
 import { NOTICE_ICON } from '../../icons/iconsValue';
 
 const DAY = 86400;
-const HOUR = 3600;
 const utc = (...parts: [number, number, number, number?, number?]): number => Date.UTC(...parts) / 1000;
 const NOW = utc(2026, 5, 10, 12);
 const LABELS = { zzz: 'Zenless Zone Zero', hsr: 'Honkai: Star Rail' };
@@ -37,11 +36,6 @@ describe('itemForm', () => {
     const full = makeRow({ repeatDays: 7, baseStart: start, baseEnd: start + (7 * DAY) - 1 });
     expect(itemForm(short, 1, NOW).durationDays).toBe('3');
     expect(itemForm(full, 1, NOW).durationDays).toBe('');
-  });
-
-  it('shows a reminder as whole days from now, at least one', () => {
-    expect(itemForm(makeRow({ remindAt: NOW + (2.4 * DAY) }), 1, NOW).notifyDays).toBe('2');
-    expect(itemForm(makeRow({ remindAt: NOW + HOUR }), 1, NOW).notifyDays).toBe('1');
   });
 });
 
@@ -171,14 +165,6 @@ describe('buildFields', () => {
     expect(buildFields(form, form, null)).toMatchObject({ daysPerWeek: 3, repeatDays: 0 });
     expect(buildFields({ ...form, recurring: true }, form, null)).toMatchObject({ daysPerWeek: 3, repeatDays: 7 });
   });
-
-  it('sends Notify only when touched, and 0 or blank clears it', () => {
-    const form = itemForm(makeRow({ remindAt: NOW + (3 * DAY) }), 1, NOW);
-    expect(notifyDays(form, form)).toBeUndefined();
-    expect(notifyDays({ ...form, notifyDays: '0' }, form)).toBeNull();
-    expect(notifyDays({ ...form, notifyDays: '' }, form)).toBeNull();
-    expect(notifyDays({ ...form, notifyDays: '5' }, form)).toBe(5);
-  });
 });
 
 describe('item JSON', () => {
@@ -225,13 +211,13 @@ describe('item JSON', () => {
 
   it('lays an import over the form, recurrence included', () => {
     const form = itemForm(null, 1, NOW);
-    const next = applyImported({ ...form, notifyDays: '4' }, {
+    const next = applyImported({ ...form, notifyText: '4d' }, {
       category: 'notice', name: 'Patch', icon: '', start_time: start, end_time: start + (2 * DAY) - 1,
       red_h: 24, amber_h: null, lead_h: null, repeat_days: 7, repeat_monthly_day: 0,
     });
     expect(next).toMatchObject({
       category: 'notice', name: 'Patch', icon: NOTICE_ICON, redText: '1d', recurring: true, cadenceDays: 7,
-      durationDays: '2', notifyDays: '4',
+      durationDays: '2', notifyText: '4d',
     });
   });
 });
