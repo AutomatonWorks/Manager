@@ -132,6 +132,24 @@ test('a run without task reports says so', async ({ page }) => {
   await expect(page.getByRole('dialog', { name: 'Last run report' })).toContainText('This run produced no task reports.');
 });
 
+test('the report opens by itself when a queue ends', async ({ page }) => {
+  let run: Record<string, unknown> = { state: 'running', automaton: 'ZZZ-Automaton', step: 1, total: 2 };
+  await page.route('**/api/clients/*/run_report', (route: Route) => route.fulfill({ json: reply([ZZZ, HSR], false, 2) }));
+  await page.route('**/api/clients', async (route: Route) => {
+    const response = await route.fetch();
+    const body = await response.json();
+    Object.assign(body.clients[0], { automatons: [AUTOMATON], run, runAge: null });
+    await route.fulfill({ response, json: body });
+  });
+  await page.goto('/');
+  await expect(page.getByTestId('client-card')).toContainText('step 1/2', { timeout: 15_000 });
+  const dialog = page.getByRole('dialog', { name: 'Last queue report' });
+  await expect(dialog).toHaveCount(0);
+
+  run = { state: 'idle', outcome: 'completed', endedAt: 1 };
+  await expect(dialog.getByTestId('report-entry')).toHaveCount(2, { timeout: 15_000 });
+});
+
 test('on a narrow phone nothing is wider than the screen', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 640 });
   const long = { ...HSR, account: 'AnAccountNameWithoutASingleSpaceInItAtAll', mode: 'Do dailies and Trailblaze Power (saved stage)' };

@@ -30,6 +30,10 @@ function topmost(): OpenDialog | null {
   return best;
 }
 
+export function isDialogOpen(): boolean {
+  return openDialogs.size > 0;
+}
+
 /** Returns whether a dialog was open to close. */
 export function closeTopmost(): boolean {
   const top = topmost();

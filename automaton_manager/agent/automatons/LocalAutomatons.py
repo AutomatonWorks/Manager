@@ -184,6 +184,10 @@ class LocalAutomatons:
         op refuses it and opens its end screen as always."""
         self._Ask(automaton, {"op": "follow", "runId": runId})
 
+    def HideReport(self, automaton: LocalAutomaton, runId: str) -> None:
+        """The dashboard shows that run's report, so the app does not open its own window."""
+        self._Ask(automaton, {"op": "hideReport", "runId": runId})
+
     def Reports(self, automaton: LocalAutomaton, runId: str) -> list:
         """The end reports of a run that is over, [] from an app that is closed or older than the op."""
         reply = self._Ask(automaton, {"op": "report", "runId": runId})

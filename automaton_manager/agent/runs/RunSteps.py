@@ -66,7 +66,8 @@ class StepResult:
     detail: str = ""
     # who ended the whole queue on a HALT: "user" (the panic button at the PC) or "login_limit"
     haltedBy: str = ""
-    # the automaton's end reports (RunReports.Clean); empty when it only logged in or never reached its end screen
+    # the automaton's end reports (RunReports.Clean); empty when it only logged in, or ended with no end
+    # screen and nobody stopped it
     reports: tuple[dict, ...] = ()
 
 

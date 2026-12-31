@@ -50,6 +50,8 @@ HOLD_GRACE_SECONDS = 300
 AUTOMATON_EXIT_SECONDS = 15
 # how long a Stop waits for an automaton that is still starting, so it does not begin its run after the Stop
 STOP_START_SECONDS = 20
+# how long a stopped macro may take to reach its next wait and hand over what it had done
+STOPPED_REPORT_SECONDS = 5
 HALT_REASONS = {
     "user": "stopped at the PC with the panic button",
     "login_limit": "the game is refusing logins (too many requests), wait a while before trying again",
@@ -77,12 +79,14 @@ def EndAction(step: RunStep, isLast: bool) -> str:
 
 class StepRunner:
     def __init__(self, automatons: LocalAutomatons, settings: RunSettings, stopEvent: threading.Event,
-                 vpn: AccountVpn | None = None) -> None:
+                 vpn: AccountVpn | None = None, isQueue: bool = False) -> None:
+        """isQueue: the run has several steps, whose reports only the dashboard shows."""
         self.automatons = automatons
         self.platform = automatons.platform
         self.settings = settings
         self.stopEvent = stopEvent
         self.vpn = vpn if (vpn is not None) else AccountVpn()
+        self.isQueue = isQueue
 
     def Run(self, step: RunStep, runId: str, isLast: bool, isFollowed: bool = False) -> StepResult:
         """isFollowed: the next step plays this same game. A pause is sent at launch instead."""
@@ -103,16 +107,18 @@ class StepRunner:
         if isinstance(started, StepResult):
             return started
         started.isFollowed = isFollowed and (not step.waitForUser)
+        started.hidesReport = self.isQueue and ("hideReport" in automaton.manifest.remoteApi.ops)
         return self._Follow(step, automaton, started, isLast)
 
     def _Follow(self, step: RunStep, automaton: LocalAutomaton, watch: RunWatch, isLast: bool) -> StepResult:
         lastEnd, outcome = self._WaitForEnd(step, automaton, watch)
         if outcome == ABORTED:
             self._StopAutomaton(automaton, watch)
-            return StepResult(step, ABORTED)
+            return StepResult(step, ABORTED, reports=self._ReportsOnceStopped(automaton, watch))
         if outcome == HALT:
             # its report stays on screen as the warning, so neither the automaton nor the game is closed
-            return StepResult(step, HALT, HALT_REASONS.get(watch.haltedBy, watch.haltedBy), haltedBy=watch.haltedBy)
+            return StepResult(step, HALT, HALT_REASONS.get(watch.haltedBy, watch.haltedBy), haltedBy=watch.haltedBy,
+                              reports=self._Reports(automaton, watch))
         # asked before the finish action: closing the game takes the automaton with it
         reports = () if (lastEnd is None) else self._Reports(automaton, watch)
         return dataclasses.replace(self._Finish(step, automaton, watch, lastEnd, outcome, isLast), reports=reports)
@@ -126,6 +132,21 @@ class StepRunner:
         except Exception as error:
             log.warning("could not read the report of %s: %s", automaton.automatonId, error)
             return ()
+
+    def _ReportsOnceStopped(self, automaton: LocalAutomaton, watch: RunWatch) -> tuple[dict, ...]:
+        """The automaton answers Stop at once, and its report is only there when the run is over."""
+        deadline = time.monotonic() + STOPPED_REPORT_SECONDS
+        while time.monotonic() < deadline:
+            status = self._Status(automaton)
+            if status is not None:
+                run = status.get("run") or {}
+                if run.get("id") != watch.runId:
+                    return ()
+                if run.get("endedAt") is not None:
+                    return self._Reports(automaton, watch)
+            time.sleep(MIN_POLL_SECONDS)
+        log.warning("%s did not stop in time to send its report.", automaton.automatonId)
+        return ()
 
     def _Finish(self, step: RunStep, automaton: LocalAutomaton, watch: RunWatch, lastEnd: dict | None, outcome: str,
                 isLast: bool) -> StepResult:
@@ -259,6 +280,17 @@ class StepRunner:
         except Exception as error:
             log.warning("could not tell %s that its game goes on: %s", automaton.automatonId, error)
 
+    def _HideItsReport(self, automaton: LocalAutomaton, watch: RunWatch, status: dict | None) -> None:
+        """Said once the app has this run, as _SayItIsFollowed."""
+        runId = ((status or {}).get("run") or {}).get("id")
+        if (not watch.hidesReport) or (runId != watch.runId):
+            return
+        watch.hidesReport = False
+        try:
+            self.automatons.HideReport(automaton, watch.runId)
+        except Exception as error:
+            log.warning("could not tell %s to keep its report window shut: %s", automaton.automatonId, error)
+
     def _WritePreset(self, step: RunStep) -> str:
         """A queued preset step's stage goes to the account right before the step's turn, not up front for the whole
         queue: the same automaton may come twice with two different stages. Why it could not be written, else "": the
@@ -326,6 +358,7 @@ class StepRunner:
                 log.debug("%s status: %s", automaton.automatonId, status)
                 lastStatus = status
             self._SayItIsFollowed(automaton, watch, status)
+            self._HideItsReport(automaton, watch, status)
             verdict = watch.Check(status)
             if verdict is not None:
                 return self._Reached(verdict, watch)

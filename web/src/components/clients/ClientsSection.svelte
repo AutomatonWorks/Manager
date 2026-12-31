@@ -15,6 +15,7 @@
   import type { QueueStep } from '../../lib/dashboard/dashboardState.svelte';
   import { showMessage } from '../../lib/dialogs/dialogs.svelte';
   import { live } from '../../lib/dashboard/live.svelte';
+  import { openEndedQueue } from '../../lib/runs/report/endedQueue';
 
   const STAGE_MODALS = { zzz: StageSelectModal, hsr: HsrStageModal, preset: PresetStageModal };
 
@@ -37,6 +38,10 @@
     if (current !== undefined) {
       showClient(current);
     }
+  });
+  // every poll brings a new list
+  $effect(() => {
+    void openEndedQueue(live.clients, current);
   });
 
   // the modal follows the live client, so a PC going offline greys it out while it is open

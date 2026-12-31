@@ -163,12 +163,17 @@ class ScriptedAutomaton:
         # the fights a Stop still finds open, one per time it asks
         self.fights: list[str] = []
         self.stops: list[str] = []
+        # the run a Stop ended
+        self.stopped = ""
         # what the manager answered at the login form, None until it did
         self.loginAnswer: bool | None = None
         platform.pipeReplies["login"] = self._Login
         # the runs it was told another one of its game follows
         self.followed: list[str] = []
         platform.pipeReplies["follow"] = self._Follow
+        # the runs it was told to open no report window for
+        self.hidden: list[str] = []
+        platform.pipeReplies["hideReport"] = self._HideReport
 
     def _Login(self, request: dict) -> dict:
         self.loginAnswer = request["allowed"]
@@ -178,9 +183,16 @@ class ScriptedAutomaton:
         self.followed.append(request["runId"])
         return {"ok": True}
 
+    def _HideReport(self, request: dict) -> dict:
+        self.hidden.append(request["runId"])
+        return {"ok": True}
+
     def _Stop(self, request: dict) -> dict:
         self.stops.append(request["runId"])
-        return {"ok": True, "stopped": True, "busy": self.fights.pop(0) if self.fights else None}
+        busy = self.fights.pop(0) if self.fights else None
+        if busy is None:
+            self.stopped = request["runId"]
+        return {"ok": True, "stopped": True, "busy": busy}
 
     def _Take(self, request: dict) -> dict:
         self.runs.append(request["runId"])
@@ -200,6 +212,8 @@ class ScriptedAutomaton:
                     "run": {"id": runId, "endedAt": None, "waitingForLogin": True, **self.account}}
         if self.loginAnswer is False:
             ending = "error"
+        if runId == self.stopped:
+            ending = "silent"
         if ending == "never":
             return {"ok": True, "state": "running", "run": {"id": runId, "endedAt": None, **self.account}, "lastEnd": None}
         if ending.startswith("halt:"):

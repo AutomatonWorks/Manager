@@ -67,13 +67,16 @@ def test_AQueueReportsItsStepsInOrderAndLeavesOutTheLogin(rig):
     assert (current["entries"][0]["automaton"], current["entries"][0]["mode"]) == ("Fake-Automaton", "Do dailies")
 
 
-@pytest.mark.parametrize("ending", ["silent", "halt:user"])
-def test_AStepWithoutAnEndScreenHasNoReportAndTheEarlierOnesStay(rig, ending):
-    ScriptedAutomaton(rig.platform, ["completed", ending])
+@pytest.mark.parametrize(("ending", "tasks"), [
+    ("silent", [(1, "Coffee")]),
+    ("halt:user", [(1, "Coffee"), (2, "Mail")]),
+])
+def test_AHaltedStepKeepsWhatItHadDoneAndOneThatVanishedHasNoReport(rig, ending, tasks):
+    ScriptedAutomaton(rig.platform, ["completed", ending, "completed"])
     rig.reports = {"abc-1": [_Report("Coffee")], "abc-2": [_Report("Mail")]}
-    rig.Start("dailies", "dailies")
+    rig.Start("dailies", "dailies", "open_game")
     WaitIdle(rig.engine)
-    assert rig.Tasks() == [(1, "Coffee")]
+    assert rig.Tasks() == tasks
 
 
 def test_AStepThatEndedInAnErrorKeepsItsReport(rig):
@@ -85,17 +88,40 @@ def test_AStepThatEndedInAnErrorKeepsItsReport(rig):
     assert rig.engine.runReports.Current()["entries"][0]["error"] == crashed["error"]
 
 
-def test_AStoppedQueueKeepsWhatHadFinished(rig):
+def test_AStoppedQueueKeepsWhatHadFinishedAndWhatTheOpenStepHadDone(rig):
     automaton = ScriptedAutomaton(rig.platform, ["completed", "never"])
     rig.reports = {"abc-1": [_Report("Coffee")]}
     rig.Start("dailies", "dailies")
     WaitFor(lambda: len(automaton.runs) == 2)
     assert rig.Tasks() == [(1, "Coffee")]
     assert rig.engine.runReports.Current()["endedAt"] is None
+    # there once the automaton is told to stop
+    rig.reports["abc-2"] = [_Report("Mail")]
     rig.engine.Stop()
-    WaitIdle(rig.engine)
-    assert rig.Tasks() == [(1, "Coffee")]
+    assert WaitIdle(rig.engine)["reason"] == "aborted"
+    assert rig.Tasks() == [(1, "Coffee"), (2, "Mail")]
     assert rig.engine.runReports.Current()["endedAt"] is not None
+
+
+def test_AStopWaitsForTheMacroToEndBeforeItAsksForTheReport(rig):
+    automaton = ScriptedAutomaton(rig.platform, ["never"])
+    rig.platform.pipeReplies["stop"] = {"ok": True, "stopped": True, "busy": None}
+    askedWhileRunning = []
+
+    def Reply(_request):
+        askedWhileRunning.append(automaton.stopped == "")
+        return {"ok": True, "reports": [_Report()]}
+
+    rig.platform.pipeReplies["report"] = Reply
+    rig.Start("dailies")
+    WaitFor(lambda: len(automaton.runs) == 1)
+    rig.engine.Stop()
+    time.sleep(0.5)
+    assert rig.engine.IsRunning()
+    automaton.stopped = "abc-1"
+    WaitIdle(rig.engine)
+    assert askedWhileRunning == [False]
+    assert rig.Tasks() == [(1, "Coffee")]
 
 
 def test_ANewRunStartsWithoutTheLastOnesReports(rig):
@@ -147,6 +173,19 @@ def test_AnOlderAutomatonIsNotAskedAndTheLogSaysWhy(tmp_path, caplog):
     assert WaitIdle(rig.engine)["outcome"] == "completed"
     assert not [call for call in rig.platform.calls if (call[0] == "pipe") and (call[2]["op"] == "report")]
     assert any("too old to send its report" in line["msg"] for line in rig.engine.runLog.Lines())
+
+
+@pytest.mark.parametrize(("ops", "modes", "hidden"), [
+    (("report", "hideReport"), ("dailies", "dailies"), ["abc-1", "abc-2"]),
+    (("report", "hideReport"), ("dailies",), []),
+    (("report",), ("dailies", "dailies"), []),
+], ids=["queue", "singleRun", "olderAutomaton"])
+def test_OnlyAQueueKeepsTheReportWindowsShut(tmp_path, ops, modes, hidden):
+    rig = Rig(tmp_path, ops=ops)
+    automaton = ScriptedAutomaton(rig.platform, ["completed"] * len(modes))
+    rig.Start(*modes)
+    assert WaitIdle(rig.engine)["outcome"] == "completed"
+    assert automaton.hidden == hidden
 
 
 def test_TheDashboardReadsItLiveAndAfterThePcIsGone(liveServer, rig):

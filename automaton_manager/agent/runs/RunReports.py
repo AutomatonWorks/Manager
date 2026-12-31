@@ -1,5 +1,5 @@
 """The end reports of the current run, or of the last one once it is over, for the dashboard's Report button. Only a
-step that reached its automaton's end screen has one, and a step that only logs in has none.
+step that reached its automaton's end screen, or was stopped by the user, has one; a step that only logs in has none.
 
   {runId, total: <steps in the run>, startedAt, endedAt: null until it is over, entries: [<entry>]}
   entry: {step: <its number in the run>, automaton, mode: <the mode's or macro's label>, finishedAt, account,

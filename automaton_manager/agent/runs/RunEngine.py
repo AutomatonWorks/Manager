@@ -178,7 +178,7 @@ class RunEngine:
         self.runReports.Begin(runId, len(steps))
         self._SetState({"state": RUNNING, "automaton": steps[0].automaton, "step": 1, "total": len(steps)})
         runner = StepRunner(automatons, dataclasses.replace(settings, pollInterval=self._pollInterval),
-                            self.stopEvent, self._vpn)
+                            self.stopEvent, self._vpn, isQueue=(len(steps) > 1))
         if settings.dummy:
             runner = DummyRun.DummyStepRunner(runner, automatons.automatons[0].automatonId)
         self._runDone = threading.Event()
