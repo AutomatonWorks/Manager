@@ -57,7 +57,7 @@ class StepProgress:
     def Next(self, step: str) -> None:
         self.done = self.steps.index(step) + 1
         total = len(self.steps)
-        filled = (BAR_WIDTH * (self.done - 1)) // total
+        filled = (BAR_WIDTH * self.done) // total
         bar = ("#" * filled) + ("-" * (BAR_WIDTH - filled))
         print(f"{Colored(f'[{bar}]', CYAN)} {self.done}/{total} {step} ({self.timer.Elapsed()})", flush=True)
 
