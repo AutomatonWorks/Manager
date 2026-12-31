@@ -156,14 +156,15 @@ test('the snooze picker stays while content loading above scrolls the page, and 
     const event = new Promise<void>((resolve) => window.addEventListener('scroll', () => resolve(), { once: true }));
     const late = document.createElement('div');
     late.style.height = '60px';
-    document.querySelector('#eventsSection')?.prepend(late);
+    // the top of the page: with few events the section itself is on screen, and nothing would scroll
+    document.querySelector('main')?.before(late);
     await event;
     return window.scrollY - before;
   });
   expect(scrolled).toBe(60);
   await expect(picker).toBeVisible();
 
-  await page.evaluate(() => window.scrollBy(0, 40));
+  await page.evaluate(() => window.scrollBy(0, -40));
   await expect(picker).toHaveCount(0);
 });
 

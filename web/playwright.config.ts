@@ -22,5 +22,7 @@ export default defineConfig({
     baseURL: serverUrl(WORKER),
     storageState: stateFile(WORKER),
     trace: 'retain-on-failure',
+    // Linux would round every letter to whole pixels, and text would be wider there than on Windows
+    launchOptions: { args: ['--font-render-hinting=none'] },
   },
 });

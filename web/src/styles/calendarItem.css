@@ -351,12 +351,12 @@ button.danger:hover {
 
   .rem-th-box input[type='text'] {
     width: 90px;
-    padding: 0 4px;
+    padding: 0 2px;
   }
 
   /* a delay can be a digit longer than a threshold */
   #rem-notifyText {
-    width: 100px;
+    width: 108px;
   }
 
   #reminderModal .modal-body {
