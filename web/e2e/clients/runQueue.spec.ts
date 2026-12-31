@@ -191,6 +191,34 @@ test('steps are staged with + Queue, kept on the manager, edited in place and ru
   await expect(queue).toContainText('Nothing queued. Stage runs with + Queue.');
 });
 
+test('a saved preset loads into an empty queue and asks before replacing staged steps', async ({ page }) => {
+  const commands: Command[] = [];
+  const card = await openCard(page, { automatons: [automaton('closed', false)], run: null, runAge: null }, commands);
+  await card.locator('select.sel-mode').selectOption({ label: 'Do dailies' });
+  await card.getByRole('button', { name: '+ Queue' }).click();
+  const queue = card.getByTestId('client-queue');
+  const presets = queue.getByRole('button', { name: 'Presets' });
+  const dialog = page.getByRole('dialog', { name: 'Queue presets' });
+  await presets.click();
+  await dialog.getByLabel('Save current queue').fill('Evening');
+  await dialog.getByRole('button', { name: 'Save' }).click();
+  const load = dialog.getByRole('button', { name: 'Load Evening' });
+  await expect(load).toBeVisible();
+  await page.keyboard.press('Escape');
+  await queue.getByRole('button', { name: 'Clear' }).click();
+  await presets.click();
+  await load.click();
+  await expect(queue.locator('.qs-mode').last()).toContainText('Do dailies');
+  await presets.click();
+  await load.click();
+  await dialog.getByRole('button', { name: 'Cancel' }).click();
+  await dialog.getByRole('button', { name: 'Delete Evening' }).click();
+  await dialog.getByRole('button', { name: 'Delete preset' }).click();
+  await expect(dialog.getByLabel('Save current queue')).toBeVisible();
+  await expect(load).toHaveCount(0);
+  expect(commands).toEqual([]);
+});
+
 test('queue dividers share the available width after dragging and fitting', async ({ page }) => {
   const card = await openCard(page, { automatons: [automaton('closed', false)], run: null, runAge: null }, []);
   await card.locator('select.sel-mode').selectOption({ label: 'Do dailies' });

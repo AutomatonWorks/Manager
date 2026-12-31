@@ -171,10 +171,22 @@ class Agent:
         sentReport = None
         while True:
             state = self.engine.Report()
+            for finished in self.engine.runReports.Pending():
+                runId = finished["runId"]
+                if not sentReport or (sentReport["runId"] != runId):
+                    await socket.send(WireProtocol.Encode(WireProtocol.RUN_REPORT, {**finished, "endedAt": None}))
+                await self.engine.attachments.Send(socket, runId)
+                await socket.send(WireProtocol.Encode(WireProtocol.RUN_REPORT, finished))
+                self.engine.runReports.Sent(runId)
+                sentReport = finished
             report = self.engine.runReports.Current()
+            if report and report["endedAt"] and self.engine.runReports.Pending():
+                continue
             if report != sentReport:
                 await socket.send(WireProtocol.Encode(WireProtocol.RUN_REPORT, report))
                 sentReport = report
+            if report:
+                await self.engine.attachments.Send(socket, report["runId"])
             if state != sent:
                 log.debug("run state: %s", state)
                 await socket.send(WireProtocol.Encode(WireProtocol.RUN_EVENT, state))

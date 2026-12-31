@@ -57,6 +57,7 @@ class RunSettings:
     pollInterval: float = 1.0
     # Dummy mode (Settings > Debug): every step goes to the dummy automaton (DummyRun)
     dummy: bool = False
+    source: str = "Manual"
 
 
 @dataclass(frozen=True)

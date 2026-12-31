@@ -3,7 +3,17 @@
   import Icon from '../icons/Icon.svelte';
   import { errorDetails, gameName, reportClock, statusText, type ReportEntry } from '../../lib/runs/report/runReport';
 
-  let { entry }: { entry: ReportEntry } = $props();
+  let { entry, grouped = false }: { entry: ReportEntry; grouped?: boolean } = $props();
+  let copyLabel = $state('Copy error');
+
+  async function copyError(): Promise<void> {
+    try {
+      await navigator.clipboard.writeText([entry.error?.summary, details].filter(Boolean).join('\n'));
+      copyLabel = 'Copied';
+    } catch {
+      copyLabel = 'Copy failed';
+    }
+  }
 
   const details = $derived(entry.error === null ? '' : errorDetails(entry.error));
 </script>
@@ -12,8 +22,10 @@
   <summary>
     <span class="turn"><Icon glyph="chevron" size="16px" /></span>
     <span class="who">
-      <span class="game">{gameName(entry.automaton)}</span>
-      <span>{entry.account}</span>
+      {#if !grouped}
+        <span class="game">{gameName(entry.automaton)}</span>
+        <span>{entry.account}</span>
+      {/if}
       <span class="mode">{entry.mode}</span>
     </span>
     <time>{reportClock(entry.finishedAt)}</time>
@@ -41,6 +53,7 @@
   {#if entry.error !== null}
     <div class="error">
       <p>{entry.error.summary}</p>
+      <button onclick={copyError}>{copyLabel}</button>
       {#if details}
         <details>
           <summary>Error details</summary>
@@ -186,6 +199,11 @@
   .failed .detail,
   .error p {
     color: var(--urgent);
+  }
+
+  .error button {
+    font-size: 13px;
+    margin-top: 8px;
   }
 
   .error {

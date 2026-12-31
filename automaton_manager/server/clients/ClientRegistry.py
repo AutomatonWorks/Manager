@@ -16,6 +16,7 @@ import time
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from automaton_manager.server.clients.RunHistory import RunHistory
 from automaton_manager.shared import WireProtocol
 from automaton_manager.shared.AtomicFile import WriteTextAtomic
 
@@ -83,7 +84,8 @@ class ClientRegistry:
         self._reachable: dict[str, bool] = {}
         # {clientId: its app update as it reported it (WireProtocol.UPDATE)}; memory only, sent again on connect
         self._updates: dict[str, dict] = {}
-        # {clientId: WireProtocol.RUN_REPORT}; memory only, but kept while the PC is away: a queue can end in sleep
+        self.history = RunHistory(dataDir) if dataDir is not None else None
+        # Live reports take precedence over the last completed run on disk.
         self._runReports: dict[str, dict] = {}
 
     def _LoadKnown(self) -> dict[str, dict]:
@@ -155,8 +157,13 @@ class ClientRegistry:
             return wasRunning and (state.get("state") == "idle")
 
     def SetRunReport(self, clientId: str, report: dict) -> None:
+        if self.history is not None:
+            self.history.Save(clientId, report)
         with self._lock:
-            self._runReports[clientId] = report
+            if (self.history is not None) and (report.get("endedAt") is not None):
+                self._runReports.pop(clientId, None)
+            else:
+                self._runReports[clientId] = report
 
     def RunReport(self, clientId: str) -> dict:
         """{report, active, supported}: the current run's reports while one goes, else the last one's; None before any.
@@ -169,7 +176,9 @@ class ClientRegistry:
             run = self._runs.get(clientId, {}).get("run") or {}
             active = (record is not None) and (run.get("state") == "running") and (report is not None) and (
                 report.get("endedAt") is None)
-            return {"report": report, "active": active, "supported": True}
+        if (report is None) and (self.history is not None):
+            report = self.history.Last(clientId)
+        return {"report": report, "active": active, "supported": True}
 
     def Name(self, clientId: str) -> str:
         with self._lock:
@@ -200,7 +209,9 @@ class ClientRegistry:
             self._manifestRevision = secrets.token_hex(12)
             if self._path is not None:
                 WriteTextAtomic(self._path, json.dumps(self._known, ensure_ascii=False, indent=1) + "\n")
-            return True
+        if self.history is not None:
+            self.history.Forget(clientId)
+        return True
 
     def OfflineWithIp(self) -> list[tuple[str, str]]:
         """[(clientId, ip)] for every known client that is not connected and has a last known IP."""

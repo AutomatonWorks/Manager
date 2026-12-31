@@ -1,5 +1,5 @@
 <script lang="ts">
-  /* The card's Queue tab (Ultra's clients/queue.js): the staged steps and the two buttons under them. The queue is
+  /* The card's Queue tab (Ultra's clients/queue.js): the staged steps and the actions under them. The queue is
      kept on the manager (dashboardState), so it is the same on every device. */
   import QueueHead from './QueueHead.svelte';
   import ReportButton from './ReportButton.svelte';
@@ -27,10 +27,11 @@
 
   interface Props {
     client: ClientInfo;
+    onpresets: () => void;
     onstage: (automatonId: string, target: StageTarget, open: StageOpen) => void;
   }
 
-  let { client, onstage }: Props = $props();
+  let { client, onstage, onpresets }: Props = $props();
 
   let boxEl: HTMLDivElement;
   const stepKeys = new StepKeys();
@@ -98,15 +99,20 @@
         {onstage}
       />
     {/each}
-    <div class="queue-actions">
+  {/if}
+  <div class="queue-actions">
+    {#if steps.length}
       <button class="primary" disabled={(!client.online) || (problem !== '')} title={problem || undefined} onclick={runQueue}
         >Run queue ({activeSteps(steps).length})</button
       >
       <ReportButton clientId={client.clientId} />
+    {/if}
+    <button onclick={onpresets}>Presets</button>
+    {#if steps.length}
       <button onclick={() => setQueue(client.clientId, [])}>Clear</button>
       {#if problem}<span class="sub">{problem}</span>{/if}
-    </div>
-  {/if}
+    {/if}
+  </div>
 </div>
 
 <style>

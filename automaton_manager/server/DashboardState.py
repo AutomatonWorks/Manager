@@ -7,7 +7,7 @@ queue staged on the phone has to be there on the desktop, and a reload must not 
 whole on every change.
 
   {"dismissedManagerVersion": <version>, "clients": {<clientId>: {"dismissedClientVersion": <version>,
-                             "selection": {automaton, mode, onFinish}, "queue": [step],
+                             "selection": {automaton, mode, onFinish}, "queue": [step], "queuePresets": {name: [step]},
                              "dismissedUpdates": {<automaton>: <version>}, "updated": <epoch>}}}
   step: {automaton, mode, onFinish, label?, preset?: {account, values}, disabled?: true, waitForUser?: true}
 """
@@ -25,6 +25,7 @@ from automaton_manager.shared.AtomicFile import WriteTextAtomic
 FILE_NAME = "dashboard_state.json"
 # a staged queue longer than this is a runaway, not a plan
 MAX_QUEUE = 50
+MAX_QUEUE_NAME = 60
 MAX_TEXT = 120
 MAX_LABEL = 200
 MAX_FINISH = 20
@@ -78,6 +79,20 @@ def _CleanSelection(raw: object) -> dict:
             if isinstance(value := raw.get(key), str) and value}
 
 
+def CheckQueuePresets(presets: object) -> None:
+    if not isinstance(presets, dict):
+        raise TypeError("Expected named queue presets.")
+    for name, steps in presets.items():
+        if not isinstance(name, str) or not name.strip() or (name != name.strip()) or (len(name) > MAX_QUEUE_NAME):
+            raise ValueError(f"Use a preset name of 1 to {MAX_QUEUE_NAME} characters.")
+        if not isinstance(steps, list) or not (1 <= len(steps) <= MAX_QUEUE):
+            raise ValueError(f"A preset needs 1 to {MAX_QUEUE} steps.")
+        for step in steps:
+            clean = _CleanStep(step)
+            if (not clean) or not clean.get("mode") or (clean != step):
+                raise ValueError(f"Invalid step in queue preset {name!r}.")
+
+
 def _CleanDismissed(raw: object) -> dict[str, str]:
     if not isinstance(raw, dict):
         return {}
@@ -106,6 +121,33 @@ class DashboardState:
 
     def _Save(self, data: dict) -> None:
         WriteTextAtomic(self._path, json.dumps(data, ensure_ascii=False, indent=1) + "\n")
+
+    def QueuePresets(self) -> dict:
+        return {key: entry["queuePresets"] for key, entry in self.Load()["clients"].items() if entry.get("queuePresets")}
+
+    def EditPreset(self, clientId: str, name: str, previous: list | None, steps: list | None) -> dict:
+        with self._lock:
+            data = self.Load()
+            entry = data["clients"].setdefault(clientId, {})
+            presets = entry.setdefault("queuePresets", {})
+            if (presets.get(name) != previous) or ((steps is None) and (name not in presets)):
+                raise KeyError(name)
+            if steps is None:
+                del presets[name]
+            else:
+                presets[name] = steps
+            CheckQueuePresets(presets)
+            self._Save(data)
+            return presets
+
+    def RestorePresets(self, clients: dict) -> None:
+        with self._lock:
+            data = self.Load()
+            for entry in data["clients"].values():
+                entry.pop("queuePresets", None)
+            for key, presets in clients.items():
+                data["clients"].setdefault(key, {})["queuePresets"] = presets
+            self._Save(data)
 
     def Update(self, clientId: str, selection: object = None, queue: object = None,
                dismissedUpdates: object = None) -> dict:

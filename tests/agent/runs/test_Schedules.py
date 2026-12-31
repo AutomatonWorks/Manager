@@ -171,8 +171,9 @@ def test_TheFiredStateForgetsASchedulethatWasRemoved(tmp_path):
 
 
 def test_TheSchedulerDispatchesWhatIsDueWithItsWake(tmp_path, monkeypatch):
+    at = datetime.now().strftime("%H:%M")
     ScheduleStore.Save(tmp_path, [{"id": "a", "clientId": FAKE_CLIENT_ID, "steps": [RUN],
-                                   "at": datetime.now().strftime("%H:%M"), "wake": False}])
+                                   "at": at, "wake": False}])
     monkeypatch.setattr(Scheduler, "TICK_SECONDS", 0)
     sent = []
 
@@ -187,7 +188,7 @@ def test_TheSchedulerDispatchesWhatIsDueWithItsWake(tmp_path, monkeypatch):
         task.cancel()
 
     asyncio.run(asyncio.wait_for(Scenario(), 5))
-    assert sent == [(FAKE_CLIENT_ID, "run", {"steps": [RUN]}, False)]
+    assert sent == [(FAKE_CLIENT_ID, "run", {"steps": [RUN], "scheduleName": f"Scheduled {at}"}, False)]
 
 
 def _Restore(seeded, schedules, dryRun=False):

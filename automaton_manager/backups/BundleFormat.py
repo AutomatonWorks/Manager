@@ -7,12 +7,14 @@ writes version 2, so its file restores like any other backup.
 
 from __future__ import annotations
 
+from automaton_manager.server.DashboardState import CheckQueuePresets
+
 KIND = "automaton-manager-backup"
 VERSION = 2
 ULTRA_VERSION = 1
 
 # in the order a restore applies them
-SECTIONS = ("calendar", "calendarFilters", "links", "thresholds", "games", "notes", "prefs", "schedules")
+SECTIONS = ("calendar", "calendarFilters", "links", "thresholds", "games", "notes", "prefs", "schedules", "queuePresets")
 
 # the field each section keeps its rows in, and the JSON type it must have
 _SECTION_FIELDS = {"calendar": ("items", list), "calendarFilters": ("rules", list), "links": ("customLinks", list), "thresholds": ("thresholds", dict),
@@ -49,6 +51,19 @@ def _CheckVersion(bundle: dict) -> None:
         raise BadBundle(f"backup version {version} is not one this manager knows")
 
 
+def _CheckQueuePresets(section: dict) -> None:
+    clients = section.get("clients")
+    if not isinstance(clients, dict):
+        raise BadBundle("backup section 'queuePresets': clients must be an object")
+    for clientId, presets in clients.items():
+        if not isinstance(clientId, str) or not clientId:
+            raise BadBundle("missing client ID in queue presets")
+        try:
+            CheckQueuePresets(presets)
+        except (ValueError, TypeError) as error:
+            raise BadBundle(str(error)) from error
+
+
 def ValidateBundle(bundle: object, wanted: list[str]) -> dict:
     """The bundle's sections, once its shape is one Apply relies on; a malformed bundle raises BadBundle before
     anything is written (preview included)."""
@@ -66,6 +81,8 @@ def ValidateBundle(bundle: object, wanted: list[str]) -> dict:
             continue
         if not isinstance(section, dict):
             raise BadBundle(f"backup section {name!r} must be an object")
+        if name == "queuePresets":
+            _CheckQueuePresets(section)
         rowsField = _SECTION_FIELDS.get(name)
         if rowsField is None:
             continue

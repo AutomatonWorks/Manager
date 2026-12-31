@@ -96,7 +96,7 @@ test('Run and Run queue open the same report, with a section per finished step',
   await card.locator('select.sel-mode').selectOption({ label: 'Do dailies' });
   await card.getByRole('button', { name: '+ Queue' }).click();
   const queue = card.getByTestId('client-queue');
-  await expect(queue.locator('.queue-actions button')).toHaveText(['Run queue (1)', 'Report', 'Clear']);
+  await expect(queue.locator('.queue-actions button')).toHaveText(['Run queue (1)', 'Report', 'Presets', 'Clear']);
   await queue.getByRole('button', { name: 'Report', exact: true }).click();
   await expect(entries).toHaveCount(2);
   await dialog.getByRole('button', { name: 'Close' }).click();
@@ -148,6 +148,33 @@ test('the report opens by itself when a queue ends', async ({ page }) => {
 
   run = { state: 'idle', outcome: 'completed', endedAt: 1 };
   await expect(dialog.getByTestId('report-entry')).toHaveCount(2, { timeout: 15_000 });
+});
+
+test('retry just two failures from a saved report without replacing the staged queue', async ({ page }) => {
+  const steps = [1, 2, 3, 4, 5].map((step) => ({
+    step, automaton: ZZZ.automaton, account: 'Alt ' + step, mode: 'Dailies', startedAt: at(17, step), endedAt: at(17, step + 1),
+    failed: true, reason: 'Lost', request: { automaton: ZZZ.automaton, mode: 'dailies', account: String(step), onFinish: 'sleep' },
+  }));
+  const saved = { ...reply([], false, 5).report, runId: 'old', source: 'Manual', steps, entries: [] };
+  await page.route('**/api/clients/*/run_history', (route) => route.fulfill({ json: { runs: [saved] } }));
+  await page.route('**/api/clients/*/run_history/old', (route) => route.fulfill({ json: { report: saved, files: [], pinned: false } }));
+  const card = await openCard(page, { reply: reply([ZZZ], false) });
+  await card.locator('select.sel-mode').selectOption({ label: 'Do dailies' });
+  await card.getByRole('button', { name: '+ Queue', exact: true }).click();
+  const queue = card.getByTestId('client-queue');
+  await queue.getByRole('button', { name: 'Report', exact: true }).click();
+  await page.getByLabel('Report history').selectOption('old');
+  await page.getByRole('button', { name: 'Retry failed' }).click();
+  await page.getByRole('checkbox', { name: /Alt 4/ }).check();
+  await page.getByRole('checkbox', { name: /Alt 2/ }).check();
+  await page.route('**/api/clients/*/command', (route) => route.fulfill({ json: { ok: true, result: { ok: true } } }));
+  const sent = page.waitForRequest((req) => req.url().endsWith('/command') && req.postDataJSON().action === 'run');
+  await page.getByRole('button', { name: 'Run selected (2)' }).click();
+  expect((await sent).postDataJSON().data).toEqual({ retry: true, steps: ['2', '4'].map((account) => ({
+    automaton: ZZZ.automaton, mode: 'dailies', account, onFinish: 'none',
+  })) });
+  await expect(page.locator('#reportModal')).toHaveCount(0);
+  await expect(queue.getByRole('button', { name: 'Run queue (1)' })).toBeVisible();
 });
 
 test('on a narrow phone nothing is wider than the screen', async ({ page }) => {

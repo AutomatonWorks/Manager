@@ -49,6 +49,7 @@ def DefaultPlatform() -> SimpleNamespace:
     from automaton_manager.agent.windows import (
         AutomatonPipe,
         AutomatonProcess,
+        ErrorCapture,
         GameAudio,
         GameWindows,
         Power,
@@ -64,7 +65,7 @@ def DefaultPlatform() -> SimpleNamespace:
         WindowsByProcess=GameWindows.WindowsByProcess, ForegroundWindow=GameWindows.ForegroundWindow,
         IsWindowMinimized=GameWindows.IsWindowMinimized, MinimizeWindow=GameWindows.MinimizeWindow,
         ForceCloseGame=GameWindows.ForceCloseGame, GameMuted=GameAudio.GameMuted, SetGameMuted=GameAudio.SetGameMuted,
-        PowerAction=Power.PowerAction)
+        CaptureError=ErrorCapture.Capture, PowerAction=Power.PowerAction)
 
 
 class LocalAutomatons:

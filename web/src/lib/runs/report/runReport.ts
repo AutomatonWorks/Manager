@@ -1,6 +1,7 @@
 /* What the report of a run says, worked out from the manager's data alone (agent/runs/RunReports.py has its shape). */
 
 import { request } from '../../api';
+import type { RunStepData } from '../commands/runCommand';
 import { LOCALE } from '../../calendar/rows/calendarRows';
 import { shortAutomaton } from '../../clients/clients';
 
@@ -29,7 +30,25 @@ export interface ReportEntry {
   error: { summary: string; text: string } | null;
 }
 
+export interface StepInfo {
+  step: number;
+  automaton: string;
+  mode: string;
+  account: string;
+  startedAt: number;
+  endedAt: number;
+  failed: boolean;
+  outcome?: string;
+  reason: string;
+  version: string;
+  commonsVersion: string;
+  request?: RunStepData | null;
+}
+
 export interface RunReport {
+  source?: string;
+  managerVersion?: string;
+  steps?: StepInfo[];
   runId: string;
   /** the steps the run was sent with */
   total: number;
@@ -102,7 +121,13 @@ export function reportCount(report: RunReport): string {
 /** What went wrong, for the line under the title: failed tasks, and steps an error cut short. */
 export function reportProblems(report: RunReport): string[] {
   const failed = report.entries.flatMap((entry) => entry.items).filter((item) => item.status === 'failed').length;
-  const errors = report.entries.filter((entry) => entry.error !== null).length;
+  const errorSteps = new Set(report.entries.filter((entry) => entry.error !== null).map((entry) => entry.step));
+  for (const step of report.steps ?? []) {
+    if (step.failed && (step.outcome !== 'completed')) {
+      errorSteps.add(step.step);
+    }
+  }
+  const errors = errorSteps.size;
   return [
     failed > 0 ? counted(failed, 'failed task', 'failed tasks') : '',
     errors > 0 ? counted(errors, 'step with an error', 'steps with an error') : '',

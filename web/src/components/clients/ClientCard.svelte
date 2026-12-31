@@ -4,6 +4,7 @@
   import { tick } from 'svelte';
   import ControlRow from './ControlRow.svelte';
   import QueuePane from './QueuePane.svelte';
+  import QueuePresetsModal from './QueuePresetsModal.svelte';
   import RunFacts from './RunFacts.svelte';
   import RunRow from './RunRow.svelte';
   import SchedulesPane from './SchedulesPane.svelte';
@@ -32,6 +33,7 @@
     ['sched', 'Schedules'],
   ];
   let tab = $state<CardTab>('run');
+  let presetsOpen = $state(false);
 
   const countEls = $state<Partial<Record<CardTab, HTMLElement | null>>>({});
 
@@ -79,7 +81,7 @@
       <RunRow {client} {onsettings} {onstage} onqueued={(first) => void queued(first)} />
     </div>
     <div class="client-pane" class:active={tab === 'queue'}>
-      <QueuePane {client} {onstage} />
+      <QueuePane {client} {onstage} onpresets={() => (presetsOpen = true)} />
     </div>
     <div class="client-pane" class:active={tab === 'sched'}>
       <SchedulesPane {client} {onschedule} />
@@ -88,3 +90,7 @@
 
   <ControlRow {client} />
 </div>
+
+{#if presetsOpen}
+  <QueuePresetsModal clientId={client.clientId} onclose={() => (presetsOpen = false)} />
+{/if}

@@ -1,11 +1,9 @@
-"""What the current run has logged so far, kept in memory for the dashboard's Log button (Ultra's log_lines deque and
-its get_log command). Pulled on demand, never streamed: nothing is relayed or stored while nobody is looking."""
+"""The dashboard reads a tail. The diagnostic archive gets the full run at its end."""
 
 from __future__ import annotations
 
 import logging
 import threading
-from collections import deque
 
 MAX_LINES = 400
 # the run's own lines and the agent's (starting, settings writes, closing games)
@@ -17,7 +15,7 @@ class RunLog(logging.Handler):
         super().__init__()
         # the debug log file turns these loggers down to DEBUG; the dashboard's Log stays at the run's own lines
         self.setLevel(logging.INFO)
-        self._lines: deque[dict] = deque(maxlen=MAX_LINES)
+        self._lines: list[dict] = []
         self._guard = threading.Lock()
 
     def emit(self, record: logging.LogRecord) -> None:
@@ -25,6 +23,10 @@ class RunLog(logging.Handler):
             self._lines.append({"t": record.created, "level": record.levelname, "msg": record.getMessage()})
 
     def Lines(self) -> list[dict]:
+        with self._guard:
+            return self._lines[-MAX_LINES:]
+
+    def Archive(self) -> list[dict]:
         with self._guard:
             return list(self._lines)
 

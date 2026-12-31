@@ -87,9 +87,11 @@ class StepRunner:
         self.stopEvent = stopEvent
         self.vpn = vpn if (vpn is not None) else AccountVpn()
         self.isQueue = isQueue
+        self.screenshot = b""
 
     def Run(self, step: RunStep, runId: str, isLast: bool, isFollowed: bool = False) -> StepResult:
         """isFollowed: the next step plays this same game. A pause is sent at launch instead."""
+        self.screenshot = b""
         automaton = self.automatons.Lookup(step.automaton)
         if (automaton is None) or (not automaton.exe.is_file()):
             return StepResult(step, ERROR, f"executable not found: {step.automaton}")
@@ -121,6 +123,9 @@ class StepRunner:
                               reports=self._Reports(automaton, watch))
         # asked before the finish action: closing the game takes the automaton with it
         reports = () if (lastEnd is None) else self._Reports(automaton, watch)
+        capture = getattr(self.platform, "CaptureError", None)
+        if capture and ((outcome != COMPLETED) or RunReports.Problem(reports)):
+            self.screenshot = capture(self.platform, GamePresence.GameImage(automaton))
         return dataclasses.replace(self._Finish(step, automaton, watch, lastEnd, outcome, isLast), reports=reports)
 
     def _Reports(self, automaton: LocalAutomaton, watch: RunWatch) -> tuple[dict, ...]:

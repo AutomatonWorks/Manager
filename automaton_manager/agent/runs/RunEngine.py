@@ -21,9 +21,10 @@ from collections.abc import Callable
 from automaton_manager.agent import DummyRun
 from automaton_manager.agent.automatons.LocalAutomatons import LocalAutomatons
 from automaton_manager.agent.machine.AccountVpn import AccountVpn
+from automaton_manager.agent.runs import RunDiagnostics
 from automaton_manager.agent.runs.RunLog import RunLog
 from automaton_manager.agent.runs.RunMute import RunGameImages, RunMute
-from automaton_manager.agent.runs.RunReports import RunReports
+from automaton_manager.agent.runs.RunReports import RunReports, StepInfo
 from automaton_manager.agent.runs.RunSteps import (
     ABORTED,
     COMPLETED,
@@ -72,6 +73,7 @@ class RunEngine:
         self.results: list[StepResult] = []
         self.runLog = RunLog()
         self.runReports = RunReports()
+        self.attachments = RunDiagnostics.Attachments()
         # set when a run ends: its games stop being muted as they show up (RunMute)
         self._runDone = threading.Event()
 
@@ -175,7 +177,7 @@ class RunEngine:
         self.runLog.Clear()
         self.runLog.Attach()
         # before the state: whoever sees this run going never sees the last one's reports beside it
-        self.runReports.Begin(runId, len(steps))
+        self.runReports.Begin(runId, len(steps), settings.source)
         self._SetState({"state": RUNNING, "automaton": steps[0].automaton, "step": 1, "total": len(steps)})
         runner = StepRunner(automatons, dataclasses.replace(settings, pollInterval=self._pollInterval),
                             self.stopEvent, self._vpn, isQueue=(len(steps) > 1))
@@ -204,6 +206,7 @@ class RunEngine:
             else:
                 outcome = FAILED if self.failures else COMPLETED
             halted = {"haltedBy": self.haltedBy} if self.haltedBy else {}
+            self.attachments.Add(runId, {"manager.log": RunDiagnostics.ManagerLog(self.runLog.Archive())})
             self.runReports.End()
             self._SetState({"state": IDLE, "outcome": outcome, "reason": self._Reason(stopped), **halted})
             self.runLog.Detach()
@@ -216,6 +219,26 @@ class RunEngine:
         if stopped:
             return "; ".join(["aborted", *self.failures])
         return "; ".join(self.failures)
+
+    def _RunStep(self, runner: StepRunner, steps: list[RunStep], runId: str, index: int) -> StepResult:
+        step = steps[index - 1]
+        isFollowed = (index < len(steps)) and (steps[index].automaton == step.automaton)
+        stepId = f"{runId}-{index}"
+        automaton = self._automatons().Lookup(step.automaton)
+        stepLog = RunDiagnostics.StepLog(None if isinstance(runner, DummyRun.DummyStepRunner) else automaton)
+        started = time.time()
+        result = runner.Run(step, stepId, isLast=(index == len(steps)), isFollowed=isFollowed)
+        reports = result.reports
+        mode = TargetLabel(step, self._automatons())
+        self.runReports.Add(index, step.automaton, mode, reports)
+        if (result.outcome == COMPLETED) and step.waitForUser:
+            self._SetState({**self.State(), "waitingForUser": True})
+            log.info("%s: waiting for user.", step.automaton, extra=SHOWN_IN_WINDOW)
+            result = runner.WaitForUser(step, stepId, steps[index])
+        info = StepInfo(index, result, mode, started, automaton.manifest if automaton else None, reports)
+        self.runReports.Record(info)
+        self.attachments.Add(runId, RunDiagnostics.Files(info, reports, stepLog, getattr(runner, "screenshot", b"")))
+        return result
 
     def _RunQueue(self, runner: StepRunner, steps: list[RunStep], runId: str) -> None:
         """A single Run is a queue of one. A failed step has its automaton closed and the queue goes on; the last
@@ -230,14 +253,7 @@ class RunEngine:
             label = step.automaton if step.account is None else f"{step.automaton} (account {step.account})"
             log.info("=== [%d/%d] %s ===", index, total, label, extra=SHOWN_IN_WINDOW)
             self._SetState({"state": RUNNING, "automaton": step.automaton, "step": index, "total": total})
-            isFollowed = (index < total) and (steps[index].automaton == step.automaton)
-            stepId = f"{runId}-{index}"
-            result = runner.Run(step, stepId, isLast=(index == total), isFollowed=isFollowed)
-            self.runReports.Add(index, step.automaton, TargetLabel(step, self._automatons()), result.reports)
-            if (result.outcome == COMPLETED) and step.waitForUser:
-                self._SetState({**self.State(), "waitingForUser": True})
-                log.info("%s: waiting for user.", label, extra=SHOWN_IN_WINDOW)
-                result = runner.WaitForUser(step, stepId, steps[index])
+            result = self._RunStep(runner, steps, runId, index)
             self.results.append(result)
             if result.outcome == COMPLETED:
                 log.info("%s: done.", step.automaton, extra=SHOWN_IN_WINDOW)

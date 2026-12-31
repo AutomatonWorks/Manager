@@ -121,7 +121,8 @@ def _Settings(order: dict) -> RunSettings:
     except RunTimeouts.BadTimeouts as error:
         raise OrderRefused(str(error)) from error
     return RunSettings(launchTimeout=timeouts["launchTimeout"], stallTimeout=timeouts["stallTimeout"],
-                       dummy=(order.get("dummy") is True))
+                       dummy=(order.get("dummy") is True),
+                       source=str(order.get("scheduleName") or ("Retry" if order.get("retry") else "Manual")))
 
 
 def _RunOrder(engine: RunEngine, order: dict) -> dict:

@@ -35,6 +35,7 @@ export const SECTIONS: [string, string][] = [
   ['notes', 'Hidden trackers'],
   ['prefs', 'Refresh intervals and run timeouts'],
   ['schedules', 'Schedules'],
+  ['queuePresets', 'Queue presets'],
 ];
 export const SECTION_KEYS = SECTIONS.map(([key]) => key);
 

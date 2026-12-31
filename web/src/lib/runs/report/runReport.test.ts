@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { accountGroups, retrySteps, weeklyStats } from './history';
 import {
   emptyText, errorDetails, gameName, reportClock, reportCount, reportProblems, reportTitle, reportWhen, statusText,
   type ReportEntry, type RunReport,
@@ -50,6 +51,7 @@ describe('the report heading', () => {
     expect(reportProblems(report())).toEqual([]);
     expect(reportProblems(report({ entries: [entry({ items: [failed] })] }))).toEqual(['1 failed task']);
     expect(reportProblems(report({ entries: [entry(), crashed] }))).toEqual(['2 failed tasks', '1 step with an error']);
+    expect(reportProblems(report({ entries: [crashed, crashed] }))).toEqual(['4 failed tasks', '1 step with an error']);
   });
 });
 
@@ -60,6 +62,31 @@ describe('a report without steps', () => {
     expect(emptyText(reply(none))).toBe('This run produced no task reports.');
     expect(emptyText(reply(null))).toBe('No run to report yet.');
     expect(emptyText(reply(null, false, false))).toBe('Update Automaton Manager on this PC to see its reports.');
+  });
+});
+
+describe('saved runs', () => {
+  const steps = [1, 2, 3, 4, 5].map((step) => ({
+    step, automaton: 'ZZZ', mode: 'Dailies', account: 'Alt ' + step, failed: true, reason: 'Lost',
+    startedAt: 10, endedAt: 100, version: '1', commonsVersion: '2',
+    request: { automaton: 'ZZZ', mode: 'dailies', account: String(step), preset: { account: String(step) },
+      ignoreLocks: true, waitForUser: true, onFinish: 'sleep' },
+  }));
+
+  it('retries two of five in queue order without changing their original requests', () => {
+    expect(retrySteps(steps, [4, 2, 2])).toEqual(['2', '4'].map((account) => ({
+      automaton: 'ZZZ', mode: 'dailies', account, preset: { account }, onFinish: 'none',
+    })));
+    expect(steps[1].request.onFinish).toBe('sleep');
+  });
+
+  it('groups repeated accounts and excludes old pins from the weekly results', () => {
+    const saved = { ...report(), steps: [steps[0], { ...steps[0], step: 2, failed: false }], pinned: true };
+    expect(accountGroups(saved, false)).toHaveLength(1);
+    expect(accountGroups(saved, true)[0].elapsed).toBe(90);
+    expect(weeklyStats([saved, { ...saved, endedAt: 1 }], at(20, 0))).toEqual([
+      { game: 'ZZZ', count: 2, success: 50, average: '1m 30s', errors: [['Lost', 1]] },
+    ]);
   });
 });
 

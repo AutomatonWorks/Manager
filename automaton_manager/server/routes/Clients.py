@@ -1,6 +1,8 @@
 """The client list, removing a client, and what the dashboard remembers per client (Ultra's routes/clients.py).
 
   GET    /api/clients                        -> {clients: [...]}
+  GET    /api/clients/{clientId}/queue_presets    -> {name: [step]}
+  PUT    /api/clients/{clientId}/queue_presets    {name, previous, steps}, null steps deletes the preset
   DELETE /api/clients/{clientId}             forgets the client and its staged queue
   GET    /api/dashboard_state                -> {clients: {<clientId>: {selection, queue, dismissedUpdates, updated}}}
   PUT    /api/dashboard_state/updates/dismiss  remembers the listed Manager, PC and automaton versions
@@ -33,6 +35,28 @@ class DismissUpdatesRequest(BaseModel):
     automatons: dict[str, dict[str, str]]
 
 
+class QueuePresetEdit(BaseModel):
+    name: str
+    previous: list | None
+    steps: list | None
+
+
+@router.get("/api/clients/{clientId}/queue_presets")
+def QueuePresets(clientId: str, request: Request) -> dict:
+    return ServerContext.FromRequest(request).dashboard.QueuePresets().get(clientId, {})
+
+
+@router.put("/api/clients/{clientId}/queue_presets")
+def EditPreset(clientId: str, body: QueuePresetEdit, request: Request) -> dict:
+    dashboard = ServerContext.FromRequest(request).dashboard
+    try:
+        return dashboard.EditPreset(clientId, body.name.strip(), body.previous, body.steps)
+    except KeyError as error:
+        raise HTTPException(409, "This preset changed on another device. Reopen Presets to refresh it.") from error
+    except ValueError as error:
+        raise HTTPException(400, str(error)) from error
+
+
 @router.put("/api/dashboard_state/updates/dismiss")
 def DismissUpdates(body: DismissUpdatesRequest, request: Request) -> dict:
     ServerContext.FromRequest(request).dashboard.DismissUpdates(body.manager, body.clients, body.automatons)
@@ -59,10 +83,16 @@ def ForgetClient(clientId: str, request: Request) -> dict:
 
 @router.get("/api/dashboard_state")
 def GetDashboardState(request: Request) -> dict:
-    return ServerContext.FromRequest(request).dashboard.Load()
+    data = ServerContext.FromRequest(request).dashboard.Load()
+    # Saved queues are only needed when the picker opens, not on every poll.
+    for entry in data["clients"].values():
+        entry.pop("queuePresets", None)
+    return data
 
 
 @router.put("/api/dashboard_state/{clientId}")
 def PutDashboardState(clientId: str, body: DashboardStateRequest, request: Request) -> dict:
-    return ServerContext.FromRequest(request).dashboard.Update(clientId, selection=body.selection, queue=body.queue,
-                                                               dismissedUpdates=body.dismissedUpdates)
+    entry = ServerContext.FromRequest(request).dashboard.Update(clientId, selection=body.selection, queue=body.queue,
+                                                              dismissedUpdates=body.dismissedUpdates)
+    entry.pop("queuePresets", None)
+    return entry

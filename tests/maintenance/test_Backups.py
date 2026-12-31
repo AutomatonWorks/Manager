@@ -86,7 +86,8 @@ def test_BackUpNowStoresEverySectionAsVersion2(api):
     bundle = api.get(f"/api/backups/{name}").json()
     assert (bundle["kind"], bundle["version"]) == ("automaton-manager-backup", 2)
     sections = bundle["sections"]
-    assert list(sections) == ["calendar", "calendarFilters", "links", "thresholds", "games", "notes", "prefs", "schedules"]
+    assert list(sections) == ["calendar", "calendarFilters", "links", "thresholds", "games", "notes", "prefs",
+                              "schedules", "queuePresets"]
     assert sorted(item["key"] for item in sections["calendar"]["items"]) == [FESTIVAL, USER_KEY]
     assert all("upstream" not in item for item in sections["calendar"]["items"])
     assert [link["name"] for link in sections["links"]["customLinks"]] == ["Wiki"]
@@ -177,6 +178,45 @@ def test_AnUnknownSectionIsRefused(api):
 
 def _Bundle(**sections):
     return {"kind": "automaton-manager-backup", "version": 2, "sections": sections}
+
+
+def test_QueuePresetsSurviveClearAndRestoreWithoutChangingTheStagedQueue(api):
+    path = "/api/clients/laptop/queue_presets"
+    step = {"automaton": "ZZZ", "account": "2", "accountName": "Alt", "mode": "farm", "onFinish": "close",
+            "waitForUser": True, "label": "Stage", "preset": {"account": "2", "values": {"key": "value"}}}
+    steps = [step, {**step, "disabled": True}]
+    edit = {"name": " Evening ", "previous": None, "steps": steps}
+    assert api.put(path, json=edit).json() == {"Evening": steps}
+    assert api.put(path, json={**edit, "name": "Morning", "steps": [step]}).status_code == 200
+    assert api.get("/api/clients/other/queue_presets").json() == {}
+    api.put("/api/dashboard_state/laptop", json={"queue": [step]})
+    assert "queuePresets" not in api.get("/api/dashboard_state").json()["clients"]["laptop"]
+    bundle = api.get(f"/api/backups/{api.post('/api/backups').json()['name']}").json()
+    expected = {"Evening": steps, "Morning": [step]}
+    assert bundle["sections"]["queuePresets"] == {"clients": {"laptop": expected}}
+    sections = ["queuePresets"]
+    api.post("/api/backups/clear", json={"sections": sections})
+    assert _Restore(api, bundle, sections=sections, dryRun=True).json()["counts"]["queuePresets"] == {"set": 2}
+    assert api.get(path).json() == {}
+    assert _Restore(api, bundle, sections=sections).status_code == 200
+    assert _Restore(api, _Bundle(), sections=sections).status_code == 200
+    assert api.get(path).json() == expected
+    assert api.get("/api/dashboard_state").json()["clients"]["laptop"]["queue"] == [step]
+
+
+def test_QueuePresetEditsRejectStaleOrInvalidSteps(api):
+    path = "/api/clients/pc/queue_presets"
+    steps = [{"automaton": "ZZZ", "mode": "dailies", "onFinish": "none"}]
+    edit = {"name": "Morning", "previous": None, "steps": steps}
+    assert api.put(path, json=edit).status_code == 200
+    assert api.put(path, json=edit).status_code == 409
+    assert api.put(path, json={**edit, "previous": steps, "steps": []}).status_code == 400
+    assert api.put(path, json={**edit, "previous": steps, "steps": steps * 2}).status_code == 200
+    assert api.put(path, json={**edit, "previous": steps, "steps": None}).status_code == 409
+    bad = _Bundle(queuePresets={"clients": {"pc": {"Bad": [{"macro": "mail"}]}}})
+    assert _Restore(api, bad).status_code == 422
+    assert api.get(path).json() == {"Morning": steps * 2}
+    assert api.put(path, json={**edit, "previous": steps * 2, "steps": None}).json() == {}
 
 
 def test_UnsafeAndMalformedRowsAreDroppedWithWarnings(api):

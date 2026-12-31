@@ -25,6 +25,16 @@ from automaton_manager.server.ServerContext import ServerContext
 
 type Applier = Callable[[ServerContext, dict, bool], tuple[dict, list[str]]]
 
+
+def _ApplyQueuePresets(context: ServerContext, section: dict, dryRun: bool) -> tuple[dict, list[str]]:
+    clients = section["clients"]
+    known = {client["clientId"] for client in context.registry.List()}
+    warnings = [f"Queue presets for unknown PC {key!r} will be kept." for key in clients if key not in known]
+    if not dryRun:
+        context.dashboard.RestorePresets(clients)
+    return {"set": sum(len(presets) for presets in clients.values())}, warnings
+
+
 _COLLECTORS: dict[str, Callable[[ServerContext], dict]] = {
     "calendar": CalendarSection.Collect,
     "calendarFilters": lambda context: CalendarFiltersSection.Collect(context.calendar),
@@ -34,6 +44,7 @@ _COLLECTORS: dict[str, Callable[[ServerContext], dict]] = {
     "notes": NotesSection.Collect,
     "prefs": SettingsSections.CollectPrefs,
     "schedules": ScheduleSection.Collect,
+    "queuePresets": lambda context: {"clients": context.dashboard.QueuePresets()},
 }
 
 _APPLIERS: dict[str, Applier] = {
@@ -46,6 +57,7 @@ _APPLIERS: dict[str, Applier] = {
     "notes": NotesSection.Apply,
     "prefs": SettingsSections.ApplyPrefs,
     "schedules": ScheduleSection.Apply,
+    "queuePresets": _ApplyQueuePresets,
 }
 
 
@@ -70,6 +82,7 @@ def EmptyBundle() -> dict:
                   "managerPollInterval": defaults.managerPollInterval, "launchTimeout": defaults.launchTimeout,
                   "stallTimeout": defaults.stallTimeout},
         "schedules": {"schedules": []},
+        "queuePresets": {"clients": {}},
     }}
 
 
@@ -80,6 +93,9 @@ def Apply(context: ServerContext, bundle: object, sections: list[str], dryRun: b
     counts: dict[str, dict] = {}
     warnings = NewerVersionWarnings(bundle)
     for name in SECTIONS:
+        # Older bundles predate presets. Only an explicit empty section should clear them.
+        if (name == "queuePresets") and (bundleSections.get(name) is None):
+            continue
         if name in sections:
             counts[name], sectionWarnings = _APPLIERS[name](context, bundleSections.get(name) or {}, dryRun)
             warnings += sectionWarnings

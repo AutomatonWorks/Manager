@@ -21,8 +21,10 @@
   let busy = $state(false);
   let error = $state('');
 
-  const sections = $derived(SECTION_KEYS.filter((key) => chosen[key]));
   const isClear = $derived(mode === 'clear');
+  const available = $derived(SECTIONS.filter(([key]) => isClear || (key !== 'queuePresets')
+    || ((bundle as { sections?: { queuePresets?: unknown } } | null)?.sections?.queuePresets != null)));
+  const sections = $derived(available.map(([key]) => key).filter((key) => chosen[key]));
   const canApply = $derived((preview !== null) && !busy && (!isClear || (typed.trim().toLowerCase() === 'yes')));
 
   function run(dryRun: boolean): Promise<ApplyResult> {
@@ -63,7 +65,7 @@
   {/snippet}
   <div class="modal-body">
     {#if preview === null}
-      {#each SECTIONS as [key, label] (key)}
+      {#each available as [key, label] (key)}
         <div class="settings-row" data-section={key}>
           <div>{label}</div>
           <label class="switch"><input type="checkbox" aria-label={label} disabled={busy} bind:checked={chosen[key]} /><span class="track"></span></label>

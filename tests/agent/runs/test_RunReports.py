@@ -88,6 +88,38 @@ def test_AStepThatEndedInAnErrorKeepsItsReport(rig):
     assert rig.engine.runReports.Current()["entries"][0]["error"] == crashed["error"]
 
 
+def test_MultipleReportsMakeOneRetryWithJustThisStepsLog(rig):
+    ScriptedAutomaton(rig.platform, ["error"])
+    rig.automatons.EnsureLoaded()
+    path = rig.automatons.Lookup("Fake-Automaton").dataDir / "Fake-Automaton.log"
+    path.write_bytes(b"earlier run\n")
+    rig.platform.CaptureError = lambda _platform, _image: b"jpeg"
+
+    def Reply(_request):
+        with path.open("ab") as stream:
+            stream.write(b"only this step\n")
+        return {"ok": True, "reports": [{**_Report(), "error": {"summary": "Lost", "text": "Traceback"}}, _Report()]}
+
+    rig.platform.pipeReplies["report"] = Reply
+    rig.Start("dailies")
+    WaitIdle(rig.engine)
+    [step] = rig.engine.runReports.Current()["steps"]
+    assert step["failed"] and (step["reason"] == "Lost")
+    assert step["request"] == {"automaton": "Fake-Automaton", "mode": "dailies", "onFinish": "none"}
+    files = rig.engine.attachments.pending
+    assert files["abc", "step-1.log"] == b"only this step\n"
+    assert b"Traceback" in files["abc", "step-1-errors.log"]
+    assert files["abc", "step-1-error-1.jpg"] == b"jpeg"
+
+
+def test_LoginLimitIsRecordedButCannotBeRetried(rig):
+    ScriptedAutomaton(rig.platform, ["halt:login_limit"])
+    rig.Start("dailies")
+    WaitIdle(rig.engine)
+    [step] = rig.engine.runReports.Current()["steps"]
+    assert step["failed"] and (step["request"] is None)
+
+
 def test_AStoppedQueueKeepsWhatHadFinishedAndWhatTheOpenStepHadDone(rig):
     automaton = ScriptedAutomaton(rig.platform, ["completed", "never"])
     rig.reports = {"abc-1": [_Report("Coffee")]}

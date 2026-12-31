@@ -43,6 +43,7 @@ test('General saves its fields, and a backup restores a link deleted after it', 
   await newest.getByRole('button', { name: 'Restore' }).click();
   const apply = page.locator('#backupApplyModal');
   await expect(apply.getByLabel('Schedules')).toBeChecked();
+  await expect(apply.getByLabel('Queue presets')).toBeChecked();
   await apply.getByRole('button', { name: 'Preview' }).click();
   await expect(apply.getByTestId('backup-preview')).toContainText('Header links: set 1');
   await apply.getByRole('button', { name: 'Restore' }).click();

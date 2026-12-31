@@ -67,6 +67,7 @@ async def _Lifespan(app: FastAPI) -> AsyncIterator[None]:
     iconSync = IconUpdater.StartWeeklySync(context.dataDir, app.state.iconFetcher)
     poller = asyncio.create_task(CalendarPoller.RunPoller(context.calendar, context.push.Notify))
     backups = asyncio.create_task(BackupSchedule.RunBackups(context))
+    historyCleanup = asyncio.create_task(context.registry.history.RunCleanup())
     notes = asyncio.create_task(NotesService.RunPoller(context.notes)) if app.state.pollNotes else None
     def DispatchScheduled(clientId: str, action: str, data: dict, wake: bool) -> Awaitable[dict]:
         return CommandDispatch.Dispatch(context, clientId, action, data, wake=wake)
@@ -82,6 +83,7 @@ async def _Lifespan(app: FastAPI) -> AsyncIterator[None]:
     finally:
         poller.cancel()
         backups.cancel()
+        historyCleanup.cancel()
         scheduler.cancel()
         hostProbe.cancel()
         videoSessions.cancel()

@@ -89,7 +89,12 @@ def _RunOrder(data: dict) -> dict:
     ordered = [_RunStep(raw) for raw in steps]
     if ordered[-1]["onFinish"] == "wait":
         raise HTTPException(422, "Wait for user needs a following step")
-    return {"order": "run", "steps": ordered, "runId": uuid.uuid4().hex[:16]}
+    order = {"order": "run", "steps": ordered, "runId": uuid.uuid4().hex[:16]}
+    if data.get("retry") is True:
+        order["retry"] = True
+    elif data.get("scheduleName"):
+        order["scheduleName"] = _Text(data, "scheduleName")
+    return order
 
 
 def _Order(action: str, data: dict) -> dict:

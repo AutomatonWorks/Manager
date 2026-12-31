@@ -8,6 +8,7 @@ from __future__ import annotations
 import asyncio
 import logging
 import secrets
+import sqlite3
 import time
 
 from fastapi import APIRouter, WebSocket, WebSocketDisconnect
@@ -103,15 +104,25 @@ async def _Accounts(context: ServerContext.ServerContext, clientId: str, pushed:
         task.add_done_callback(_refreshes.discard)
 
 
+async def _SaveReport(context: ServerContext.ServerContext, clientId: str, message: WireProtocol.Message) -> None:
+    if not isinstance(message.data, dict):
+        return
+    save = (context.registry.SetRunReport if message.verb == WireProtocol.RUN_REPORT
+            else context.registry.history.AddChunk)
+    try:
+        await asyncio.to_thread(save, clientId, message.data)
+    except sqlite3.Error:
+        log.exception("Could not save queue history for %s", clientId)
+
+
 async def _Received(context: ServerContext.ServerContext, clientId: str, message: WireProtocol.Message) -> None:
     context.registry.Touch(clientId)
     if message.verb == WireProtocol.AUTOMATONS:
         context.registry.SetAutomatons(clientId, message.data if isinstance(message.data, list) else [])
     elif message.verb == WireProtocol.RUN_EVENT:
         await _RunEvent(context, clientId, message.data if isinstance(message.data, dict) else {})
-    elif message.verb == WireProtocol.RUN_REPORT:
-        if isinstance(message.data, dict):
-            context.registry.SetRunReport(clientId, message.data)
+    elif message.verb in (WireProtocol.RUN_REPORT, WireProtocol.RUN_ARTIFACT):
+        await _SaveReport(context, clientId, message)
     elif message.verb == WireProtocol.UPDATE:
         context.registry.SetUpdate(clientId, _Update(message.data))
     elif message.verb in (WireProtocol.COMMAND_RESULT, WireProtocol.VIDEO_ANSWER):

@@ -32,6 +32,7 @@ RUN_EVENT = "run_event"
 # the end reports of the current or last run (agent.runs.RunReports), sent on connect once there is one and whenever
 # they change, before the RUN_EVENT they belong to: {runId, total, startedAt, endedAt, entries: [...]}
 RUN_REPORT = "run_report"
+RUN_ARTIFACT = "run_artifact"  # {runId, name, offset in bytes, data in base64, final}
 # the reply to a VIDEO_OFFER, with the same id: {sdp, type} or {error}
 VIDEO_ANSWER = "video_answer"
 # a stream this PC ended on its own (the viewer went away, ICE failed, capture gave up): {streamId, reason}
