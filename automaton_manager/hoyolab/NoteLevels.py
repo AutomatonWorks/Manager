@@ -20,8 +20,12 @@ def LineLevels(lines: list[tuple[str, str]]) -> dict[str, str]:
     return {LineLabel(text): level for text, level in lines if _LEVEL_RANK.get(level, 0) > 0}
 
 
+def LevelRank(level: str) -> int:
+    return _LEVEL_RANK.get(level, 0)
+
+
 def LevelRose(previous: str | None, level: str) -> bool:
-    return _LEVEL_RANK.get(level, 0) > _LEVEL_RANK.get(previous or LEVEL_NORMAL, 0)
+    return LevelRank(level) > LevelRank(previous or LEVEL_NORMAL)
 
 
 def EscalatedLines(previous: dict[str, str], lines: list[tuple[str, str]]) -> list[tuple[str, str]]:

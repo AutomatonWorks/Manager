@@ -10,12 +10,15 @@ from __future__ import annotations
 import logging
 
 from automaton_manager.hoyolab.Milestones import ActiveMilestones
-from automaton_manager.hoyolab.NoteLevels import EscalatedLines, LineLabel, LineLevels
+from automaton_manager.hoyolab.NoteLevels import EscalatedLines, LevelRank, LineLabel, LineLevels
 from automaton_manager.hoyolab.NoteLines import FormatLines
 
 log = logging.getLogger("automaton_manager.notes")
 
 type Messages = dict[str, str]
+
+# above every level's rank
+MILESTONE_RANK = 3
 
 
 class EscalationWatch:
@@ -43,6 +46,13 @@ class EscalationWatch:
             if escalated:
                 out[key] = escalated
         return out
+
+    def Standing(self, key: str) -> dict[str, int] | None:
+        """{label: rank} of the lines at a level or milestone at the last good look; None before the first one."""
+        if (key not in self._previousLevels) or (key not in self._previousMilestones):
+            return None
+        levels = {label: LevelRank(level) for label, level in self._previousLevels[key].items()}
+        return levels | dict.fromkeys(self._previousMilestones[key], MILESTONE_RANK)
 
     def _CheckCard(self, key: str, game: str, data: dict, uid: str, hiddenLabels: set[str],
                    thresholds: dict) -> Messages:

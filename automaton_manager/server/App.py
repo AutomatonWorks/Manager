@@ -65,7 +65,8 @@ WEB_DIR = Path(__file__).resolve().parent.parent / "webui"
 async def _Lifespan(app: FastAPI) -> AsyncIterator[None]:
     context = app.state.context
     iconSync = IconUpdater.StartWeeklySync(context.dataDir, app.state.iconFetcher)
-    poller = asyncio.create_task(CalendarPoller.RunPoller(context.calendar, context.push.Notify))
+    poller = asyncio.create_task(CalendarPoller.RunPoller(context.calendar, context.push.Notify,
+                                                           context.push.Close))
     backups = asyncio.create_task(BackupSchedule.RunBackups(context))
     historyCleanup = asyncio.create_task(context.registry.history.RunCleanup())
     notes = asyncio.create_task(NotesService.RunPoller(context.notes)) if app.state.pollNotes else None
@@ -110,7 +111,7 @@ def CreateApp(config: ServerConfig, dataDir: Path, webDir: Path = WEB_DIR,
     app = FastAPI(title="Automaton Manager", version=VERSION, lifespan=_Lifespan, docs_url=None, redoc_url=None,
                   openapi_url=None)
     push = PushSender(dataDir, pushPost)
-    notes = NotesService.NotesService(dataDir, config, hoyolabApi or HoyolabApi(), push.Notify)
+    notes = NotesService.NotesService(dataDir, config, hoyolabApi or HoyolabApi(), push.Notify, push.Close)
     calendar = CalendarService(dataDir, config.games, lambda: config.Save(dataDir),
                                calendarSources or NetworkSources(), thresholdOverrides=config.thresholds,
                                sourceSwitches=config.calendarSources, pollHours=lambda: config.calendarPollHours,
@@ -121,9 +122,11 @@ def CreateApp(config: ServerConfig, dataDir: Path, webDir: Path = WEB_DIR,
     sessions = SessionStore(dataDir)
     links = AgentLinks()
     # inContainer None: what the environment says (the image sets it); the tests set it themselves
-    updates = ServerUpdates(dataDir, latestImage, push.Notify, InContainer() if (inContainer is None) else inContainer)
+    updates = ServerUpdates(dataDir, latestImage, push.Notify, push.Close,
+                            InContainer() if (inContainer is None) else inContainer)
     registry = ClientRegistry(dataDir)
-    automatonUpdates = AutomatonUpdates.AutomatonUpdates(dataDir, registry.List, automatonRelease, push.Notify)
+    automatonUpdates = AutomatonUpdates.AutomatonUpdates(dataDir, registry.List, automatonRelease, push.Notify,
+                                                         push.Close)
     app.state.context = ServerContext(config=config, registry=registry, links=links,
                                       dataDir=dataDir, calendar=calendar, sessions=sessions,
                                       throttle=LoginThrottle(), push=push, notes=notes,

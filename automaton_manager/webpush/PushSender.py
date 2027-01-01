@@ -1,7 +1,6 @@
 """Sends a notification to every subscribed browser: encrypted (Encryption), signed (VapidKeys) and posted only to the
-push services' own hosts (PushServices). Notify is the one entry point: calendar reminders call it from the calendar
-poller, and the HoYoLAB notes poller (phase 5) will call it for its escalations. Synchronous network I/O: callers run
-it in a worker thread, never on the event loop.
+push services' own hosts (PushServices). Notify shows a notification and Close takes back the ones that no longer
+hold. Synchronous network I/O: callers run it in a worker thread, never on the event loop.
 
 A subscription the push service calls gone (404, 410), one outside the push services or one with broken keys is
 removed; any other failure (rate limit, server error, no network) keeps it for the next push."""
@@ -20,7 +19,7 @@ from urllib.parse import urlsplit
 from cryptography.hazmat.primitives.asymmetric import ec
 
 from automaton_manager.webpush import Base64Url, Encryption, VapidKeys
-from automaton_manager.webpush.PushServices import PushServiceAllowed
+from automaton_manager.webpush.PushServices import PushServiceAllowed, SilentPushAllowed
 from automaton_manager.webpush.Subscriptions import SubscriptionStore
 
 log = logging.getLogger("automaton_manager.webpush")
@@ -31,6 +30,8 @@ type PushPost = Callable[[str, bytes, dict[str, str]], int]
 SEND_TIMEOUT_SECONDS = 15
 # how long a push service holds the message for a sleeping phone (0 would be now or never)
 PUSH_TTL_SECONDS = 3600
+# longer: a phone that was off still has the old notification on screen
+CLOSE_TTL_SECONDS = 24 * 3600
 GONE_STATUSES = (404, 410)
 
 
@@ -60,16 +61,26 @@ class PushSender:
 
     def Notify(self, title: str, body: str, tag: str, *, url: str = "/") -> int:
         """Pushes to every subscribed browser; returns how many push services took it."""
-        subscriptions = self.subscriptions.All()
+        # high urgency lets FCM wake a dozing Android
+        return self._SendAll(self.subscriptions.All(), {"title": title, "body": body, "tag": tag, "url": url},
+                             {"TTL": str(PUSH_TTL_SECONDS), "Urgency": "high"})
+
+    def Close(self, tags: list[str]) -> None:
+        """Closes the notifications with these tags, in one push: browsers ration the ones that show nothing."""
+        subscriptions = [entry for entry in self.subscriptions.All() if SilentPushAllowed(entry.get("endpoint", ""))]
+        sent = self._SendAll(subscriptions, {"close": tags}, {"TTL": str(CLOSE_TTL_SECONDS), "Urgency": "normal"})
+        log.debug("asked %d browser(s) to close %s", sent, ", ".join(tags))
+
+    def _SendAll(self, subscriptions: list[dict], message: dict, delivery: dict[str, str]) -> int:
         if not subscriptions:
             return 0
         keys = VapidKeys.LoadOrCreate(self._dataDir)
         signer = VapidKeys.PrivateKey(keys)
-        payload = json.dumps({"title": title, "body": body, "tag": tag, "url": url}).encode()
+        payload = json.dumps(message).encode()
         sent = 0
         gone: set[str] = set()
         for subscription in subscriptions:
-            outcome = self._SendOne(subscription, payload, signer, keys["public"])
+            outcome = self._SendOne(subscription, payload, signer, keys["public"], delivery)
             if outcome is Outcome.SENT:
                 sent += 1
             elif outcome is Outcome.GONE:
@@ -79,7 +90,7 @@ class PushSender:
         return sent
 
     def _SendOne(self, subscription: dict, payload: bytes, signer: ec.EllipticCurvePrivateKey,
-                 publicKey: str) -> Outcome:
+                 publicKey: str, delivery: dict[str, str]) -> Outcome:
         endpoint = subscription.get("endpoint", "")
         if not PushServiceAllowed(endpoint):
             return Outcome.GONE
@@ -89,9 +100,7 @@ class PushSender:
                                       Base64Url.Decode(browserKeys["auth"]))
         except (KeyError, TypeError, ValueError):
             return Outcome.GONE
-        headers = {"TTL": str(PUSH_TTL_SECONDS),
-                   # lets FCM wake a dozing Android
-                   "Urgency": "high",
+        headers = {**delivery,
                    "Content-Encoding": "aes128gcm",
                    "Content-Type": "application/octet-stream",
                    "Authorization": f"vapid t={VapidKeys.Token(endpoint, signer)}, k={publicKey}"}

@@ -22,6 +22,13 @@ ALT_ZZZ = f"zzz:{ALT_ZZZ_UID}"
 
 
 class Pushes(list):
+    def __init__(self) -> None:
+        super().__init__()
+        self.closed: list[str] = []
+
+    def Close(self, tags: list[str]) -> None:
+        self.closed += tags
+
     def Notify(self, title: str, body: str, tag: str) -> int:
         self.append((title, body, tag))
         return 1
@@ -42,7 +49,7 @@ def ServiceFixture(dataDir, hoyolab, pushes) -> NotesService:
     config = ServerConfig()
     for game in ("genshin", "hsr"):
         config.games[game]["enabled"] = False
-    notes = NotesService(dataDir, config, hoyolab.Api(), pushes.Notify)
+    notes = NotesService(dataDir, config, hoyolab.Api(), pushes.Notify, pushes.Close)
     notes.accounts.MergeFromClient("client-a", [MAIN, ALT])
     return notes
 

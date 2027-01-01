@@ -24,6 +24,10 @@ def _Release(version=NEWER, data=EXE_BYTES, digest=None):
     return Release(version, "https://example.invalid/release", "https://example.invalid/exe", len(data), digest)
 
 
+def _NoClose(tags):
+    raise AssertionError(f"closed {tags}")
+
+
 def test_VersionsCompareNumberByNumber():
     assert Versions.IsNewer("0.66.160", "0.66.151")
     assert Versions.IsNewer("v0.67.0", "0.66.999")
@@ -55,14 +59,31 @@ def test_LatestReleaseFindsTheExe():
 
 def test_ServerAnnouncesANewImageOnce(tmp_path):
     pushes = []
-    updates = ServerUpdates(tmp_path, lambda: NEWER, lambda title, body, tag: pushes.append(title), inContainer=True)
+    updates = ServerUpdates(tmp_path, lambda: NEWER, lambda title, body, tag: pushes.append(title), _NoClose,
+                            inContainer=True)
     updates.CheckOnce()
     updates.CheckOnce()
     assert len(pushes) == 1
     # a restart reads what was announced
-    ServerUpdates(tmp_path, lambda: NEWER, lambda title, body, tag: pushes.append(title), inContainer=True).CheckOnce()
+    ServerUpdates(tmp_path, lambda: NEWER, lambda title, body, tag: pushes.append(title), _NoClose,
+                  inContainer=True).CheckOnce()
     assert len(pushes) == 1
     assert updates.State() == {"current": VERSION, "latest": NEWER, "available": True, "kind": "image"}
+
+
+def test_TheImageAnnouncementIsClosedOnceTheServerRunsIt(tmp_path, monkeypatch):
+    closed = []
+
+    def Server():
+        return ServerUpdates(tmp_path, lambda: NEWER, lambda title, body, tag: 1, closed.extend, inContainer=True)
+
+    Server().CheckOnce()
+    Server().CheckOnce()
+    assert closed == []
+    monkeypatch.setattr("automaton_manager.updates.ServerUpdates.VERSION", NEWER)
+    Server().CheckOnce()
+    Server().CheckOnce()
+    assert closed == ["update:manager"]
 
 
 def test_AFailedImageLookupKeepsTheLastAnswer(tmp_path):
@@ -73,7 +94,7 @@ def test_AFailedImageLookupKeepsTheLastAnswer(tmp_path):
             raise OSError("offline")
         return answers.pop()
 
-    updates = ServerUpdates(tmp_path, Latest, lambda title, body, tag: 0, inContainer=True)
+    updates = ServerUpdates(tmp_path, Latest, lambda title, body, tag: 0, _NoClose, inContainer=True)
     updates.CheckOnce()
     updates.CheckOnce()
     assert updates.State()["latest"] == NEWER

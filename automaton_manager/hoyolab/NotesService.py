@@ -23,21 +23,27 @@ from automaton_manager.hoyolab.HoyolabApi import HoyolabApi
 from automaton_manager.hoyolab.NoteCards import AllowedPairs, IsNotified, NotePair, OnlyCards, ShownPairs
 from automaton_manager.hoyolab.NoteEscalations import EscalationWatch
 from automaton_manager.server.ServerConfig import MIN_POLL_SECONDS, ServerConfig
+from automaton_manager.webpush.ShownPushes import Close, ShownPushes
 
 log = logging.getLogger("automaton_manager.notes")
 
 # (title, body, tag) -> how many browsers took it; webpush.PushSender.Notify
 type Notify = Callable[[str, str, str], int]
 
+SHOWN_FILE = "shown_notes.json"
+
 
 class NotesService:
-    def __init__(self, dataDir: Path, config: ServerConfig, api: HoyolabApi, notify: Notify) -> None:
+    def __init__(self, dataDir: Path, config: ServerConfig, api: HoyolabApi, notify: Notify,
+                 close: Close) -> None:
         self._dataDir = dataDir
         self.config = config
         self.accounts = AccountStore(dataDir)
         self.api = api
         self._notify = notify
+        self._close = close
         self._watch = EscalationWatch()
+        self._shown = ShownPushes(dataDir / SHOWN_FILE)
         self._stateLock = threading.Lock()
         self._result: dict = NotesFetch.EmptyResult()
         self._shownKeys: set[str] = set()
@@ -118,9 +124,24 @@ class NotesService:
         for key, messages in escalations.items():
             if key in notified:
                 title = self._PushTitle(result["pairs"], key)
+                standing = self._watch.Standing(key) or {}
                 for label, message in messages.items():
-                    self._Push(title, message, f"note:{key}:{label}")
+                    tag = f"note:{key}:{label}"
+                    if self._Push(title, message, tag):
+                        self._shown.Add(tag, {"key": key, "label": label, "rank": standing[label]})
+        self._CloseOutdated()
         return result
+
+    def _CloseOutdated(self) -> None:
+        try:
+            self._shown.CloseOutdated(self._StillHolds, self._close)
+        except Exception as error:
+            log.warning("closing outdated notifications failed: %s", error)
+
+    def _StillHolds(self, about: dict) -> bool:
+        """False once the line stands below what was pushed. A card with no reading yet keeps its notifications."""
+        standing = self._watch.Standing(about["key"])
+        return (standing is None) or (standing.get(about["label"], 0) >= about["rank"])
 
     def _PushTitle(self, pairs: dict, key: str) -> str:
         """"<Game> notice", with the account's name when that game polls more than one."""
@@ -130,14 +151,15 @@ class NotesService:
             return f"{label} ({pair['accountName']}) notice"
         return f"{label} notice"
 
-    def _Push(self, title: str, body: str, tag: str) -> None:
+    def _Push(self, title: str, body: str, tag: str) -> bool:
         try:
             sent = self._notify(title, body, tag)
         except Exception as error:
             log.warning("webpush send failed: %s", error)
-            return
+            return False
         if sent:
             log.info("webpush sent to %d subscriber(s): %s", sent, body)
+        return sent > 0
 
     def RawExport(self) -> dict:
         """Debug export: the untouched HoYoLAB response per polled card."""

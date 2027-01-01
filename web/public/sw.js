@@ -95,9 +95,19 @@ self.addEventListener("fetch", (event) => {
   }
 });
 
+async function closeNotifications(tags) {
+  for (const tag of tags) {
+    for (const notification of await self.registration.getNotifications({ tag })) notification.close();
+  }
+}
+
 self.addEventListener("push", (event) => {
   let data = { title: "Automaton Manager", body: "", url: "/" };
   try { data = Object.assign(data, event.data.json()); } catch { /* no JSON payload: the defaults stand */ }
+  if (data.close) {
+    event.waitUntil(closeNotifications(data.close));
+    return;
+  }
   event.waitUntil(
     self.registration.showNotification(data.title, {
       body: data.body,

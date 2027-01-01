@@ -15,6 +15,7 @@ from automaton_manager.eventcalendar.CalendarService import CalendarService
 from automaton_manager.eventcalendar.items.ItemShape import EditState, GameOfKey
 from automaton_manager.eventcalendar.items.ItemVisibility import MayNotify
 from automaton_manager.eventcalendar.sources import Games
+from automaton_manager.eventcalendar.timing import ReminderClose
 from automaton_manager.eventcalendar.timing.Timing import CurrentOccurrence
 
 log = logging.getLogger("automaton_manager.calendar")
@@ -87,13 +88,14 @@ def PushReminders(service: CalendarService, reminders: list[DueReminder], notify
     for reminder in reminders:
         if not service.Tracking().Notifies(reminder.game, reminder.account):
             continue
+        tag = f"event:{reminder.account}:{reminder.key}"
         try:
-            tag = f"event:{reminder.account}:{reminder.key}"
             sent = notify(reminder.title, reminder.name or "event", tag)
         except Exception as error:
             log.warning("event reminder push failed: %s", error)
             sent = 0
         if sent:
+            ReminderClose.Remember(service, tag, reminder.key, reminder.account)
             log.info("event reminder pushed to %d browser(s): %s", sent, reminder.name)
         elif Requeue(service, reminder):
             log.info("event reminder not delivered, retrying next tick: %s", reminder.name)

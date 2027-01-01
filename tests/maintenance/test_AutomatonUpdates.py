@@ -23,6 +23,10 @@ def _Release(version: str) -> Release:
     return Release(version, f"https://example.invalid/{version}", "https://example.invalid/exe", 1, "")
 
 
+def _NoClose(tags: list[str]) -> None:
+    raise AssertionError(f"closed {tags}")
+
+
 def test_ManifestCarriesItsReleaseRepo():
     assert AutomatonManifest.Parse({**ManifestJson(), "release_repo": REPO}).releaseRepo == REPO
     # an automaton older than the field still loads, it just is never checked
@@ -41,21 +45,40 @@ def test_ANewerReleaseIsAnnouncedOncePerVersion(tmp_path):
         pushes.append((title, body, tag))
         return 1
 
-    updates = AutomatonUpdates(tmp_path, lambda: clients, Latest, Notify)
+    updates = AutomatonUpdates(tmp_path, lambda: clients, Latest, Notify, _NoClose)
     updates.CheckOnce()
     updates.CheckOnce()
     # a restart reads what was announced
-    AutomatonUpdates(tmp_path, lambda: clients, Latest, Notify).CheckOnce()
+    AutomatonUpdates(tmp_path, lambda: clients, Latest, Notify, _NoClose).CheckOnce()
 
     assert asked[0] == (REPO, "Fake-Automaton.exe")
     assert pushes == [("Fake-Automaton 1.3.0 is available", "", f"update:{REPO}")]
     assert updates.Releases() == {REPO: {"version": "1.3.0", "url": "https://example.invalid/1.3.0"}}
 
 
+def test_TheAnnouncementIsClosedOnceEveryPcHasTheVersion(tmp_path):
+    clients = [_Client("Desk PC", _Manifest("1.2.3")), _Client("Laptop", _Manifest("1.2.3"))]
+    closed = []
+    updates = AutomatonUpdates(tmp_path, lambda: clients, lambda repo, asset: _Release("1.3.0"),
+                               lambda title, body, tag: 1, closed.extend)
+    updates.CheckOnce()
+    clients[0] = _Client("Desk PC", _Manifest("1.3.0"))
+    updates.CloseInstalled()
+    assert closed == []
+    saved, clients[:] = list(clients), [_Client("Desk PC"), _Client("Laptop")]
+    updates.CloseInstalled()
+    assert closed == []
+    clients[:] = [saved[0], _Client("Laptop", _Manifest("1.3.0"))]
+    updates.CloseInstalled()
+    updates.CloseInstalled()
+    assert closed == [f"update:{REPO}"]
+
+
 def test_NothingIsAnnouncedWhenEveryPcIsUpToDate(tmp_path):
     pushes = []
     updates = AutomatonUpdates(tmp_path, lambda: [_Client("Desk PC", _Manifest("1.3.0"))],
-                               lambda repo, asset: _Release("1.3.0"), lambda title, body, tag: pushes.append(title))
+                               lambda repo, asset: _Release("1.3.0"), lambda title, body, tag: pushes.append(title),
+                               _NoClose)
     updates.CheckOnce()
     assert pushes == []
     assert updates.Releases()[REPO]["version"] == "1.3.0"
@@ -66,7 +89,7 @@ def test_AManifestWithoutARepoIsNeverLookedUp(tmp_path):
         raise AssertionError("looked up")
 
     updates = AutomatonUpdates(tmp_path, lambda: [_Client("Desk PC", _Manifest("1.2.3", repo=""))], Latest,
-                               lambda title, body, tag: 0)
+                               lambda title, body, tag: 0, _NoClose)
     updates.CheckOnce()
     assert updates.Releases() == {}
 
@@ -80,7 +103,7 @@ def test_AFailedLookupKeepsTheLastAnswer(tmp_path):
         return answers.pop()
 
     updates = AutomatonUpdates(tmp_path, lambda: [_Client("Desk PC", _Manifest("1.2.3"))], Latest,
-                               lambda title, body, tag: 0)
+                               lambda title, body, tag: 0, _NoClose)
     updates.CheckOnce()
     updates.CheckOnce()
     assert updates.Releases()[REPO]["version"] == "1.3.0"

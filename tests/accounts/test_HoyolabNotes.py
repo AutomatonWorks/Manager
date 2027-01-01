@@ -26,6 +26,13 @@ ZZZ_URL = GAMES["zzz"]["baseUrl"]
 
 
 class Pushes(list):
+    def __init__(self) -> None:
+        super().__init__()
+        self.closed: list[str] = []
+
+    def Close(self, tags: list[str]) -> None:
+        self.closed += tags
+
     def Notify(self, title: str, body: str, tag: str) -> int:
         self.append((title, body, tag))
         return 1
@@ -44,7 +51,7 @@ def PushesFixture() -> Pushes:
 
 @pytest.fixture(name="service")
 def ServiceFixture(dataDir, hoyolab, pushes) -> NotesService:
-    notes = NotesService(dataDir, ServerConfig(), hoyolab.Api(), pushes.Notify)
+    notes = NotesService(dataDir, ServerConfig(), hoyolab.Api(), pushes.Notify, pushes.Close)
     notes.accounts.MergeFromClient("client-a", [ACCOUNT])
     return notes
 
@@ -99,6 +106,50 @@ def test_AFullResourceIsPushedOnceAsItsMilestone(service, hoyolab, pushes):
     assert _Bodies(pushes) == ["Battery is full (240/240)"]
     service.RefreshOnce()
     assert len(pushes) == 1
+
+
+def test_SpendingAFullResourceClosesItsNotification(service, hoyolab, pushes):
+    service.RefreshOnce()
+    hoyolab.notes["zzz"] = ZzzNote(restore=0, current=240)
+    service.RefreshOnce()
+    service.RefreshOnce()
+    assert pushes.closed == []
+    # partly spent: still close to full, but "is full" no longer holds
+    hoyolab.notes["zzz"] = ZzzNote(restore=3600, current=220)
+    service.RefreshOnce()
+    service.RefreshOnce()
+    assert pushes.closed == [f"note:{CardOf('zzz')}:Battery"]
+    assert len(pushes) == 1
+
+
+def test_OnlyTheSpentResourcesNotificationIsClosed(service, hoyolab, pushes):
+    service.RefreshOnce()
+    hoyolab.notes["genshin"] = GenshinNote(resin_recovery_time=0, home_coin_recovery_time=0)
+    service.RefreshOnce()
+    hoyolab.notes["genshin"] = GenshinNote(home_coin_recovery_time=0)
+    service.RefreshOnce()
+    assert pushes.closed == [f"note:{CardOf('genshin')}:Resin"]
+
+
+def test_ANotificationSentBeforeARestartIsStillClosed(service, hoyolab, pushes, dataDir):
+    service.RefreshOnce()
+    hoyolab.notes["zzz"] = ZzzNote(restore=0, current=240)
+    service.RefreshOnce()
+    restarted = NotesService(dataDir, ServerConfig(), hoyolab.Api(), pushes.Notify, pushes.Close)
+    restarted.RefreshOnce()
+    assert pushes.closed == []
+    hoyolab.notes["zzz"] = ZzzNote()
+    restarted.RefreshOnce()
+    assert pushes.closed == [f"note:{CardOf('zzz')}:Battery"]
+
+
+def test_AFailedFetchClosesNothing(service, hoyolab, pushes):
+    service.RefreshOnce()
+    hoyolab.notes["zzz"] = ZzzNote(restore=0, current=240)
+    service.RefreshOnce()
+    hoyolab.notes["zzz"] = OSError("invented outage")
+    service.RefreshOnce()
+    assert pushes.closed == []
 
 
 def test_AHiddenLineIsNeitherShownNorPushed(service, hoyolab, pushes):

@@ -19,11 +19,13 @@ from pathlib import Path
 from automaton_manager import VERSION
 from automaton_manager.shared.AtomicFile import WriteTextAtomic
 from automaton_manager.updates import Versions
+from automaton_manager.webpush.ShownPushes import Close, ShownPushes
 
 CONTAINER_VARIABLE = "AUTOMATON_MANAGER_CONTAINER"
 CHECK_HOURS = 6
 # the version already announced by push, so a restart does not announce it again
 NOTIFIED_FILE = "update_notified.json"
+SHOWN_FILE = "shown_server_update.json"
 
 log = logging.getLogger("automaton_manager.server")
 
@@ -36,10 +38,13 @@ def InContainer() -> bool:
 
 
 class ServerUpdates:
-    def __init__(self, dataDir: Path, latestImage: LatestImage, notify: Notify, inContainer: bool) -> None:
+    def __init__(self, dataDir: Path, latestImage: LatestImage, notify: Notify, close: Close,
+                 inContainer: bool) -> None:
         self._path = dataDir / NOTIFIED_FILE
         self._latestImage = latestImage
         self._notify = notify
+        self._close = close
+        self._shown = ShownPushes(dataDir / SHOWN_FILE)
         self.inContainer = inContainer
         self._latest: str | None = None
         self._lock = threading.Lock()
@@ -53,6 +58,7 @@ class ServerUpdates:
 
     def CheckOnce(self) -> None:
         """Blocking (network). A failed lookup keeps what the last one found."""
+        self._shown.CloseOutdated(lambda about: Versions.IsNewer(about["version"], VERSION), self._close)
         try:
             latest = self._latestImage()
         except (OSError, ValueError) as error:
@@ -61,7 +67,8 @@ class ServerUpdates:
         with self._lock:
             self._latest = latest
         if (latest is not None) and Versions.IsNewer(latest, VERSION) and (latest != self._Notified()):
-            self._notify(f"Automaton Manager {latest} is available", "", "update:manager")
+            if self._notify(f"Automaton Manager {latest} is available", "", "update:manager"):
+                self._shown.Add("update:manager", {"version": latest})
             self._SetNotified(latest)
 
     async def RunChecks(self) -> None:

@@ -20,6 +20,9 @@ from automaton_manager.eventcalendar.sources import BannerCards, CalendarRefresh
 from automaton_manager.eventcalendar.sources.SourceFetch import CalendarSources
 from automaton_manager.eventcalendar.timing import CalendarRules, SourceReset
 from automaton_manager.eventcalendar.timing.ChallengeCadence import DEFAULT_CHALLENGE_CADENCE_DAYS
+from automaton_manager.webpush.ShownPushes import ShownPushes
+
+SHOWN_REMINDERS_FILE = "shown_reminders.json"
 
 
 class CalendarService:
@@ -31,6 +34,7 @@ class CalendarService:
         # read on every use: the accounts the clients allow and the ones the user tracks change while it runs
         self.Tracking = tracking
         self.store = CalendarStore(dataDir, lambda: self.Tracking().Defaults())
+        self.shownReminders = ShownPushes(dataDir / SHOWN_REMINDERS_FILE)
         # read on every refresh, so a change in Settings applies without a restart
         self._pollHours = pollHours
         # the live "games" of server.json: a region SyncRegions sets is seen at once

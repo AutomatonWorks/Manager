@@ -161,6 +161,23 @@ def test_TheSentBodyOpensWithTheSubscribersKey(dataDir):
     assert (payload["title"], payload["body"]) == ("Invented title", "Invented body")
 
 
+def test_CloseNamesTheTagsAndSkipsApple(dataDir):
+    subscriberKey = _SubscriberKey()
+    store = SubscriptionStore(dataDir)
+    store.Add(_Subscription(ALLOWED_ENDPOINT, subscriberKey), "invented-user")
+    store.Add(_Subscription("https://web.push.apple.com/invented-subscriber-token-3"), "invented-user")
+    posted: list[tuple[str, bytes]] = []
+
+    def Post(endpoint: str, body: bytes, headers: dict[str, str]) -> int:
+        posted.append((endpoint, body))
+        return 201
+
+    PushSender(dataDir, Post).Close(["note:a:Resin", "note:a:Expeditions"])
+    [(endpoint, body)] = posted
+    assert endpoint == ALLOWED_ENDPOINT
+    assert json.loads(_Decrypt(body, subscriberKey, INVENTED_AUTH)) == {"close": ["note:a:Resin", "note:a:Expeditions"]}
+
+
 @pytest.mark.parametrize("status", [404, 410])
 def test_ASubscriptionThePushServiceCallsGoneIsRemoved(dataDir, status):
     store = SubscriptionStore(dataDir)
