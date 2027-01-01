@@ -33,7 +33,7 @@ export function linkForm(link: LinkFields | null, defaultType: string, gameOrder
   };
 }
 
-/** Per-game links open from Game Notes on desktop and the link menu on phones. */
+/** Per-game links open from the game's cards on desktop and the link menu on phones. */
 export function hasGameUrls(form: LinkForm): boolean {
   return Object.values(form.gameUrls).some((url) => url.trim() !== '');
 }

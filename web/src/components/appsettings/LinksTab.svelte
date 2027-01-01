@@ -1,5 +1,5 @@
 <script lang="ts">
-  /* Settings > Links (Ultra's Links tab): the header and game notes icon sizes and the restyle switch, previewed live,
+  /* Settings > Links (Ultra's Links tab): the header and game card icon sizes and the restyle switch, previewed live,
      and the links, dragged by name or moved with up / down, with edit and delete. Everything edits a draft the modal's Save commits. */
   import NumberStepper from '../settings/NumberStepper.svelte';
   import Icon from '../icons/Icon.svelte';
@@ -82,7 +82,7 @@
 <h3>Icon size</h3>
 <div class="icon-sizes">
   {@render sizeField('size', 'linkIconSize', 'Header', headerSample)}
-  {@render sizeField('noteSize', 'noteLinkIconSize', 'Game Notes', noteSample)}
+  {@render sizeField('noteSize', 'noteLinkIconSize', 'Game cards', noteSample)}
 </div>
 <div class="settings-row">
   <label for="linkIconRestyle">Grayscale icons in header and mobile menu</label>

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { buildLinkFields, formGames, hasGameUrls, linkForm, typeChoices } from './linkForm';
-import { clampIconSize, gameLinksFor, generalLinks, iconSrc, linkGameEntries, pullTrackers } from './linkDisplay';
+import { bannerLinksFor, clampIconSize, generalLinks, iconSrc, linkGameEntries, noteLinksFor, pullTrackers } from './linkDisplay';
 import type { HeaderLink, LinkFields } from './linksApi';
 import { applyDraft, beginDraft, moveLink, putLink, removeLink, type LinksWriter } from './linksDraft';
 
@@ -122,8 +122,19 @@ describe('link display', () => {
       link('whole', {}),
     ];
     expect(generalLinks(links).map((entry) => entry.id)).toEqual(['both', 'whole']);
-    expect(gameLinksFor(links, 'zzz').map((entry) => entry.url)).toEqual(['https://both.example/zzz', 'https://split.example/zzz']);
-    expect(gameLinksFor(links, 'hsr')).toEqual([]);
+    expect(noteLinksFor(links, 'zzz').map((entry) => entry.url)).toEqual(['https://both.example/zzz', 'https://split.example/zzz']);
+    expect(noteLinksFor(links, 'hsr')).toEqual([]);
+  });
+
+  it('puts the per-game pages of pull trackers on the banner cards, not on the notes cards', () => {
+    const links = [
+      link('tracker', { type: 'pull_tracker', gameLinks: { zzz: 'https://tracker.example/zzz' } }),
+      link('whole', { type: 'pull_tracker' }),
+      link('map', { type: 'map', gameLinks: { zzz: 'https://map.example/zzz' } }),
+    ];
+    expect(bannerLinksFor(links, 'zzz').map((entry) => entry.url)).toEqual(['https://tracker.example/zzz']);
+    expect(noteLinksFor(links, 'zzz').map((entry) => entry.url)).toEqual(['https://map.example/zzz']);
+    expect(bannerLinksFor(links, 'hsr')).toEqual([]);
   });
 });
 

@@ -10,7 +10,7 @@ export interface LinkFields {
   /** '' makes the server find one from the URL */
   favicon: string;
   type: string;
-  /** {game: url}: direct links on Game Notes cards, menu entries on phones. */
+  /** {game: url}: direct links on Game Notes cards (pull trackers: banner cards), menu entries on phones. */
   gameLinks: Record<string, string>;
 }
 

@@ -312,25 +312,3 @@
 #notes .note-links.wrapped {
   margin-right: auto;
 }
-
-/* the height of the title plus the in-game header under it at the default 32px icon; Settings > Links sizes it */
-#notes .note-link {
-  display: grid;
-  place-items: center;
-  width: calc(var(--note-link-icon-size, 32px) + 8px);
-  height: calc(var(--note-link-icon-size, 32px) + 8px);
-  border: 1px solid transparent;
-  border-radius: var(--radius);
-}
-
-#notes .note-link:hover {
-  background: var(--panel2);
-  border-color: var(--line2);
-}
-
-#notes .note-link img {
-  width: var(--note-link-icon-size, 32px);
-  height: var(--note-link-icon-size, 32px);
-  display: block;
-  border-radius: 4px;
-}

@@ -183,6 +183,29 @@
   }
 }
 
+/* ---------- a game's own links, on its notes and banner cards ---------- */
+/* the height of the title plus the in-game header under it at the default 32px icon; Settings > Links sizes it */
+.game-link {
+  display: grid;
+  place-items: center;
+  width: calc(var(--game-link-icon-size, 32px) + 8px);
+  height: calc(var(--game-link-icon-size, 32px) + 8px);
+  border: 1px solid transparent;
+  border-radius: var(--radius);
+}
+
+.game-link:hover {
+  background: var(--panel2);
+  border-color: var(--line2);
+}
+
+.game-link img {
+  width: var(--game-link-icon-size, 32px);
+  height: var(--game-link-icon-size, 32px);
+  display: block;
+  border-radius: 4px;
+}
+
 /* ---------- Settings > Links ---------- */
 .sched-form {
   display: flex;

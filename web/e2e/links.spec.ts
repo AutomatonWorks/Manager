@@ -58,7 +58,7 @@ test('Links previews both sizes, filters only the header and reverts on Cancel',
   await expect(settings.locator('[data-link="Atlas"] .tag')).toHaveText(['ZZZ']);
   await expect(settings.locator(`[data-link="${NAME}"] .tag`)).toHaveText(['Header', 'ZZZ']);
   await settings.getByLabel('Header icon size').fill('40');
-  await settings.getByLabel('Game Notes icon size').fill('64');
+  await settings.getByLabel('Game cards icon size').fill('64');
   await expect(header).toHaveCSS('width', '40px');
   await expect(samples.first()).toHaveCSS('width', '40px');
   await expect(samples.last()).toHaveCSS('width', '64px');

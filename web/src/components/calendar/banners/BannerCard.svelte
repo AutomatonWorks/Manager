@@ -3,11 +3,17 @@
      thresholds, then the 5-star and 4-star characters, the 5-star weapons and a special banner with its own
      countdown. One rank per line (gold 5-star, purple 4-star), names split by "|". A game between versions keeps
      its card, with a placeholder, so the row does not go lopsided. "Export pull history" runs on the PC that plays
-     the game (lib/gachaExport). */
+     the game (lib/gachaExport); the game's pull trackers sit at the right end of that row, except on a phone,
+     where they stay in the drawer. */
+  import { MediaQuery } from 'svelte/reactivity';
+  import GameLinkIcons from '../../links/GameLinkIcons.svelte';
   import { bannerRank, bannerTimer, bannerVersion, LIMITED_BANNER_NAME } from '../../../lib/calendar/banners/calendarBanners';
   import type { BannerCharacter, GameBanners } from '../../../lib/calendar/calendarTypes';
   import { GACHA_TERM, exportGacha } from '../../../lib/gacha/gachaExport.svelte';
   import { clock } from '../../../lib/dashboard/live.svelte';
+  import { bannerLinksFor } from '../../../lib/links/linkDisplay';
+  import { headerLinks } from '../../../lib/links/links.svelte';
+  import { PHONE } from '../../../lib/mobile/phoneNav.svelte';
 
   interface Props {
     game: string;
@@ -17,6 +23,8 @@
 
   let { game, label, banners }: Props = $props();
 
+  const phone = new MediaQuery(PHONE);
+  const trackers = $derived(phone.current ? [] : bannerLinksFor(headerLinks.links, game));
   const version = $derived(bannerVersion(banners?.version ?? ''));
   const timer = $derived(banners === null ? null : bannerTimer(banners.endTime, banners.redH, banners.amberH, clock.now));
   const specialTimer = $derived(
@@ -58,6 +66,9 @@
         title="Export your {GACHA_TERM[game]} history through stardb.gg (runs on the client PC)"
         onclick={() => void exportGacha(game, label)}>Export pull history</button
       >
+    {/if}
+    {#if trackers.length > 0}
+      <span class="banner-links" data-testid="banner-links"><GameLinkIcons entries={trackers} /></span>
     {/if}
   </h3>
   {#if banners === null}

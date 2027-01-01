@@ -41,6 +41,28 @@ test('a banner card shows its version, ranks and countdown', async ({ page }) =>
   await expect(card.locator('.banner-row.tier-4 .banner-sep')).toHaveCount(2);
 });
 
+test('a pull tracker with a page for the game shows on its banner card, and on a phone only in the menu', async ({ page }) => {
+  const tracker = {
+    id: 'trk', name: 'Test Tracker', url: '', favicon: '', icon: '/icon-192.png', type: 'pull_tracker',
+    gameLinks: { zzz: 'https://tracker.example.invalid/zzz' },
+  };
+  const wiki = { ...tracker, id: 'wiki', name: 'Test Wiki', type: 'information' };
+  await page.route('**/api/links', (route) =>
+    route.fulfill({ json: { links: [tracker, wiki], types: { pull_tracker: 'Pull tracker', information: 'Information' }, defaultType: 'information' } }),
+  );
+  await open(page);
+  const links = page.getByTestId('banner-card').getByTestId('banner-links').getByRole('link');
+  await expect(links).toHaveCount(1);
+  await expect(links).toHaveAccessibleName('Test Tracker');
+  await expect(links).toHaveAttribute('href', 'https://tracker.example.invalid/zzz');
+  await expect(page.getByTestId('note-links').getByRole('link', { name: 'Test Tracker' })).toHaveCount(0);
+
+  await page.setViewportSize({ width: 390, height: 800 });
+  await expect(page.getByTestId('banner-links')).toHaveCount(0);
+  await page.getByRole('button', { name: 'Menu' }).click();
+  await expect(page.getByTestId('phone-drawer').getByRole('button', { name: 'Test Tracker' })).toBeVisible();
+});
+
 test('a narrow banner card keeps each separator on the line of its name', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 800 });
   await open(page);

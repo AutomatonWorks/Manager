@@ -2,7 +2,7 @@
   /* The custom links strip in the header (Ultra's #hdrLinks): one icon per link, in Settings' order. A link with
      per-game URLs opens a menu (its general URL as "Home", then a row per game); the dashed "+" tile, always last,
      adds a link straight away. `generalOnly` is the header's wide-screen form: only links with a general URL, each
-     opening it directly; their per-game pages are on the game notes cards. The phone drawer shows everything. */
+     opening it directly; their per-game pages are on the game notes and banner cards. The phone drawer shows everything. */
   import { calendar } from '../../lib/calendar/calendar.svelte';
   import { generalLinks, iconSrc, linkGameEntries } from '../../lib/links/linkDisplay';
   import { headerLinks } from '../../lib/links/links.svelte';

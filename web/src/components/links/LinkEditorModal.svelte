@@ -87,7 +87,7 @@
     <hr class="settings-sep" />
     <div class="field link-games-field">
       <span>Per-game links</span>
-      <p class="sub link-games-note">Game links appear in Game Notes on desktop and in the menu on mobile.</p>
+      <p class="sub link-games-note">Game links appear in {(form.type === 'pull_tracker') ? 'Current Banners' : 'Game Notes'} on desktop and in the menu on mobile.</p>
       {#if form.type === 'pull_tracker'}
         <p class="sub link-games-note" data-testid="tracker-games-note">
           A pull tracker gets a Copy and open button in that game's pull history: on the games with their own URL here, or on every game when none has one.

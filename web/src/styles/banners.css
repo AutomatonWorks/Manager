@@ -50,6 +50,13 @@ button.banner-export:hover {
   border-color: var(--accent-line);
 }
 
+.banner-links {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  margin-left: auto;
+}
+
 /* the pull history URL: wider than the share / import popup */
 #gachaModal .modal {
   max-width: 650px;

@@ -2,6 +2,13 @@
 
 import type { HeaderLink } from './linksApi';
 
+const PULL_TRACKER = 'pull_tracker';
+
+export interface GameLink {
+  link: HeaderLink;
+  url: string;
+}
+
 export const DEFAULT_ICON_SIZE = 20;
 export const DEFAULT_NOTE_ICON_SIZE = 32;
 export const MIN_ICON_SIZE = 10;
@@ -37,7 +44,7 @@ export function linkGameEntries(link: Pick<HeaderLink, 'gameLinks'>, gameOrder: 
 export function pullTrackers(links: HeaderLink[], game: string): { name: string; url: string }[] {
   const found: { name: string; url: string }[] = [];
   for (const link of links) {
-    if (link.type !== 'pull_tracker') {
+    if (link.type !== PULL_TRACKER) {
       continue;
     }
     const perGame = link.gameLinks;
@@ -50,12 +57,22 @@ export function pullTrackers(links: HeaderLink[], game: string): { name: string;
 }
 
 /** The header strip on a wide screen: only links with a general URL, which open it directly. Per-game pages go on
-    the game notes cards instead (gameLinksFor). */
+    the game's cards instead (noteLinksFor, bannerLinksFor). */
 export function generalLinks(links: HeaderLink[]): HeaderLink[] {
   return links.filter((link) => link.url !== '');
 }
 
-/** The links a game's notes card shows, in Settings' order: those with a page for that game, opening it. */
-export function gameLinksFor(links: HeaderLink[], game: string): { link: HeaderLink; url: string }[] {
+/** The links with a page for this game, in Settings' order, each opening that page. */
+function gameLinksFor(links: HeaderLink[], game: string): GameLink[] {
   return links.filter((link) => Boolean(link.gameLinks[game])).map((link) => ({ link, url: link.gameLinks[game] }));
+}
+
+/** What a game's notes card shows: its pages, except the pull trackers'. */
+export function noteLinksFor(links: HeaderLink[], game: string): GameLink[] {
+  return gameLinksFor(links, game).filter(({ link }) => link.type !== PULL_TRACKER);
+}
+
+/** What a game's banner card shows: its pages on the pull trackers. */
+export function bannerLinksFor(links: HeaderLink[], game: string): GameLink[] {
+  return gameLinksFor(links, game).filter(({ link }) => link.type === PULL_TRACKER);
 }
