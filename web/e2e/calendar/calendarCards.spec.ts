@@ -55,6 +55,22 @@ test('a narrow banner card keeps each separator on the line of its name', async 
   }
 });
 
+test('the next cycle of a done item shows its buttons disabled, with no tooltip', async ({ page }) => {
+  const now = Math.floor(Date.now() / 1000);
+  const next = makeRow({ key: 'zzz:shop:next', fileKey: 'zzz:shop', preview: true, pending: true, startTime: now + 3000, endTime: now + 90_000 });
+  await page.route('**/api/calendar', (route) => route.fulfill({ json: { ...makePayload([next]), now } }));
+  await page.goto('/');
+  const row = page.getByTestId('cal-row');
+  await expect(row).toBeVisible({ timeout: 15_000 });
+  for (const name of ['Mark completed', 'Snooze']) {
+    const button = row.getByRole('button', { name });
+    await expect(button).toBeVisible();
+    await expect(button).toBeDisabled();
+    await expect(button).not.toHaveAttribute('title');
+  }
+  await expect(row.getByRole('button', { name: 'Edit item' })).toBeEnabled();
+});
+
 test('a long event name wraps whole, beside its bordered buttons', async ({ page }) => {
   await open(page);
   const row = page.getByTestId('cal-row');

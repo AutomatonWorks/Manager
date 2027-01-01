@@ -281,7 +281,6 @@
   flex: none;
 }
 
-.cal-lead.void button,
 .cal-snooze.void {
   visibility: hidden;
 }
@@ -302,6 +301,20 @@
   color: var(--done);
   border-color: color-mix(in srgb, var(--done) 55%, transparent);
   background: color-mix(in srgb, var(--done) 18%, transparent);
+}
+
+/* neutral: a faded green tick would read as already done */
+.cal-done:disabled,
+.cal-done:disabled:hover {
+  color: var(--fg);
+  background: var(--panel2);
+  border-color: var(--line2);
+}
+
+.cal-snooze:disabled,
+.cal-snooze:disabled:hover {
+  color: var(--fg);
+  border-color: var(--line2);
 }
 
 .cal-snooze:hover {

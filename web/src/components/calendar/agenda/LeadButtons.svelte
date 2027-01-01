@@ -12,9 +12,13 @@
     showSnooze?: boolean;
     /** keep the snooze button's slot even when it is not shown */
     keepSnoozeSlot?: boolean;
+    disabled?: boolean;
   }
 
-  let { row, showDone = true, showSnooze = true, keepSnoozeSlot = false }: Props = $props();
+  let { row, showDone = true, showSnooze = true, keepSnoozeSlot = false, disabled = false }: Props = $props();
+
+  const doneLabel = $derived(row.done ? 'Mark not completed' : 'Mark completed');
+  const snoozeLabel = $derived(row.snoozed ? 'Unsnooze' : 'Snooze');
 
   function onSnooze(event: MouseEvent): void {
     if (row.snoozed) {
@@ -29,8 +33,9 @@
   <button
     class="icon cal-done"
     class:active={row.done}
-    title={row.done ? 'Mark not completed' : 'Mark completed'}
-    aria-label={row.done ? 'Mark not completed' : 'Mark completed'}
+    {disabled}
+    title={disabled ? undefined : doneLabel}
+    aria-label={doneLabel}
     onclick={() => void markDone(row, !row.done)}><Icon glyph="check" size="15px" /></button
   >
 {/if}
@@ -39,9 +44,10 @@
     class="icon cal-snooze"
     class:active={row.snoozed}
     class:void={!showSnooze}
+    {disabled}
     tabindex={showSnooze ? undefined : -1}
-    title={row.snoozed ? 'Unsnooze' : 'Snooze'}
-    aria-label={row.snoozed ? 'Unsnooze' : 'Snooze'}
+    title={disabled ? undefined : snoozeLabel}
+    aria-label={snoozeLabel}
     onclick={onSnooze}><Icon glyph="snooze" size="15px" /></button
   >
 {/if}
