@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 import { request, type FullConfig } from '@playwright/test';
 import { saveFirstSession, stateFile } from './authState';
+import { seedIconLibrary } from './iconLibrary';
 
 // Global setup: one real manager in standalone mode per worker, each on its own empty data folder and port, so what
 // a Settings spec changes is only seen by the specs of its own worker, which run one after another.
@@ -28,6 +29,7 @@ async function answers(url: string): Promise<boolean> {
 /** Its log goes to `logDir`, which CI keeps when a spec fails. */
 function start(worker: number, logDir: string): ChildProcess {
   const dataDir = mkdtempSync(join(tmpdir(), 'manager-e2e-'));
+  seedIconLibrary(dataDir);
   const port = String(FIRST_PORT + worker);
   const log = openSync(join(logDir, `manager-${worker}.log`), 'w');
   const server = spawn('uv', ['run', '--project', '..', 'automaton-manager', '--data-dir', dataDir, 'standalone', '--port', port], {
