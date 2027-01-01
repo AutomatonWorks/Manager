@@ -7,7 +7,7 @@ import logging
 import sys
 from pathlib import Path
 
-from automaton_manager.desktop import Elevation, SingleInstance
+from automaton_manager.desktop import Elevation, SingleInstance, UnpackedFolders
 from automaton_manager.desktop.LogBuffer import LogBuffer
 from automaton_manager.updates import ExeSwap
 
@@ -42,6 +42,7 @@ def RunDesktop(dataDir: Path, minimized: bool, argv: list[str], afterUpdate: str
     app.setFont(font)
     # video calls and the local server take inbound traffic in this process
     Firewall.EnsureInBackground()
+    UnpackedFolders.RemoveInBackground()
     window = MainWindow(Backend(dataDir), logBuffer)
     window.Start(minimized)
     return app.exec()

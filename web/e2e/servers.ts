@@ -1,5 +1,5 @@
 import { spawn, spawnSync, type ChildProcess } from 'node:child_process';
-import { closeSync, mkdirSync, mkdtempSync, openSync } from 'node:fs';
+import { closeSync, mkdirSync, openSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
@@ -26,9 +26,21 @@ async function answers(url: string): Promise<boolean> {
   }
 }
 
+/** A fixed path, so a run that was killed leaves nothing the next one does not clear. */
+function dataFolder(worker: number): string {
+  return join(tmpdir(), `manager-e2e-data-${worker}`);
+}
+
+/** Retries: Windows holds the files of a killed server for a moment. */
+function removeDataFolder(worker: number): void {
+  rmSync(dataFolder(worker), { recursive: true, force: true, maxRetries: 20, retryDelay: POLL_MS });
+}
+
 /** Its log goes to `logDir`, which CI keeps when a spec fails. */
 function start(worker: number, logDir: string): ChildProcess {
-  const dataDir = mkdtempSync(join(tmpdir(), 'manager-e2e-'));
+  const dataDir = dataFolder(worker);
+  removeDataFolder(worker);
+  mkdirSync(dataDir);
   seedIconLibrary(dataDir);
   const port = String(FIRST_PORT + worker);
   const log = openSync(join(logDir, `manager-${worker}.log`), 'w');
@@ -87,7 +99,10 @@ export default async function startServers(config: FullConfig): Promise<() => vo
   const logDir = config.projects[0].outputDir;
   mkdirSync(logDir, { recursive: true });
   const servers = urls.map((_, worker) => start(worker, logDir));
-  const stopAll = (): void => servers.forEach(stop);
+  const stopAll = (): void => {
+    servers.forEach(stop);
+    servers.forEach((_, worker) => removeDataFolder(worker));
+  };
   try {
     await Promise.all(servers.map(async (server, worker) => {
       await waitUntilUp(server, urls[worker]);
