@@ -2,6 +2,7 @@
 user's edits survives), the strict checks on an untrusted bundle, clear, the automatic schedule, and the calendar
 refresh interval it backs up."""
 
+import os
 import time
 
 import pytest
@@ -9,6 +10,7 @@ from conftest import LogIn, OfflineIcons
 from FakeCalendarSources import DAY, HOUR, AwDocument, EnneadPayload, FakeSources
 from fastapi.testclient import TestClient
 
+from automaton_manager.backups.BackupFiles import BackupsDir
 from automaton_manager.backups.BackupSchedule import BackupSchedule
 from automaton_manager.server.App import CreateApp
 from automaton_manager.server.ServerConfig import ServerConfig
@@ -310,6 +312,8 @@ def test_TheScheduleBacksUpWhenDueAndPrunesOnlyAutomaticOnes(app, config):
         for _step in range(3):
             names.append(schedule.Tick())
             assert schedule.Tick() is None
+            # pruning goes by file time, and files written this close together can share it
+            os.utime(BackupsDir(context.dataDir) / names[-1], (clock[0], clock[0]))
             clock[0] += 2 * HOUR
         backups = api.get("/api/backups").json()["backups"]
     assert [backup["origin"] for backup in backups].count("manual") == 1
