@@ -3,7 +3,7 @@
 import pytest
 from FakeCalendarSources import DAY, HOUR, NOW, AwDocument
 
-from automaton_manager.eventcalendar.sources import AutomatonWorksApi, Ennead, EnneadBanners
+from automaton_manager.eventcalendar.sources import AutomatonWorksApi, Ennead
 from automaton_manager.eventcalendar.sources.SourceMatcher import MatchItems, NormalizedTitle
 from automaton_manager.eventcalendar.timing.ChallengeCadence import ChallengeCadenceDays
 
@@ -43,35 +43,6 @@ def test_GenshinDropsLuckyCoinFillerAndSplitsStygian():
                           "genshin:challenges:2:Stygian Onslaught Disturbance Outbreak",
                           "genshin:challenges:3:Hard Thing"}
     assert items["genshin:challenges:2:Stygian Onslaught Disturbance Outbreak"]["end_time"] == NOW + (10 * DAY)
-
-
-def test_RunningBannersCollapseIntoPhases():
-    now = 1_000_000
-    banners = [
-        {"name": "Character Event Wish", "version": "5.0", "start_time": now - 100, "end_time": now + 500,
-         "characters": [{"name": "A", "rarity": 5, "element": "Pyro"}, {"name": "B", "rarity": 4}]},
-        {"name": "Character Event Wish-2", "start_time": now - 50, "end_time": now + 900,
-         "characters": [{"name": "C", "rarity": 5, "element": "Cryo"}, {"name": "B", "rarity": 4}]},
-        {"name": "Weapon Event Wish", "start_time": now - 100, "end_time": now + 500,
-         "weapons": [{"name": "W", "rarity": 5}]},
-        {"name": "Character Event Wish-3", "start_time": now + 100, "end_time": now + 900,
-         "characters": [{"name": "Later", "rarity": 5}]},
-    ]
-    result = EnneadBanners.ParseBanners("genshin", {"banners": banners}, now)
-    assert result["end_time"] == now + 500
-    assert [character["name"] for character in result["characters"]["five"]] == ["C", "A"]
-    assert (result["characters"]["four"], result["weapons"]["five"]) == (["B"], ["W"])
-    assert result["calendar"] == [{"name": "Limited banner", "start_time": now - 100, "end_time": now + 500}]
-
-
-def test_ZzzBannersUseTheirStateAndLetterTiers():
-    banners = [{"state": "GACHA_STATE_IN_PROGRESS", "banner_type": "GACHA_TYPE_CHARACTER_UP", "version": "2.0",
-                "start_time": 1, "end_time": 2, "agents": [{"name": "Agent S", "rarity": "S"},
-                                                           {"name": "Agent A", "rarity": "A"}]},
-               {"state": "GACHA_STATE_ENDED", "banner_type": "GACHA_TYPE_WEAPON_UP", "w_engines": []}]
-    result = EnneadBanners.ParseBanners("zzz", {"banners": banners}, NOW)
-    assert (result["characters"]["five"][0]["name"], result["characters"]["four"]) == ("Agent S", ["Agent A"])
-    assert EnneadBanners.ParseBanners("zzz", {"banners": banners[1:]}, NOW) is None
 
 
 def test_ServerTimesUseTheRegionOffsetAndUtcTimesDoNot():

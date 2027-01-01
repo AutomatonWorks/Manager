@@ -116,16 +116,20 @@ export interface GameInfo {
   eventThresholds: EventThresholds;
 }
 
-export interface BannerCharacter {
-  name: string;
-  element: string;
-}
-
 export interface SpecialBanner {
   name: string;
   endTime: number | null;
-  characters: BannerCharacter[];
+  characters: string[];
   weapons: string[];
+}
+
+/** Who comes with the nearest announced phase. */
+export interface NextBanners {
+  version: string;
+  /** null while nobody has dated it */
+  startTime: number | null;
+  characters: { five: string[]; four: string[] };
+  weapons: { five: string[] };
 }
 
 export interface BannerSpan {
@@ -134,14 +138,15 @@ export interface BannerSpan {
   endTime: number;
 }
 
-/** The banners running now in one game (eventcalendar/sources/EnneadBanners.py) with the game's thresholds. */
+/** One game's banners, running and next (eventcalendar/sources/BannerCards.py), with the game's thresholds. */
 export interface GameBanners {
   version: string;
   endTime: number | null;
-  characters: { five: BannerCharacter[]; four: string[] };
+  characters: { five: string[]; four: string[] };
   weapons: { five: string[] };
   special: SpecialBanner | null;
   calendar: BannerSpan[];
+  next: NextBanners | null;
   redH: number;
   amberH: number;
 }

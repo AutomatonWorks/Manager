@@ -66,7 +66,7 @@ def _MergeEnnead(data: dict, game: str, payload: object, settings: dict[str, dic
     entry = GameEntry(data, game)
     try:
         items = Ennead.ParseItems(game, payload)
-        banners = EnneadBanners.ParseBanners(game, payload, now)
+        phases = EnneadBanners.ParsePhases(game, payload)
         challenges = Ennead.ParseChallenges(payload)
     except Exception as error:
         log.warning("Ennead sent %s a calendar it cannot read, retrying in %d min: %s", game, RETRY_SECONDS // 60,
@@ -77,13 +77,10 @@ def _MergeEnnead(data: dict, game: str, payload: object, settings: dict[str, dic
     accountOffset = EnneadTimes.AccountOffsetHours(challenges)
     playerOffset = Games.RegionOffsetHours(settings, game)
     boundaries = EnneadTimes.PatchBoundaries(entry)
-    for item in items:
+    for item in items + phases:
         item["server_fields"] = EnneadTimes.PlaceTimes(item, boundaries, accountOffset, playerOffset)
-    shift = EnneadTimes.ShiftSeconds(accountOffset, playerOffset)
-    Merge.ShiftBanners(banners, shift)
     Merge.UpsertFromSource(data, game, items, ORIGIN_ENNEAD, now)
-    entry["banners"] = banners
-    entry["api_shift"] = shift
+    entry["banner_phases"] = phases
     entry["challenges"] = challenges
     entry["fetched"] = now
     _SetStatus(data, game, SOURCE_ENNEAD, now, None)
@@ -106,6 +103,7 @@ def _MergeAutomatonWorks(data: dict, game: str, document: object, settings: dict
     offset = Games.RegionOffsetHours(settings, game)
     try:
         items = AutomatonWorksApi.ParseDocument(game, document, offset, now)
+        phases = AutomatonWorksApi.ParsePhases(document, offset)
     except AutomatonWorksApi.UnsupportedDocument as error:
         log.warning("AutomatonWorks API document for %s refused: %s", game, error)
         entry["aw_document"] = {"error": str(error)}
@@ -117,6 +115,7 @@ def _MergeAutomatonWorks(data: dict, game: str, document: object, settings: dict
     # twins are stored too: with Ennead switched off, they are what shows (Rendering)
     Merge.UpsertFromSource(data, game, items, ORIGIN_AUTOMATONWORKS, now)
     _MarkSuperseded(entry, items, supersededBy)
+    entry["aw_banner_phases"] = phases
     entry["aw_offset"] = offset
     entry["aw_document"] = {field: document.get(field) for field in ("version", "revision", "updated_at")}
     entry["aw_fetched"] = now

@@ -16,7 +16,7 @@ from automaton_manager.eventcalendar.items.ItemEdits import PopDueReminders
 from automaton_manager.eventcalendar.items.ItemShape import CATEGORIES, CATEGORY_LABELS, PruneExpired
 from automaton_manager.eventcalendar.items.ItemVisibility import Verdict, VerdictFor
 from automaton_manager.eventcalendar.items.Rendering import ItemsFor
-from automaton_manager.eventcalendar.sources import CalendarRefresh, Games, SourceSwitches
+from automaton_manager.eventcalendar.sources import BannerCards, CalendarRefresh, Games, SourceSwitches
 from automaton_manager.eventcalendar.sources.SourceFetch import CalendarSources
 from automaton_manager.eventcalendar.timing import CalendarRules, SourceReset
 from automaton_manager.eventcalendar.timing.ChallengeCadence import DEFAULT_CHALLENGE_CADENCE_DAYS
@@ -117,7 +117,7 @@ class CalendarService:
         with self.store.Transaction() as (data, _mark):
             items = ItemsFor(data, games, now, {game: table[game]["events"] for game in games}, tzByGame,
                              tracking.TrackedByGame(), self.VerdictIn(data))
-            banners = {game: GameEntry(data, game)["banners"] for game in games}
+            banners = {game: BannerCards.CardFor(GameEntry(data, game), self.sourceSwitches, now) for game in games}
             cadence = CalendarRefresh.CadenceByGame(data)
             gameInfo = [self._GameInfo(data, game, cadence[game]) for game in games]
         return {
@@ -132,7 +132,7 @@ class CalendarService:
             "tracking": tracking.filter,
             # a shown game has more than one account: account filters, Manage, headings and the tour show only then
             "multi_account": tracking.SeveralForAGame(games),
-            # null, not missing, for a game with nothing running: the web keeps a card for it
+            # null, not missing, for a game with nothing running or announced: the web keeps a card for it
             "banners": {game: ({**banners[game], "red_h": table[game]["banner"]["red_h"],
                                 "amber_h": table[game]["banner"]["amber_h"]} if banners[game] else None)
                         for game in games},

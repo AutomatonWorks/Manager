@@ -111,13 +111,9 @@ def _Shift(target: dict | None, fields, delta: int) -> None:
             target[field] += delta
 
 
-def ShiftBanners(banners: dict | None, delta: int) -> None:
-    if (not banners) or (not delta):
-        return
-    _Shift(banners, ("end_time",), delta)
-    _Shift(banners.get("special"), ("end_time",), delta)
-    for span in banners.get("calendar") or []:
-        _Shift(span, ("start_time", "end_time"), delta)
+def _MovePhases(phases: list[dict], delta: int) -> None:
+    for phase in phases:
+        _Shift(phase, phase["server_fields"], delta)
 
 
 def _MoveServerFields(entry: dict, origin: str, delta: int) -> None:
@@ -148,28 +144,28 @@ def _ApplyEnneadRegion(entry: dict, offset: int) -> bool:
     if entry["ennead_offset"] is None:
         _PlaceLegacyEnneadItems(entry, accountOffset, offset)
         entry["ennead_offset"] = offset
+        entry["api_shift"] = 0
         changed = True
     elif entry["ennead_offset"] != offset:
-        _MoveServerFields(entry, ORIGIN_ENNEAD, (entry["ennead_offset"] - offset) * HOUR)
+        delta = (entry["ennead_offset"] - offset) * HOUR
+        _MoveServerFields(entry, ORIGIN_ENNEAD, delta)
+        _MovePhases(entry["banner_phases"], delta)
         entry["ennead_offset"] = offset
-        changed = True
-    bannerDelta = EnneadTimes.ShiftSeconds(accountOffset, offset) - entry["api_shift"]
-    if bannerDelta:
-        ShiftBanners(entry["banners"], bannerDelta)
-        entry["api_shift"] += bannerDelta
         changed = True
     return changed
 
 
 def ApplyRegion(store: dict, game: str, settings: dict[str, dict]) -> bool:
     """Re-express a game's stored source times for its current region: the fields each source gave in server time
-    move by the change of the region offset, Ennead's banners by the change of their single shift. A coordinate fix
+    move by the change of the region offset. A coordinate fix
     rather than a content update, so it reaches live and edited items too (Ultra's A2 fix)."""
     entry = GameEntry(store, game)
     offset = Games.RegionOffsetHours(settings, game)
     changed = _ApplyEnneadRegion(entry, offset)
     if (entry["aw_offset"] is not None) and (entry["aw_offset"] != offset):
-        _MoveServerFields(entry, ORIGIN_AUTOMATONWORKS, (entry["aw_offset"] - offset) * HOUR)
+        delta = (entry["aw_offset"] - offset) * HOUR
+        _MoveServerFields(entry, ORIGIN_AUTOMATONWORKS, delta)
+        _MovePhases(entry["aw_banner_phases"], delta)
         entry["aw_offset"] = offset
         changed = True
     return changed

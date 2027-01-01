@@ -157,6 +157,19 @@ button.banner-export:hover {
   margin-left: auto;
 }
 
+.banner-start {
+  margin-left: auto;
+  color: var(--dim);
+  font-size: 13px;
+  font-weight: 400;
+  white-space: nowrap;
+}
+
+/* the same width for both texts */
+.banner-toggle {
+  min-width: 9.5em;
+}
+
 .banner-timer.green {
   color: var(--done);
   background: color-mix(in srgb, var(--done) 14%, transparent);

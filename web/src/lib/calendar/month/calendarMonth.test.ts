@@ -56,6 +56,7 @@ describe('monthOccurrences', () => {
       weapons: { five: [] },
       special: null,
       calendar: [{ name: 'Limited banner', startTime: local(2026, 11, 2), endTime: local(2026, 11, 20) }],
+      next: null,
       redH: 24,
       amberH: 72,
     };

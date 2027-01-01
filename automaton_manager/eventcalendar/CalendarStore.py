@@ -24,13 +24,12 @@ class StoreUnreadable(Exception):
 
 
 def GameEntry(store: dict, game: str) -> dict:
-    """One game's part of the store, created on first use. fetched/api_shift/banners are Ennead's (api_shift is the
-    shift its banners carry, ennead_offset the region its items' server times are in), aw_* the AutomatonWorks
-    API's. source_status is each source's last fetch outcome ({ok_at, error}), links the user's "Mark as duplicate" pairs
+    """One game's part of the store, created on first use. fetched/api_shift/banner_phases are Ennead's (api_shift is
+    the shift items of an old store carry, ennead_offset the region its server times are in), aw_* the
+    AutomatonWorks API's. source_status is each source's last fetch outcome ({ok_at, error}), links the user's "Mark as duplicate" pairs
     (ManualLinks)."""
     entry = store["games"].setdefault(game, {})
     entry.setdefault("fetched", 0)
-    entry.setdefault("banners", None)
     entry.setdefault("api_shift", 0)
     entry.setdefault("ennead_offset", None)
     entry.setdefault("aw_fetched", 0)
@@ -39,6 +38,11 @@ def GameEntry(store: dict, game: str) -> dict:
     entry.setdefault("challenges", [])
     entry.setdefault("items", {})
     entry.setdefault("links", {})
+    for phases, fetched in (("banner_phases", "fetched"), ("aw_banner_phases", "aw_fetched")):
+        if phases not in entry:
+            # a store from before the phases fetches now: its cards would stay empty until the next poll
+            entry[phases] = []
+            entry[fetched] = 0
     status = entry.setdefault("source_status", {})
     for source in SOURCE_NAMES:
         status.setdefault(source, {"ok_at": 0, "error": None})

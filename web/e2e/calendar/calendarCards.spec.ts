@@ -12,10 +12,11 @@ async function open(page: Page): Promise<void> {
     zzz: {
       version: '2.5',
       endTime: now + 500_000,
-      characters: { five: [{ name: 'Invented Agent', element: '' }], four: ['First Helper', 'Second Helper', 'Third Helper'] },
+      characters: { five: ['Invented Agent'], four: ['First Helper', 'Second Helper', 'Third Helper'] },
       weapons: { five: [] },
       special: null,
       calendar: [],
+      next: { version: '2.6', startTime: now + 600_000, characters: { five: ['Next Agent'], four: ['Next Helper'] }, weapons: { five: ['Next Engine'] } },
       redH: 24,
       amberH: 72,
     },
@@ -39,6 +40,20 @@ test('a banner card shows its version, ranks and countdown', async ({ page }) =>
   await expect(card.getByRole('img', { name: 'A-Rank' })).toHaveText('A');
   await expect(card.locator('.banner-timer')).toHaveCSS('font-size', '13px');
   await expect(card.locator('.banner-row.tier-4 .banner-sep')).toHaveCount(2);
+});
+
+test('a button swaps the running banners for the next ones and back', async ({ page }) => {
+  await open(page);
+  const section = page.locator('#bannersSection');
+  await section.getByRole('button', { name: 'Show next' }).click();
+  await expect(section.getByRole('heading', { name: 'Next Banners' })).toBeVisible();
+  await expect(section.locator('.banner-name')).toHaveText(['Next Agent', 'Next Helper', 'Next Engine']);
+  await expect(section.locator('.banner-ver')).toHaveText('v2.6');
+  await expect(section.locator('.banner-start')).toHaveText(/^Starts in 6d 22h \(.+\)$/);
+  await expect(section.locator('.banner-timer')).toHaveCount(0);
+  await section.getByRole('button', { name: 'Show current' }).click();
+  await expect(section.getByRole('heading', { name: 'Current Banners' })).toBeVisible();
+  await expect(section.locator('.banner-name').first()).toHaveText('Invented Agent');
 });
 
 test('a pull tracker with a page for the game shows on its banner card, and on a phone only in the menu', async ({ page }) => {

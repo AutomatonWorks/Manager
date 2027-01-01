@@ -3,8 +3,8 @@
 Mapping into calendar items:
   - events are events, bar the top-up gift (a reminder); bounties are events with their drop multiplier; the card
     game's items (the tcg list, already titled "TCG: <name>") are events too;
-  - banners are left out: Ennead's banner cards already cover them; so are the store, the battle pass, burnout and
-    every new stage but a Notorious Hunt boss, which are not dated things to do;
+  - banner_phases fill the banner cards (ParsePhases), so banners are left out; so are the store, the battle pass,
+    burnout and every new stage but a Notorious Hunt boss, which are not dated things to do;
   - patch, pre-download and maintenance (of the current version and of the upcoming one) are notices;
   - a new Notorious Hunt boss is a notice from the pre-download until a few days into its patch: it warns against
     spending the last runs on the old bosses, and once those days are over it is no longer news.
@@ -133,6 +133,25 @@ def _NewBossWarnings(game: str, document: dict, offsetHours: int, now: float) ->
     return [_Timed(f"{game}:aw:new_stages:{stage['type']}:{_Slug(stage['name'])}", "notice",
                    f"New Notorious Hunt: {stage['name']}", start, end, offsetHours)
             for stage in (document.get("new_stages") or []) if (stage["type"] == NEW_BOSS_STAGE_TYPE)]
+
+
+def _Phase(raw: dict, offsetHours: int) -> dict:
+    phase = {"version": raw["version"], "name": raw["name"], "server_fields": []}
+    for field, value in (("start_time", raw["start"]), ("end_time", raw["end"])):
+        phase[field], isServer = (None, False) if (value is None) else ToUtc(value, offsetHours)
+        if isServer:
+            phase["server_fields"].append(field)
+    for kind in ("characters", "weapons"):
+        phase[kind] = {"five": list(raw[kind]["five"]), "four": list(raw[kind]["four"])}
+    return phase
+
+
+def ParsePhases(document: dict, offsetHours: int) -> list[dict]:
+    """The document's banner phases, in BannerCards' shape."""
+    try:
+        return [_Phase(raw, offsetHours) for raw in document.get("banner_phases") or []]
+    except (KeyError, TypeError) as error:
+        raise UnsupportedDocument(f"malformed banner phases: {error!r}") from error
 
 
 def ParseDocument(game: str, document: object, offsetHours: int, now: float) -> list[dict]:
