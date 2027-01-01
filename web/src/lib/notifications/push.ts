@@ -38,6 +38,25 @@ function worker(): Promise<ServiceWorkerRegistration> {
   return registration;
 }
 
+/** Looks for a newer worker every time the app comes back on screen: Android keeps an installed app open for days, and
+    its old worker would not understand newer pushes. Returns the teardown. */
+export function startWorkerUpdates(): () => void {
+  if (!pushSupported()) {
+    return () => {};
+  }
+  const onVisible = (): void => {
+    if (document.visibilityState === 'visible') {
+      worker()
+        .then((current) => current.update())
+        .catch(() => {
+          // manager unreachable: the next return to the app tries again
+        });
+    }
+  };
+  document.addEventListener('visibilitychange', onVisible);
+  return () => document.removeEventListener('visibilitychange', onVisible);
+}
+
 export async function currentSubscription(): Promise<PushSubscription | null> {
   return (await worker()).pushManager.getSubscription();
 }

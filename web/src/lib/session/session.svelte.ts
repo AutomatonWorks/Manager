@@ -9,6 +9,7 @@ import { startLive, startUnreachable } from '../dashboard/live.svelte';
 import { withDeadline } from '../deadline';
 import { showMessage } from '../dialogs/dialogs.svelte';
 import { startNotes } from '../notes/notes.svelte';
+import { startWorkerUpdates } from '../notifications/push';
 
 // with the app's own loading it has to stay under the 12 s of index.html's watchdog
 const AUTH_TIMEOUT_MS = 4000;
@@ -30,7 +31,7 @@ function stopPollers(): void {
 export function enter(): void {
   session.view = 'in';
   if (teardowns.length === 0) {
-    teardowns = [startLive(), startCalendar(), startNotes(), startLinks()];
+    teardowns = [startLive(), startCalendar(), startNotes(), startLinks(), startWorkerUpdates()];
   }
 }
 
