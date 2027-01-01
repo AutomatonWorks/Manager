@@ -1,6 +1,14 @@
 import { expect, test, type Locator, type Page, type Route } from '../test';
 
 // The icon picker over a mocked library: a new server has no icons of its own (e2e/iconLibrary.ts).
+// The service worker fetches SVGs itself, bypassing page.route and hitting the empty server.
+test.use({ serviceWorkers: 'block' });
+
+test.afterEach(async ({ page }) => {
+  // The result count appears before the grid's SVG requests finish. Let Chromium finish those before closing the context.
+  await expect(page.locator('.icon-grid button:not(:has(svg))')).toHaveCount(0);
+  await page.unrouteAll({ behavior: 'wait' });
+});
 
 const names = (count: number): string[] => Array.from({ length: count }, (_, index) => `icon-${index}`);
 
