@@ -235,7 +235,11 @@ test('the phone drawer stays usable below it', async ({ page }) => {
   await drawer.getByRole('button', { name: 'Log out' }).click({ trial: true });
   await dismiss.click();
   await expect.poll(async () => (await drawer.boundingBox())!.y).toBe(0);
-  await page.mouse.click(380, 600);
+  // Aim inside the exposed backdrop, away from the viewport's scrollbar.
+  const scrim = page.locator('#phoneDrawerScrim');
+  const { width, height } = (await scrim.boundingBox())!;
+  const drawerWidth = (await drawer.boundingBox())!.width;
+  await scrim.click({ position: { x: (drawerWidth + width) / 2, y: height / 2 } });
   await expect(drawer).not.toHaveClass(/open/);
 });
 
