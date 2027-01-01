@@ -17,14 +17,24 @@
   position: relative;
 }
 
-.cal-month-label {
-  min-width: 120px;
+/* as wide as the longest month, so the buttons beside it stay put from month to month */
+#calModal .cal-month-label {
+  min-width: 160px;
   text-align: center;
+  white-space: nowrap;
+}
+
+.cal-nav {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  height: 34px;
 }
 
 .cal-grid {
   display: grid;
-  grid-template-columns: repeat(7, 1fr);
+  grid-template-columns: repeat(7, minmax(0, 1fr));
   gap: 4px;
   position: relative;
 }
@@ -175,30 +185,93 @@
   border-left-color: var(--game-hsr);
 }
 
+/* ---------- the phone's compact days: dots instead of chips ---------- */
+.cal-dots {
+  display: flex;
+  gap: 3px;
+}
+
+.cal-dot {
+  --dot: var(--kind-ev);
+  width: 7px;
+  height: 7px;
+  flex: none;
+  border-radius: 50%;
+  border: 1.5px solid var(--dot);
+  background: var(--dot);
+}
+
+.cal-dot.k-ch {
+  --dot: var(--kind-ch);
+}
+
+.cal-dot.k-bn {
+  --dot: var(--kind-bn);
+}
+
+.cal-dot.k-rm {
+  --dot: var(--kind-rm);
+}
+
+.cal-dot.k-no {
+  --dot: var(--faint);
+}
+
+.cal-dot.end {
+  background: transparent;
+}
+
+.cal-dot.proj {
+  opacity: 0.5;
+}
+
+.cal-dots-more {
+  font-size: 11px;
+  line-height: 1;
+  font-weight: 600;
+  color: var(--accent);
+}
+
 /* ---------- filters: by game in the head, by type on their own row ---------- */
 .cal-filter {
   display: flex;
   gap: 6px;
   align-items: center;
   flex-wrap: wrap;
-  margin-right: 10px;
 }
 
 .cal-types {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  justify-content: flex-end;
-  gap: 6px;
+  gap: 8px 16px;
   padding: 0 20px 12px;
   flex: none;
 }
 
-.cal-filter-btn,
-.cal-toggle {
-  font-size: 11.5px;
+.cal-shows {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  margin-left: auto;
+  font-size: 13px;
+}
+
+.cal-shows label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+}
+
+.cal-shows input {
+  margin: 0;
+}
+
+.cal-filter-btn {
+  font-size: 13px;
   font-weight: 600;
-  padding: 3px 11px;
+  padding: 4px 11px;
   border-radius: var(--radius);
   border: 1px solid var(--line2);
   background: var(--panel2);
@@ -208,8 +281,7 @@
   gap: 6px;
 }
 
-.cal-filter-btn:hover,
-.cal-toggle:hover {
+.cal-filter-btn:hover {
   color: var(--fg);
   border-color: var(--accent-line);
 }
@@ -270,28 +342,6 @@
   border: 1px solid var(--line2);
 }
 
-.cal-filter-sep {
-  width: 1px;
-  align-self: stretch;
-  margin: 2px 6px;
-  background: var(--line2);
-}
-
-/* on/off, not a choice among others: struck through and faded reads as off without a legend */
-.cal-toggle[aria-pressed='false'] {
-  opacity: 0.5;
-  text-decoration: line-through;
-}
-
-/* the badge looks like the thing it controls */
-.cal-toggle.t-ends {
-  border-style: dashed;
-}
-
-.cal-toggle.t-proj[aria-pressed='true'] {
-  color: var(--faint);
-}
-
 /* A desktop month fills the window and never scrolls: the weeks share the grid's height and each day shows the
    chips that fit, then "+N more". */
 @media (min-width: 980px) {
@@ -326,35 +376,85 @@
   }
 }
 
-/* Seven columns cannot narrow past ~90px each, so on a phone the month keeps its width and pans sideways inside
-   the sheet; the filters take their own full-width line under the month nav. */
+/* On a phone the days are compact and the week fits the sheet. With names, seven columns cannot narrow past ~90px
+   each, so the month keeps its width and pans sideways. The games take their own line under the month nav. */
 @media (max-width: 640px) {
   #calModal .modal-head {
     flex-wrap: wrap;
+    gap: 8px 4px;
+    padding: 10px 12px 8px;
   }
 
-  #calModal .cal-filter {
+  #calModal .modal-head .spacer {
+    display: none;
+  }
+
+  #calModal .cal-month-label {
+    flex: 1 1 0;
+    min-width: 0;
+  }
+
+  .cal-nav:not(.icon) {
+    padding: 0 10px;
+  }
+
+  #calModal .modal-head .cal-filter {
     order: 2;
     flex-basis: 100%;
-    margin-right: 0;
-    justify-content: center;
   }
 
   .cal-types {
-    justify-content: center;
-    padding: 0 14px 12px;
+    padding: 0 12px 4px;
+  }
+
+  .cal-filter {
+    gap: 4px;
+  }
+
+  .cal-filter-btn {
+    padding: 4px 7px;
+    gap: 5px;
+  }
+
+  .cal-shows {
+    margin-left: 0;
+  }
+
+  .cal-shows label {
+    min-height: 32px;
   }
 
   #calModal .modal-body {
+    padding: 4px 12px calc(12px + env(safe-area-inset-bottom));
     overflow: auto;
     overscroll-behavior-x: contain;
   }
 
-  .cal-grid {
+  .cal-grid:not(.compact) {
     min-width: 620px;
   }
 
   .cal-day {
     min-height: 78px;
+  }
+
+  .cal-grid.compact {
+    gap: 2px;
+  }
+
+  .compact .cal-dow {
+    font-size: 12px;
+  }
+
+  .compact .cal-day {
+    min-height: 56px;
+    padding: 3px 0;
+    align-items: center;
+    gap: 4px;
+  }
+
+  .compact .cal-day .dnum {
+    font-size: 13px;
+    line-height: 1.3;
   }
 }

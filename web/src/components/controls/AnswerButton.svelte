@@ -8,13 +8,17 @@
     label: string;
     answer: string;
     glyph?: BuiltinName;
+    /** drawn after the label */
+    endGlyph?: BuiltinName;
+    /** what a screen reader says instead of the label, until the answer shows */
+    accessibleLabel?: string;
     primary?: boolean;
     disabled?: boolean;
     /** resolves true once it is done */
     onpress: () => Promise<boolean>;
   }
 
-  let { label, answer, glyph, primary = false, disabled = false, onpress }: Props = $props();
+  let { label, answer, glyph, endGlyph, accessibleLabel, primary = false, disabled = false, onpress }: Props = $props();
 
   const ANSWER_MS = 1600;
 
@@ -31,8 +35,16 @@
   }
 </script>
 
-<button type="button" class="answer-btn" class:primary class:answered {disabled} onclick={() => void press()}>
-  <span class="face idle" aria-hidden={answered}>{#if glyph}<Icon {glyph} size="15px" />{/if}{label}</span>
+<button
+  type="button"
+  class="answer-btn"
+  class:primary
+  class:answered
+  aria-label={answered ? undefined : accessibleLabel}
+  {disabled}
+  onclick={() => void press()}
+>
+  <span class="face idle" aria-hidden={answered}>{#if glyph}<Icon {glyph} size="15px" />{/if}{label}{#if endGlyph}<Icon glyph={endGlyph} size="15px" />{/if}</span>
   <span class="face done" aria-hidden={!answered}><Icon glyph="check" size="15px" />{answer}</span>
 </button>
 

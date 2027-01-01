@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { graphMax, HISTORY, keepLast } from './statsHistory';
-import { audioLine, dataSize, linkLine, mbps, pictureLine, routeText } from './statsText';
+import { graphSegments } from './graphSegments';
+import { graphMax, HISTORY, keepLast, type Point } from './statsHistory';
+import { dataSize, footRows, mbps, routeText } from './statsText';
 import { readSample, streamFigures, type StatsSample } from './streamStats';
 
 type Entry = Record<string, unknown>;
@@ -81,6 +82,11 @@ describe('reading a stats report', () => {
     expect(read.transportBytes).toBe(1_000_000);
   });
 
+  it('tells a ping of 0 from a missing one', () => {
+    expect(sample({ pair: { currentRoundTripTime: 0 } }).rttMs).toBe(0);
+    expect(sample({ pair: { currentRoundTripTime: undefined } }).rttMs).toBeNull();
+  });
+
   it('finds the pair in use without a transport entry', () => {
     expect(sample({ transport: null }).rttMs).toBe(12);
   });
@@ -120,10 +126,13 @@ describe('figures between two samples', () => {
 });
 
 describe('the panel text', () => {
-  it('has no audio line for a stream without sound', () => {
+  it('pairs the picture with its codec and the video loss with the buffer, and has no audio row without sound', () => {
     const figures = streamFigures(null, sample());
     expect(figures.audio).toBeNull();
-    expect(audioLine(figures)).toBe('');
+    expect(footRows(figures)).toEqual([
+      { left: '960x540', right: 'H264 (hardware)' },
+      { left: 'Video loss 0.1%', right: 'Buffer 38 ms' },
+    ]);
   });
 
   it('writes the sound bitrate and loss', () => {
@@ -131,7 +140,7 @@ describe('the panel text', () => {
     const after = sample({ audio: { bytesReceived: 22_000, packetsLost: 1, packetsReceived: 999 } }, 1000);
     const figures = streamFigures(before, after);
     expect(figures.audio).toEqual({ bitrate: 96_000, lossPercent: 0.1 });
-    expect(audioLine(figures)).toBe('Audio 96 kbps - Loss 0.1%');
+    expect(footRows(figures)[2]).toEqual({ left: 'Audio loss 0.1%', right: '96 kbps' });
   });
 
   it('writes megabits with one decimal and data in MB or GB', () => {
@@ -146,17 +155,17 @@ describe('the panel text', () => {
     expect(routeText(null)).toBe('');
   });
 
-  it('writes the picture and the link lines, leaving out what is unknown', () => {
+  it('leaves out of the rows what the browser does not report', () => {
     const figures = streamFigures(null, sample());
-    expect(pictureLine(figures)).toBe('960x540 - H264 (hardware)');
-    expect(linkLine(figures)).toBe('Loss 0.1% - Buffer 38 ms');
-    expect(pictureLine({ ...figures, hardware: null, width: 0 })).toBe('H264');
+    expect(footRows({ ...figures, hardware: false })[0].right).toBe('H264 (software)');
+    expect(footRows({ ...figures, hardware: null, width: 0 })[0]).toEqual({ left: '', right: 'H264' });
+    expect(footRows({ ...figures, codec: '', width: 0, bufferMs: null })).toEqual([{ left: 'Video loss 0.1%', right: '' }]);
   });
 });
 
 describe('graph history', () => {
   it('keeps the last minute', () => {
-    let list: number[] = [];
+    let list: Point[] = [];
     for (let second = 0; second < HISTORY + 5; second += 1) {
       list = keepLast(list, second);
     }
@@ -168,5 +177,42 @@ describe('graph history', () => {
     expect(graphMax([1, 2], 5)).toBe(5);
     expect(graphMax([10], 5)).toBe(12);
     expect(graphMax([], 5)).toBe(5);
+    expect(graphMax([null, 10, null], 5)).toBe(12);
+  });
+
+  it('keeps a second without a reading in its place', () => {
+    let list: Point[] = [];
+    for (const value of [12, null, 0]) {
+      list = keepLast(list, value);
+    }
+    expect(list).toEqual([12, null, 0]);
+  });
+});
+
+describe('the line of a graph', () => {
+  // one unit per second across, one per unit of value down
+  const box = { width: HISTORY - 1, height: 12 };
+
+  it('ends at the right edge and is one piece without gaps', () => {
+    expect(graphSegments([0, 5, 10], 10, box)).toEqual([[{ x: 57, y: 11 }, { x: 58, y: 6 }, { x: 59, y: 1 }]]);
+  });
+
+  it('breaks at missing readings without moving the rest, and draws a real 0', () => {
+    expect(graphSegments([10, 10, null, null, 0, 0], 10, box)).toEqual([
+      [{ x: 54, y: 1 }, { x: 55, y: 1 }],
+      [{ x: 58, y: 11 }, { x: 59, y: 11 }],
+    ]);
+  });
+
+  it('draws a lone reading as a short dash inside the box', () => {
+    expect(graphSegments([10, null, 0], 10, box)).toEqual([
+      [{ x: 56.5, y: 1 }, { x: 57.5, y: 1 }],
+      [{ x: 58.5, y: 11 }, { x: 59, y: 11 }],
+    ]);
+  });
+
+  it('has nothing to draw without readings', () => {
+    expect(graphSegments([], 10, box)).toEqual([]);
+    expect(graphSegments([null, null], 10, box)).toEqual([]);
   });
 });

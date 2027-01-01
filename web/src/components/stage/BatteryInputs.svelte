@@ -35,7 +35,7 @@
       {#if coffee.locked}
         <div class="zzz-coffee-row">Special only (+80)</div>
       {:else}
-        <div class="stage-options" role="group" aria-labelledby="coffeeHeading">
+        <div class="option-pair" role="group" aria-labelledby="coffeeHeading">
           <button type="button" aria-pressed={!espresso} onclick={() => onespresso(false)}>Special<br />+80</button>
           <button type="button" aria-pressed={espresso} onclick={() => onespresso(true)}>Espresso<br />+60</button>
         </div>

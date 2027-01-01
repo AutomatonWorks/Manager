@@ -18,6 +18,7 @@
   import RunReportModal from './components/modal/RunReportModal.svelte';
   import VideoPlayer from './components/video/VideoPlayer.svelte';
   import { runLog } from './lib/runs/log/runLog.svelte';
+  import { reportClock } from './lib/runs/report/runReport';
   import { runReport } from './lib/runs/report/runReport.svelte';
   import { player } from './lib/video/player.svelte';
   import NotesSection from './components/notes/NotesSection.svelte';
@@ -29,7 +30,7 @@
   import { gachaResult } from './lib/gacha/gachaExport.svelte';
   import { launchDialog } from './lib/gacha/gameLaunch.svelte';
   import { dialog, inputDialog, pickDialog } from './lib/dialogs/dialogs.svelte';
-  import { live } from './lib/dashboard/live.svelte';
+  import { clock, live, retryNow } from './lib/dashboard/live.svelte';
   import { closeTopmost } from './lib/dialogs/modalStack';
   import { restoreRowHeights } from './lib/dashboard/rowSize';
   import { bootSession, session } from './lib/session/session.svelte';
@@ -77,7 +78,22 @@
 {:else}
   <AppHeader />
 
-  <div id="staleBar" role="status">{live.refreshing ? 'Refreshing...' : 'Automaton Manager unreachable'}</div>
+  <div id="staleBar">
+    <div class="stale-text" role="status">
+      {#if live.refreshing}
+        <span>Refreshing...</span>
+      {:else}
+        <span class="stale-fault">Automaton Manager unreachable</span>
+        <span>Retrying automatically</span>
+        {#if live.lastGood > 0}
+          <span>Last update {reportClock(live.lastGood / 1000, new Date(clock.now * 1000))}</span>
+        {/if}
+      {/if}
+    </div>
+    {#if !live.refreshing}
+      <button disabled={live.retrying} onclick={retryNow}>{live.retrying ? 'Retrying...' : 'Retry now'}</button>
+    {/if}
+  </div>
 
   <main data-view={phoneNav.view}>
     <NotesSection />

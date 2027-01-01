@@ -29,10 +29,13 @@ test('removing a client asks first, and Escape or Cancel keep it', async ({ page
   const card = page.getByTestId('client-card');
   await expect(card).toHaveCount(1, { timeout: 15_000 });
   const remove = card.getByRole('button', { name: 'Force-remove from registry' });
+  const client = (await (await page.request.get('/api/clients')).json()).clients[0] as { clientId: string; name: string };
 
   await remove.click();
-  const dialog = page.getByRole('dialog', { name: 'Remove client?' });
-  await expect(dialog).toContainText('from the registry?');
+  const dialog = page.getByRole('dialog', { name: `Remove ${client.name || client.clientId}?`, exact: true });
+  await expect(dialog.locator('.confirm-desc')).toHaveText('This removes the PC and its data from Manager.');
+  await expect(dialog.getByRole('button', { name: 'Remove client' })).toHaveClass(/danger-solid/);
+  await expect(dialog.getByRole('button', { name: 'Cancel' })).toBeFocused();
   await page.keyboard.press('Escape');
   await expect(dialog).toHaveCount(0);
 

@@ -60,16 +60,43 @@ export function sectionLabel(key: string): string {
   return SECTIONS.find(([section]) => section === key)?.[1] ?? key;
 }
 
-/** The dry run's report, one line per section, then the warnings. */
-export function describeCounts(result: ApplyResult): string {
-  const lines = Object.entries(result.counts).map(([section, counts]) => {
-    const parts = Object.entries(counts).map(([name, count]) => `${name} ${count}`).join(', ');
-    return `${sectionLabel(section)}: ${parts}`;
-  });
-  if (result.warnings.length) {
-    lines.push('', 'Warnings:', ...result.warnings);
+// Clear applies a fresh install's defaults. "set" counts replacements, not deletions.
+const CLEAR_ACTIONS: Record<string, string> = {
+  calendarFilters: 'Reset sources, remove rules and links',
+  links: 'Remove all links',
+  thresholds: 'Reset to defaults',
+  games: 'Reset order and visibility',
+  notes: 'Reset trackers, notifications and layout',
+  prefs: 'Reset to defaults',
+  schedules: 'Remove all schedules',
+  queuePresets: 'Remove all presets',
+};
+
+function quantity(count: number, noun: string): string {
+  return `${count} ${noun}${count === 1 ? '' : 's'}`;
+}
+
+export function sectionSummary(key: string, counts: Record<string, number>, clear: boolean): string {
+  if (key === 'calendar') {
+    const changes = `${counts.removed} removed, ${counts.reset} reset`;
+    return clear ? changes : `${counts.set} restored, ${changes}`;
   }
-  return lines.join('\n');
+  if (clear) {
+    return CLEAR_ACTIONS[key] ?? 'Reset to defaults';
+  }
+  switch (key) {
+    case 'calendarFilters':
+      return `${quantity(counts.off, 'source')} off, ${quantity(counts.rules, 'rule')}, ${quantity(counts.links, 'link')}`;
+    case 'notes':
+      return `${quantity(counts.set, 'game')}, ${quantity(counts.cards, 'card')}`;
+    case 'links': return quantity(counts.set, 'link');
+    case 'thresholds': return quantity(counts.set, 'threshold');
+    case 'games': return quantity(counts.set, 'game');
+    case 'prefs': return quantity(counts.set, 'setting');
+    case 'schedules': return quantity(counts.set, 'schedule');
+    case 'queuePresets': return quantity(counts.set, 'preset');
+    default: return Object.entries(counts).map(([name, count]) => `${count} ${name}`).join(', ');
+  }
 }
 
 /** "03 Dec 2026 14:05:09": seconds included, or two manual backups in the same minute look identical. */

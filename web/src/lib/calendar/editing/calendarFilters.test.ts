@@ -4,6 +4,7 @@ import {
   canLink,
   hiddenCount,
   linkCandidates,
+  linkGroups,
   newRuleId,
   normalizedTitle,
   originBadge,
@@ -76,6 +77,20 @@ describe('linkCandidates', () => {
 
   it('narrows by the search text, ignoring case and punctuation', () => {
     expect(linkCandidates(ennead, [far, overlapping], 'FAR-tcg').map((row) => row.key)).toEqual(['zzz:aw:events:far']);
+  });
+
+  it('splits into overlapping and other dates, keeping the order and leaving out an empty group', () => {
+    const touching = makeRow({ ...far, key: 'zzz:aw:events:touching', fileKey: 'zzz:aw:events:touching',
+      baseStart: 20 * DAY, baseEnd: 30 * DAY });
+    const grouped = (query: string) => linkGroups(ennead, linkCandidates(ennead, [far, touching, overlapping], query))
+      .map((group) => [group.title, group.rows.map((row) => row.key)]);
+    expect(grouped('')).toEqual([
+      ['Overlapping dates', ['zzz:aw:events:tcg']],
+      ['Other dates', ['zzz:aw:events:touching', 'zzz:aw:events:far']],
+    ]);
+    expect(grouped('clash')).toEqual([['Overlapping dates', ['zzz:aw:events:tcg']]]);
+    expect(grouped('far')).toEqual([['Other dates', ['zzz:aw:events:touching', 'zzz:aw:events:far']]]);
+    expect(grouped('nothing')).toEqual([]);
   });
 
   it('only offers source items that are not previews', () => {

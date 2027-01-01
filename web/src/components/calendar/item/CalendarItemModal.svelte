@@ -47,6 +47,7 @@
   // the share popup stays long enough to see its button say Copied
   const COPIED_HOLD_MS = 900;
 
+  const gameLabel = $derived(gameInfo(game)?.label ?? game);
   const offset = untrack(() => offsetHours(game));
   const initial = untrack(() => itemForm(item, offset, Date.now() / 1000));
   let form = $state(structuredClone(initial));
@@ -65,7 +66,7 @@
   const accountOptions = $derived.by(() => {
     const accounts = calendar.payload?.accounts[game] ?? [];
     const userItem = (item === null) || (item.origin === 'user');
-    return (userItem && offersAccountChoice(accounts)) ? itemAccountOptions(gameInfo(game)?.label ?? game, accounts) : null;
+    return (userItem && offersAccountChoice(accounts)) ? itemAccountOptions(gameLabel, accounts) : null;
   });
 
   const tabs = $derived<[Tab, string][]>([
@@ -158,8 +159,8 @@
   async function copyJson(text: string): Promise<string> {
     try {
       await navigator.clipboard.writeText(text);
-    } catch (failure) {
-      return `Copy failed: ${errorText(failure)}`;
+    } catch {
+      return "Couldn't copy. Select the JSON and copy it manually.";
     }
     setTimeout(() => {
       if (popup === 'share') {
@@ -249,9 +250,9 @@
     onclose={() => (popup = 'none')}
   />
 {:else if (popup === 'share') && (item !== null)}
-  <ItemJsonPopup title="Share event JSON" value={JSON.stringify(itemJson(item, Date.now() / 1000), null, 2)} readonly actionLabel="Copy to clipboard" onaction={copyJson} onclose={() => (popup = 'none')} />
+  <ItemJsonPopup title="Share event JSON" {gameLabel} value={JSON.stringify(itemJson(item, Date.now() / 1000), null, 2)} readonly actionLabel="Copy JSON" onaction={copyJson} onclose={() => (popup = 'none')} />
 {:else if (popup === 'link') && (item !== null)}
   <LinkPickerModal row={item} rows={calendar.payload?.items[game] ?? []} onlinked={onclose} onclose={() => (popup = 'none')} />
 {:else if popup === 'import'}
-  <ItemJsonPopup title="Import event JSON" value="" readonly={false} actionLabel="Save" onaction={importJson} onclose={() => (popup = 'none')} />
+  <ItemJsonPopup title="Import event JSON" {gameLabel} value="" readonly={false} actionLabel="Fill form" onaction={importJson} onclose={() => (popup = 'none')} />
 {/if}

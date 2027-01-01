@@ -56,7 +56,7 @@ async function openItemLasting(page: Page, seconds: number): Promise<void> {
   await itemDialog(page).getByRole('button', { name: 'Import from JSON' }).click();
   const popup = page.locator('#jsonModal');
   await popup.locator('textarea').fill(JSON.stringify({ game: 'zzz', category: 'event', name: 'Imported', start_time: start, end_time: start + seconds }));
-  await popup.getByRole('button', { name: 'Save' }).click();
+  await popup.getByRole('button', { name: 'Fill form' }).click();
   await openThresholds(page);
 }
 

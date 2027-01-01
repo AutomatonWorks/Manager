@@ -3,28 +3,37 @@
      apply), grouped by game and then by account, with the full names. It registers as its own dialog, so Escape closes it before the
      month; a press and release outside it closes it too. Focus moves in on open and back to the day on close. */
   import { onMount } from 'svelte';
+  import { MediaQuery } from 'svelte/reactivity';
+  import Icon from '../../icons/Icon.svelte';
   import AccountHead from '../accounts/AccountHead.svelte';
+  import MonthGameFilter from '../month/MonthGameFilter.svelte';
   import DayPanelItem from './DayPanelItem.svelte';
   import { offersAccountChoice } from '../../../lib/calendar/accounts/calendarAccounts';
   import { calendar } from '../../../lib/calendar/calendar.svelte';
-  import { dayTitle, groupByGame, shiftDay } from '../../../lib/calendar/day/calendarDayPanel';
-  import type { DayChip } from '../../../lib/calendar/month/calendarMonth';
+  import { activeFilters, dayTitle, groupByGame, shiftDay } from '../../../lib/calendar/day/calendarDayPanel';
+  import type { DayChip, MonthFilter } from '../../../lib/calendar/month/calendarMonth';
   import type { CalendarPayload, CalendarRow } from '../../../lib/calendar/calendarTypes';
   import { focusFirst, restoreFocus, trapTab } from '../../../lib/dialogs/focusTrap';
   import { registerDialog } from '../../../lib/dialogs/modalStack';
+  import { DESKTOP } from '../../../lib/mobile/desktopQuery';
 
   interface Props {
     dayStart: number;
     chips: DayChip[];
     /** the month's payload: its games, rows and tracked accounts in scope */
     payload: CalendarPayload;
+    /** the month's own filter: a game picked here stays picked there */
+    filter: MonthFilter;
+    showEnds: boolean;
+    /** the day has items, whether or not the filters let them through */
+    hasItems: boolean;
     /** opens another day: the one before or after */
     onstep: (dayStart: number) => void;
     onedit: (row: CalendarRow) => void;
     onclose: () => void;
   }
 
-  let { dayStart, chips, payload, onstep, onedit, onclose }: Props = $props();
+  let { dayStart, chips, payload, filter = $bindable(), showEnds, hasItems, onstep, onedit, onclose }: Props = $props();
 
   // the month modal's own layer: opened after it, so it is the topmost of the two
   const LAYER = 30;
@@ -32,7 +41,9 @@
   let panelEl: HTMLDivElement;
   let downOutside = false;
 
+  const desktop = new MediaQuery(DESKTOP);
   const groups = $derived(groupByGame(chips, payload));
+  const active = $derived(activeFilters(filter, showEnds));
 
   onMount(() => {
     const previous = document.activeElement;
@@ -78,13 +89,28 @@
     {onkeydown}
   >
     <div class="cal-day-head">
-      <h3 id="calDayTitle">{dayTitle(dayStart)}</h3>
-      <span class="sub" data-testid="cal-day-count">{chips.length} {(chips.length === 1) ? 'item' : 'items'}</span>
-      <span class="spacer"></span>
-      <button class="icon quiet" aria-label="Previous day" title="Previous day" onclick={() => onstep(shiftDay(dayStart, -1))}>&lt;</button>
-      <button class="icon quiet" aria-label="Next day" title="Next day" onclick={() => onstep(shiftDay(dayStart, 1))}>&gt;</button>
+      <button class="icon cal-nav" aria-label="Previous day" title="Previous day" onclick={() => onstep(shiftDay(dayStart, -1))}
+        ><Icon glyph="chevronLeft" size="16px" /></button
+      >
+      <h3 id="calDayTitle">{dayTitle(dayStart, desktop.current ? 'long' : 'short')}</h3>
+      <button class="icon cal-nav" aria-label="Next day" title="Next day" onclick={() => onstep(shiftDay(dayStart, 1))}
+        ><Icon glyph="chevron" size="16px" /></button
+      >
+      <span class="cal-day-count" data-testid="cal-day-count">{chips.length} {(chips.length === 1) ? 'item' : 'items'}</span>
       <button class="icon quiet" aria-label="Close day" title="Close" onclick={onclose}>&times;</button>
     </div>
+    {#if (payload.games.length >= 2) || (active.length > 0)}
+      <div class="cal-day-filters">
+        <MonthGameFilter games={payload.games} bind:filter />
+        {#if active.length > 0}
+          <div class="cal-day-active" data-testid="cal-day-active">
+            {#each active as text (text)}
+              <span>{text}</span>
+            {/each}
+          </div>
+        {/if}
+      </div>
+    {/if}
     <div class="cal-day-body">
       {#each groups as group (group.game)}
         <section class="cal-day-group" aria-label={group.label}>
@@ -104,7 +130,7 @@
           {/each}
         </section>
       {:else}
-        <div class="empty">Nothing on this day.</div>
+        <div class="empty">{hasItems ? 'No items match your filters.' : 'Nothing on this day.'}</div>
       {/each}
     </div>
   </div>

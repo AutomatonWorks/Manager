@@ -3,9 +3,11 @@
      Game notes Account filter). The button opens a listbox: Up/Down/Home/End move, Enter picks, Escape and a click
      outside close it, and focus goes back to the button. */
   import { tick } from 'svelte';
-  import { includesAccount, toggleAccount } from '../../lib/accountFilter';
+  import { allAccountsCheck, includesAccount, partialLabel, toggleAccount, type CheckState } from '../../lib/accountFilter';
   import { moveHighlight, type DropdownOption } from '../../lib/dialogs/dropdown';
+  import { placeMenu, scrollToRow, type MenuPlacement } from '../../lib/dialogs/menuPlacement';
   import { pop } from '../../lib/motion/transitions';
+  import DropdownRow from './DropdownRow.svelte';
 
   interface Props {
     /** the small uppercase label inside the button, also its accessible name */
@@ -23,9 +25,13 @@
   const uid = $props.id();
   let open = $state(false);
   let highlight = $state(0);
+  let byKeyboard = $state(false);
+  let placement = $state<MenuPlacement>({ above: false, maxHeight: null });
+  let lastPointer = { x: -1, y: -1 };
   let root: HTMLDivElement;
   let button: HTMLButtonElement;
   let list = $state<HTMLUListElement>();
+  let pinned = $state<HTMLLIElement>();
 
   const ids = $derived(options.map((option) => option.id).filter(Boolean));
   const checked = $derived(ids.filter((id) => includesAccount(value, id)));
@@ -36,7 +42,7 @@
     if (checked.length === 1) {
       return options.find((option) => option.id === checked[0]);
     }
-    return { id: value, label: checked.length ? `${checked.length} accounts` : 'No accounts' };
+    return { id: value, label: checked.length ? partialLabel(checked.length, ids.length) : 'No accounts' };
   });
 
   function isSelected(id: string): boolean {
@@ -46,10 +52,44 @@
     return (id === '') ? (checked.length === ids.length) : checked.includes(id);
   }
 
-  async function show(): Promise<void> {
+  function checkOf(id: string): CheckState | null {
+    if (!multipleAccounts) {
+      return null;
+    }
+    if (id === '') {
+      return allAccountsCheck(checked.length, ids.length);
+    }
+    return checked.includes(id) ? 'all' : 'none';
+  }
+
+  function place(): void {
+    if (!open || !multipleAccounts || !list) {
+      return;
+    }
+    const borders = list.offsetHeight - list.clientHeight;
+    placement = placeMenu(button.getBoundingClientRect(), window.innerHeight, list.scrollHeight + borders);
+  }
+
+  // offsets, not boxes on screen: the menu is still growing when it opens
+  function revealHighlight(): void {
+    const row = document.getElementById(`${uid}-opt-${highlight}`);
+    if (!list || !pinned || !row) {
+      return;
+    }
+    list.scrollTop = (highlight === 0) ? 0 : scrollToRow(
+      { top: row.offsetTop, height: row.offsetHeight },
+      { scrollTop: list.scrollTop, height: list.clientHeight, pinned: pinned.offsetHeight },
+    );
+  }
+
+  async function show(keyboard: boolean): Promise<void> {
+    byKeyboard = keyboard;
     highlight = Math.max(0, options.findIndex((option) => option.id === value));
     open = true;
     await tick();
+    place();
+    await tick();
+    revealHighlight();
     list?.focus();
   }
 
@@ -72,7 +112,7 @@
   function onButtonKey(event: KeyboardEvent): void {
     if ((event.key === 'ArrowDown') || (event.key === 'ArrowUp')) {
       event.preventDefault();
-      void show();
+      void show(true);
     }
   }
 
@@ -81,10 +121,13 @@
     if (next !== null) {
       event.preventDefault();
       highlight = next;
+      byKeyboard = true;
+      revealHighlight();
       return;
     }
     if ((event.key === 'Enter') || (event.key === ' ')) {
       event.preventDefault();
+      byKeyboard = true;
       pick(highlight);
     } else if (event.key === 'Escape') {
       event.preventDefault();
@@ -95,6 +138,16 @@
     }
   }
 
+  // a list scrolled by the keyboard can send a move for a pointer that stayed still
+  function onRowHover(event: PointerEvent, index: number): void {
+    if ((event.clientX === lastPointer.x) && (event.clientY === lastPointer.y)) {
+      return;
+    }
+    lastPointer = { x: event.clientX, y: event.clientY };
+    highlight = index;
+    byKeyboard = false;
+  }
+
   function onWindowDown(event: PointerEvent): void {
     if (open && !root.contains(event.target as Node)) {
       hide(false);
@@ -102,7 +155,22 @@
   }
 </script>
 
-<svelte:window onpointerdown={onWindowDown} />
+<svelte:window onpointerdown={onWindowDown} onresize={place} onscroll={place} />
+
+{#snippet row(option: DropdownOption, index: number)}
+  <DropdownRow
+    id={`${uid}-opt-${index}`}
+    {option}
+    selected={isSelected(option.id)}
+    highlighted={index === highlight}
+    outlined={multipleAccounts && byKeyboard && (index === highlight)}
+    check={checkOf(option.id)}
+    onhover={(event) => onRowHover(event, index)}
+    onpick={() => pick(index)}
+    onkey={onListKey}
+  />
+  {#if option.separator}<li class="dropdown-sep" role="separator"></li>{/if}
+{/snippet}
 
 <div class="dropdown" class:wide bind:this={root}>
   <button
@@ -114,7 +182,7 @@
     aria-controls={`${uid}-list`}
     aria-label={`${label}: ${selected?.label ?? ''}`}
     bind:this={button}
-    onclick={() => (open ? hide(true) : void show())}
+    onclick={(event) => (open ? hide(true) : void show(event.detail === 0))}
     onkeydown={onButtonKey}
   >
     <span class="dropdown-label">{label}</span>
@@ -133,9 +201,11 @@
         <span class="account-row measure" aria-hidden="true">
           <span class="dropdown-value" data-text="No accounts"></span>
         </span>
-        <span class="account-row measure" aria-hidden="true">
-          <span class="dropdown-value" data-text={`${ids.length} accounts`}></span>
-        </span>
+        {#if ids.length > 2}
+          <span class="account-row measure" aria-hidden="true">
+            <span class="dropdown-value" data-text={partialLabel(ids.length - 1, ids.length)}></span>
+          </span>
+        {/if}
       </span>
     {:else}
       <span class="dropdown-value">{selected?.label ?? ''}</span>
@@ -146,6 +216,10 @@
   {#if open}
     <ul
       class="dropdown-menu"
+      class:accounts={multipleAccounts}
+      class:above={placement.above}
+      class:scrolls={placement.maxHeight !== null}
+      style:max-height={(placement.maxHeight === null) ? null : `${placement.maxHeight}px`}
       id={`${uid}-list`}
       role="listbox"
       aria-multiselectable={multipleAccounts || undefined}
@@ -156,36 +230,19 @@
       onkeydown={onListKey}
       transition:pop
     >
-      {#each options as option, index (option.id)}
-        <li
-          id={`${uid}-opt-${index}`}
-          class="dropdown-option"
-          class:on={isSelected(option.id)}
-          class:hover={index === highlight}
-          role="option"
-          aria-selected={isSelected(option.id)}
-          onpointermove={() => (highlight = index)}
-          onclick={() => pick(index)}
-          onkeydown={onListKey}
-        >
-          {#if isSelected(option.id)}
-            <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path d="M2 7.5l3 3 7-7" fill="none" stroke="currentColor" stroke-width="2" /></svg>
-          {:else}
-            <span></span>
-          {/if}
-          <span class="dropdown-option-label">{option.label}</span>
-          {#if option.count}<span class="dropdown-option-count">{option.count}</span>{/if}
-          {#if option.description}<span class="dropdown-option-desc">{option.description}</span>{/if}
-          {#if option.badges}
-            <span class="game-badges">
-              {#each option.badges as badge (badge)}
-                <span>{badge}</span>
-              {/each}
-            </span>
-          {/if}
+      {#if multipleAccounts}
+        <!-- sticky inside the list: a scroller of its own would be a Tab stop in Chrome -->
+        <li class="dropdown-pinned" role="presentation" bind:this={pinned}>
+          <ul role="presentation">{@render row(options[0], 0)}</ul>
         </li>
-        {#if option.separator}<li class="dropdown-sep" role="separator"></li>{/if}
-      {/each}
+        {#each options.slice(1) as option, index (option.id)}
+          {@render row(option, index + 1)}
+        {/each}
+      {:else}
+        {#each options as option, index (option.id)}
+          {@render row(option, index)}
+        {/each}
+      {/if}
     </ul>
   {/if}
 </div>
@@ -297,67 +354,36 @@
     max-width: none;
   }
 
-  .dropdown-option {
-    display: grid;
-    grid-template-columns: 18px 1fr auto;
-    align-items: center;
-    gap: 4px 10px;
-    padding: 8px 10px;
-    border-radius: 3px;
-    cursor: pointer;
-    white-space: nowrap;
+  .dropdown-menu.accounts {
+    padding-top: 0;
   }
 
-  .dropdown-option.hover {
-    background: var(--panel2);
+  .dropdown-menu.above {
+    top: auto;
+    bottom: calc(100% + 4px);
+    transform-origin: bottom right;
   }
 
-  .dropdown-option.on {
-    background: var(--accent-bg);
+  .dropdown-menu.scrolls {
+    overflow-y: scroll;
+    overscroll-behavior: contain;
   }
 
-  .dropdown-option svg {
-    grid-row: 1 / span 2;
-    color: var(--accent);
+  /* flow-root keeps the rule's margin inside, so no row shows through under it */
+  .dropdown-pinned {
+    display: flow-root;
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    padding-top: 4px;
+    background: var(--panel);
   }
 
-  .dropdown-option-label {
-    font-weight: 600;
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
-
-  .dropdown-option-count {
-    grid-row: 1 / span 2;
-    grid-column: 3;
-    color: var(--faint);
-    font-size: 12px;
-  }
-
-  .dropdown-option-desc {
-    grid-column: 2;
-    color: var(--dim);
-    font-size: 12px;
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
-
-  .game-badges {
-    grid-column: 2 / -1;
-    display: flex;
-    flex-wrap: wrap;
-    gap: 4px;
-  }
-
-  .game-badges span {
-    padding: 1px 5px;
-    border: 1px solid var(--accent-line);
-    border-radius: 3px;
-    background: var(--accent-bg);
-    color: var(--fg);
-    font-size: 11px;
-    font-weight: 600;
-    line-height: 14px;
+  .dropdown-pinned ul {
+    display: flow-root;
+    margin: 0;
+    padding: 0;
+    list-style: none;
   }
 
   .dropdown-sep {

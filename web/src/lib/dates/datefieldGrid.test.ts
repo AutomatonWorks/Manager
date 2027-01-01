@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import {
-  cellLabel, clampSegment, formatSegment, gridValues, monthLeadBlanks, sanitizeTyped, selectValues,
+  CALENDAR_STEPS, cellLabel, clampSegment, formatSegment, gridValues, monthLeadBlanks, sanitizeTyped, selectValues,
+  shortDate,
 } from './datefieldGrid';
+import { stepDate } from './datefieldParts';
 
 describe('clampSegment', () => {
   it('keeps each segment inside its range', () => {
@@ -32,6 +34,22 @@ describe('typing', () => {
     expect(formatSegment('d', 5)).toBe('05');
     expect(formatSegment('y', 7)).toBe('0007');
     expect(formatSegment('mi', 0)).toBe('00');
+  });
+});
+
+describe('calendar popup', () => {
+  it('names a date in short', () => {
+    expect(shortDate({ y: 2027, m: 1, d: 12 })).toBe('Tue 12 Jan');
+    expect(shortDate({ y: 2026, m: 3, d: 1 })).toBe('Sun 1 Mar');
+  });
+
+  it('steps by days sideways and by weeks up and down, across month and year ends', () => {
+    const newYear = { y: 2027, m: 1, d: 1 };
+    expect(stepDate(newYear, CALENDAR_STEPS.ArrowLeft)).toEqual({ y: 2026, m: 12, d: 31 });
+    expect(stepDate(newYear, CALENDAR_STEPS.ArrowUp)).toEqual({ y: 2026, m: 12, d: 25 });
+    const leapFebruary = { y: 2028, m: 2, d: 28 };
+    expect(stepDate(leapFebruary, CALENDAR_STEPS.ArrowRight)).toEqual({ y: 2028, m: 2, d: 29 });
+    expect(stepDate(leapFebruary, CALENDAR_STEPS.ArrowDown)).toEqual({ y: 2028, m: 3, d: 6 });
   });
 });
 

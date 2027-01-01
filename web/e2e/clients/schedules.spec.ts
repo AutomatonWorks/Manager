@@ -116,7 +116,70 @@ test('the current pick is scheduled from the Schedules tab, then disabled and de
   await expect(row).not.toHaveClass(/off/);
   await expect(enabled).toBeChecked();
   await row.getByRole('button', { name: 'Delete this schedule' }).click();
+  await page.locator('#confirmModal').getByRole('button', { name: 'Delete schedule' }).click();
   await expect(pane).toHaveText('Nothing scheduled.');
+});
+
+/** One invented schedule on the card's Schedules tab; nothing about it reaches the manager. */
+async function openInventedSchedule(page: Page, pcName: string, answer: { status: number; json: object }) {
+  const card = await openCard(page, { online: true });
+  const id = await clientId(page);
+  await page.route('**/api/clients', async (route: Route) => {
+    const response = await route.fetch();
+    const body = await response.json();
+    Object.assign(body.clients[0], { name: pcName, automatons: [AUTOMATON], online: true, run: null, runAge: null });
+    await route.fulfill({ response, json: body });
+  });
+  const deleted: string[] = [];
+  const steps = [{ automaton: 'Test-Automaton', accountName: 'Main', mode: 'dailies', onFinish: 'none' }];
+  const schedule = { id: 'invented', clientId: id, steps, at: '06:30', days: [0, 4], wake: true, enabled: true };
+  await page.route('**/api/schedules', async (route: Route) => {
+    const gone = (deleted.length > 0) && (answer.status === 200);
+    await route.fulfill({ json: { schedules: gone ? [] : [schedule], now: '2026-01-01T00:00:00' } });
+  });
+  await page.route('**/api/schedules/*', async (route: Route) => {
+    deleted.push(`${route.request().method()} ${new URL(route.request().url()).pathname}`);
+    await route.fulfill(answer);
+  });
+  await page.reload();
+  await card.getByRole('tab', { name: /Schedules/ }).click();
+  const row = card.getByTestId('schedule-row');
+  await expect(row).toHaveCount(1);
+  return { id, row, deleted, dialog: page.getByRole('dialog', { name: 'Delete this schedule?' }) };
+}
+
+test('deleting a schedule asks first, and Cancel, Escape and X keep it', async ({ page }) => {
+  const { row, deleted, dialog } = await openInventedSchedule(page, 'Test PC', { status: 200, json: { ok: true } });
+  const remove = row.getByRole('button', { name: 'Delete this schedule' });
+  const cancel = dialog.getByRole('button', { name: 'Cancel' });
+  const ways = [() => cancel.click(), () => page.keyboard.press('Escape'), () => dialog.getByRole('button', { name: 'Close' }).click()];
+  for (const leave of ways) {
+    await remove.click();
+    await expect(dialog.locator('.confirm-desc')).toHaveText('Test PC\n06:30, Mon Fri\nTest-Automaton (Main) - wake first');
+    await expect(cancel).toBeFocused();
+    await expect(cancel).toHaveCSS('border-top-width', '1px');
+    await expect(dialog.getByRole('button', { name: 'Delete schedule' })).toHaveClass(/danger-solid/);
+    await leave();
+    await expect(dialog).toHaveCount(0);
+    await expect(row).toHaveCount(1);
+  }
+  expect(deleted).toEqual([]);
+
+  await remove.click();
+  await dialog.getByRole('button', { name: 'Delete schedule' }).click();
+  await expect(row).toHaveCount(0);
+  expect(deleted).toEqual(['DELETE /api/schedules/invented']);
+});
+
+test('a PC without a name is asked about by its ID, and a failed delete keeps the schedule', async ({ page }) => {
+  const { id, row, dialog } = await openInventedSchedule(page, '', { status: 500, json: { detail: 'the disk is full' } });
+  await row.getByRole('button', { name: 'Delete this schedule' }).click();
+  await expect(dialog.locator('.confirm-desc')).toContainText(id);
+  await dialog.getByRole('button', { name: 'Delete schedule' }).click();
+  const problem = page.getByRole('dialog', { name: "Couldn't delete the schedule" });
+  await expect(problem).toContainText('the disk is full');
+  await problem.getByRole('button', { name: 'OK' }).click();
+  await expect(row).toHaveCount(1);
 });
 
 test('a macro is Run-only: Schedule run is greyed out and says why', async ({ page }) => {
@@ -224,7 +287,7 @@ test('the MAC button sets the MAC, and Wake PC wakes an offline PC and watches i
   // the standalone agent reports a MAC of its own, so Wake PC is there before one is set
   await card.getByRole('button', { name: 'Wake-on-LAN MAC' }).click();
   const input = page.locator('#inputModal');
-  await expect(input.getByRole('heading')).toHaveText(/^Wake on LAN MAC address for /);
+  await expect(input.getByRole('heading')).toHaveText('Wake-on-LAN');
   await input.locator('input').fill('aa-bb-cc-00-11-22');
   await expect(input.locator('input')).toHaveValue(MAC);
   await input.getByRole('button', { name: 'Save' }).click();
@@ -241,13 +304,16 @@ test('the MAC button sets the MAC, and Wake PC wakes an offline PC and watches i
   await expect(dialog.getByRole('heading')).toHaveText(/^Waking /);
   await expect(dialog.locator('.spinner')).toBeVisible();
   await expect(dialog.getByRole('button', { name: 'OK' })).toHaveCount(0);
-  await expect(dialog.locator('.confirm-desc')).toContainText('to wake up...');
+  await expect(dialog.locator('.confirm-desc')).toHaveText('Waiting for PC');
+  await expect(dialog.locator('.confirm-timing span')).toHaveText('Elapsed');
+  await expect(dialog.locator('.confirm-timing strong')).toHaveText(/^\d\dm \d\ds$/);
   // the PC answers the ping before its agent connects: on and booting
   scene.hostReachable = true;
-  await expect(dialog.locator('.confirm-desc')).toContainText(' is on, waiting for the client...', { timeout: 10_000 });
+  await expect(dialog.locator('.confirm-desc')).toHaveText('Waiting for client', { timeout: 10_000 });
   scene.online = true;
   await expect(dialog.getByRole('heading')).toHaveText(/ is up$/, { timeout: 10_000 });
-  await expect(dialog.locator('.confirm-desc')).toContainText(' woke in ');
+  await expect(dialog.locator('.confirm-timing span')).toHaveText('Woke in');
+  await expect(dialog.locator('.confirm-mac')).toHaveCount(0);
   expect(woken).toBe(true);
   await dialog.getByRole('button', { name: 'OK' }).click();
   await expect(wakeButton).toHaveCount(0);
@@ -262,12 +328,13 @@ test('a PC that is on without its agent says so, with no Wake PC', async ({ page
 
 test('a wake that fails says why in the same dialog', async ({ page }) => {
   const card = await openCard(page, { online: false });
+  const name = await card.locator('.hostname').textContent();
   await page.route('**/api/clients/*/wake', (route: Route) =>
     route.fulfill({ status: 400, json: { detail: 'no MAC known for this client (set wolMacs, or has it connected?)' } }),
   );
   await card.getByRole('button', { name: 'Wake PC' }).click();
   const dialog = page.locator('#confirmModal');
-  await expect(dialog.getByRole('heading')).toHaveText("Couldn't wake it");
+  await expect(dialog.getByRole('heading')).toHaveText(`Couldn't wake ${name}`);
   await expect(dialog.locator('.confirm-desc')).toHaveText('no MAC known for this client (set wolMacs, or has it connected?)');
   await expect(dialog.getByRole('button', { name: 'OK' })).toBeVisible();
 });

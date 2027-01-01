@@ -5,7 +5,6 @@ import { expect, test, type BrowserContext, type Page } from './test';
 // each test sits through a watchdog in a browser context of its own, so they need not wait for each other
 test.describe.configure({ mode: 'parallel' });
 
-const FAILURE = 'Dashboard failed to start';
 const WATCHDOG_MS = 12_000;
 const hang = (): Promise<void> => new Promise(() => {});
 
@@ -44,7 +43,7 @@ test('a dead address opens the saved app as unreachable, with no startup failure
   await page.reload({ waitUntil: 'commit' });
   await expect(page.getByText('Manager unreachable', { exact: true })).toBeVisible({ timeout: 10_000 });
   await page.clock.fastForward(WATCHDOG_MS);
-  await expect(page.getByText(FAILURE)).toHaveCount(0);
+  await expect(page.locator('#bootFailure')).toHaveCount(0);
   await context.unrouteAll({ behavior: 'ignoreErrors' });
 });
 
@@ -57,27 +56,4 @@ test('assets of an older build leave the cache, the current ones stay', async ({
   await page.reload();
   await expect.poll(async () => cachedPaths(page)).not.toContain('/assets/index-OLD.js');
   expect((await cachedPaths(page)).filter((path) => path.startsWith('/assets/'))).toHaveLength(2);
-});
-
-test('the startup failure goes away by itself once a late app starts', async ({ browser }) => {
-  // no service worker: the script itself is what arrives late
-  const context = await browser.newContext({ serviceWorkers: 'block' });
-  const page = await context.newPage();
-  await page.clock.install();
-  let release: () => void = () => {};
-  const released = new Promise<void>((resolve) => {
-    release = resolve;
-  });
-  await page.route('**/assets/*.js', async (route) => {
-    await released;
-    await route.continue();
-  });
-  await page.goto('/', { waitUntil: 'commit' });
-  await page.locator('#app').waitFor({ state: 'attached' });
-  await page.clock.fastForward(WATCHDOG_MS);
-  await expect(page.getByText(FAILURE)).toBeVisible();
-  release();
-  await expect(page.locator('body.booted')).toBeVisible({ timeout: 10_000 });
-  await expect(page.getByText(FAILURE)).toHaveCount(0);
-  await context.close();
 });

@@ -523,6 +523,60 @@ test('the Account filter narrows the cards to one account and is remembered', as
   await expect(page.getByRole('listbox')).toHaveCount(0);
 });
 
+test('the Account filter shows a checkbox per account and counts a partial selection', async ({ page }) => {
+  twoAccounts(mock);
+  mock.cards.push(card('hsr', 'Honkai: Star Rail', [['Power: 100/300', 'normal']], 'a3', 'Third'));
+  await open(page, mock);
+  const trigger = page.getByRole('button', { name: /^Account:/ });
+  const width = await trigger.evaluate((button) => button.getBoundingClientRect().width);
+  await trigger.click();
+  const list = page.getByRole('listbox', { name: 'Account' });
+  const all = list.getByRole('option', { name: /^All accounts/ });
+  const pilot = list.getByRole('option', { name: /^Pilot/ });
+  await expect(all.locator('[data-check]')).toHaveAttribute('data-check', 'all');
+
+  await pilot.click();
+  await expect(trigger).toHaveAccessibleName('Account: 2 of 3 accounts');
+  expect(await trigger.evaluate((button) => button.getBoundingClientRect().width)).toBe(width);
+  await expect(pilot.locator('[data-check]')).toHaveAttribute('data-check', 'none');
+  await expect(all.locator('[data-check]')).toHaveAttribute('data-check', 'some');
+  await expect(all).toHaveAttribute('aria-selected', 'false');
+  await expect(pilot).not.toHaveCSS('outline-style', 'solid');
+
+  await page.keyboard.press('ArrowDown');
+  const reroll = list.getByRole('option', { name: /^Reroll/ });
+  await expect(reroll).toHaveAttribute('aria-selected', 'true');
+  await expect(reroll).toHaveCSS('outline-style', 'solid');
+
+  await all.click();
+  await all.click();
+  await expect(trigger).toHaveAccessibleName('Account: No accounts');
+  await expect(all.locator('[data-check]')).toHaveAttribute('data-check', 'none');
+});
+
+for (const viewport of [{ width: 1280, height: 600 }, { width: 390, height: 600 }]) {
+  test(`a long Account menu scrolls inside the screen at ${viewport.width}px`, async ({ page }) => {
+    for (let index = 1; index <= 30; index += 1) {
+      mock.cards.push(card('genshin', 'Genshin Impact', [['Resin: 1/200', 'normal']], `b${index}`, `Extra ${index}`));
+    }
+    await page.setViewportSize(viewport);
+    await open(page, mock);
+    await page.getByRole('button', { name: 'Account: All accounts' }).press('ArrowDown');
+    const list = page.getByRole('listbox', { name: 'Account' });
+    await expect(list).toBeFocused();
+    await expect(list).toBeInViewport({ ratio: 0.99 });
+
+    await page.keyboard.press('End');
+    await expect(list.getByRole('option', { name: /^Extra 30/ })).toBeInViewport({ ratio: 0.95 });
+    await expect(list.getByRole('option', { name: /^All accounts/ })).toBeInViewport({ ratio: 0.95 });
+    await expect(list.getByRole('separator')).toBeInViewport();
+
+    await page.keyboard.press('Home');
+    await page.keyboard.press('ArrowDown');
+    await expect(list.getByRole('option', { name: /^Pilot/ })).toBeInViewport({ ratio: 0.95 });
+  });
+}
+
 test('at phone width the Account filter has its own line', async ({ page }) => {
   twoAccounts(mock);
   await page.setViewportSize({ width: 390, height: 800 });

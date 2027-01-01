@@ -8,7 +8,7 @@
   import { clientsCount, pcOn, statePill } from '../../lib/clients/clients';
   import { wakeAndWatch } from '../../lib/controls/wake';
   import { clock, live, refreshAfterAction, refreshAll } from '../../lib/dashboard/live.svelte';
-  import { askConfirm, askInput, showMessage } from '../../lib/dialogs/dialogs.svelte';
+  import { askConfirm, askMac, showMessage } from '../../lib/dialogs/dialogs.svelte';
 
   let { client }: { client: ClientInfo } = $props();
 
@@ -19,17 +19,12 @@
 
   async function editMac(): Promise<void> {
     const clientId = client.clientId;
-    const value = await askInput(
-      `Wake on LAN MAC address for ${name}`,
-      `Current MAC address used: ${effectiveMac || '(none yet)'}`,
-      live.wolMacs[clientId] ?? '',
-      { mac: true },
-    );
+    const value = await askMac(name, client.mac || '', live.wolMacs[clientId] ?? '');
     if (value === null) {
       return;
     }
     try {
-      await saveWolMac(clientId, value.trim());
+      await saveWolMac(clientId, value);
       void refreshAll();
     } catch (error) {
       await showMessage("Couldn't save the MAC", errorText(error));
@@ -38,7 +33,7 @@
 
   async function remove(): Promise<void> {
     const clientId = client.clientId;
-    if (!(await askConfirm('Remove client?', `Force-remove ${name} from the registry?`, 'Remove'))) {
+    if (!(await askConfirm(`Remove ${name}?`, 'This removes the PC and its data from Manager.', 'Remove client', 'Cancel', true))) {
       return;
     }
     try {

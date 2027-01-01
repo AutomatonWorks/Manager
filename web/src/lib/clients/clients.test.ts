@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { AutomatonEntry, Manifest } from '../api';
-import { badgeClass, badgeTip, closeGameTitle, liveGames, missingAutomatons } from './clientBadges';
+import { badgeClass, badgeTip, closeGameTitle, closeOptions, liveGames, missingAutomatons } from './clientBadges';
 import { automatonLabels, canPick, clientsCount, gameOpenOf, runData, runOptions, settingsBlock, stageTarget, statePill } from './clients';
 import { testClient as client } from './testClient';
 import { runFacts } from '../runs/commands/runFacts';
@@ -110,6 +110,19 @@ describe('close game', () => {
     expect(closeGameTitle(true, [])).toBe('No game is open');
     expect(closeGameTitle(true, live)).toBe('Pick which of the open games to close');
     expect(closeGameTitle(true, [live[1]])).toBe("Kill C's stuck process");
+  });
+
+  it('offers the games by name, and a stuck one as a process to kill', () => {
+    const live = liveGames(client({ automatons: [withGame('Genshin-Automaton', 'open'), withGame('HSR-Automaton', 'stuck')] }));
+    expect(closeOptions(live)).toEqual([
+      { value: 'Genshin-Automaton', label: 'Genshin Impact', action: 'Close', danger: false },
+      { value: 'HSR-Automaton', label: 'Honkai: Star Rail (stuck)', action: 'Kill process', danger: true },
+    ]);
+  });
+
+  it('keeps the ids when two games would read the same', () => {
+    const live = liveGames(client({ automatons: [withGame('Test', 'open'), withGame('Test-Automaton', 'open')] }));
+    expect(closeOptions(live).map((option) => option.label)).toEqual(['Test', 'Test-Automaton']);
   });
 });
 

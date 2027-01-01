@@ -50,7 +50,7 @@
     });
   }
 
-  // a reconnect (a new FPS or Bitrate) brings a new sound track: it plays as the button says
+  // a reconnect (a new FPS or Quality, Reconnect) brings a new sound track: it plays as the button says
   $effect(() => {
     if (hasAudio) {
       hearHere(untrack(() => soundOn));

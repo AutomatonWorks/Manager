@@ -113,7 +113,7 @@ test('Clear data... sits apart at the right and still asks what to clear', async
 
   await clear.click();
   const apply = page.locator('#backupApplyModal');
-  await expect(apply.getByRole('heading', { name: 'Delete everything?' })).toBeVisible();
+  await expect(apply.getByRole('heading', { name: 'Choose sections to clear' })).toBeVisible();
   await apply.getByRole('button', { name: 'Cancel' }).click();
   await expect(apply).toHaveCount(0);
   await expect(settings).toBeVisible();

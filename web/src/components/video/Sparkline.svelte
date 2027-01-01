@@ -1,31 +1,31 @@
 <script lang="ts">
   /* One of the stats panel's graphs: the last HISTORY seconds, the newest at the right edge. The line takes its
      colour from the element's `color`. */
-  import { HISTORY } from '../../lib/video/statsHistory';
+  import { graphSegments, type Spot } from '../../lib/video/graphSegments';
+  import type { Point } from '../../lib/video/statsHistory';
 
-  let { values, max, fill = true }: { values: number[]; max: number; fill?: boolean } = $props();
+  let { values, max, fill = true }: { values: Point[]; max: number; fill?: boolean } = $props();
 
   const WIDTH = 200;
   const HEIGHT = 22;
-  const STEP = WIDTH / (HISTORY - 1);
 
-  const points = $derived(
-    values
-      .map((value, index) => {
-        const x = (HISTORY - values.length + index) * STEP;
-        const y = HEIGHT - 1 - ((Math.min(value, max) / max) * (HEIGHT - 2));
-        return `${x.toFixed(1)},${y.toFixed(1)}`;
-      })
-      .join(' '),
-  );
-  const firstX = $derived((HISTORY - values.length) * STEP);
+  const segments = $derived(graphSegments(values, max, { width: WIDTH, height: HEIGHT }));
+
+  function pointList(segment: Spot[]): string {
+    return segment.map((spot) => `${spot.x.toFixed(1)},${spot.y.toFixed(1)}`).join(' ');
+  }
 </script>
 
 <svg class="spark" viewBox="0 0 {WIDTH} {HEIGHT}" preserveAspectRatio="none" aria-hidden="true">
-  {#if values.length > 1}
+  {#each segments as segment, index (index)}
+    {@const points = pointList(segment)}
     {#if fill}
-      <polygon points="{firstX},{HEIGHT} {points} {WIDTH},{HEIGHT}" fill="currentColor" opacity="0.18" />
+      <polygon
+        points="{segment[0].x.toFixed(1)},{HEIGHT} {points} {segment[segment.length - 1].x.toFixed(1)},{HEIGHT}"
+        fill="currentColor"
+        opacity="0.18"
+      />
     {/if}
     <polyline {points} fill="none" stroke="currentColor" stroke-width="1.5" vector-effect="non-scaling-stroke" />
-  {/if}
+  {/each}
 </svg>

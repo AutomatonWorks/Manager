@@ -33,25 +33,34 @@ export function linkForm(link: LinkFields | null, defaultType: string, gameOrder
   };
 }
 
-/** Per-game links open from the game's cards on desktop and the link menu on phones. */
-export function hasGameUrls(form: LinkForm): boolean {
-  return Object.values(form.gameUrls).some((url) => url.trim() !== '');
+/** How many games have a URL of their own: those links open from the game's cards on desktop and the link menu on phones. */
+export function gameUrlCount(form: LinkForm): number {
+  return Object.values(form.gameUrls).filter((url) => url.trim() !== '').length;
 }
 
-/** The fields Save sends, or why it cannot. */
-export function buildLinkFields(form: LinkForm): LinkFields | string {
+/** Why each required field cannot be saved; '' for a field that can. */
+export interface LinkErrors {
+  name: string;
+  url: string;
+}
+
+export function linkErrors(form: LinkForm): LinkErrors {
+  const noUrl = (form.url.trim() === '') && (gameUrlCount(form) === 0);
+  return {
+    name: (form.name.trim() === '') ? 'Enter a name.' : '',
+    url: noUrl ? 'Enter a URL or add a per-game link.' : '',
+  };
+}
+
+/** The fields Save sends, for a form without errors. */
+export function buildLinkFields(form: LinkForm): LinkFields {
   const gameLinks: Record<string, string> = {};
   for (const [game, url] of Object.entries(form.gameUrls)) {
     if (url.trim()) {
       gameLinks[game] = url.trim();
     }
   }
-  const name = form.name.trim();
-  const url = form.url.trim();
-  if (!name || (!url && !Object.keys(gameLinks).length)) {
-    return 'Enter a name and a URL (or at least one per-game link).';
-  }
-  return { name, url, favicon: form.favicon.trim(), type: form.type, gameLinks };
+  return { name: form.name.trim(), url: form.url.trim(), favicon: form.favicon.trim(), type: form.type, gameLinks };
 }
 
 /** The Type choices: "Not set", the server's types, and a stored type this manager does not offer, so it round-trips

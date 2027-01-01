@@ -10,7 +10,7 @@
   import { errorText } from '../../lib/api';
   import { fetchIconPacks, searchIcons, type PackMap } from '../../lib/icons/iconsApi';
   import { packIconsCached, randomIcons } from '../../lib/icons/iconsBrowse';
-  import { RANDOM_COUNT, allPacksLabel, sortedPacks } from '../../lib/icons/iconsPaging';
+  import { RANDOM_COUNT, allPacksLabel, countLabel, sortedPacks } from '../../lib/icons/iconsPaging';
   import { forgetIconSvgs } from '../../lib/icons/iconsSvgCache';
   import { cleanIcon, iconPack } from '../../lib/icons/iconsValue';
 
@@ -38,61 +38,57 @@
   let pack = $state(iconPack(selected));
   let query = $state('');
   let icons: string[] = $state([]);
-  let hint = $state('Loading...');
+  let count = $state('');
+  let loading = $state(true);
+  let problem = $state('');
   let searchBox: HTMLInputElement | undefined = $state();
   let latest = 0;
   let debounce: ReturnType<typeof setTimeout> | undefined;
 
   const packList = $derived(sortedPacks(packs));
 
-  async function listIcons(): Promise<{ names: string[]; message: string }> {
+  function listIcons(): Promise<string[]> {
     if (query) {
-      const names = await searchIcons(query, pack);
-      return { names, message: names.length ? `${names.length} results` : 'No icons match that.' };
+      return searchIcons(query, pack);
     }
-    if (pack) {
-      const names = await packIconsCached(pack);
-      return { names, message: `${names.length} icons in ${packs[pack]?.name ?? pack}` };
+    return pack ? packIconsCached(pack) : randomIcons(Object.keys(packs), RANDOM_COUNT);
+  }
+
+  async function fetchList(): Promise<string[]> {
+    if (Object.keys(packs).length === 0) {
+      packs = await fetchIconPacks();
     }
-    const names = await randomIcons(Object.keys(packs), RANDOM_COUNT);
-    return { names, message: `${names.length} random icons - search, pick a pack, or shuffle again` };
+    if (Object.keys(packs).length === 0) {
+      forgetIconSvgs();
+      throw new Error('the manager is still downloading the icon library.');
+    }
+    return listIcons();
   }
 
   // one entry point for every way the list changes; a newer request makes an older answer irrelevant
   async function load(): Promise<void> {
     const mine = ++latest;
-    hint = 'Loading...';
+    loading = true;
+    problem = '';
     try {
-      const { names, message } = await listIcons();
+      const names = await fetchList();
       if (mine === latest) {
         icons = names;
-        hint = message;
+        count = countLabel(names.length, query ? 'result' : 'icon');
+        loading = false;
       }
     } catch (error) {
       if (mine === latest) {
         icons = [];
-        hint = `Couldn't load icons: ${errorText(error)}`;
+        count = '';
+        problem = (error instanceof TypeError) ? "Couldn't reach the manager." : `Couldn't load icons: ${errorText(error)}`;
+        loading = false;
       }
     }
   }
 
-  async function loadPacks(): Promise<void> {
-    try {
-      packs = await fetchIconPacks();
-    } catch (error) {
-      hint = `Couldn't load icon packs: ${errorText(error)}`;
-      return;
-    }
-    if (Object.keys(packs).length === 0) {
-      hint = 'The manager is still downloading the icon library.';
-      forgetIconSvgs();
-      return;
-    }
-    await load();
-  }
-
   onMount(() => {
-    void loadPacks();
+    void load();
     const focusTimer = setTimeout(() => searchBox?.focus(), 50);
     return () => {
       clearTimeout(focusTimer);
@@ -114,14 +110,30 @@
     void load();
   }
 
-  // re-roll: drops any pack or query filter so there is a fresh random spread to land on
-  function shuffle(): void {
+  function resetQuery(): void {
     clearTimeout(debounce);
-    pack = '';
     query = '';
     if (searchBox) {
       searchBox.value = '';
     }
+  }
+
+  // re-roll: drops any pack or query filter so there is a fresh random spread to land on
+  function shuffle(): void {
+    resetQuery();
+    pack = '';
+    void load();
+  }
+
+  function clearSearch(): void {
+    resetQuery();
+    searchBox?.focus();
+    void load();
+  }
+
+  // the Retry button goes away with the error, so focus has to move or it would leave the modal
+  function retry(): void {
+    searchBox?.focus();
     void load();
   }
 </script>
@@ -130,26 +142,43 @@
   {#snippet head()}
     <h2 id="iconModalTitle">Choose an icon</h2>
     <span class="spacer"></span>
+    <span class="icon-count" role="status">{loading ? 'Loading...' : count}</span>
     <button type="button" class="icon quiet" aria-label="Close" onclick={onclose}>&times;</button>
   {/snippet}
   <div class="modal-body">
     <div class="icon-toolbar">
-      <input type="text" bind:this={searchBox} placeholder="Search icons: sword, calendar, gift..." oninput={onSearchInput}>
+      <input type="text" bind:this={searchBox} aria-label="Search icons" placeholder="Search icons" oninput={onSearchInput}>
       <select title="Browse a single icon pack" value={pack} onchange={onPackChange}>
         <option value="">{allPacksLabel(query)}</option>
+        {#if pack && !(pack in packs)}<option value={pack}>{pack}</option>{/if}
         {#each packList as [prefix, info] (prefix)}
           <option value={prefix}>{info.name ?? prefix} ({info.total ?? 0})</option>
         {/each}
       </select>
-      <button type="button" class="quiet" title="Show a different random selection" onclick={shuffle}>Shuffle</button>
+      <button type="button" title="Show a different random selection" onclick={shuffle}>Shuffle</button>
     </div>
+    {#if problem}
+      <div class="icon-message" role="alert">
+        <span class="icon-problem">{problem}</span>
+        <button type="button" onclick={retry}>Retry</button>
+      </div>
+    {:else if (icons.length === 0) && !loading}
+      <div class="icon-message">
+        {#if query}
+          <span>No matches</span>
+          <button type="button" onclick={clearSearch}>Clear search</button>
+        {:else}
+          <span>No icons in this pack</span>
+        {/if}
+      </div>
+    {/if}
     <IconGrid {icons} {selected} {onpick} />
-    <p class="sub">{hint}</p>
   </div>
   {#snippet foot()}
-    <button type="button" class="quiet" onclick={() => onpick(fallbackIcon)}>
+    <button type="button" onclick={() => onpick(fallbackIcon)}>
       {fallbackIcon ? 'Reset to default' : 'No icon'}
     </button>
-    <button type="button" class="quiet" onclick={onclose}>Cancel</button>
+    <span class="spacer"></span>
+    <button type="button" onclick={onclose}>Cancel</button>
   {/snippet}
 </Modal>

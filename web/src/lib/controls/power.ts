@@ -6,9 +6,11 @@ import { alertUpdate, askConfirm, dialog, openAlert } from '../dialogs/dialogs.s
 import { refreshAll } from '../dashboard/live.svelte';
 import {
   confirmQuestion,
+  elapsedTiming,
   failureText,
   giveUpMs,
   interruptQuestion,
+  powerWaiting,
   powerWorking,
   watchStep,
   type PowerAction,
@@ -42,7 +44,7 @@ async function watch(clientId: string, name: string, action: PowerAction, mine: 
     }
     const step = watchStep(action, phase, state, name, tookMs, elapsed(tookMs));
     phase = step.phase;
-    alertUpdate(step.title, step.desc, step.finished ? false : undefined);
+    alertUpdate(step.title, step.desc, step.finished ? false : undefined, step.timing);
     if (step.finished) {
       void refreshAll();
       return;
@@ -52,7 +54,7 @@ async function watch(clientId: string, name: string, action: PowerAction, mine: 
 
 async function powerAndWatch(client: ClientInfo, name: string, action: PowerAction): Promise<void> {
   const mine = ++run;
-  const shown = openAlert(powerWorking(action, name), `Waiting for ${name}...`, true);
+  const shown = openAlert(powerWorking(action, name), powerWaiting(action), true, elapsedTiming(elapsed(0)));
   try {
     const result = await sendCommand(client.clientId, 'power', { action });
     if (!result.ok) {
@@ -74,8 +76,8 @@ async function powerAndWatch(client: ClientInfo, name: string, action: PowerActi
 /** Asks first, twice for a PC that is running something, then sends the order and watches it happen. */
 export async function askPower(client: ClientInfo, action: PowerAction): Promise<void> {
   const name = client.name || client.clientId;
-  const first = confirmQuestion(action, name);
-  if (!(await askConfirm(first.title, first.desc, first.okLabel))) {
+  const first = confirmQuestion(action, client, name);
+  if (!(await askConfirm(first.title, first.desc, first.okLabel, 'Cancel', false, first.notice))) {
     return;
   }
   const second = interruptQuestion(action, client, name);

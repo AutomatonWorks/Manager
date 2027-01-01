@@ -6,7 +6,7 @@
   import QueueHead from './QueueHead.svelte';
   import { isMacroPick } from '../../lib/clients/clients';
   import { board, queueOf, type QueueStep } from '../../lib/dashboard/dashboardState.svelte';
-  import { showMessage } from '../../lib/dialogs/dialogs.svelte';
+  import { askConfirm, showMessage } from '../../lib/dialogs/dialogs.svelte';
   import { activeSteps, MACRO_ONLY_NOW } from '../../lib/runs/queue/queueSteps';
   import { currentPick, pickedStep } from '../../lib/runs/commands/runPick';
   import { scheduleSummary, type Schedule } from '../../lib/schedule/scheduleRules';
@@ -37,6 +37,11 @@
   }
 
   async function remove(schedule: Schedule): Promise<void> {
+    const { days, run } = scheduleSummary(schedule);
+    const question = `${client.name || client.clientId}\n${schedule.at}, ${days}\n${run}`;
+    if (!(await askConfirm('Delete this schedule?', question, 'Delete schedule', 'Cancel', true))) {
+      return;
+    }
     try {
       await removeSchedule(schedule.id);
     } catch (error) {

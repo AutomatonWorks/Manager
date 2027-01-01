@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { makePayload, makeRow } from '../calendarFixture';
-import { chipKind, chipTime, dayTitle, doneRowOf, groupByGame, shiftDay } from './calendarDayPanel';
+import { activeFilters, chipTime, dayTitle, doneRowOf, groupByGame, shiftDay } from './calendarDayPanel';
 import { dayChips, monthOccurrences, type Occurrence } from '../month/calendarMonth';
 
 const at = (day: number, hour: number, minute = 0): number => new Date(2026, 11, day, hour, minute).getTime();
@@ -59,21 +59,27 @@ describe('groupByGame', () => {
 
 describe('chipTime', () => {
   it('says when an item starts, ends, or both inside the day', () => {
-    expect(chipTime(chipOf({ start: at(15, 10), end: at(18, 4) }))).toBe('starts 10:00');
-    expect(chipTime(chipOf({ start: at(12, 4), end: at(15, 3, 59) }))).toBe('ends 03:59');
-    expect(chipTime(chipOf({ start: at(15, 10), end: at(15, 20, 30) }))).toBe('10:00 - 20:30');
+    expect(chipTime(chipOf({ start: at(15, 10), end: at(18, 4) }))).toEqual({ label: 'Starts', time: '10:00' });
+    expect(chipTime(chipOf({ start: at(12, 4), end: at(15, 3, 59) }))).toEqual({ label: 'Ends', time: '03:59' });
+    expect(chipTime(chipOf({ start: at(15, 10), end: at(15, 20, 30) }))).toEqual({ label: '', time: '10:00 - 20:30' });
   });
 
   it('calls one cycle ending as the next starts a refresh', () => {
     const chips = dayChips([occurrence({ start: at(14, 4), end: at(15, 4) }), occurrence({ start: at(15, 4), end: at(16, 4) })], dayStart, dayEnd, true);
-    expect(chipTime(chips[0])).toBe('refreshes 04:00');
+    expect(chipTime(chips[0])).toEqual({ label: 'Refreshes', time: '04:00' });
   });
 });
 
-describe('chipKind', () => {
-  it('names the type, marking a projected cycle', () => {
-    expect(chipKind(chipOf({ kind: 'ch' }))).toBe('Challenge');
-    expect(chipKind(chipOf({ kind: 'ev', projected: true }))).toBe('Event (projected)');
+describe('activeFilters', () => {
+  it('says nothing while the month shows everything, or only a game is picked', () => {
+    expect(activeFilters({ game: '', kind: '', projected: true }, true)).toEqual([]);
+    expect(activeFilters({ game: 'zzz', kind: '', projected: true }, true)).toEqual([]);
+  });
+
+  it('names the type picked and what is hidden', () => {
+    expect(activeFilters({ game: '', kind: 'ch', projected: true }, true)).toEqual(['Challenge only']);
+    expect(activeFilters({ game: '', kind: 'rm', projected: false }, false))
+      .toEqual(['Reminder only', 'End dates hidden', 'Projected hidden']);
   });
 });
 
@@ -92,5 +98,6 @@ describe('day stepping', () => {
     expect(shiftDay(at(31, 0), 1)).toBe(new Date(2027, 0, 1).getTime());
     expect(shiftDay(at(1, 0), -1)).toBe(new Date(2026, 10, 30).getTime());
     expect(dayTitle(dayStart)).toBe('Tuesday 15 December');
+    expect(dayTitle(dayStart, 'short')).toMatch(/^Tue,? 15 Dec$/);
   });
 });

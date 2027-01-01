@@ -31,7 +31,12 @@ test('the login screen refuses a wrong password, lets the right one in and logs 
   await logIn(page, 'not-the-password');
   await expect(page.locator('.login-error')).toHaveText('Wrong email or password.');
   await page.getByRole('button', { name: 'Forgot password?' }).click();
-  await expect(page.locator('.login-help')).toContainText('automaton-manager reset-password');
+  const help = page.locator('.login-help');
+  await expect(help).toContainText('signs everyone out and removes saved HoYoLAB logins and push subscriptions');
+  await expect(help.locator('code')).toHaveText([
+    'automaton-manager reset-password',
+    'podman exec <container> automaton-manager reset-password',
+  ]);
 
   await logIn(page, PASSWORD);
   await expect(page.getByText('Manager online')).toBeVisible({ timeout: 15_000 });

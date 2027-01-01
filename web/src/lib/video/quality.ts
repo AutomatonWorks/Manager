@@ -1,6 +1,6 @@
-/* The player's two picks (Ultra's player.js STREAM_QUALITY and the FPS / Bitrate selects): FPS (15/30/60/90) and
-   Bitrate (data saver / normal / high). Bitrate maps to a capture width plus a bitrate ceiling; the browser's
-   bandwidth estimate moves the bitrate below that ceiling. Both are remembered per device. */
+/* The player's two picks (Ultra's player.js STREAM_QUALITY and its two selects): FPS (15/30/60/90) and Quality
+   (data saver / normal / high). Quality maps to a capture width plus a bitrate ceiling; the browser's bandwidth
+   estimate moves the bitrate below that ceiling. Both are remembered per device. */
 
 import { storageGet } from '../storage';
 

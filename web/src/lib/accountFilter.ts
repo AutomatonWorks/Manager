@@ -12,6 +12,19 @@ export function includesAccount(value: string, id: string): boolean {
   return (value === '') || value.split(',').includes(id);
 }
 
+export type CheckState = 'all' | 'some' | 'none';
+
+export function allAccountsCheck(checked: number, total: number): CheckState {
+  if (checked === total) {
+    return 'all';
+  }
+  return (checked === 0) ? 'none' : 'some';
+}
+
+export function partialLabel(checked: number, total: number): string {
+  return `${checked} of ${total} accounts`;
+}
+
 export function toggleAccount(ids: string[], value: string, id: string): string {
   const selected = ids.filter((entry) => includesAccount(value, entry));
   if (id === '') {

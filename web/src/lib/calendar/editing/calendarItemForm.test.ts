@@ -192,12 +192,15 @@ describe('item JSON', () => {
       const result = parseItemJson(raw, 'zzz', LABELS, NOW);
       return result.ok ? '' : result.error;
     };
-    expect(error(JSON.stringify({ ...valid, game: 'hsr' }))).toContain('for Honkai: Star Rail, not Zenless Zone Zero');
+    expect(error(JSON.stringify({ ...valid, game: 'hsr' }))).toBe('Open New item in Honkai: Star Rail to import this event.');
+    for (const game of ['genshin', 'constructor', undefined]) {
+      expect(error(JSON.stringify({ ...valid, game }))).toBe('game must be "zzz" to import this event here.');
+    }
     expect(error('{')).toContain('Invalid JSON');
-    expect(error('[]')).toBe('Expected a JSON object.');
+    expect(error('[]')).toBe('Paste a single event, from { to }.');
     expect(error(JSON.stringify({ ...valid, category: 'quest' }))).toContain('category must be');
     expect(error(JSON.stringify({ ...valid, end_time: start }))).toBe('end_time must be after start_time.');
-    expect(error(JSON.stringify({ ...valid, start_time: 0 }))).toContain('sane range');
+    expect(error(JSON.stringify({ ...valid, start_time: 0 }))).toContain('within 5 years of today');
     expect(error(JSON.stringify({ ...valid, lead_h: 5000 }))).toBe('lead_h must be null or a number 0-999.');
     expect(error(JSON.stringify({ ...valid, repeat_monthly_day: 1.5 }))).toBe('repeat_monthly_day must be an integer 0-31.');
   });

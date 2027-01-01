@@ -85,7 +85,16 @@ describe('saved runs', () => {
     expect(accountGroups(saved, false)).toHaveLength(1);
     expect(accountGroups(saved, true)[0].elapsed).toBe(90);
     expect(weeklyStats([saved, { ...saved, endedAt: 1 }], at(20, 0))).toEqual([
-      { game: 'ZZZ', count: 2, success: 50, average: '1m 30s', errors: [['Lost', 1]] },
+      { game: 'ZZZ', count: 2, failed: 1, success: 50, average: '1m 30s', errors: [['Lost', 1]] },
+    ]);
+  });
+
+  it('counts the failed steps themselves and puts the most frequent reason first', () => {
+    const many = Array.from({ length: 300 }, (_, index) => ({
+      ...steps[0], step: index + 1, failed: index < 4, reason: index === 0 ? 'Lost' : 'Stalled',
+    }));
+    expect(weeklyStats([{ ...report(), steps: many, pinned: false }], at(20, 0))).toMatchObject([
+      { count: 300, failed: 4, success: 99, errors: [['Stalled', 3], ['Lost', 1]] },
     ]);
   });
 });

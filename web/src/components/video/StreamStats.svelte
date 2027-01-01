@@ -4,8 +4,8 @@
      sits outside the auto-hiding chrome: the numbers stay up while you watch. */
   import { onMount } from 'svelte';
   import Sparkline from './Sparkline.svelte';
-  import { graphMax, keepLast } from '../../lib/video/statsHistory';
-  import { audioLine, dataSize, linkLine, mbps, pictureLine, routeText } from '../../lib/video/statsText';
+  import { graphMax, keepLast, type Point } from '../../lib/video/statsHistory';
+  import { dataSize, footRows, mbps, routeText } from '../../lib/video/statsText';
   import { readSample, streamFigures, type StatsSample, type StreamFigures } from '../../lib/video/streamStats';
 
   interface Props {
@@ -21,10 +21,10 @@
   const EVERY_MS = 1000;
 
   let figures = $state<StreamFigures | null>(null);
-  let bitrates = $state<number[]>([]);
-  let rates = $state<number[]>([]);
-  let drops = $state<number[]>([]);
-  let pings = $state<number[]>([]);
+  let bitrates = $state<Point[]>([]);
+  let rates = $state<Point[]>([]);
+  let drops = $state<Point[]>([]);
+  let pings = $state<Point[]>([]);
   let previous: StatsSample | null = null;
 
   const ping = $derived(figures?.rttMs ?? null);
@@ -44,7 +44,7 @@
     bitrates = keepLast(bitrates, next.bitrate);
     rates = keepLast(rates, next.fps);
     drops = keepLast(drops, next.dropped);
-    pings = keepLast(pings, next.rttMs ?? 0);
+    pings = keepLast(pings, next.rttMs);
   }
 
   onMount(() => {
@@ -54,31 +54,48 @@
   });
 </script>
 
+{#snippet reading(current: string, rest = '')}
+  <div class="stat-value"><b>{current}</b>{#if rest !== ''}<span>{` ${rest}`}</span>{/if}</div>
+{/snippet}
+
 <div class="stream-stats" data-testid="stream-stats">
   <div class="stat bitrate">
-    <div class="stat-head"><span>Bitrate</span><b>{figures ? `${mbps(figures.bitrate)} / ${mbps(ceiling)} Mbps` : '-'}</b></div>
+    <div class="stat-head">
+      <span>Bitrate</span>
+      {#if figures}{@render reading(mbps(figures.bitrate), `/ ${mbps(ceiling)} Mbps`)}{:else}{@render reading('-')}{/if}
+    </div>
     <Sparkline values={bitrates} max={graphMax(bitrates, 1_000_000)} />
   </div>
   <div class="stat fps">
-    <div class="stat-head"><span>FPS</span><b>{figures ? `${Math.round(figures.fps)} / ${fps}` : '-'}</b></div>
+    <div class="stat-head">
+      <span>FPS</span>
+      {#if figures}{@render reading(String(Math.round(figures.fps)), `/ ${fps}`)}{:else}{@render reading('-')}{/if}
+    </div>
     <Sparkline values={rates} max={fps * 1.1} />
   </div>
   <div class="stat dropped">
-    <div class="stat-head"><span>Dropped</span><b>{figures ? `${figures.dropped.toFixed(1)}/s (${figures.droppedTotal})` : '-'}</b></div>
+    <div class="stat-head">
+      <span>Dropped</span>
+      {#if figures}{@render reading(`${figures.dropped.toFixed(1)}/s`, `${figures.droppedTotal} total`)}{:else}{@render reading('-')}{/if}
+    </div>
     <Sparkline values={drops} max={graphMax(drops, 5)} />
   </div>
   <div class="stat ping">
-    <div class="stat-head"><span>Ping</span><b>{(ping === null) ? '-' : `${Math.round(ping)} ms`}</b></div>
+    <div class="stat-head">
+      <span>Ping</span>
+      {@render reading((ping === null) ? '-' : `${Math.round(ping)} ms`)}
+    </div>
     <Sparkline values={pings} max={graphMax(pings, 50)} fill={false} />
   </div>
   {#if figures}
     <div class="stat-foot">
-      {[pictureLine(figures), linkLine(figures)].filter((part) => part !== '').join(' - ')}<br />
-      {`Used ${dataSize(figures.usedBytes)}${(figures.route === null) ? '' : ' - '}`}{#if figures.route !== null}<span
-          class="route"
-          class:relay={figures.route === 'relay'}>{routeText(figures.route)}</span
-        >{/if}
-      {#if audioLine(figures) !== ''}<br />{audioLine(figures)}{/if}
+      {#each footRows(figures) as row (row.left)}
+        <div class="stat-row"><span>{row.left}</span><span>{row.right}</span></div>
+      {/each}
+      <div class="stat-row">
+        <span>Used {dataSize(figures.usedBytes)}</span>
+        {#if figures.route !== null}<span class="route" class:relay={figures.route === 'relay'}>{routeText(figures.route)}</span>{/if}
+      </div>
     </div>
   {/if}
 </div>

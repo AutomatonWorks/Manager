@@ -82,6 +82,20 @@ export function linkCandidates(row: CalendarRow, rows: CalendarRow[], query: str
   });
 }
 
+export interface LinkGroup {
+  title: string;
+  rows: CalendarRow[];
+}
+
+/** The candidates under their headings, each group in the order given; a group with nothing in it is left out. */
+export function linkGroups(row: CalendarRow, candidates: CalendarRow[]): LinkGroup[] {
+  const groups = [
+    { title: 'Overlapping dates', rows: candidates.filter((other) => overlaps(row, other)) },
+    { title: 'Other dates', rows: candidates.filter((other) => !overlaps(row, other)) },
+  ];
+  return groups.filter((group) => group.rows.length > 0);
+}
+
 export interface OriginBadge {
   /** the badge's colour class */
   kind: 'ennead' | 'ours' | 'local';

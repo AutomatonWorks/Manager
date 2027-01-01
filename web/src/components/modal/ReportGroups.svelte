@@ -20,19 +20,22 @@
 
 {#each groups as group (group.first.step)}
   <section>
-    <h3>{gameName(group.first.automaton)} {group.first.account}<time>{duration(group.elapsed)}</time></h3>
+    <h3>
+      <span class="who">{gameName(group.first.automaton)} <span class="account">{group.first.account}</span></span>
+      <time>{duration(group.elapsed)}</time>
+    </h3>
     {#each group.steps as step (step.step)}
       {@const entries = report.entries.filter((entry) => entry.step === step.step)}
       {@const attached = files.filter(({ name }) => name.startsWith('step-' + step.step + '-') || name === 'step-' + step.step + '.log')}
       <div class="meta">
-        <span>Step {step.step}{group.steps.length > 1 ? ' (' + duration(step.endedAt - step.startedAt) + ')' : ''}</span>
+        {#if group.steps.length > 1}<span>Duration {duration(step.endedAt - step.startedAt)}</span>{/if}
         {#if step.version}<span>Game automaton {step.version}</span>{/if}
         {#if step.commonsVersion}<span>commons {step.commonsVersion}</span>{/if}
         {#each attached as file (file.name)}
           <a href={download + '?name=' + encodeURIComponent(file.name)} download>{fileLabel(file.name)}</a>
         {/each}
       </div>
-      {#if !entries.length}<p>{step.mode}</p>{/if}
+      {#if !entries.length}<p class="step"><strong>Step {step.step}</strong> {step.mode}</p>{/if}
       {#if step.failed && !entries.some((entry) => entry.error || entry.items.some((item) => item.status === 'failed'))}
         <p class="problem">{step.reason}</p>
       {:else if !step.failed && step.outcome && step.outcome !== 'completed'}
@@ -52,13 +55,19 @@
 {#if errorsOnly && !groups.length && !pending.length}<p>No failed steps.</p>{/if}
 
 <style>
-  section { padding: 12px 0 4px; }
+  section { padding: 10px 0 2px; }
   section + section { border-top: 1px solid var(--line); }
-  h3, .meta { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; overflow-wrap: anywhere; }
-  h3 { margin: 0; font-size: 15px; }
-  time { margin-left: auto; font-variant-numeric: tabular-nums; }
-  time, .meta { font-size: 13px; font-weight: 400; color: var(--dim); }
-  .meta, p { margin: 4px 0 8px; }
-  .problem { color: var(--urgent); overflow-wrap: anywhere; }
+  h3, .meta { display: flex; align-items: baseline; gap: 2px 12px; overflow-wrap: anywhere; }
+  h3 { margin: 0; font-size: 15px; font-weight: 700; }
+  .who { flex: 1; min-width: 0; }
+  time { flex: none; font-variant-numeric: tabular-nums; }
+  .account, time, .meta { font-weight: 400; color: var(--dim); }
+  time, .meta, .step { font-size: 13px; }
+  .meta { flex-wrap: wrap; margin: 10px 0 2px; }
+  h3 + .meta { margin-top: 2px; }
+  .meta:empty { display: none; }
+  p { margin: 4px 0 8px; }
+  .step { overflow-wrap: anywhere; }
+  .problem { color: var(--urgent); font-size: 14px; overflow-wrap: anywhere; }
   a { color: var(--fg); text-underline-offset: 3px; }
 </style>

@@ -46,12 +46,24 @@ describe('the failed-run mark', () => {
     expect(unseenFailure(failed, seen)).toBe(false);
     expect(unseenFailure(client('a', { run: ended('failed', { endedAt: 90 }) }), seen)).toBe(true);
   });
+});
 
-  it('shows in the list, where a running PC says its step', () => {
-    const failed = client('a', { run: ended('failed') });
-    expect(pickerStatus(failed, {}, 100)).toEqual({ cls: 'failed', text: 'failed' });
-    expect(pickerStatus(failed, { a: failureKey(failed) }, 100)).toEqual({ cls: 'online', text: 'online' });
-    const busy = client('a', { run: { state: 'running', automaton: 'A', step: 1, total: 2 } });
-    expect(pickerStatus(busy, {}, 100)).toEqual({ cls: 'running', text: 'running, step 1/2' });
+describe('the state of a PC in the list', () => {
+  function running(total: number, waitingForUser = false): ClientInfo {
+    return client('a', { run: { state: 'running', automaton: 'A', step: 1, total, waitingForUser } });
+  }
+
+  it('is its connection, also after a failed run', () => {
+    const run = ended('failed');
+    expect(pickerStatus(client('a', { run }), 500)).toEqual({ cls: 'online', text: 'Online' });
+    expect(pickerStatus(client('a', { run, online: false, lastSeen: 200 }), 500)).toEqual({ cls: 'offline', text: 'Offline - 5m ago' });
+    expect(pickerStatus(client('a', { run, online: false, hostReachable: true }), 500)).toEqual({ cls: 'pc-on', text: 'PC on - client not running' });
+  });
+
+  it('says the step of a run with several, and when it waits for the user', () => {
+    expect(pickerStatus(running(4), 100)).toEqual({ cls: 'running', text: 'Running 1/4' });
+    expect(pickerStatus(running(1), 100)).toEqual({ cls: 'running', text: 'Running' });
+    expect(pickerStatus(running(4, true), 100)).toEqual({ cls: 'running', text: 'Waiting for user, step 1/4' });
+    expect(pickerStatus(running(1, true), 100)).toEqual({ cls: 'running', text: 'Waiting for user' });
   });
 });

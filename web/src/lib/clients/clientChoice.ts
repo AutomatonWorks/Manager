@@ -24,12 +24,16 @@ export function unseenFailure(client: ClientInfo, seen: Record<string, string>):
   return (key !== '') && (seen[client.clientId] !== key);
 }
 
-/** One PC's line in the picker. */
-export function pickerStatus(client: ClientInfo, seen: Record<string, string>, nowSeconds: number): { cls: string; text: string } {
+/** What one PC is doing now, for its line in the picker. A failed run is told apart from it, by unseenFailure. */
+export function pickerStatus(client: ClientInfo, nowSeconds: number): { cls: string; text: string } {
   const run = client.run;
   if (run?.state === 'running') {
-    const status = run.waitingForUser ? 'Waiting for user' : 'running';
-    return { cls: 'running', text: run.total > 1 ? `${status}, step ${run.step}/${run.total}` : status };
+    const several = run.total > 1;
+    if (run.waitingForUser) {
+      return { cls: 'running', text: several ? `Waiting for user, step ${run.step}/${run.total}` : 'Waiting for user' };
+    }
+    return { cls: 'running', text: several ? `Running ${run.step}/${run.total}` : 'Running' };
   }
-  return unseenFailure(client, seen) ? { cls: 'failed', text: 'failed' } : statePill(client, nowSeconds);
+  const pill = statePill(client, nowSeconds);
+  return { cls: pill.cls, text: pill.text.charAt(0).toUpperCase() + pill.text.slice(1) };
 }

@@ -23,12 +23,106 @@
         document.documentElement.dataset.theme = theme;
       })();
     </script>
+    <!-- The startup message's own look: the app's stylesheet may be what failed, or arrive later and restyle it. -->
+    <style>
+      /* the app's stylesheet keeps a strip free for the page's scrollbar, which the message would not cover */
+      html:has(#bootFailure) {
+        overflow: hidden;
+        scrollbar-gutter: auto;
+      }
+      #bootFailure,
+      #bootFailure * {
+        all: revert;
+        box-sizing: border-box;
+      }
+      #bootFailure {
+        position: fixed;
+        inset: 0;
+        z-index: 99999;
+        display: flex;
+        overflow: auto;
+        padding: 24px 16px;
+        background: #0e0f13;
+        color: #f3f5fb;
+        color-scheme: dark;
+        font: 14px/1.5 'Segoe UI Variable Text', 'Segoe UI', system-ui, sans-serif;
+      }
+      #bootFailure .boot-content {
+        width: 100%;
+        max-width: 480px;
+        margin: auto;
+      }
+      #bootFailure h1 {
+        margin: 0 0 8px;
+        color: #d0dbf2;
+        font-size: 19px;
+        font-weight: 600;
+        line-height: 1.3;
+      }
+      #bootFailure p {
+        margin: 0;
+      }
+      #bootFailure .boot-actions {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+        margin: 20px 0;
+      }
+      #bootFailure button {
+        min-height: 44px;
+        padding: 8px 16px;
+        border: 1px solid #565b68;
+        border-radius: 4px;
+        background: #1f2230;
+        color: #f3f5fb;
+        font: inherit;
+        cursor: pointer;
+      }
+      #bootFailure button:hover {
+        border-color: #7aa2f7;
+      }
+      #bootFailure button.boot-reload {
+        border-color: #7aa2f7;
+        background: #7aa2f7;
+        color: #0e0f13;
+        font-weight: 600;
+      }
+      #bootFailure button.boot-reload:hover {
+        border-color: #d0dbf2;
+        background: #d0dbf2;
+      }
+      #bootFailure button:focus-visible,
+      #bootFailure summary:focus-visible {
+        outline: 2px solid #d0dbf2;
+        outline-offset: 2px;
+      }
+      #bootFailure summary {
+        padding: 10px 0;
+        cursor: pointer;
+      }
+      #bootFailure pre {
+        margin: 4px 0 12px;
+        padding: 12px;
+        border: 1px solid #303548;
+        border-radius: 4px;
+        background: #171921;
+        font: 12px/1.5 ui-monospace, Consolas, monospace;
+        white-space: pre-wrap;
+        overflow-wrap: anywhere;
+        -webkit-user-select: text;
+        user-select: text;
+      }
+      #bootFailure .boot-copy-status {
+        margin-top: 8px;
+      }
+    </style>
     <!-- Deliberately a classic inline script, and first: a module that throws while evaluating leaves a blank
          page, and on a phone there is no console to open, so the page has to say what happened itself. Before
          boot it takes the whole viewport; after boot an error gets a banner (styles/shell.css). -->
     <script>
       (function () {
-        var shown = false;
+        var bootPanel = null;
+        var bootFailed = false;
         var pending = {};
         var finished = [];
         var seq = 0;
@@ -76,96 +170,196 @@
           return out.join('\n');
         }
 
-        // Boot failure: nothing to preserve, and the stylesheet may be what failed - self-contained styles only.
-        function bootFailure(what) {
-          if (shown) {
-            return null;
+        function element(tag, className, text) {
+          var node = document.createElement(tag);
+          if (className) {
+            node.className = className;
           }
-          shown = true;
-          var pre = document.createElement('pre');
-          pre.textContent = 'Dashboard failed to start.\n\n' + what + '\n\n' + probe() + '\n\nClick anywhere to dismiss.';
-          pre.style.cssText =
-            'position:fixed;inset:0;z-index:99999;margin:0;padding:16px;' +
-            'overflow:auto;white-space:pre-wrap;word-break:break-word;' +
-            'font:12px ui-monospace,Consolas,monospace;background:#0e0f13;color:#f3f5fb';
-          pre.onclick = function () {
-            pre.remove();
-          };
-          (document.body || document.documentElement).appendChild(pre);
-          return pre;
+          if (text) {
+            node.textContent = text;
+          }
+          return node;
+        }
+
+        function textButton(className, text, onclick) {
+          var button = element('button', className, text);
+          button.type = 'button';
+          button.onclick = onclick;
+          return button;
+        }
+
+        function copyDetails(pre, status) {
+          function copied() {
+            status.textContent = 'Copied';
+          }
+          function selectForManualCopy() {
+            window.getSelection().selectAllChildren(pre);
+            status.textContent = "Couldn't copy. The details are selected, copy them manually.";
+          }
+          status.textContent = '';
+          // the clipboard only exists on a secure page: HTTPS or localhost
+          if (!navigator.clipboard) {
+            selectForManualCopy();
+            return;
+          }
+          navigator.clipboard.writeText(pre.textContent).then(copied, selectForManualCopy);
+        }
+
+        function buildBootPanel() {
+          var root = element('div');
+          root.id = 'bootFailure';
+          var content = element('div', 'boot-content');
+          var message = element('div');
+          message.setAttribute('role', 'alert');
+          var title = element('h1');
+          var text = element('p');
+          message.append(title, text);
+          var actions = element('div', 'boot-actions');
+          var reload = textButton('boot-reload', 'Reload', function () {
+            location.reload();
+          });
+          var dismiss = textButton('', 'Dismiss', function () {
+            root.remove();
+          });
+          actions.append(reload, dismiss);
+          var details = element('details');
+          var pre = element('pre');
+          var status = element('div', 'boot-copy-status');
+          status.setAttribute('role', 'status');
+          var copy = textButton('', 'Copy details', function () {
+            copyDetails(pre, status);
+          });
+          details.append(element('summary', '', 'Technical details'), pre, copy, status);
+          content.append(message, actions, details);
+          root.appendChild(content);
+          return { root: root, title: title, text: text, pre: pre, status: status };
+        }
+
+        function showBootPanel(title, text, what) {
+          bootPanel = bootPanel || buildBootPanel();
+          (document.body || document.documentElement).appendChild(bootPanel.root);
+          bootPanel.title.textContent = title;
+          bootPanel.text.textContent = text;
+          bootPanel.pre.textContent = what + '\n\n' + probe();
+          bootPanel.status.textContent = '';
+        }
+
+        // the first failure is the one that explains the rest
+        function bootFailure(what) {
+          if (bootFailed) {
+            return;
+          }
+          bootFailed = true;
+          showBootPanel("Dashboard couldn't start", 'Try reloading the page.', what);
+        }
+
+        function slowBoot() {
+          if (bootFailed) {
+            return;
+          }
+          showBootPanel(
+            'Dashboard is taking longer than usual',
+            'This message closes automatically when the dashboard is ready.',
+            'Timed out: the app has not finished booting.',
+          );
+          removeOnceBooted(bootPanel.root);
+        }
+
+        function isBooted() {
+          return Boolean(document.body && document.body.classList.contains('booted'));
         }
 
         // the app was only slow: the message goes once it starts
-        function removeOnceBooted(pre) {
+        function removeOnceBooted(panel) {
           var watch = new MutationObserver(function () {
-            if (document.body.classList.contains('booted')) {
+            if (isBooted()) {
               watch.disconnect();
-              pre.remove();
+              panel.remove();
             }
           });
-          watch.observe(document.body, { attributes: true, attributeFilter: ['class'] });
+          // from the root: a page that stalls while loading has no body yet
+          watch.observe(document.documentElement, { attributes: true, attributeFilter: ['class'], subtree: true });
+        }
+
+        function buildErrorPanel(what) {
+          var panel = element('div', 'err-panel');
+          panel.id = 'errPanel';
+          panel.hidden = true;
+          var pre = element('pre', 'err-detail', what + '\n\n' + probe());
+          var status = element('span', 'err-copy-status');
+          status.setAttribute('role', 'status');
+          var copy = textButton('', 'Copy details', function () {
+            copyDetails(pre, status);
+          });
+          var copyRow = element('div', 'err-copy');
+          copyRow.append(copy, status);
+          panel.append(copyRow, pre);
+          return panel;
+        }
+
+        function buildErrorBar(what, onDismiss) {
+          var summary = what.split('\n')[0];
+          var bar = element('div');
+          bar.id = 'errBanner';
+          var message = element('span', 'err-msg', summary);
+          var panel = buildErrorPanel(what);
+          var details = textButton('', 'Details', function () {
+            var expanded = panel.hidden;
+            panel.hidden = !expanded;
+            message.textContent = expanded ? 'Dashboard error' : summary;
+            details.textContent = expanded ? 'Hide details' : 'Details';
+            details.setAttribute('aria-expanded', String(expanded));
+          });
+          details.setAttribute('aria-expanded', 'false');
+          details.setAttribute('aria-controls', panel.id);
+          var reload = textButton('', 'Reload', function () {
+            location.reload();
+          });
+          var row = element('div', 'err-row');
+          row.append(message, details, reload, textButton('', 'Dismiss', onDismiss));
+          bar.append(row, panel);
+          return bar;
+        }
+
+        // --err-h moves the page and the sticky header down by exactly the bar's height
+        function reserveHeight(bar) {
+          function fit() {
+            document.documentElement.style.setProperty('--err-h', bar.offsetHeight + 'px');
+          }
+          fit();
+          var sizes = new ResizeObserver(fit);
+          sizes.observe(bar);
+          return function () {
+            sizes.disconnect();
+            document.documentElement.style.removeProperty('--err-h');
+          };
         }
 
         // After boot the same message twice running is swallowed: a throw inside the poll would reopen it forever.
         var lastBanner = '';
+        var closeBanner = null;
         function runtimeBanner(what) {
           if (what === lastBanner) {
             return;
           }
           lastBanner = what;
-          var previous = document.getElementById('errBanner');
-          if (previous) {
-            previous.remove();
+          if (closeBanner) {
+            closeBanner();
           }
-          var bar = document.createElement('div');
-          bar.id = 'errBanner';
-          var msg = document.createElement('span');
-          msg.className = 'err-msg';
-          msg.textContent = 'Something on this page stopped working: ' + what.split('\n')[0];
-          var details = document.createElement('button');
-          details.type = 'button';
-          details.textContent = 'Details';
-          var reload = document.createElement('button');
-          reload.type = 'button';
-          reload.textContent = 'Reload';
-          reload.onclick = function () {
-            location.reload();
-          };
-          var dismiss = document.createElement('button');
-          dismiss.type = 'button';
-          dismiss.textContent = 'Dismiss';
-          var row = document.createElement('div');
-          row.className = 'err-row';
-          row.appendChild(msg);
-          row.appendChild(details);
-          row.appendChild(reload);
-          row.appendChild(dismiss);
-          var pre = document.createElement('pre');
-          pre.className = 'err-detail';
-          pre.textContent = what + '\n\n' + probe();
-          pre.hidden = true;
-          details.onclick = function () {
-            pre.hidden = !pre.hidden;
-          };
-          bar.appendChild(row);
-          bar.appendChild(pre);
+          var bar = buildErrorBar(what, function () {
+            closeBanner();
+          });
           document.body.appendChild(bar);
-          // --err-h moves the page and the sticky header down by exactly the row's height
-          var fit = function () {
-            document.documentElement.style.setProperty('--err-h', row.offsetHeight + 'px');
-          };
-          fit();
-          if (window.ResizeObserver) {
-            new ResizeObserver(fit).observe(row);
-          }
-          dismiss.onclick = function () {
+          var releaseHeight = reserveHeight(bar);
+          closeBanner = function () {
+            releaseHeight();
             bar.remove();
-            document.documentElement.style.removeProperty('--err-h');
+            closeBanner = null;
           };
         }
 
         function show(what) {
-          if (document.body && document.body.classList.contains('booted')) {
+          if (isBooted()) {
             runtimeBanner(what);
           } else {
             bootFailure(what);
@@ -194,11 +388,8 @@
         });
         // a module can also fail without throwing anything the handlers above see
         setTimeout(function () {
-          if (!document.body || !document.body.classList.contains('booted')) {
-            var pre = bootFailure('Timed out: the app never finished booting.');
-            if (pre && document.body) {
-              removeOnceBooted(pre);
-            }
+          if (!isBooted()) {
+            slowBoot();
           }
         }, 12000);
       })();

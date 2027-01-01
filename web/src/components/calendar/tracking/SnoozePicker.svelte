@@ -1,14 +1,16 @@
 <script lang="ts">
   /* Ultra's seelie-style one-line snooze picker: the stops are every server reset from the next one up to the
-     row's snoozeMax, plus snoozeMax itself; < > step a day, << >> jump to either end. Escape (through the dialog
-     stack, above any modal), a press outside, a scroll that moves its button or a resize close it. It grows out of
-     its button and shrinks back into it. */
+     row's snoozeMax, plus snoozeMax itself; single chevrons step one stop, double ones jump to either end, and a
+     lone stop has none. Escape (through the dialog stack, above any modal), a press outside, a scroll that moves its
+     button or a resize close it. It grows out of its button and shrinks back into it. */
   import { onMount } from 'svelte';
   import Icon from '../../icons/Icon.svelte';
   import { offsetHours, snooze } from '../../../lib/calendar/calendar.svelte';
-  import { snoozeLabel, snoozeStops } from '../../../lib/calendar/reminders/calendarSnooze';
+  import { snoozeRemaining, snoozeStops, snoozeTarget } from '../../../lib/calendar/reminders/calendarSnooze';
+  import type { BuiltinName } from '../../../lib/icons/iconsBuiltin';
   import type { CalendarRow } from '../../../lib/calendar/calendarTypes';
   import { clock } from '../../../lib/dashboard/live.svelte';
+  import { errorBarHeight } from '../../../lib/dialogs/errorBar';
   import { registerDialog } from '../../../lib/dialogs/modalStack';
   import { closeSnoozePicker } from '../../../lib/calendar/reminders/snoozePicker.svelte';
   import { PHONE } from '../../../lib/mobile/phoneNav.svelte';
@@ -28,7 +30,9 @@
   const MOVED_PX = 1;
 
   const stops = $derived(snoozeStops(row.snoozeMax, offsetHours(row.game), Date.now() / 1000));
+  const hasChoice = $derived(stops.length > 1);
   let index = $state(0);
+  const shown = $derived(snoozeTarget(stops[index]));
   let pop: HTMLDivElement;
   let goButton: HTMLButtonElement;
   let top = $state(0);
@@ -41,17 +45,18 @@
   function place(): void {
     const at = anchor.getBoundingClientRect();
     placedAt = at;
+    const highest = errorBarHeight() + EDGE;
     // the laid-out size: the box on screen is still growing
     const size = { width: pop.offsetWidth, height: pop.offsetHeight };
     const besideLeft = at.right + GAP;
     if (!window.matchMedia(PHONE).matches && ((besideLeft + size.width) <= (window.innerWidth - EDGE))) {
       left = besideLeft;
-      top = Math.max(EDGE, Math.min(at.top + ((at.height - size.height) / 2), window.innerHeight - size.height - EDGE));
+      top = Math.max(highest, Math.min(at.top + ((at.height - size.height) / 2), window.innerHeight - size.height - EDGE));
       growFrom(at);
       return;
     }
     const below = (window.innerHeight - at.bottom) >= (size.height + EDGE);
-    top = Math.max(EDGE, below ? (at.bottom + GAP) : (at.top - size.height - GAP));
+    top = Math.max(highest, below ? (at.bottom + GAP) : (at.top - size.height - GAP));
     left = Math.max(EDGE, Math.min(at.left, window.innerWidth - size.width - EDGE));
     growFrom(at);
   }
@@ -104,11 +109,22 @@
   }
 </script>
 
-<div class="snooze-pop" bind:this={pop} style:top="{top}px" style:left="{left}px" style:z-index={LAYER} style:transform-origin={origin} transition:popTransition|global data-testid="snooze-picker">
+{#snippet nav(glyph: BuiltinName, label: string, to: number, disabled: boolean)}
+  <button type="button" class="snooze-nav" title={label} aria-label={label} {disabled} onclick={() => step(to)}><Icon {glyph} size="16px" /></button>
+{/snippet}
+
+<div class="snooze-pop" class:has-nav={hasChoice} bind:this={pop} style:top="{top}px" style:left="{left}px" style:z-index={LAYER} style:transform-origin={origin} transition:popTransition|global data-testid="snooze-picker">
   <button type="button" class="snooze-go" bind:this={goButton} onclick={pick}><Icon glyph="snooze" size="15px" /><span>Snooze</span></button>
-  <button type="button" class="snooze-nav" title="Soonest" disabled={index === 0} onclick={() => step(0)}>&lt;&lt;</button>
-  <button type="button" class="snooze-nav" title="One day less" disabled={index === 0} onclick={() => step(index - 1)}>&lt;</button>
-  <span class="snooze-at">{snoozeLabel(stops[index], clock.now)}</span>
-  <button type="button" class="snooze-nav" title="One day more" disabled={index === stops.length - 1} onclick={() => step(index + 1)}>&gt;</button>
-  <button type="button" class="snooze-nav" title="Until it ends" disabled={index === stops.length - 1} onclick={() => step(stops.length - 1)}>&gt;&gt;</button>
+  {#if hasChoice}
+    {@render nav('chevronsLeft', 'Earliest time', 0, index === 0)}
+    {@render nav('chevronLeft', 'Earlier', index - 1, index === 0)}
+  {/if}
+  <div class="snooze-at">
+    <span class="snooze-date">{shown.day} &middot; {shown.time}</span>
+    <span class="snooze-in">{snoozeRemaining(stops[index], clock.now)}</span>
+  </div>
+  {#if hasChoice}
+    {@render nav('chevron', 'Later', index + 1, index === (stops.length - 1))}
+    {@render nav('chevronsRight', 'Latest time', stops.length - 1, index === (stops.length - 1))}
+  {/if}
 </div>

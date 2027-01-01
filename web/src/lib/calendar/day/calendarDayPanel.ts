@@ -3,7 +3,7 @@
    items can be ticked done from there, and stepping a day back or forward. A banner window belongs to no account:
    it is listed under its game, before the accounts. Times are milliseconds, days the browser's own. */
 
-import { KINDS, type DayChip, type Occurrence } from '../month/calendarMonth';
+import { KINDS, type ChipKind, type DayChip, type MonthFilter, type Occurrence } from '../month/calendarMonth';
 import { LOCALE } from '../rows/calendarRows';
 import type { CalendarPayload, CalendarRow, GameKey, TrackedAccount } from '../calendarTypes';
 
@@ -55,21 +55,40 @@ export function clockTime(ms: number): string {
   return new Date(ms).toLocaleTimeString(LOCALE, { hour: '2-digit', minute: '2-digit' });
 }
 
-/** "starts 10:00", "ends 03:59", "10:00 - 20:00" (one occurrence inside the day) or "refreshes 04:00". */
-export function chipTime(chip: DayChip): string {
-  const { startsAt, endsAt } = chip;
-  if ((startsAt !== null) && (endsAt !== null)) {
-    return (startsAt < endsAt) ? `${clockTime(startsAt)} - ${clockTime(endsAt)}` : `refreshes ${clockTime(startsAt)}`;
-  }
-  if (startsAt !== null) {
-    return `starts ${clockTime(startsAt)}`;
-  }
-  return `ends ${clockTime(endsAt ?? chip.occurrence.end)}`;
+export interface ChipTime {
+  /** what happens at that time, '' for a range */
+  label: string;
+  time: string;
 }
 
-export function chipKind(chip: DayChip): string {
-  const label = KINDS.find(([kind]) => kind === chip.occurrence.kind)?.[1] ?? '';
-  return chip.occurrence.projected ? `${label} (projected)` : label;
+/** Starts, Ends or Refreshes with its time, or the range of an occurrence that fits inside the day. */
+export function chipTime(chip: DayChip): ChipTime {
+  const { startsAt, endsAt } = chip;
+  if ((startsAt !== null) && (endsAt !== null)) {
+    return (startsAt < endsAt)
+      ? { label: '', time: `${clockTime(startsAt)} - ${clockTime(endsAt)}` }
+      : { label: 'Refreshes', time: clockTime(startsAt) };
+  }
+  if (startsAt !== null) {
+    return { label: 'Starts', time: clockTime(startsAt) };
+  }
+  return { label: 'Ends', time: clockTime(endsAt ?? chip.occurrence.end) };
+}
+
+export function kindLabel(kind: ChipKind): string {
+  return KINDS.find(([each]) => each === kind)?.[1] ?? '';
+}
+
+/** What the month's filters leave out of the day, in words. The game is not here: its own buttons show it. */
+export function activeFilters(filter: MonthFilter, showEnds: boolean): string[] {
+  const active = (filter.kind === '') ? [] : [`${kindLabel(filter.kind)} only`];
+  if (!showEnds) {
+    active.push('End dates hidden');
+  }
+  if (!filter.projected) {
+    active.push('Projected hidden');
+  }
+  return active;
 }
 
 /** One account's row to tick done from this occurrence: only the item's own current window, since done completes
@@ -88,6 +107,6 @@ export function shiftDay(dayStart: number, by: number): number {
   return new Date(day.getFullYear(), day.getMonth(), day.getDate() + by).getTime();
 }
 
-export function dayTitle(dayStart: number): string {
-  return new Date(dayStart).toLocaleDateString(LOCALE, { weekday: 'long', day: 'numeric', month: 'long' });
+export function dayTitle(dayStart: number, width: 'long' | 'short' = 'long'): string {
+  return new Date(dayStart).toLocaleDateString(LOCALE, { weekday: width, day: 'numeric', month: width });
 }

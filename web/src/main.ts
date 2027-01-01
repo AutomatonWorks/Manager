@@ -28,6 +28,7 @@ import './styles/tour.css';
 import './styles/headings.css';
 import './styles/phone.css';
 import './styles/updateCard.css';
+import './styles/errorBarSpace.css';
 
 const target = document.getElementById('app');
 if (target === null) {

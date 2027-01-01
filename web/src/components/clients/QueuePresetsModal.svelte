@@ -1,14 +1,18 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import Modal from '../modal/Modal.svelte';
-  import { errorText, request } from '../../lib/api';
+  import { errorText, request, type ClientInfo } from '../../lib/api';
   import { queueOf, setQueue, type QueueStep } from '../../lib/dashboard/dashboardState.svelte';
+  import { entryOf, stepMode, stepNumber } from '../../lib/runs/queue/queueSteps';
+  import { gameName } from '../../lib/runs/report/runReport';
 
   type Presets = Record<string, QueueStep[]>;
   type Action = 'Load' | 'Delete' | 'Replace';
   const TIMEOUT_MS = 10000;
 
-  let { clientId, onclose }: { clientId: string; onclose: () => void } = $props();
+  let { client, onclose }: { client: ClientInfo; onclose: () => void } = $props();
+  const clientId = $derived(client.clientId);
+  const host = $derived(client.name || clientId);
   const path = $derived(`/api/clients/${encodeURIComponent(clientId)}/queue_presets`);
   const queue = $derived(queueOf(clientId));
   let presets = $state.raw<Presets | null>(null);
@@ -19,6 +23,10 @@
   const keys = $derived(Object.keys(presets ?? {}).sort((a, b) => a.localeCompare(b)));
 
   onMount(() => { void refresh(); });
+
+  function stepCount(count: number): string {
+    return `${count} ${count === 1 ? 'step' : 'steps'}`;
+  }
 
   async function refresh(): Promise<void> {
     busy = true;
@@ -89,6 +97,7 @@
   {#snippet head()}
     <h2 id="queuePresetsTitle">Queue presets</h2>
     <span class="spacer"></span>
+    <span class="sub host" title={host}>{host}</span>
     <button class="icon quiet" disabled={busy && (presets !== null)} aria-label="Close" onclick={close}>&times;</button>
   {/snippet}
   <div class="modal-body">
@@ -111,10 +120,25 @@
           Replace "{pending.key}" with the current queue?
         {/if}
       </p>
+      {#if pending.action === 'Load'}
+        {@const steps = presets[pending.key]}
+        <ol class="preview">
+          {#each steps as step, index (index)}
+            <li>
+              <span class="sub">{stepNumber(steps, index) ?? 'Off'}</span>
+              <strong>{gameName(step.automaton)}</strong>
+              <span class="sub">{stepMode(step, entryOf(step, client.automatons))}</span>
+            </li>
+          {/each}
+        </ol>
+      {/if}
     {:else}
       {#if queue.length}
         <form onsubmit={(event) => { event.preventDefault(); save(); }}>
-          <label for="presetName">Save current queue</label>
+          <div class="save-heading">
+            <label for="presetName">Save current queue</label>
+            <span class="sub">{stepCount(queue.length)}</span>
+          </div>
           <div class="save-row">
             <input id="presetName" type="text" placeholder="Preset name" maxlength="60" disabled={busy} bind:value={name} />
             <button type="submit" class="primary" disabled={busy || !name.trim()}>Save</button>
@@ -123,15 +147,15 @@
       {/if}
       {#if keys.length}
         {#each keys as key (key)}
-          {@const count = presets[key].length}
           <div class="preset">
             <button class="load" disabled={busy} aria-label={`Load ${key}`}
               onclick={() => queue.length ? (pending = { action: 'Load', key }) : load(key)}>
               <span>{key}</span>
-              <span class="sub">{count} {count === 1 ? 'step' : 'steps'}</span>
+              <span class="sub">{stepCount(presets[key].length)}</span>
               <span>Load</span>
             </button>
-            <button disabled={busy} aria-label={`Delete ${key}`} onclick={() => (pending = { action: 'Delete', key })}>Delete</button>
+            <button class="icon queue-del" disabled={busy} title={`Delete ${key}`} aria-label={`Delete ${key}`}
+              onclick={() => (pending = { action: 'Delete', key })}>&times;</button>
           </div>
         {/each}
       {:else if !queue.length}
@@ -150,10 +174,44 @@
 </Modal>
 
 <style>
-  .save-row, .preset, .load {
+  .host {
+    max-width: 45%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .save-heading, .save-row, .preset, .load {
     display: flex;
     align-items: center;
     gap: 8px;
+  }
+
+  .save-heading {
+    justify-content: space-between;
+  }
+
+  .save-heading label, .preview strong {
+    color: var(--heading);
+    font-weight: 600;
+  }
+
+  .preview {
+    list-style: none;
+    padding: 0;
+    margin: 0;
+  }
+
+  .preview li {
+    display: grid;
+    grid-template-columns: 3ch 1fr 1fr;
+    gap: 8px;
+    margin-top: 10px;
+    overflow-wrap: anywhere;
+  }
+
+  .preview li > :last-child {
+    text-align: right;
   }
 
   .save-row, .preset + .preset {

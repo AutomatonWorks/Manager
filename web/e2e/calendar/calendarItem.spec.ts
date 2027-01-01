@@ -248,20 +248,3 @@ for (const [label, width] of [['desktop', 1280], ['phone', 360]] as const) {
     }
   });
 }
-
-test("Import prefills a new item and refuses another game's", async ({ page }) => {
-  await page.goto('/');
-  await expect(zzzCard(page)).toBeVisible({ timeout: 15_000 });
-  await zzzCard(page).getByRole('button', { name: 'Add a new item' }).click();
-  await itemDialog(page).getByRole('button', { name: 'Import from JSON' }).click();
-  const popup = page.locator('#jsonModal');
-  const start = Math.floor(Date.now() / 1000) + 86400;
-  await popup.locator('textarea').fill(JSON.stringify({ game: 'hsr', category: 'event', name: 'x', start_time: start, end_time: start + 60 }));
-  await popup.getByRole('button', { name: 'Save' }).click();
-  await expect(popup.getByRole('alert')).toContainText("can't import it here");
-  await popup.locator('textarea').fill(JSON.stringify({ game: 'zzz', category: 'event', name: 'Imported', start_time: start, end_time: start + 60 }));
-  await popup.getByRole('button', { name: 'Save' }).click();
-  await expect(popup).toHaveCount(0);
-  await expect(itemDialog(page).getByLabel('Message')).toHaveValue('Imported');
-  await expect(itemDialog(page).getByRole('button', { name: 'Event' })).toHaveAttribute('aria-pressed', 'true');
-});

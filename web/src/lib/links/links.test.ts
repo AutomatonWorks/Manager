@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildLinkFields, formGames, hasGameUrls, linkForm, typeChoices } from './linkForm';
+import { buildLinkFields, formGames, gameUrlCount, linkErrors, linkForm, typeChoices } from './linkForm';
 import { bannerLinksFor, clampIconSize, generalLinks, iconSrc, linkGameEntries, noteLinksFor, pullTrackers } from './linkDisplay';
 import type { HeaderLink, LinkFields } from './linksApi';
 import { applyDraft, beginDraft, moveLink, putLink, removeLink, type LinksWriter } from './linksDraft';
@@ -148,11 +148,21 @@ describe('the link form', () => {
 
   it('needs a name and a URL or a per-game link, and drops blank game URLs', () => {
     const form = linkForm(null, '', ORDER);
+    form.name = '  ';
+    expect(linkErrors(form)).toEqual({ name: 'Enter a name.', url: 'Enter a URL or add a per-game link.' });
     form.name = ' Wiki ';
-    expect(buildLinkFields(form)).toBe('Enter a name and a URL (or at least one per-game link).');
+    form.gameUrls.hsr = '  ';
+    expect(gameUrlCount(form)).toBe(0);
+    expect(linkErrors(form)).toEqual({ name: '', url: 'Enter a URL or add a per-game link.' });
     form.gameUrls.zzz = ' https://wiki.example/zzz ';
-    expect(hasGameUrls(form)).toBe(true);
+    expect(gameUrlCount(form)).toBe(1);
+    expect(linkErrors(form)).toEqual({ name: '', url: '' });
     expect(buildLinkFields(form)).toEqual({ name: 'Wiki', url: '', favicon: '', type: '', gameLinks: { zzz: 'https://wiki.example/zzz' } });
+  });
+
+  it('keeps the general URL while per-game links are in use', () => {
+    const form = linkForm(link('a', { gameLinks: { zzz: 'https://a.example/zzz' } }), '', ORDER);
+    expect(buildLinkFields(form)).toMatchObject({ url: 'https://a.example/', gameLinks: { zzz: 'https://a.example/zzz' } });
   });
 
   it('keeps a type this manager does not offer', () => {

@@ -59,10 +59,10 @@ function parseObject(raw: string): Record<string, unknown> | string {
   try {
     parsed = JSON.parse(raw);
   } catch (error) {
-    return `Invalid JSON: ${(error as Error).message}`;
+    return `Invalid JSON: ${(error as Error).message}. Fix it or paste the whole event again.`;
   }
   if ((parsed === null) || (typeof parsed !== 'object') || Array.isArray(parsed)) {
-    return 'Expected a JSON object.';
+    return 'Paste a single event, from { to }.';
   }
   return parsed as Record<string, unknown>;
 }
@@ -82,7 +82,7 @@ function brokenRule(obj: Record<string, unknown>, name: string, now: number): st
     return 'end_time must be after start_time.';
   }
   if ((Math.abs(obj.start_time - now) > FIVE_YEARS) || (Math.abs(obj.end_time - now) > FIVE_YEARS)) {
-    return 'start_time/end_time are out of a sane range.';
+    return 'start_time and end_time must be within 5 years of today.';
   }
   for (const key of ['red_h', 'amber_h', 'lead_h']) {
     if (!inRange(obj[key], 0, 999)) {
@@ -102,15 +102,18 @@ function brokenRule(obj: Record<string, unknown>, name: string, now: number): st
   return '';
 }
 
-/** Validates pasted JSON for expectedGame; labels name the games in the error. */
+/** Validates pasted JSON for expectedGame; labels name the games on the dashboard, the ones an error can point to. */
 export function parseItemJson(raw: string, expectedGame: GameKey, labels: Record<string, string>, now: number): ImportResult {
   const obj = parseObject(raw);
   if (typeof obj === 'string') {
     return { ok: false, error: obj };
   }
   if (obj.game !== expectedGame) {
-    const got = obj.game ? (labels[String(obj.game)] ?? String(obj.game)) : 'an unknown game';
-    return { ok: false, error: `This item is for ${got}, not ${labels[expectedGame] ?? expectedGame} - can't import it here.` };
+    const shown = (typeof obj.game === 'string') && Object.hasOwn(labels, obj.game);
+    return {
+      ok: false,
+      error: shown ? `Open New item in ${labels[obj.game as string]} to import this event.` : `game must be "${expectedGame}" to import this event here.`,
+    };
   }
   const name = (typeof obj.name === 'string') ? obj.name.trim() : '';
   const error = brokenRule(obj, name, now);

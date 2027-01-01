@@ -24,31 +24,33 @@ export function routeText(route: Route | null): string {
   return (route === null) ? '' : ROUTE_TEXT[route];
 }
 
-/** "960x540 - H264 (hardware)": the parts the browser did not report are left out. */
-export function pictureLine(figures: StreamFigures): string {
-  const parts: string[] = [];
-  if (figures.width > 0) {
-    parts.push(`${figures.width}x${figures.height}`);
-  }
-  if (figures.codec !== '') {
-    const decoder = (figures.hardware === null) ? '' : figures.hardware ? ' (hardware)' : ' (software)';
-    parts.push(`${figures.codec}${decoder}`);
-  }
-  return parts.join(' - ');
+/** One line under the graphs; a side the browser did not report is ''. */
+export interface FootRow {
+  left: string;
+  right: string;
 }
 
-export function linkLine(figures: StreamFigures): string {
-  const parts = [`Loss ${figures.lossPercent.toFixed(1)}%`];
-  if (figures.bufferMs !== null) {
-    parts.push(`Buffer ${Math.round(figures.bufferMs)} ms`);
+function codecText(figures: StreamFigures): string {
+  if ((figures.codec === '') || (figures.hardware === null)) {
+    return figures.codec;
   }
-  return parts.join(' - ');
+  return `${figures.codec} (${figures.hardware ? 'hardware' : 'software'})`;
 }
 
-/** "Audio 96 kbps - Loss 0.0%", "" when the stream has no sound. */
-export function audioLine(figures: StreamFigures): string {
-  if (figures.audio === null) {
-    return '';
+/** The picture, the video link and the sound; a row with nothing to say is left out. */
+export function footRows(figures: StreamFigures): FootRow[] {
+  const rows: FootRow[] = [
+    { left: (figures.width > 0) ? `${figures.width}x${figures.height}` : '', right: codecText(figures) },
+    {
+      left: `Video loss ${figures.lossPercent.toFixed(1)}%`,
+      right: (figures.bufferMs === null) ? '' : `Buffer ${Math.round(figures.bufferMs)} ms`,
+    },
+  ];
+  if (figures.audio !== null) {
+    rows.push({
+      left: `Audio loss ${figures.audio.lossPercent.toFixed(1)}%`,
+      right: `${Math.round(figures.audio.bitrate / 1000)} kbps`,
+    });
   }
-  return `Audio ${Math.round(figures.audio.bitrate / 1000)} kbps - Loss ${figures.audio.lossPercent.toFixed(1)}%`;
+  return rows.filter((row) => (row.left !== '') || (row.right !== ''));
 }

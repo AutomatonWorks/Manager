@@ -1,6 +1,12 @@
-/* The shared confirm / error dialog (Ultra's askConfirm / showError / openAlert) and the text input (askInput). There are
+/* The shared confirm / error dialog (Ultra's askConfirm / showError / openAlert) and the MAC field (askMac). There are
    no toasts: they go away unread, far from where the user is looking. What happened shows on the thing it happened to,
    and a failure with no such place goes to the dialog. */
+
+/** A time on a line of its own under the text: what it measures on the left, the time on the right. */
+export interface DialogTiming {
+  label: string;
+  time: string;
+}
 
 export interface DialogRequest {
   title: string;
@@ -12,27 +18,35 @@ export interface DialogRequest {
   busy: boolean;
   /** the OK button in the danger colour, for a question whose answer cannot be taken back */
   danger?: boolean;
+  /** a warning under the text, in amber */
+  notice?: string | null;
+  /** the address a wake packet went to, on a line of its own above the timing */
+  targetMac?: string | null;
+  timing?: DialogTiming | null;
   resolve: (ok: boolean) => void;
 }
 
 export interface InputRequest {
-  title: string;
-  desc: string;
+  host: string;
+  /** the MAC the PC itself reports, '' before any */
+  reported: string;
+  /** the override already set, '' without one */
   value: string;
-  /** hex only, grouped XX:XX:XX:XX:XX:XX as it is typed */
-  mac: boolean;
   resolve: (value: string | null) => void;
 }
 
 export interface PickOption {
   value: string;
   label: string;
+  /** what pressing the row does, on its right */
+  action: string;
+  danger?: boolean;
 }
 
-/** A list of buttons, one per choice (Ultra's askPick): pressing one IS the confirmation. */
+/** A list of rows, one per choice (Ultra's askPick): pressing one IS the confirmation. */
 export interface PickRequest {
   title: string;
-  desc: string;
+  host: string;
   options: PickOption[];
   resolve: (value: string | null) => void;
 }
@@ -52,14 +66,21 @@ function open(request: Omit<DialogRequest, 'resolve' | 'busy'>): Promise<boolean
 /** A status with no question and no promise, for something already under way: with busy, a spinner and no OK until
     alertUpdate turns it into an ordinary message. One dialog, not one that closes and a second that opens. Returns
     the dialog, which is still the one showing while `dialog.current` is it. */
-export function openAlert(title: string, desc: string, busy: boolean): DialogRequest {
+export function openAlert(title: string, desc: string, busy: boolean, timing: DialogTiming | null = null): DialogRequest {
   dialog.current?.resolve(false);
-  dialog.current = { title, desc, okLabel: 'OK', cancelLabel: null, busy, resolve: () => {} };
+  dialog.current = { title, desc, okLabel: 'OK', cancelLabel: null, busy, timing, resolve: () => {} };
   return dialog.current;
 }
 
-/** null leaves the title or the text as it is; busy undefined leaves the spinner as it is. */
-export function alertUpdate(title: string | null, desc: string | null, busy?: boolean): void {
+/** null leaves the title or the text as it is; busy undefined leaves the spinner as it is. The timing and
+    the target MAC are always replaced, so a failure that gives none removes them. */
+export function alertUpdate(
+  title: string | null,
+  desc: string | null,
+  busy?: boolean,
+  timing: DialogTiming | null = null,
+  targetMac: string | null = null,
+): void {
   const current = dialog.current;
   if (current === null) {
     return;
@@ -73,13 +94,15 @@ export function alertUpdate(title: string | null, desc: string | null, busy?: bo
   if (busy !== undefined) {
     current.busy = busy;
   }
+  current.timing = timing;
+  current.targetMac = targetMac;
 }
 
-/** The text typed, or null when cancelled. */
-export function askInput(title: string, desc: string, value: string, { mac = false } = {}): Promise<string | null> {
+/** The MAC typed, '' to use the one the PC reports, or null when cancelled. */
+export function askMac(host: string, reported: string, value: string): Promise<string | null> {
   inputDialog.current?.resolve(null);
   return new Promise((resolve) => {
-    inputDialog.current = { title, desc, value, mac, resolve };
+    inputDialog.current = { host, reported, value, resolve };
   });
 }
 
@@ -96,8 +119,20 @@ export function macTyped(text: string): string {
   return hex.match(/.{1,2}/g)?.join(':') ?? '';
 }
 
-export function askConfirm(title: string, desc: string, okLabel = 'OK', cancelLabel = 'Cancel', danger = false): Promise<boolean> {
-  return open({ title, desc, okLabel, cancelLabel, danger });
+/** Takes what macTyped returns. Empty is fine: it clears the override. */
+export function macIncomplete(mac: string): boolean {
+  return (mac !== '') && (mac.length < 'XX:XX:XX:XX:XX:XX'.length);
+}
+
+export function askConfirm(
+  title: string,
+  desc: string,
+  okLabel = 'OK',
+  cancelLabel = 'Cancel',
+  danger = false,
+  notice: string | null = null,
+): Promise<boolean> {
+  return open({ title, desc, okLabel, cancelLabel, danger, notice });
 }
 
 export async function showMessage(title: string, message: string): Promise<void> {
@@ -105,10 +140,10 @@ export async function showMessage(title: string, message: string): Promise<void>
 }
 
 /** The value picked, or null when cancelled. */
-export function askPick(title: string, desc: string, options: PickOption[]): Promise<string | null> {
+export function askPick(title: string, host: string, options: PickOption[]): Promise<string | null> {
   pickDialog.current?.resolve(null);
   return new Promise((resolve) => {
-    pickDialog.current = { title, desc, options, resolve };
+    pickDialog.current = { title, host, options, resolve };
   });
 }
 

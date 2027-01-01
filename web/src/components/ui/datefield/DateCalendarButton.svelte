@@ -1,26 +1,29 @@
 <script lang="ts">
   /* The calendar-month button: a popup that sets Day, Month and Year together. While it is open the arrow keys
-     walk the date a day at a time, across month ends. */
-  import { ARROW_STEPS, MONTH_NAMES } from '../../../lib/dates/datefieldGrid';
-  import { daysInMonth, shiftMonth, stepDate } from '../../../lib/dates/datefieldParts';
+     walk the date by days and weeks, across month ends. */
+  import { CALENDAR_STEPS, MONTH_NAMES, shortDate } from '../../../lib/dates/datefieldGrid';
+  import { currentDate, daysInMonth, shiftMonth, stepDate, type CalendarDate } from '../../../lib/dates/datefieldParts';
   import DateMonthLead from './DateMonthLead.svelte';
   import DatePopup from './DatePopup.svelte';
 
   interface Props {
-    /** the set date; null parts fall back to `today` */
+    /** the set date; null parts fall back to `month` */
     y: number | null;
     m: number | null;
     d: number | null;
-    today: { y: number; m: number };
+    month: { y: number; m: number };
+    /** the zone "today" is read in; null = the browser's */
+    utcOffsetHours: number | null;
     disabled: boolean;
     onpick: (y: number, m: number, d: number) => void;
   }
 
-  let { y, m, d, today, disabled, onpick }: Props = $props();
+  let { y, m, d, month, utcOffsetHours, disabled, onpick }: Props = $props();
 
   let button: HTMLButtonElement | undefined = $state();
   let open = $state(false);
   let view = $state({ y: 1, m: 1 });
+  let today: CalendarDate = $state.raw({ y: 1, m: 1, d: 1 });
 
   const dayCount = $derived(daysInMonth(view.y, view.m));
   const days = $derived(Array.from({ length: dayCount }, (_, index) => index + 1));
@@ -29,12 +32,13 @@
     if (disabled) {
       return;
     }
-    view = { y: y ?? today.y, m: m ?? today.m };
+    view = { y: y ?? month.y, m: m ?? month.m };
+    today = currentDate(utcOffsetHours);
     open = true;
   }
 
   function onKeyDown(event: KeyboardEvent): void {
-    const step = ARROW_STEPS[event.key];
+    const step = CALENDAR_STEPS[event.key];
     if ((step === undefined) || !open) {
       return;
     }
@@ -44,8 +48,8 @@
     view = { y: next.y, m: next.m };
   }
 
-  function pickDay(day: number): void {
-    onpick(view.y, view.m, day);
+  function pick(date: CalendarDate): void {
+    onpick(date.y, date.m, date.d);
     open = false;
   }
 </script>
@@ -79,15 +83,24 @@
     <div class="datefield-cal-grid">
       <DateMonthLead year={view.y} month={view.m} />
       {#each days as day (day)}
+        {@const selected = (y === view.y) && (m === view.m) && (d === day)}
+        {@const isToday = (today.y === view.y) && (today.m === view.m) && (today.d === day)}
         <button
           type="button"
           class="datefield-cell"
-          class:active={(y === view.y) && (m === view.m) && (d === day)}
-          onclick={() => pickDay(day)}
+          class:active={selected}
+          class:today={isToday}
+          aria-pressed={selected}
+          aria-current={isToday ? 'date' : undefined}
+          onclick={() => pick({ y: view.y, m: view.m, d: day })}
         >
           {day}
         </button>
       {/each}
+    </div>
+    <div class="datefield-cal-foot">
+      <button type="button" onclick={() => pick(today)}>Today</button>
+      <span>{shortDate(today)}</span>
     </div>
   </DatePopup>
 {/if}

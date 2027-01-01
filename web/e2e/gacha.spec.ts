@@ -1,4 +1,4 @@
-import { expect, test, type Page, type Route } from './test';
+import { expect, test, type Locator, type Page, type Route } from './test';
 
 // Export pull history on a banner card: the local PC is given an invented automaton whose game is Star Rail, and the
 // agent's replies are mocked, since the real export runs stardb.gg's script in PowerShell on a Windows PC.
@@ -14,11 +14,18 @@ const MANIFEST = {
   launchModes: [{ key: 'log_in', label: 'Log in', needsStage: false, endsInGame: true }],
 };
 
+const OTHER_PC = 'other-pc';
 const MAIN = { id: '0', name: 'Main' };
 const ALT = { id: '1', name: 'Alt' };
 
 interface Agent {
   sent: string[];
+  /** the PC each of those went to */
+  targets?: string[];
+  /** overrides the state the game was opened with */
+  gameState?: 'open' | 'closed';
+  /** another PC, online with the game open */
+  otherPc?: boolean;
   runs?: unknown[];
   /** the automaton's account slots */
   accounts?: object[];
@@ -29,6 +36,8 @@ interface Agent {
   /** the accounts are refused, once this settles */
   answered?: Promise<void>;
   accountModes?: string[];
+  /** the header links, one pull tracker unless given */
+  links?: object[];
   result: Record<string, unknown>;
 }
 
@@ -43,11 +52,15 @@ function automaton(state: 'open' | 'closed', accountModes = ['log_in']): object 
 
 /** The header links, as the mocked /api/links holds them: a POST (Add tracker) appends one. */
 async function open(page: Page, agent: Agent, gameState: 'open' | 'closed' = 'open'): Promise<object[]> {
-  const links: object[] = [TRACKER];
+  const links: object[] = [...(agent.links ?? [TRACKER])];
   await page.route('**/api/clients', async (route: Route) => {
     const response = await route.fetch();
     const body = await response.json();
-    body.clients[0].automatons = [automaton(gameState, agent.accountModes)];
+    body.clients[0].automatons = [automaton(agent.gameState ?? gameState, agent.accountModes)];
+    if (agent.otherPc) {
+      const other = { ...body.clients[0], clientId: OTHER_PC, name: OTHER_PC, automatons: [automaton('open', agent.accountModes)] };
+      body.clients.push(other);
+    }
     await route.fulfill({ response, json: body });
   });
   await page.route('**/api/clients/*/command', async (route: Route) => {
@@ -62,6 +75,7 @@ async function open(page: Page, agent: Agent, gameState: 'open' | 'closed' = 'op
       return;
     }
     agent.sent.push(action);
+    agent.targets?.push(new URL(route.request().url()).pathname.split('/')[3]);
     if (action === 'run') {
       agent.runs?.push(data);
       await route.fulfill({ json: { ok: true, result: { ok: true } } });
@@ -170,9 +184,117 @@ test('pressing a button under the link brings up no scrollbar', async ({ page })
   await page.mouse.down();
   await expect(copy).toHaveCSS('transform', 'matrix(1, 0, 0, 1, 0, 1)');
   // the headless browser draws no scrollbars, so what is checked is that there is nothing to scroll
-  const spare = await page.locator('#gachaModal .json-foot').evaluate((foot) => foot.scrollHeight - foot.clientHeight);
+  const spare = await page.locator('#gachaModal .modal-body').evaluate((body) => body.scrollHeight - body.clientHeight);
   await page.mouse.up();
   expect(spare).toBe(0);
+});
+
+/** The result popup at its final size. */
+async function showResult(page: Page, url: string, links?: object[]): Promise<Locator> {
+  const agent: Agent = { sent: [], links, result: { running: false, ok: true, url, output: '', error: '', hint: '', recognized: false } };
+  await open(page, agent);
+  await exportButton(page).click();
+  const popup = page.getByRole('dialog', { name: 'Warp history', exact: true });
+  await expect(popup.getByRole('textbox')).toHaveValue(url, { timeout: 10_000 });
+  await expect(popup).toHaveCSS('width', '650px');
+  await expect(popup.locator('.modal-ghost')).toHaveCount(0);
+  return popup;
+}
+
+async function boxOf(locator: Locator): Promise<{ x: number; y: number; width: number; height: number }> {
+  const box = await locator.boundingBox();
+  if (box === null) {
+    throw new Error('not on screen');
+  }
+  return box;
+}
+
+function hiddenLines(box: Locator): Promise<number> {
+  return box.evaluate((node) => node.scrollHeight - node.clientHeight);
+}
+
+function longUrl(length: number): string {
+  return URL_FOUND.padEnd(length, 'x');
+}
+
+test('a tracker button copies the link, opens the tracker and keeps its size', async ({ page, context }) => {
+  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+  await context.route(`${TRACKER.url}/**`, (route) => route.fulfill({ contentType: 'text/html', body: 'tracker' }));
+  const popup = await showResult(page, URL_FOUND);
+  const heading = popup.getByRole('heading', { name: 'Copy link and open tracker' });
+  const copy = popup.getByRole('button', { name: 'Copy link', exact: true });
+  const tracker = popup.locator('.gacha-sites button');
+  await expect(tracker).toHaveAccessibleName('Copy and open Test Tracker');
+  await expect(tracker.locator('.idle')).toHaveText('Test Tracker');
+  await expect(tracker).not.toHaveClass(/primary/);
+  await expect(copy).toHaveClass(/primary/);
+
+  const text = await boxOf(popup.getByRole('textbox'));
+  const headingBox = await boxOf(heading);
+  const copyBox = await boxOf(copy);
+  const trackerBox = await boxOf(tracker);
+  expect(copyBox.y - (text.y + text.height)).toBeCloseTo(12, 0);
+  expect(copyBox.x + copyBox.width).toBeCloseTo(text.x + text.width, 0);
+  expect(headingBox.x).toBeCloseTo(text.x, 0);
+  expect(trackerBox.x).toBeCloseTo(text.x, 0);
+  expect(trackerBox.y).toBeGreaterThan(copyBox.y + copyBox.height);
+
+  const opened = context.waitForEvent('page');
+  await tracker.click();
+  await expect(tracker).toHaveAccessibleName('Copied');
+  expect(await boxOf(tracker)).toEqual(trackerBox);
+  const site = await opened;
+  await expect(site).toHaveURL(`${TRACKER.url}/`);
+  await site.close();
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(URL_FOUND);
+});
+
+test('without trackers only Copy link shows, on the right', async ({ page }) => {
+  const popup = await showResult(page, URL_FOUND, []);
+  await expect(popup.locator('.gacha-copy button')).toHaveCount(1);
+  await expect(popup.getByRole('heading')).toHaveText(['Warp history']);
+  const text = await boxOf(popup.getByRole('textbox'));
+  const copy = await boxOf(popup.getByRole('button', { name: 'Copy link' }));
+  expect(copy.x + copy.width).toBeCloseTo(text.x + text.width, 0);
+});
+
+test('without a clipboard the link is left to copy by hand', async ({ page }) => {
+  await page.addInitScript(() => Object.defineProperty(window, 'isSecureContext', { value: false }));
+  const popup = await showResult(page, URL_FOUND);
+  await expect(popup.getByText('Select the link and copy it manually.')).toBeVisible();
+  await expect(popup.getByRole('button', { name: 'Add tracker' })).toBeVisible();
+  await expect(popup.getByRole('button', { name: /copy/i })).toHaveCount(0);
+  await expect(popup.getByRole('heading')).toHaveText(['Warp history']);
+});
+
+test('the link box is as tall as the link, also once the window narrows', async ({ page }) => {
+  const name = 'Averylongtrackernamewithoutasinglespace'.repeat(3);
+  const popup = await showResult(page, longUrl(220), [{ ...TRACKER, name }]);
+  const box = popup.getByRole('textbox');
+  const wide = await boxOf(box);
+  expect(wide.height).toBeGreaterThan(50);
+  expect(wide.height).toBeLessThan(166);
+  expect(await hiddenLines(box)).toBe(0);
+
+  await page.setViewportSize({ width: 660, height: 800 });
+  await expect.poll(async () => (await boxOf(popup)).width).toBeLessThan(650);
+  await expect.poll(() => hiddenLines(box)).toBe(0);
+
+  await page.setViewportSize({ width: 360, height: 800 });
+  await expect(box).toHaveCSS('font-size', '16px');
+  await expect.poll(async () => (await boxOf(box)).height).toBeGreaterThan(wide.height);
+  const body = popup.locator('.modal-body');
+  expect(await body.evaluate((node) => node.scrollWidth - node.clientWidth)).toBe(0);
+  const tracker = await boxOf(popup.locator('.gacha-sites button'));
+  expect(tracker.x + tracker.width).toBeLessThanOrEqual(360);
+});
+
+test('a very long link scrolls inside its box', async ({ page }) => {
+  const popup = await showResult(page, longUrl(3000));
+  const box = popup.getByRole('textbox');
+  expect((await boxOf(box)).height).toBe(166);
+  expect(await hiddenLines(box)).toBeGreaterThan(0);
+  await expect(box).toHaveCSS('overflow-y', 'auto');
 });
 
 test('Add tracker adds a pull tracker for this game and its button shows at once', async ({ page }) => {
@@ -185,9 +307,10 @@ test('Add tracker adds a pull tracker for this game and its button shows at once
   const editor = page.getByRole('dialog', { name: 'Add link' });
   await expect(editor.getByLabel('Type')).toHaveValue('pull_tracker');
   await expect(editor.getByTestId('tracker-games-note')).toBeVisible();
+  await expect(editor.getByText('Save in Settings to apply.')).toHaveCount(0);
   await editor.getByLabel('Name').fill('Star Rail Station');
   await editor.getByLabel('Honkai: Star Rail').fill('https://starrailstation.example.invalid/warps');
-  await editor.getByRole('button', { name: 'Add', exact: true }).click();
+  await editor.getByRole('button', { name: 'Add link', exact: true }).click();
   await expect(editor).toHaveCount(0);
   await expect(popup.getByRole('button', { name: 'Copy and open Star Rail Station' })).toBeVisible();
   expect(links.at(-1)).toMatchObject({ type: 'pull_tracker', gameLinks: { hsr: 'https://starrailstation.example.invalid/warps' } });
@@ -216,9 +339,9 @@ test('with the game closed nothing is sent to the PC', async ({ page }) => {
   const agent: Agent = { sent: [], result: {} };
   await open(page, agent, 'closed');
   await exportButton(page).click();
-  await expect(page.getByRole('dialog', { name: 'Game not running' })).toContainText('Honkai: Star Rail is not running.');
-  await page.getByRole('dialog', { name: 'Game not running' }).getByRole('button', { name: 'OK' }).click();
-  await expect(page.locator('#launchModal')).toHaveCount(0);
+  await expect(page.getByRole('dialog', { name: 'Launch Honkai: Star Rail?' })).toBeVisible();
+  await launchDialog(page).getByRole('button', { name: 'Cancel' }).click();
+  await expect(launchDialog(page)).toHaveCount(0);
   expect(agent.sent).toEqual([]);
 });
 
@@ -240,7 +363,7 @@ async function pressLaunch(page: Page, agent: Agent): Promise<void> {
   await open(page, agent, 'closed');
   await expect(page.locator('#notes')).toContainText('Honkai: Star Rail');
   await exportButton(page).click();
-  await page.getByRole('dialog', { name: 'Game not running' }).getByRole('button', { name: 'Launch' }).click();
+  await launchDialog(page).getByRole('button', { name: 'Launch', exact: true }).click();
 }
 
 function logIn(account: string): object {
@@ -257,7 +380,7 @@ for (const [selected, slot] of [['Main', '0'], ['Alt', '1']]) {
 }
 
 function launchDialog(page: Page) {
-  return page.getByRole('dialog', { name: 'Game not running' });
+  return page.locator('#launchModal');
 }
 
 test('with every account shown the automaton account in use is preselected, and another can be picked', async ({ page }) => {
@@ -269,7 +392,7 @@ test('with every account shown the automaton account in use is preselected, and 
   await expect(picker).toHaveValue('1');
   await expect(picker.locator('option')).toHaveText(['Main', 'Alt (check login or UID)']);
   await picker.selectOption('0');
-  await launchDialog(page).getByRole('button', { name: 'Launch' }).click();
+  await launchDialog(page).getByRole('button', { name: 'Launch', exact: true }).click();
   await expect.poll(() => agent.runs).toEqual([logIn('0')]);
 });
 
@@ -292,16 +415,16 @@ test('on the next visit the accounts show at once, before the PC answers', async
   await exportButton(page).click();
   await expect(launchDialog(page).getByLabel('Account')).toBeEnabled();
   await launchDialog(page).getByLabel('Account').selectOption('1');
-  await launchDialog(page).getByRole('button', { name: 'Launch' }).click();
+  await launchDialog(page).getByRole('button', { name: 'Launch', exact: true }).click();
   await expect.poll(() => agent.runs).toEqual([logIn('1')]);
 });
 
-test('OK has the focus, and Enter closes the dialog without launching', async ({ page }) => {
+test('Cancel has the focus, and Enter closes the dialog without launching', async ({ page }) => {
   const agent: Agent = { sent: [], runs: [], accounts: [MAIN, ALT], result: {} };
   await open(page, agent, 'closed');
   await exportButton(page).click();
   await expect(launchDialog(page).getByLabel('Account')).toBeEnabled();
-  await expect(launchDialog(page).getByRole('button', { name: 'OK' })).toBeFocused();
+  await expect(launchDialog(page).getByRole('button', { name: 'Cancel' })).toBeFocused();
   await page.keyboard.press('Enter');
   await expect(launchDialog(page)).toHaveCount(0);
   expect(agent.runs).toEqual([]);
@@ -313,35 +436,107 @@ test('Launch waits for the accounts, and says why they could not be read', async
   const agent: Agent = { sent: [], runs: [], answered, result: {} };
   await open(page, agent, 'closed');
   await exportButton(page).click();
-  const launch = launchDialog(page).getByRole('button', { name: 'Launch' });
+  const launch = launchDialog(page).getByRole('button', { name: 'Launch', exact: true });
   await expect(launchDialog(page).getByLabel('Account')).toBeDisabled();
   await expect(launch).toBeDisabled();
   answer();
   await expect(launchDialog(page).getByRole('alert')).toHaveText("Couldn't read the accounts: failed: no answer");
   await expect(launch).toBeDisabled();
   await expect(launchDialog(page).getByLabel('Account')).toHaveCount(0);
+
+  agent.answered = undefined;
+  agent.accounts = [MAIN, ALT];
+  await launchDialog(page).getByRole('button', { name: 'Retry', exact: true }).click();
+  await expect(launchDialog(page).getByLabel('Account')).toHaveValue('0');
+  await expect(launchDialog(page).getByRole('alert')).toHaveCount(0);
+  await expect(launch).toBeEnabled();
 });
 
 test('an automaton that cannot switch accounts offers none', async ({ page }) => {
   const agent: Agent = { sent: [], runs: [], accounts: [MAIN, ALT], accountModes: [], result: {} };
   await open(page, agent, 'closed');
   await exportButton(page).click();
-  await expect(launchDialog(page).getByRole('button', { name: 'Launch' })).toBeEnabled();
+  await expect(launchDialog(page).getByRole('button', { name: 'Launch', exact: true })).toBeEnabled();
   await expect(launchDialog(page).getByLabel('Account')).toHaveCount(0);
-  await launchDialog(page).getByRole('button', { name: 'Launch' }).click();
+  await launchDialog(page).getByRole('button', { name: 'Launch', exact: true }).click();
   await expect.poll(() => agent.runs).toEqual([{ steps: [{ automaton: 'HSR-Automaton', mode: 'log_in', onFinish: 'none' }] }]);
 });
 
-test('Launch logs into the closed game through its automaton', async ({ page }) => {
-  const agent: Agent = { sent: [], runs: [], accounts: [MAIN], result: {} };
+test('Launch logs into the closed game through its automaton and keeps the dialog open', async ({ page }) => {
+  const agent: Agent = { sent: [], runs: [], accounts: [MAIN, ALT], result: {} };
   await open(page, agent, 'closed');
   await exportButton(page).click();
-  const dialog = page.getByRole('dialog', { name: 'Game not running' });
-  await expect(dialog.locator('.confirm-buttons button')).toHaveText(['Launch', 'OK']);
-  await expect(dialog.getByRole('button', { name: 'OK' })).toHaveClass('primary');
-  await expect(dialog.getByRole('button', { name: 'Launch' })).toHaveClass('primary');
-  await dialog.getByRole('button', { name: 'Launch' }).click();
+  const dialog = launchDialog(page);
+  const buttons = dialog.locator('.modal-foot button');
+  await expect(dialog.locator('.host')).toHaveText(/\S/);
+  await expect(dialog.getByRole('listitem')).toHaveText([
+    'Open your Warp history in the game and wait for it to load.', 'Return here and click Retry export.',
+  ]);
+  await expect(buttons).toHaveText(['Cancel', 'Launch']);
+  await expect(buttons.first()).not.toHaveClass(/primary/);
+  await expect(buttons.last()).toHaveClass(/primary/);
+  await buttons.last().click();
+  await expect(buttons).toHaveText(['Close', 'Launching...']);
+  await expect(buttons.last()).toBeDisabled();
+  await expect(buttons.first()).toBeFocused();
+  await expect(page.getByRole('dialog', { name: 'Honkai: Star Rail', exact: true })).toBeVisible();
+  await expect(dialog.getByLabel('Account')).toHaveCount(0);
+  await expect.poll(() => agent.runs).toEqual([logIn('0')]);
+  expect(agent.sent).toEqual(['run']);
+});
+
+const NOT_CACHED = {
+  running: false, ok: false, url: '', output: 'Could not locate warp URL.', recognized: true,
+  error: 'No cached warp history request was found.', hint: 'Open the in-game warp history screen, then try again.',
+};
+
+test('after Launch the export is retried on the same PC until the history is found', async ({ page }) => {
+  const agent: Agent = { sent: [], targets: [], accounts: [MAIN], result: NOT_CACHED };
+  await open(page, agent, 'closed');
+  await exportButton(page).click();
+  const dialog = launchDialog(page);
+  const status = dialog.getByRole('status');
+  const retry = dialog.getByRole('button', { name: 'Retry export' });
+  await dialog.getByRole('button', { name: 'Launch', exact: true }).click();
+  await expect(status).toHaveText('Waiting for the game to open.');
+  agent.otherPc = true;
+  // Only the selected PC has a card. Let the watcher see the second PC in the client list.
+  await page.waitForResponse('**/api/clients');
+  await page.waitForResponse('**/api/clients');
+  await expect(status).toHaveText('Waiting for the game to open.');
+
+  agent.gameState = 'open';
+  await expect(status).toHaveText('The game is open.', { timeout: 10_000 });
+  await expect(retry).toBeEnabled();
+  // the game being open is not enough: the export waits for the user
+  expect(agent.sent).toEqual(['run']);
+
+  await retry.click();
+  await expect(dialog.getByRole('button', { name: 'Exporting...' })).toBeDisabled();
+  await expect(status).toHaveText('No Warp history found.', { timeout: 10_000 });
+  await expect(dialog.getByRole('listitem').first()).toHaveText('Reopen your Warp history in the game and wait for it to load.');
+
+  agent.result = { running: false, ok: true, url: URL_FOUND, output: '', error: '', hint: '', recognized: false };
+  await retry.click();
+  const popup = page.getByRole('dialog', { name: 'Warp history', exact: true });
+  await expect(popup.getByRole('textbox')).toHaveValue(URL_FOUND, { timeout: 10_000 });
   await expect(dialog).toHaveCount(0);
-  await expect.poll(() => agent.runs).toEqual([{ steps: [{ automaton: 'HSR-Automaton', mode: 'log_in', onFinish: 'none' }] }]);
+  expect(agent.sent).toEqual(['run', 'export_gacha', 'gacha_result', 'export_gacha', 'gacha_result']);
+  expect(new Set(agent.targets).size).toBe(1);
+  expect(agent.targets).not.toContain(OTHER_PC);
+});
+
+test('closing the dialog while the game launches stops watching it', async ({ page }) => {
+  const agent: Agent = { sent: [], accounts: [MAIN], result: {} };
+  await open(page, agent, 'closed');
+  await exportButton(page).click();
+  await launchDialog(page).getByRole('button', { name: 'Launch', exact: true }).click();
+  await expect(launchDialog(page).getByRole('status')).toHaveText('Waiting for the game to open.');
+  await launchDialog(page).locator('.modal-foot').getByRole('button', { name: 'Close' }).click();
+  await expect(launchDialog(page)).toHaveCount(0);
+  agent.gameState = 'open';
+  // longer than the 2 s between checks
+  await page.waitForTimeout(3000);
+  await expect(launchDialog(page)).toHaveCount(0);
   expect(agent.sent).toEqual(['run']);
 });

@@ -18,15 +18,15 @@
   const details = $derived(entry.error === null ? '' : errorDetails(entry.error));
 </script>
 
-<details class="entry" open data-testid="report-entry">
+<details class="entry" class:grouped open data-testid="report-entry">
   <summary>
     <span class="turn"><Icon glyph="chevron" size="16px" /></span>
     <span class="who">
       {#if !grouped}
         <span class="game">{gameName(entry.automaton)}</span>
-        <span>{entry.account}</span>
+        <span class="account">{entry.account}</span>
       {/if}
-      <span class="mode">{entry.mode}</span>
+      <span class="mode"><strong>Step {entry.step}</strong> {entry.mode}</span>
     </span>
     <time>{reportClock(entry.finishedAt)}</time>
   </summary>
@@ -76,6 +76,11 @@
     padding-bottom: 0;
   }
 
+  .entry.grouped {
+    border-top: 0;
+    padding-bottom: 8px;
+  }
+
   summary {
     cursor: pointer;
     border-radius: var(--radius);
@@ -93,6 +98,10 @@
     gap: 8px;
     padding: 12px 8px 8px 0;
     list-style: none;
+  }
+
+  .grouped > summary {
+    padding: 4px 8px 4px 0;
   }
 
   .entry > summary::-webkit-details-marker {
@@ -130,11 +139,15 @@
     font-weight: 700;
   }
 
-  .mode {
-    flex-basis: 100%;
+  .account {
+    color: var(--dim);
   }
 
-  .mode,
+  .mode {
+    flex-basis: 100%;
+    font-size: 13px;
+  }
+
   time,
   .stage,
   .status,

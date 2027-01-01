@@ -20,6 +20,8 @@ const GLYPHS = {
     strokeWidth: 1.8,
     body: '<path d="M12 4v12M7 11l5 5 5-5"/><path d="M5 14v4a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-4"/>',
   },
+  // opens another site
+  external: { strokeWidth: 1.8, body: '<path d="M7 17 17 7M8 7h9v9"/>' },
   plus: { strokeWidth: 2, body: '<path d="M12 5v14M5 12h14"/>' },
   undo: { strokeWidth: 1.8, body: '<path d="M9 14 4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-2"/>' },
   snooze: { strokeWidth: 2, body: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>' },
@@ -51,6 +53,9 @@ const GLYPHS = {
   // a run's report
   report: { strokeWidth: 1.8, body: '<path d="M5 3h10l4 4v14H5z"/><path d="M14 3v5h5M8 13h8M8 17h6"/>' },
   chevron: { strokeWidth: 2, body: '<path d="m9 6 6 6-6 6"/>' },
+  chevronLeft: { strokeWidth: 2, body: '<path d="m15 6-6 6 6 6"/>' },
+  chevronsLeft: { strokeWidth: 2, body: '<path d="m11 6-6 6 6 6M18 6l-6 6 6 6"/>' },
+  chevronsRight: { strokeWidth: 2, body: '<path d="m6 6 6 6-6 6M13 6l6 6-6 6"/>' },
   chevronUp: { strokeWidth: 2, body: '<path d="m6 15 6-6 6 6"/>' },
   chevronDown: { strokeWidth: 2, body: '<path d="m6 9 6 6 6-6"/>' },
   // the empty state of the "choose an icon" button

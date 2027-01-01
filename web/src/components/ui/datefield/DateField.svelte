@@ -110,7 +110,7 @@
     {@render segment('m')}
     <span class="datefield-label">Y</span>
     {@render segment('y')}
-    <DateCalendarButton y={parts.y} m={parts.m} d={parts.d} today={month} {disabled} onpick={pickDate} />
+    <DateCalendarButton y={parts.y} m={parts.m} d={parts.d} {month} {utcOffsetHours} {disabled} onpick={pickDate} />
     {#if dateActions}
       <span class="datefield-slot datefield-slot-date">{@render dateActions()}</span>
     {/if}

@@ -16,9 +16,16 @@ describe('placePopover', () => {
     expect(place.top).toBe(700 - GAP - 160);
   });
 
-  it('stays below when it fits on neither side', () => {
+  it('covers the element, without an arrow, when it fits on neither side', () => {
     const place = placePopover({ top: 100, left: 500, width: 100, height: 600 }, POPOVER, VIEWPORT);
-    expect(place.side).toBe('below');
+    expect(place).toEqual({ top: VIEWPORT.height - 160 - EDGE, left: 400, side: 'below', arrowLeft: null });
+  });
+
+  it('waits at the edge an element scrolled out through, still pointing at it', () => {
+    const above = placePopover({ top: -500, left: 500, width: 100, height: 30 }, POPOVER, VIEWPORT);
+    expect(above).toEqual({ top: EDGE, left: 400, side: 'below', arrowLeft: 150 });
+    const below = placePopover({ top: 2000, left: 500, width: 100, height: 30 }, POPOVER, VIEWPORT);
+    expect(below).toEqual({ top: VIEWPORT.height - 160 - EDGE, left: 400, side: 'above', arrowLeft: 150 });
   });
 
   it('keeps inside the viewport, the arrow still over the element', () => {
@@ -29,6 +36,15 @@ describe('placePopover', () => {
     expect(atLeft.left).toBe(EDGE);
     // never into the popover's rounded corner
     expect(atLeft.arrowLeft).toBe(18);
+  });
+
+  it('stays below what covers the top of the viewport', () => {
+    const above = placePopover({ top: -500, left: 500, width: 100, height: 30 }, POPOVER, VIEWPORT, 200);
+    expect(above.top).toBe(200 + EDGE);
+    // room above without the cover, none with it
+    const target = { top: 700, left: 500, width: 100, height: 30 };
+    expect(placePopover(target, POPOVER, VIEWPORT).side).toBe('above');
+    expect(placePopover(target, POPOVER, VIEWPORT, 560).side).toBe('below');
   });
 
   it('a phone narrower than the popover pins it to the left edge', () => {

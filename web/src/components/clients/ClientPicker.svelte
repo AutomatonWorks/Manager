@@ -100,6 +100,12 @@
       onkeydown={onButtonKey}
     >
       {@render face()}
+      {#if failed.length > 0}
+        <span class="client-name-failed">
+          <svg width="15" height="15" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5L22 20.5H2zM12 10v5M12 17v1.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" /></svg>
+          {failed.length}
+        </span>
+      {/if}
       <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d={open ? 'M2 8l4-4 4 4' : 'M2 4l4 4 4-4'} fill="none" stroke="currentColor" stroke-width="1.8" /></svg>
     </button>
     {#if open}
@@ -114,7 +120,7 @@
         transition:pop
       >
         {#each live.clients as other, index (other.clientId)}
-          {@const status = pickerStatus(other, clientChoice.seen, clock.now)}
+          {@const status = pickerStatus(other, clock.now)}
           <li
             id={`${uid}-opt-${index}`}
             class="client-option"
@@ -126,8 +132,16 @@
             onclick={() => pick(index)}
             onkeydown={onListKey}
           >
-            <span class="client-option-name">{nameOf(other)}</span>
-            <span class="client-option-state {status.cls}">{status.text}</span>
+            {#if other.clientId === client.clientId}
+              <svg class="client-option-tick" width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path d="M2 7.5l3 3 7-7" fill="none" stroke="currentColor" stroke-width="2" /></svg>
+            {/if}
+            <span class="client-option-line">
+              <span class="client-option-name" title={nameOf(other)}>{nameOf(other)}</span>
+              <span class="client-option-state {status.cls}" title={status.text}>{status.text}</span>
+            </span>
+            {#if unseenFailure(other, clientChoice.seen)}
+              <span class="client-option-failed">Run failed</span>
+            {/if}
           </li>
         {/each}
       </ul>

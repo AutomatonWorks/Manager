@@ -4,6 +4,8 @@
 
 import type { AutomatonEntry, ClientInfo, GameState } from '../api';
 import { LOCALE } from '../calendar/rows/calendarRows';
+import type { PickOption } from '../dialogs/dialogs.svelte';
+import { gameName } from '../runs/report/runReport';
 import { versionLine } from './clients';
 
 export function gameState(entry: AutomatonEntry): GameState {
@@ -91,12 +93,22 @@ export interface LiveGame {
 }
 
 /** The games with a live process, in badge order: what Close game acts on. The automaton dropdown is a run target
-    and says nothing about what is open. Ultra named the game ("Genshin Impact"); the Manager does not know which
-    game an automaton plays, so the automaton names it. */
+    and says nothing about what is open. The label is the automaton's; the pick dialog shows the game's. */
 export function liveGames(client: ClientInfo): LiveGame[] {
   return client.automatons
     .map((entry) => ({ name: entry.id, label: entry.id, state: gameState(entry) }))
     .filter((game) => game.state !== 'closed');
+}
+
+/** The rows of "Close which game?": the games' names, unless two would read the same: then every one keeps its id. */
+export function closeOptions(live: LiveGame[]): PickOption[] {
+  const names = live.map((game) => gameName(game.name));
+  const ambiguous = new Set(names).size !== names.length;
+  return live.map((game, index) => {
+    const label = ambiguous ? game.name : names[index];
+    const stuck = game.state === 'stuck';
+    return { value: game.name, label: stuck ? `${label} (stuck)` : label, action: stuck ? 'Kill process' : 'Close', danger: stuck };
+  });
 }
 
 /** Close game's tooltip, which says why when it is greyed out. */

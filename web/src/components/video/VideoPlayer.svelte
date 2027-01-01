@@ -1,7 +1,7 @@
 <script lang="ts">
   /* The live player (Ultra's video modal): the chrome OVERLAYS the picture instead of sitting in bars around it and
      auto-hides while the pointer is idle, so a stream you are only watching is edge to edge. Fullscreen targets the
-     shell so the overlay comes with it. FPS and Bitrate are per-stream picks; changing either reconnects, and both
+     shell so the overlay comes with it. FPS and Quality are per-stream picks; changing either reconnects, and both
      are remembered per device. */
   import { onMount, untrack } from 'svelte';
   import SoundButton from './SoundButton.svelte';
@@ -27,6 +27,7 @@
     STATS_KEY,
   } from '../../lib/video/quality';
   import { VideoSession, type VideoTarget } from '../../lib/video/session';
+  import { stateLabel } from '../../lib/video/stateLabel';
 
   let { target }: { target: VideoTarget } = $props();
 
@@ -39,6 +40,10 @@
   let stateText = $state('');
   /** why there is no picture, over the picture */
   let streamProblem = $state('');
+  /** the stream was lost and has not come back: Reconnect is offered */
+  let dropped = $state(false);
+  /** what Reconnect is trying to fix, still shown while it tries */
+  let retrying = $state('');
   /** why the last button failed, beside the buttons */
   let buttonProblem = $state('');
   let idle = $state(false);
@@ -59,6 +64,9 @@
       onState: (text) => {
         stateText = text;
         streamProblem = '';
+        if (text === 'connected') {
+          dropped = false;
+        }
       },
       onTrack: (track) => {
         if (track === null) {
@@ -76,14 +84,28 @@
         }
         videoEl.play().catch(() => {});
       },
-      onProblem: (text) => (streamProblem = text),
+      onProblem: (text, lost) => {
+        streamProblem = text;
+        dropped = dropped || lost;
+      },
     },
   );
 
+  const online = $derived(live.clients.some((client) => (client.clientId === watched.clientId) && client.online));
+  const stateShown = $derived(stateLabel(stateText));
+  const problemShown = $derived(streamProblem || retrying);
   const title = $derived(`${watched.label}${watched.automaton ? `: ${watched.automaton}` : ''}`);
 
   function connect(): Promise<void> {
     return session.connect(watched, fps, bitrate);
+  }
+
+  async function reconnect(): Promise<void> {
+    retrying = streamProblem;
+    // the button is disabled while it tries, and focus would fall out of the player with it
+    shellEl.focus();
+    await connect();
+    retrying = '';
   }
 
   function pickFps(value: string): void {
@@ -120,7 +142,10 @@
   $effect(() => {
     const client = live.clients.find((candidate) => candidate.clientId === watched.clientId);
     if ((client === undefined) || !client.online) {
-      untrack(() => session.endOffline());
+      untrack(() => {
+        dropped = false;
+        session.endOffline();
+      });
     }
   });
 
@@ -169,15 +194,25 @@
   >
     <div class="video-stage" role="presentation" ondblclick={fullscreen}>
       <video id="videoEl" playsinline muted autoplay bind:this={videoEl}></video>
-      {#if streamProblem}<p class="video-problem" role="alert">{streamProblem}</p>{/if}
     </div>
+    <!-- outside the stage: a double click on Reconnect must not toggle fullscreen -->
+    {#if problemShown}
+      <div class="video-problem">
+        <p role="alert">{problemShown}</p>
+        {#if dropped && online && live.reachable}
+          <button id="videoReconnect" disabled={retrying !== ''} onclick={() => void reconnect()}>
+            {retrying ? 'Reconnecting...' : 'Reconnect'}
+          </button>
+        {/if}
+      </div>
+    {/if}
     {#if showStats}
       <StreamStats read={() => session.stats()} fps={fpsFor(fps)} ceiling={qualityFor(bitrate).maxBitrate} />
     {/if}
     <div class="video-chrome" class:idle id="videoChrome" bind:this={chromeEl}>
       <div class="video-top">
         <strong id="videoTitle">{title}</strong>
-        <span class="state" id="videoState">{stateText}</span>
+        <span class="state {stateShown.tone}" id="videoState">{stateShown.text}</span>
         <span class="spacer"></span>
         <button class="vbtn" id="videoClose" aria-label="Close the player" title="Close (Esc)" onclick={closePlayer}>&times;</button>
       </div>
@@ -190,8 +225,8 @@
             {/each}
           </select>
         </label>
-        <label
-          >Bitrate
+        <label class="video-quality"
+          >Quality
           <select id="videoStreamQuality" value={bitrate} onchange={(event) => pickBitrate(event.currentTarget.value)}>
             {#each BITRATE_CHOICES as choice (choice.value)}
               <option value={choice.value}>{choice.label}</option>
@@ -200,7 +235,7 @@
         </label>
         <span class="spacer"></span>
         {#if buttonProblem}<span class="video-button-problem" role="alert">{buttonProblem}</span>{/if}
-        <!-- one group: on a narrow screen the buttons move under the picks together, never split across rows -->
+        <!-- one group: on a narrow screen the picks shrink, the buttons never do -->
         <span class="video-buttons">
           <SoundButton video={videoEl} {hasAudio} target={watched} onproblem={(text) => (buttonProblem = text)} />
           <button

@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { randomIcons } from './iconsBrowse';
 import { forgetIconSvgs, loadIconSvg } from './iconsSvgCache';
-import { allPacksLabel, clampPage, pageCount, pageSlice, perPackShare, shuffled, sortedPacks } from './iconsPaging';
+import { allPacksLabel, clampPage, countLabel, pageCount, pageSlice, perPackShare, shuffled, sortedPacks } from './iconsPaging';
 import { cleanIcon, emojiGlyph, iconPack, iconSvgUrl, isEmoji } from './iconsValue';
 
 describe('cleanIcon', () => {
@@ -49,6 +49,17 @@ describe('icon values', () => {
   });
 });
 
+describe('countLabel', () => {
+  it.each([
+    [0, 'result', '0 results'],
+    [1, 'result', '1 result'],
+    [1, 'icon', '1 icon'],
+    [1000, 'icon', '1,000 icons'],
+  ])('%i %s -> %s', (count, noun, label) => {
+    expect(countLabel(count, noun)).toBe(label);
+  });
+});
+
 describe('paging', () => {
   it('counts at least one page and keeps the page inside the list', () => {
     expect(pageCount(0, 80)).toBe(1);
@@ -93,6 +104,10 @@ describe('randomIcons', () => {
     const out = await randomIcons(['a', 'missing', 'b', 'c'], 3, loadFrom(packs), () => 0.5);
     expect(out).toHaveLength(3);
     expect(new Set(out).size).toBe(3);
+  });
+
+  it('fails with the reason when no pack loads', async () => {
+    await expect(randomIcons(['a', 'b'], 3, loadFrom({}))).rejects.toThrow('no such pack');
   });
 
   it('stops asking once it has the count', async () => {

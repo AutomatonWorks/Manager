@@ -86,7 +86,7 @@ export function weeklyStats(runs: Summary[], now = Date.now() / 1000) {
       errors.set(step.reason, (errors.get(step.reason) ?? 0) + 1);
     }
     const elapsed = steps.reduce((sum, step) => sum + step.endedAt - step.startedAt, 0);
-    return { game, count: steps.length, success: Math.round(100 * (1 - failed.length / steps.length)),
+    return { game, count: steps.length, failed: failed.length, success: Math.round(100 * (1 - failed.length / steps.length)),
       average: duration(elapsed / steps.length), errors: [...errors].sort((a, b) => b[1] - a[1]) };
   });
 }

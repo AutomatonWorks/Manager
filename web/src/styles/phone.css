@@ -24,23 +24,25 @@
   border-bottom: 1px solid color-mix(in srgb, var(--warn) 45%, transparent);
 }
 
-.desktop-site strong {
-  display: block;
+.desktop-site-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 12px;
+}
+
+.desktop-site-head strong {
   color: var(--warn);
 }
 
-.desktop-site p {
-  margin: 4px 0 0;
-}
-
-.desktop-site .desktop-site-how {
-  font-size: 13px;
-  color: var(--dim);
-}
-
-.desktop-site button {
-  margin-top: 10px;
+.desktop-site-head button {
+  min-height: 44px;
   font-size: 14px;
+}
+
+.desktop-site p {
+  margin: 8px 0 0;
 }
 
 @media (max-width: 640px) {

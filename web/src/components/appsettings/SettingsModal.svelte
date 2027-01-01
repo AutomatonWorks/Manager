@@ -201,5 +201,5 @@
 </Modal>
 
 {#if editing !== undefined}
-  <LinkEditorModal link={editing} types={linkTypes} defaultType={defaultLinkType} onsave={stageLink} onclose={() => (editing = undefined)} />
+  <LinkEditorModal staged link={editing} types={linkTypes} defaultType={defaultLinkType} onsave={stageLink} onclose={() => (editing = undefined)} />
 {/if}

@@ -2,7 +2,7 @@
   /* The row under the card's panes (Ultra's buildControlRow/updateControls): Start missing automaton (only while a game
      is open without its automaton), Stop, Close game, Watch, Log and Refresh. Watch opens the live player on whichever of the PC's games is in front. */
   import { errorText, refusalText, sendCommand, type ClientInfo } from '../../lib/api';
-  import { closeGameTitle, liveGames, missingAutomatons } from '../../lib/clients/clientBadges';
+  import { closeGameTitle, closeOptions, liveGames, missingAutomatons } from '../../lib/clients/clientBadges';
   import { askPick, showMessage } from '../../lib/dialogs/dialogs.svelte';
   import { refreshAfterAction } from '../../lib/dashboard/live.svelte';
   import { openLogModal } from '../../lib/runs/log/runLog.svelte';
@@ -34,7 +34,8 @@
     if (missing.length === 0) {
       return;
     }
-    const name = missing.length === 1 ? missing[0] : await askPick('Start which automaton?', host, missing.map((value) => ({ value, label: value })));
+    const options = missing.map((value) => ({ value, label: value, action: 'Start' }));
+    const name = missing.length === 1 ? missing[0] : await askPick('Start which automaton?', host, options);
     if (name !== null) {
       void sendCmd(client.clientId, 'start_automaton', { automaton: name });
     }
@@ -55,9 +56,8 @@
     let pick = live[0];
     let confirmMessage = '';
     if (live.length > 1) {
-      // pressing a game's own button IS the confirmation: a second "are you sure" would be two dialogs for one click
-      const options = live.map((game) => ({ value: game.name, label: game.state === 'stuck' ? `${game.label} (stuck)` : game.label }));
-      const name = await askPick('Close which game?', host, options);
+      // pressing a game's own row IS the confirmation: a second "are you sure" would be two dialogs for one click
+      const name = await askPick('Close which game?', host, closeOptions(live));
       const found = live.find((game) => game.name === name);
       if (found === undefined) {
         return;

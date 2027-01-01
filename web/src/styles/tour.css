@@ -21,15 +21,8 @@
   border: 1px solid var(--accent-line);
   border-radius: var(--radius);
   padding: 10px 14px 12px;
-  font-size: 13px;
+  font-size: 14px;
   color: var(--fg);
-}
-
-/* no element to point at (it scrolled away or went): the popover waits at the top of the window */
-.tour-pop.centred {
-  top: 16px;
-  left: 50%;
-  transform: translateX(-50%);
 }
 
 .tour-arrow {
@@ -52,21 +45,30 @@
 .tour-head {
   display: flex;
   align-items: center;
-  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 4px;
+}
+
+.tour-head h3 {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
 }
 
 .tour-count {
-  color: var(--faint);
-  font-size: 12px;
+  flex: none;
+  color: var(--dim);
+  font-size: 13px;
 }
 
-.tour-pop h3 {
-  margin: 2px 0 6px;
+/* the cross itself, not its button, lines up with the text's right edge */
+.tour-head .icon {
+  flex: none;
+  margin-right: -10px;
 }
 
 .tour-pop p {
   margin: 0 0 12px;
-  color: var(--dim);
   line-height: 1.45;
 }
 

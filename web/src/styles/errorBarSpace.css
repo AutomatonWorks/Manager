@@ -1,0 +1,73 @@
+/* What is fixed to the window starts under the runtime error bar (index.html), which sets --err-h to its own height.
+   Every rule needs the bar, so nothing here touches the layout without it. Loaded last. */
+
+body:has(#errBanner) :is(.modal-backdrop, #loginScreen, .phone-drawer) {
+  top: var(--err-h);
+}
+
+/* an open bar can leave less than a title, a body and a footer need: then the whole modal scrolls under its title */
+body:has(#errBanner) .modal {
+  max-height: min(88dvh, calc(100dvh - var(--err-h) - 36px));
+  overflow: hidden auto;
+  overscroll-behavior: contain;
+}
+
+body:has(#errBanner) .modal > .modal-head {
+  position: sticky;
+  top: 0;
+  z-index: 21;
+  background: var(--panel);
+}
+
+/* the end of the body's own scroll carries on into the modal's */
+body:has(#errBanner) .modal > .modal-body {
+  min-height: 100px;
+  overscroll-behavior: auto;
+}
+
+body:has(#errBanner) #loginScreen {
+  overflow-y: auto;
+  align-items: safe center;
+}
+
+body:has(#errBanner) .update-card {
+  max-height: min(60vh, calc(100dvh - var(--err-h) - 32px - env(safe-area-inset-bottom)));
+}
+
+/* these bodies clip instead of scrolling, so they keep their height */
+@media (min-width: 641px) {
+  body:has(#errBanner) #reminderModal .modal-body {
+    flex-shrink: 0;
+  }
+}
+
+@media (min-width: 721px) {
+  body:has(#errBanner) #stageSelectModal .modal-body {
+    flex-shrink: 0;
+  }
+}
+
+@media (min-width: 980px) {
+  body:has(#errBanner) #calModal .modal {
+    height: calc(100dvh - var(--err-h) - 36px);
+  }
+
+  body:has(#errBanner) #calModal .modal-body {
+    min-height: 420px;
+  }
+}
+
+@media (max-width: 640px) {
+  /* a share of the visible height, so an open bar leaves room above the keyboard too */
+  #errBanner {
+    max-height: calc(var(--vvh, 100dvh) * 0.7);
+  }
+
+  body:has(#errBanner) .modal-backdrop {
+    height: calc(var(--vvh, 100dvh) - var(--err-h));
+  }
+
+  body:has(#errBanner) .modal {
+    max-height: calc(var(--vvh, 94dvh) - var(--err-h));
+  }
+}

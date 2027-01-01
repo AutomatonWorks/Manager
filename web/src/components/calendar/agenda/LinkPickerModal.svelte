@@ -4,7 +4,7 @@
      its twin, the way a title match does. */
   import Modal from '../../modal/Modal.svelte';
   import { linkSame } from '../../../lib/calendar/calendar.svelte';
-  import { linkCandidates } from '../../../lib/calendar/editing/calendarFilters';
+  import { linkCandidates, linkGroups, SOURCE_LABELS } from '../../../lib/calendar/editing/calendarFilters';
   import { absDate } from '../../../lib/calendar/rows/calendarRows';
   import type { CalendarRow } from '../../../lib/calendar/calendarTypes';
 
@@ -20,9 +20,13 @@
 
   let query = $state('');
   let busy = $state(false);
+  let searchEl: HTMLInputElement;
 
-  const candidates = $derived(linkCandidates(row, rows, query));
-  const otherSource = $derived((row.origin === 'api') ? 'AutomatonWorks API' : 'Ennead');
+  const hasCandidates = $derived(linkCandidates(row, rows, '').length > 0);
+  const groups = $derived(linkGroups(row, linkCandidates(row, rows, query)));
+  const fromEnnead = $derived(row.origin === 'api');
+  const ownSource = $derived(fromEnnead ? SOURCE_LABELS.ennead : SOURCE_LABELS.automatonworks);
+  const otherSource = $derived(fromEnnead ? SOURCE_LABELS.automatonworks : SOURCE_LABELS.ennead);
 
   async function pick(other: CalendarRow): Promise<void> {
     busy = true;
@@ -32,7 +36,16 @@
       onlinked();
     }
   }
+
+  function clearSearch(): void {
+    query = '';
+    searchEl.focus();
+  }
 </script>
+
+{#snippet dates(item: CalendarRow)}
+  <span class="sub">{absDate(item.baseStart)} to {absDate(item.baseEnd)}</span>
+{/snippet}
 
 <Modal id="linkPickerModal" titleId="linkPickerTitle" {onclose}>
   {#snippet head()}
@@ -41,15 +54,37 @@
     <button class="icon quiet" aria-label="Close" onclick={onclose}>&times;</button>
   {/snippet}
   <div class="modal-body">
-    <p class="sub rem-note">"{row.name}" is the same event as this {otherSource} item:</p>
-    <input type="search" aria-label="Search" placeholder="Search by title" bind:value={query} />
+    <div class="link-current" data-testid="link-current">
+      <div class="link-current-head">
+        <strong>{row.name}</strong>
+        <span class="sub">{ownSource}</span>
+      </div>
+      {@render dates(row)}
+    </div>
+    <input type="search" aria-label="Search" placeholder={`Search ${otherSource} by title`} bind:value={query} bind:this={searchEl} />
     <div class="link-list">
-      {#each candidates as other (other.fileKey)}
-        <button type="button" class="link-pick" disabled={busy} onclick={() => void pick(other)}
-          ><span class="disc-name">{other.name}</span><span class="sub">{absDate(other.baseStart)} to {absDate(other.baseEnd)}</span></button
-        >
+      {#each groups as group (group.title)}
+        <section class="link-group" aria-label={group.title}>
+          <h3>{group.title}</h3>
+          {#each group.rows as other (other.fileKey)}
+            <button type="button" class="link-pick" disabled={busy} onclick={() => void pick(other)}>
+              <span class="link-pick-text">
+                <strong>{other.name}</strong>
+                {@render dates(other)}
+              </span>
+              <span class="link-pick-action">Link</span>
+            </button>
+          {/each}
+        </section>
       {:else}
-        <div class="empty">No {otherSource} item {query ? 'matches' : 'to link with'}.</div>
+        {#if hasCandidates}
+          <div class="link-none">
+            <span role="status">No matches</span>
+            <button type="button" onclick={clearSearch}>Clear search</button>
+          </div>
+        {:else}
+          <div class="empty">No {otherSource} item to link with.</div>
+        {/if}
       {/each}
     </div>
   </div>

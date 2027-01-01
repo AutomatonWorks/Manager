@@ -1,5 +1,5 @@
 /* A card's Schedules tab, the schedule dialog (Ultra's clients.css "this client's schedules" and modals.css
-   .sched-days / .daychip) and the one-line text dialog. */
+   .sched-days / .daychip). */
 
 .client-queue.client-schedules {
   grid-template-columns: var(--queue-time, max-content) var(--queue-days, fit-content(30%))
@@ -111,13 +111,4 @@ button.daychip.on {
 
 .sched-wake {
   border-bottom: none;
-}
-
-.input-desc {
-  margin: 0 0 12px;
-  white-space: pre-line;
-}
-
-.input-field {
-  width: 100%;
 }

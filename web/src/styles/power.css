@@ -30,11 +30,24 @@ button.icon.power-btn.open {
   z-index: 5;
   transform-origin: top right;
   min-width: 168px;
+  max-width: 240px;
   background: var(--panel2);
   border: 1px solid var(--line2);
   border-radius: var(--radius);
   padding: 4px;
-  font-size: 13.5px;
+  font-size: 14px;
+}
+
+.power-host {
+  padding: 6px 10px;
+  color: color-mix(in srgb, var(--heading) 80%, var(--panel2));
+  overflow-wrap: anywhere;
+}
+
+.power-divider {
+  height: 1px;
+  margin: 4px 0;
+  background: var(--line2);
 }
 
 .power-menu button.power-item {
@@ -59,6 +72,11 @@ button.icon.power-btn.open {
   color: var(--dim);
 }
 
+.power-menu button.power-item.danger,
+.power-menu button.power-item.danger svg {
+  color: var(--danger);
+}
+
 .power-menu button.power-item:hover,
 .power-menu button.power-item:focus-visible {
   background: var(--panel3);
@@ -68,6 +86,10 @@ button.icon.power-btn.open {
   .power-menu {
     min-width: 190px;
     font-size: 15px;
+  }
+
+  .power-host {
+    padding: 8px 12px;
   }
 
   .power-menu button.power-item {

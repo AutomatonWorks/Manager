@@ -1,10 +1,10 @@
 <script lang="ts">
-  /* The pull history export's result (Ultra's wide #jsonModal): the import URL, then Copy and open for each pull
-     tracker in the header links and Copy link, on one row inside the body as Ultra's .json-foot has them. The
-     clipboard only exists on a secure page (HTTPS or localhost): on plain HTTP those buttons are left out, and
-     selecting the text still works. Add tracker opens the link editor set to Pull tracker; a tracker added there gets
-     its button here at once. */
+  /* The pull history export's result: the import URL, Copy link, and a button per pull tracker in the header links
+     that copies the URL and opens the tracker. The clipboard only exists on a secure page (HTTPS or localhost): on
+     plain HTTP a note asks to copy by hand instead. Add tracker opens the link editor set to Pull tracker; a tracker
+     added there gets its button here at once. */
   import { onMount } from 'svelte';
+  import AnswerButton from '../../controls/AnswerButton.svelte';
   import CopyButton from '../../controls/CopyButton.svelte';
   import LinkEditorModal from '../../links/LinkEditorModal.svelte';
   import Modal from '../../modal/Modal.svelte';
@@ -32,15 +32,39 @@
   let body: HTMLDivElement;
   let heading: HTMLHeadingElement;
   let addButton: HTMLButtonElement;
-  let foot = $state<HTMLDivElement>();
+  let foot: HTMLDivElement;
   let addingTracker = $state(false);
 
   onMount(() => {
+    // before the window grows, which measures its final height
+    fitBox();
+    let fittedWidth = box.offsetWidth;
+    const widths = new ResizeObserver(() => {
+      if (box.offsetWidth !== fittedWidth) {
+        fittedWidth = box.offsetWidth;
+        fitBox();
+      }
+    });
+    widths.observe(box);
     growFromWaiting();
     // the window is still growing: scrolling to the box would push the title out of it
     const timer = setTimeout(() => box.focus({ preventScroll: true }), FOCUS_DELAY_MS);
-    return () => clearTimeout(timer);
+    return () => {
+      clearTimeout(timer);
+      widths.disconnect();
+    };
   });
+
+  /** As tall as its text; the CSS max-height caps it, and only then does it scroll. */
+  function fitBox(): void {
+    // no scrollbar while measuring: it would take width and wrap the text sooner
+    box.style.overflowY = 'hidden';
+    box.style.height = '0';
+    const borders = box.offsetHeight - box.clientHeight;
+    // scrollHeight is rounded and may be a fraction short
+    box.style.height = `${box.scrollHeight + borders + 1}px`;
+    box.style.overflowY = '';
+  }
 
   function growFromWaiting(): void {
     const modal = body.closest<HTMLElement>('.modal');
@@ -80,19 +104,36 @@
   {#snippet head()}
     <h2 id="gachaModalTitle" bind:this={heading}>{result.title}</h2>
     <span class="spacer"></span>
-    <button class="quiet" title="Add a pull tracker to the header links" bind:this={addButton} onclick={() => (addingTracker = true)}>Add tracker</button>
+    <button title="Add a pull tracker to the header links" bind:this={addButton} onclick={() => (addingTracker = true)}>Add tracker</button>
     <button class="icon quiet" aria-label="Close" onclick={close}>&times;</button>
   {/snippet}
   <div class="modal-body" bind:this={body}>
     <textarea aria-label={result.title} spellcheck="false" readonly value={result.url} bind:this={box}></textarea>
-    {#if canCopy}
-      <div class="json-foot" bind:this={foot}>
-        {#each trackers as tracker (tracker.name)}
-          <CopyButton label="Copy and open {tracker.name}" oncopy={() => copyAndOpen(tracker.url)} />
-        {/each}
-        <CopyButton label="Copy link" oncopy={copy} />
-      </div>
-    {/if}
+    <div class="gacha-copy" bind:this={foot}>
+      {#if canCopy}
+        <div class="gacha-copy-row">
+          {#if trackers.length > 0}
+            <h3>Copy link and open tracker</h3>
+          {/if}
+          <CopyButton label="Copy link" oncopy={copy} />
+        </div>
+        {#if trackers.length > 0}
+          <div class="gacha-sites">
+            {#each trackers as tracker (tracker.name)}
+              <AnswerButton
+                label={tracker.name}
+                accessibleLabel="Copy and open {tracker.name}"
+                answer="Copied"
+                endGlyph="external"
+                onpress={() => copyAndOpen(tracker.url)}
+              />
+            {/each}
+          </div>
+        {/if}
+      {:else}
+        <p class="sub">Select the link and copy it manually.</p>
+      {/if}
+    </div>
   </div>
 </Modal>
 

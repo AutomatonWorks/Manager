@@ -117,6 +117,11 @@ test('the menu lists exactly what the PC can do, in order, and closes on Escape 
 
   await button.click();
   await expect(menu.getByRole('menuitem')).toHaveText(['Sleep', 'Shut down', 'Restart']);
+  await expect(menu.locator('.power-host')).toHaveText('GAMING-PC');
+  await expect(menu.getByRole('menuitem', { name: 'Sleep' })).toHaveCSS('font-size', '14px');
+  await expect(menu.getByRole('separator')).toHaveCount(1);
+  await expect(menu.getByRole('menuitem', { name: 'Shut down' })).toHaveClass(/danger/);
+  await expect(menu.getByRole('menuitem', { name: 'Restart' })).not.toHaveClass(/danger/);
   await page.keyboard.press('Escape');
   await expect(menu).toHaveCount(0);
 
@@ -130,6 +135,13 @@ test('the menu lists exactly what the PC can do, in order, and closes on Escape 
   await expect(menu).toHaveCount(0);
 });
 
+test('one group of actions has no divider', async ({ page }) => {
+  const card = await openCard(page, scene({ power: ['shutdown', 'restart'] }), []);
+  await card.getByRole('button', { name: 'Power' }).click();
+  await expect(card.getByRole('menuitem')).toHaveText(['Shut down', 'Restart']);
+  await expect(card.getByRole('menu').getByRole('separator')).toHaveCount(0);
+});
+
 test('cancelling the question sends nothing, confirming sends the order', async ({ page }) => {
   const commands: Command[] = [];
   const card = await openCard(page, scene(), commands);
@@ -137,7 +149,8 @@ test('cancelling the question sends nothing, confirming sends the order', async 
 
   await card.getByRole('button', { name: 'Power' }).click();
   await card.getByRole('menuitem', { name: 'Hibernate' }).click();
-  await expect(question).toContainText('Do you really want to enter hibernation mode?');
+  await expect(question.locator('.confirm-desc')).toHaveText('Your session will be saved to disk.');
+  await expect(question.locator('.confirm-notice')).toHaveCount(0);
   await question.getByRole('button', { name: 'Cancel' }).click();
   await expect(question).toHaveCount(0);
   expect(commands).toEqual([]);
@@ -154,13 +167,19 @@ test('the watch dialog ends when the PC goes quiet', async ({ page }) => {
   const card = await openCard(page, current, []);
   await card.getByRole('button', { name: 'Power' }).click();
   await card.getByRole('menuitem', { name: 'Sleep' }).click();
-  await page.getByRole('dialog', { name: 'Sleep GAMING-PC?' }).getByRole('button', { name: 'Sleep', exact: true }).click();
+  await page.getByRole('dialog', { name: 'Put GAMING-PC to sleep?' }).getByRole('button', { name: 'Sleep', exact: true }).click();
   const watching = page.getByRole('dialog', { name: 'Putting GAMING-PC to sleep' });
-  await expect(watching).toBeVisible();
+  await expect(watching.locator('.confirm-desc')).toHaveText('Waiting for the PC to go to sleep');
+  await expect(watching.locator('.confirm-timing span')).toHaveText('Elapsed');
+  await expect(watching.locator('.confirm-timing strong')).toHaveText(/^\d\dm \d\ds$/);
+  const label = await boxOf(watching.locator('.confirm-timing span'));
+  const time = await boxOf(watching.locator('.confirm-timing strong'));
+  expect(time.x).toBeGreaterThan(label.x + label.width);
 
   current.online = false;
   const done = page.getByRole('dialog', { name: 'GAMING-PC is asleep' });
-  await expect(done).toContainText('went to sleep in', { timeout: 15_000 });
+  await expect(done.locator('.confirm-timing span')).toHaveText('Went to sleep in', { timeout: 15_000 });
+  await expect(done.locator('.confirm-timing strong')).toHaveText(/^\d\dm \d\ds$/);
   await done.getByRole('button', { name: 'OK' }).click();
   await expect(done).toHaveCount(0);
 });
@@ -173,6 +192,7 @@ test('a refusal from the PC says so', async ({ page }) => {
   await page.getByRole('dialog', { name: 'Hibernate GAMING-PC?' }).getByRole('button', { name: 'Hibernate', exact: true }).click();
   const failed = page.getByRole('dialog', { name: "Couldn't hibernate GAMING-PC" });
   await expect(failed).toContainText('this PC cannot hibernate');
+  await expect(failed.locator('.confirm-timing')).toHaveCount(0);
 });
 
 test('a running PC asks a second time, and Cancel there sends nothing', async ({ page }) => {
@@ -182,10 +202,12 @@ test('a running PC asks a second time, and Cancel there sends nothing', async ({
 
   await card.getByRole('button', { name: 'Power' }).click();
   await card.getByRole('menuitem', { name: 'Shut down' }).click();
-  await page.getByRole('dialog', { name: 'Shut down GAMING-PC?' }).getByRole('button', { name: 'Shut down', exact: true }).click();
+  const first = page.getByRole('dialog', { name: 'Shut down GAMING-PC?' });
+  await expect(first.locator('.confirm-notice')).toHaveText('ZZZ-Automaton is running (step 3 of 7).');
+  await first.getByRole('button', { name: 'Shut down', exact: true }).click();
 
   const second = page.getByRole('dialog', { name: 'Interrupt the run?' });
-  await expect(second).toContainText('GAMING-PC is running ZZZ-Automaton (step 3 of 7).');
+  await expect(second).toContainText('This will interrupt ZZZ-Automaton on GAMING-PC during step 3 of 7.');
   await expect(second.getByRole('button', { name: 'Shut down anyway' })).toHaveClass(/danger-solid/);
   await second.getByRole('button', { name: 'Cancel' }).click();
   await expect(second).toHaveCount(0);

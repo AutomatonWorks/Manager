@@ -1,13 +1,14 @@
 <script lang="ts">
   /* The report of a client's current run, or of its last one: a section per finished step, in the order they ran.
      Read when it opens and every 2.5 s while it stays open, so a step shows up as it finishes. */
-  import { onMount } from 'svelte';
+  import { onMount, tick } from 'svelte';
   import Modal from './Modal.svelte';
   import ReportGroups from './ReportGroups.svelte';
   import RetrySteps from './RetrySteps.svelte';
   import WeeklyStats from './WeeklyStats.svelte';
   import SkeletonRows from '../ui/loading/SkeletonRows.svelte';
   import { errorText, request } from '../../lib/api';
+  import { live } from '../../lib/dashboard/live.svelte';
   import { historyPath, listRuns, pinRun, runLabel, type Archive, type Summary } from '../../lib/runs/report/history';
   import { closeRunReport } from '../../lib/runs/report/runReport.svelte';
   import {
@@ -28,10 +29,12 @@
   let selected = $state('');
   let errorsOnly = $state(false);
   let stats = $state(false);
+  let statsButton = $state<HTMLButtonElement | null>(null);
   let retrying = $state(false);
   let saving = $state(false);
   let historyError = $state('');
   let revision = 0;
+  const host = $derived(live.clients.find((item) => item.clientId === clientId)?.name || clientId);
   const report = $derived(selected ? archive?.report ?? null : reply?.report ?? null);
   const saved = $derived(archive?.report.runId === report?.runId ? archive : null);
   const download = $derived(historyPath(clientId, report?.runId) + '/download');
@@ -70,8 +73,13 @@
   function choose(id: string): void {
     selected = id;
     archive = null;
-    stats = false;
     void history();
+  }
+
+  async function showStats(shown: boolean): Promise<void> {
+    stats = shown;
+    await tick();
+    statsButton?.focus();
   }
 
   async function pin(): Promise<void> {
@@ -128,8 +136,8 @@
 <Modal id="reportModal" titleId="reportTitle" onclose={closeRunReport}>
   {#snippet head()}
     <div class="title">
-      <h2 id="reportTitle">{retrying ? 'Retry failed steps' : selected ? 'Saved report' : reportTitle(reply)}</h2>
-      {#if report !== null}
+      <h2 id="reportTitle">{retrying ? 'Retry failed steps' : stats ? 'Last 7 days' : selected ? 'Saved report' : reportTitle(reply)}</h2>
+      {#if report !== null && !stats}
         <div class="facts">
           <span>{reportWhen(report)}</span>
           <span>{reportCount(report)}</span>
@@ -139,7 +147,11 @@
         </div>
       {/if}
     </div>
-    <button class="icon quiet" aria-label="Close" onclick={closeRunReport}>&times;</button>
+    <span class="sub modal-host" title={host}>{host}</span>
+    {#if stats}
+      <button class="back" bind:this={statsButton} onclick={() => void showStats(false)}>Back to report</button>
+    {/if}
+    <button class="icon" class:quiet={!stats} aria-label="Close" onclick={closeRunReport}>&times;</button>
   {/snippet}
   <div class="modal-body">
     <div class="report">
@@ -152,7 +164,7 @@
       {#if retrying}
         <RetrySteps {clientId} steps={candidates} cancel={() => { retrying = false; }} />
       {:else}
-        {#if runs.length}
+        {#if runs.length && !stats}
           <div class="toolbar">
             <select aria-label="Report history" disabled={saving} value={selected} onchange={(event) => choose(event.currentTarget.value)}>
               <option value="">Latest report</option>
@@ -164,7 +176,7 @@
               errorsOnly = !errorsOnly;
               if (selected && errorsOnly && !report?.steps?.some((step) => step.failed)) { choose(''); }
             }} /> Errors only</label>
-            <button aria-pressed={stats} onclick={() => { stats = !stats; }}>{stats ? 'Back to report' : 'Weekly stats'}</button>
+            <button bind:this={statsButton} onclick={() => void showStats(true)}>Weekly stats</button>
           </div>
         {/if}
       {#if stats}
@@ -181,7 +193,7 @@
             {/if}
           {/if}
           {#if candidates.length && report.endedAt}
-            <button class="primary" onclick={() => { retrying = true; }}>Retry failed</button>
+            <button class="primary" onclick={() => { retrying = true; }}>Retry {candidates.length} {candidates.length === 1 ? 'step' : 'steps'}...</button>
           {/if}
         </div>
         {#key report.runId}
@@ -209,6 +221,10 @@
 
   :global(#reportModal .modal-head) {
     align-items: flex-start;
+  }
+
+  :global(#reportModal .modal-head:has(.back)) {
+    align-items: center;
   }
 
   :global(#reportModal .modal-body) {
@@ -264,5 +280,27 @@
 
   .nothing {
     color: var(--dim);
+  }
+
+  .back {
+    flex: none;
+  }
+
+  /* the PC goes under the title, which has no room left beside the two buttons */
+  @media (max-width: 640px) {
+    :global(#reportModal .modal-head:has(.back)) {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto auto;
+      gap: 2px 6px;
+    }
+
+    .back {
+      padding-inline: 10px;
+    }
+
+    :global(#reportModal .modal-head:has(.back) .modal-host) {
+      grid-area: 2 / 1 / auto / -1;
+      max-width: none;
+    }
   }
 </style>

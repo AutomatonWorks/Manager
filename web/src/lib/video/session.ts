@@ -17,8 +17,9 @@ export interface SessionHooks {
   onState: (text: string) => void;
   /** each track as it arrives, the picture's and the sound's; null when the stream ends: the <video> lets go of them */
   onTrack: (track: MediaStreamTrack | null) => void;
-  /** why there is no picture; comes after its onState */
-  onProblem: (text: string) => void;
+  /** why there is no picture; comes after its onState. `dropped`: the connection itself was lost, so connecting again
+      can bring it back */
+  onProblem: (text: string, dropped: boolean) => void;
 }
 
 export interface SessionDeps {
@@ -73,7 +74,7 @@ export class VideoSession {
       // the PC may already be streaming to a call that never came up
       this.close();
       this.hooks.onState('failed');
-      this.hooks.onProblem(`Couldn't start the stream: ${errorText(error)}`);
+      this.hooks.onProblem(`Couldn't start the stream: ${errorText(error)}`, false);
     }
   }
 
@@ -103,7 +104,7 @@ export class VideoSession {
     this.ended = true;
     this.close();
     this.hooks.onState('client went offline');
-    this.hooks.onProblem(`${this.target.label} went offline.`);
+    this.hooks.onProblem(`${this.target.label} went offline.`, false);
   }
 
   /** The browser's stats for the current connection, null between connections. */
@@ -135,7 +136,7 @@ export class VideoSession {
       }
       this.hooks.onState(pc.connectionState);
       if ((pc.connectionState === 'failed') || (pc.connectionState === 'disconnected')) {
-        this.hooks.onProblem(`Stream ${pc.connectionState}.`);
+        this.hooks.onProblem(`Stream ${pc.connectionState}.`, true);
       }
     };
     return pc;

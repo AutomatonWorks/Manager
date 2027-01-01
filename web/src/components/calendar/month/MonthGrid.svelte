@@ -10,12 +10,14 @@
     grid: { blanks: number; days: GridDay[] };
     occurrences: Occurrence[];
     showEnds: boolean;
+    /** dots instead of names, so the whole week fits a phone */
+    compact: boolean;
     /** the open day's start, null with none open */
     selected: number | null;
     onpick: (dayStart: number) => void;
   }
 
-  let { grid, occurrences, showEnds, selected, onpick }: Props = $props();
+  let { grid, occurrences, showEnds, compact, selected, onpick }: Props = $props();
 
   const WEEKDAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
   const desktop = new MediaQuery(DESKTOP);
@@ -25,7 +27,7 @@
   const weeks = $derived(Math.ceil((grid.blanks + grid.days.length) / 7));
 </script>
 
-<div class="cal-grid" style:--weeks={weeks}>
+<div class="cal-grid" class:compact style:--weeks={weeks}>
   <div class="cal-chip-probe" aria-hidden="true" bind:clientHeight={pitch}><div class="cal-chip">probe</div></div>
   {#each WEEKDAYS as weekday (weekday)}
     <div class="cal-dow">{weekday}</div>
@@ -38,6 +40,7 @@
       {day}
       chips={dayChips(occurrences, day.start, day.end, showEnds)}
       {pitch}
+      {compact}
       fitToHeight={desktop.current}
       selected={selected === day.start}
       {onpick}

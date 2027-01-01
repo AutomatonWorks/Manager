@@ -1,4 +1,6 @@
 <script lang="ts" module>
+  import { errorBarHeight } from '../../../lib/dialogs/errorBar';
+
   /* One floating popup at a time: opening one closes whichever other was open. */
   let closeCurrent: (() => void) | null = null;
 
@@ -10,11 +12,14 @@
     // the laid-out size: the box on screen is still growing
     const panelBox = { width: panel.offsetWidth, height: panel.offsetHeight };
     const spaceBelow = window.innerHeight - anchorBox.bottom;
-    const below = (spaceBelow >= (panelBox.height + EDGE)) || (spaceBelow >= anchorBox.top);
-    const top = below ? (anchorBox.bottom + GAP) : (anchorBox.top - panelBox.height - GAP);
+    const coveredTop = errorBarHeight();
+    const below = (spaceBelow >= (panelBox.height + EDGE)) || (spaceBelow >= (anchorBox.top - coveredTop));
+    const wanted = below ? (anchorBox.bottom + GAP) : (anchorBox.top - panelBox.height - GAP);
+    // taller than either side: over the anchor rather than past the screen's edge
+    const top = Math.min(wanted, window.innerHeight - panelBox.height - EDGE);
     const centred = (anchorBox.left + (anchorBox.width / 2)) - (panelBox.width / 2);
     const left = Math.max(EDGE, Math.min(centred, document.documentElement.clientWidth - panelBox.width - EDGE));
-    panel.style.top = `${Math.max(EDGE, top)}px`;
+    panel.style.top = `${Math.max(coveredTop + EDGE, top)}px`;
     panel.style.left = `${left}px`;
     panel.style.transformOrigin = below ? 'top' : 'bottom';
   }

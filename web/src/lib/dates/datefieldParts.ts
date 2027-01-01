@@ -4,6 +4,7 @@
 
 export type SegmentKey = 'd' | 'm' | 'y' | 'h' | 'mi';
 export type DateParts = Record<SegmentKey, number | null>;
+export interface CalendarDate { y: number; m: number; d: number }
 
 export const SEGMENT_ORDER: readonly SegmentKey[] = ['d', 'm', 'y', 'h', 'mi'];
 
@@ -77,6 +78,12 @@ export function currentParts(offsetHours: number | null, nowMs: number = Date.no
   return partsFromUnix(Math.floor(nowMs / MS_PER_SECOND), offsetHours);
 }
 
+/** The calendar date "today" in the given offset. */
+export function currentDate(offsetHours: number | null, nowMs: number = Date.now()): CalendarDate {
+  const { y, m, d } = currentParts(offsetHours, nowMs) as Record<SegmentKey, number>;
+  return { y, m, d };
+}
+
 /** The month the Day field counts in: the set year and month, else today's. */
 export function dayMonth(parts: DateParts, today: DateParts): { y: number; m: number } {
   return { y: parts.y ?? today.y ?? 1, m: parts.m ?? today.m ?? 1 };
@@ -90,7 +97,7 @@ export function fitDay(parts: DateParts, monthLength: number): void {
 }
 
 /** Moves a calendar date by whole days, across month and year ends. */
-export function stepDate(date: { y: number; m: number; d: number }, days: number): { y: number; m: number; d: number } {
+export function stepDate(date: CalendarDate, days: number): CalendarDate {
   const moved = new Date(0);
   moved.setUTCFullYear(date.y, date.m - 1, date.d + days);
   return { y: moved.getUTCFullYear(), m: moved.getUTCMonth() + 1, d: moved.getUTCDate() };

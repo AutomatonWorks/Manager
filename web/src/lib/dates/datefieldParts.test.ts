@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  currentParts, dayMonth, daysInMonth, emptyParts, fitDay, isComplete, partsFromUnix, shiftMonth, stepDate,
+  currentDate, currentParts, dayMonth, daysInMonth, emptyParts, fitDay, isComplete, partsFromUnix, shiftMonth, stepDate,
   unixFromParts, weekdayMondayFirst,
 } from './datefieldParts';
 
@@ -86,6 +86,14 @@ describe('calendar arithmetic', () => {
     expect(shiftMonth({ y: 2026, m: 1 }, -1)).toEqual({ y: 2025, m: 12 });
     expect(shiftMonth({ y: 2026, m: 12 }, 1)).toEqual({ y: 2027, m: 1 });
     expect(shiftMonth({ y: 2026, m: 6 }, 1)).toEqual({ y: 2026, m: 7 });
+  });
+
+  it('reads today in the field\'s zone', () => {
+    const lateEvening = Date.UTC(2026, 11, 31, 22, 0, 0);
+    expect(currentDate(0, lateEvening)).toEqual({ y: 2026, m: 12, d: 31 });
+    expect(currentDate(8, lateEvening)).toEqual({ y: 2027, m: 1, d: 1 });
+    const local = new Date(lateEvening);
+    expect(currentDate(null, lateEvening)).toEqual({ y: local.getFullYear(), m: local.getMonth() + 1, d: local.getDate() });
   });
 
   it('counts the day in today\'s month until one is set', () => {

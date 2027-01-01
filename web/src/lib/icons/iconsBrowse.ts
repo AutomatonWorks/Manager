@@ -17,7 +17,8 @@ export async function packIconsCached(prefix: string): Promise<string[]> {
 }
 
 /** There is no endpoint listing all the icons, so this walks the packs in random order, taking a random slice of
-    each, until it has enough: a handful of requests, then cached. A pack that will not load is skipped. */
+    each, until it has enough: a handful of requests, then cached. A pack that will not load is skipped, unless that leaves
+    nothing to show: then its error is the answer. */
 export async function randomIcons(
   prefixes: string[],
   count: number,
@@ -26,15 +27,19 @@ export async function randomIcons(
 ): Promise<string[]> {
   const share = perPackShare(count);
   const picked: string[] = [];
+  const failures: unknown[] = [];
   for (const prefix of shuffled(prefixes, random)) {
     if (picked.length >= count) {
       break;
     }
     try {
       picked.push(...shuffled(await load(prefix), random).slice(0, share));
-    } catch {
-      continue;
+    } catch (error) {
+      failures.push(error);
     }
+  }
+  if ((picked.length === 0) && (failures.length > 0)) {
+    throw failures[0];
   }
   return shuffled(picked, random).slice(0, count);
 }

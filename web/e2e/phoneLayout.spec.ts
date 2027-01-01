@@ -120,6 +120,7 @@ test('without links the drawer offers one Add a link button, which opens the edi
   await drawer(page).getByRole('button', { name: '+ Add a link', exact: true }).click();
   await expect(drawer(page)).not.toHaveClass(/open/);
   await expect(page.locator('#linkModal')).toBeVisible();
+  await expect(page.locator('#linkModal').getByText('Save in Settings to apply.')).toHaveCount(0);
   await page.unrouteAll({ behavior: 'ignoreErrors' });
 });
 

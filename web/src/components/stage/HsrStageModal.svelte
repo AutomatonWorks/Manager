@@ -83,7 +83,7 @@
     {#if quickFarm !== null}
       <div class="zzz-coffee-col">
         <span class="zzz-coffee-heading" id="quickFarmHeading">Quick Farm</span>
-        <div class="stage-options" role="group" aria-labelledby="quickFarmHeading">
+        <div class="option-pair" role="group" aria-labelledby="quickFarmHeading">
           <button type="button" aria-pressed={!quickFarm} onclick={() => (quickFarmOn = false)}>Weekly<br />rules</button>
           <button type="button" aria-pressed={quickFarm} onclick={() => (quickFarmOn = true)}>Ignore<br />limits</button>
         </div>

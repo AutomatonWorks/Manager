@@ -76,6 +76,37 @@ test('Sources separates fetch status from counts and fits long rules on a narrow
   }
 });
 
+test('Add rule keeps validation and help next to the controls and edits only the draft', async ({ page }) => {
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Settings', exact: true }).click();
+  const settings = page.locator('#settingsModal');
+  await settings.getByRole('tab', { name: 'Sources' }).click();
+  await settings.getByRole('button', { name: 'Add rule' }).click();
+  const editor = page.getByRole('dialog', { name: 'New filter rule' });
+  const title = editor.getByLabel('Title text');
+  const add = editor.getByRole('button', { name: 'Add rule', exact: true });
+  await expect(editor.getByText('Save in Settings to activate.')).toBeVisible();
+  await expect(title).toHaveAccessibleDescription('Ignores case and punctuation.');
+  await expect(editor.getByText('Hide from the calendar and silence notifications.')).toBeVisible();
+  await add.click();
+  await expect(title).toBeFocused();
+  await expect(title).toHaveAccessibleDescription('Enter title text.');
+  await title.fill('tcg');
+  await expect(editor.getByRole('alert')).toHaveCount(0);
+  await editor.getByRole('button', { name: 'Regex' }).click();
+  await expect(title).toHaveAccessibleDescription('Python regex on the original title. Ignores case.');
+  await editor.getByRole('button', { name: 'Mute' }).click();
+  await expect(editor.getByText('Keep visible without notifications.')).toBeVisible();
+  await expect(editor.getByText('Hide from the calendar and silence notifications.')).toHaveCount(0);
+  await page.setViewportSize({ width: 320, height: 640 });
+  await expect(title).toHaveValue('tcg');
+  expect(await editor.locator('.modal-body').evaluate((node) => node.scrollWidth > node.clientWidth)).toBe(false);
+  await add.click();
+  await expect(settings.getByTestId('filter-rules')).toContainText('Mute if title matches /tcg/');
+  await settings.getByRole('button', { name: 'Cancel', exact: true }).click();
+  expect((await (await page.request.get('/api/calendar/rules')).json()).rules).toEqual([]);
+});
+
 test('Hide events like this, the hidden toggle, and the rule list in Sources', async ({ page }) => {
   await clearRules(page);
   const now = Math.floor(Date.now() / 1000);
@@ -100,7 +131,7 @@ test('Hide events like this, the hidden toggle, and the rule list in Sources', a
   await expect(editor.getByLabel('Type')).toHaveValue('event');
   await expect(editor.getByRole('button', { name: 'Hide' })).toHaveAttribute('aria-pressed', 'true');
   await editor.getByLabel('Title text').fill('e2e genius tcg');
-  await editor.getByRole('button', { name: 'Add' }).click();
+  await editor.getByRole('button', { name: 'Add rule', exact: true }).click();
   await expect(editor).toHaveCount(0);
   const rule = settings.getByTestId('filter-rules').locator('.rule-item');
   await expect(rule.getByText('Hide if title contains "e2e genius tcg"', { exact: true })).toBeVisible();
@@ -184,8 +215,6 @@ test('Mark as duplicate links an Ennead item with its AutomatonWorks API twin, a
   await expect(item.getByTestId('item-source')).toHaveText('Ennead API');
   await item.getByRole('button', { name: 'Mark as duplicate' }).click();
   const picker = page.locator('#linkPickerModal');
-  await picker.getByLabel('Search').fill('nothing like it');
-  await expect(picker.locator('.link-pick')).toHaveCount(0);
   await picker.getByLabel('Search').fill('tcg');
   await picker.getByRole('button', { name: /E2E "TCG" Heated Battle/ }).click();
   await expect(item).toHaveCount(0);
@@ -199,6 +228,66 @@ test('Mark as duplicate links an Ennead item with its AutomatonWorks API twin, a
   await expect(item).toHaveCount(0);
   expect(sent[1]).toEqual({ method: 'DELETE', body: { key: ENNEAD_KEY } });
   await expect(cardRow(page, API_KEY)).toBeVisible();
+});
+
+/** The "Mark as duplicate" picker of the row `key`, on a ZZZ calendar holding only these rows. */
+async function openPicker(page: Page, rows: ReturnType<typeof sourceRow>[], key: string) {
+  await page.route('**/api/calendar', async (route: Route) => {
+    const answer = await route.fetch();
+    const payload = await answer.json();
+    payload.items.zzz = rows;
+    await route.fulfill({ response: answer, json: payload });
+  });
+  await page.goto('/');
+  await cardRow(page, key).getByRole('button', { name: 'Edit item' }).click();
+  await page.locator('#reminderModal').getByRole('button', { name: 'Mark as duplicate' }).click();
+  return page.locator('#linkPickerModal');
+}
+
+test('the duplicate picker shows the event, groups the other source by dates and recovers from an empty search', async ({ page }) => {
+  const now = Math.floor(Date.now() / 1000);
+  const ennead = sourceRow(ENNEAD_KEY, 'api', `E2E Card Clash ${'x'.repeat(60)}`, now);
+  const api = sourceRow(API_KEY, 'automatonworks', 'E2E "TCG" Heated Battle', now);
+  const later = sourceRow(`${API_KEY}-later`, 'automatonworks', `E2E Later ${'y'.repeat(60)}`, now + (10 * DAY));
+  const picker = await openPicker(page, [later, ennead, api], ENNEAD_KEY);
+  const current = picker.getByTestId('link-current');
+  await expect(current.locator('strong')).toHaveText(ennead.name);
+  await expect(current.locator('.sub')).toHaveText(['Ennead', /.+ to .+/]);
+
+  const search = picker.getByLabel('Search');
+  await expect(search).toHaveAttribute('placeholder', 'Search AutomatonWorks API by title');
+  await expect(picker.getByRole('heading', { level: 3 })).toHaveText(['Overlapping dates', 'Other dates']);
+  await expect(picker.getByRole('region', { name: 'Overlapping dates' }).getByRole('button')).toHaveText(/Heated Battle.* to .*Link/);
+  await expect(picker.getByRole('region', { name: 'Other dates' }).getByRole('button')).toHaveText(/E2E Later.* to .*Link/);
+
+  await search.fill('later');
+  await expect(picker.getByRole('heading', { level: 3 })).toHaveText(['Other dates']);
+  await search.fill('nothing like it');
+  await expect(picker.locator('.link-pick')).toHaveCount(0);
+  await expect(picker.getByRole('status')).toHaveText('No matches');
+  await picker.getByRole('button', { name: 'Clear search' }).click();
+  await expect(search).toHaveValue('');
+  await expect(search).toBeFocused();
+  await expect(picker.locator('.link-pick')).toHaveCount(2);
+
+  await page.setViewportSize({ width: 320, height: 640 });
+  for (const part of await picker.locator('.modal-body, .link-list, .link-pick').all()) {
+    expect(await part.evaluate((node) => node.scrollWidth > node.clientWidth)).toBe(false);
+  }
+  await page.unrouteAll({ behavior: 'ignoreErrors' });
+});
+
+test('the duplicate picker of an API item searches Ennead, and says so when there is nothing to link', async ({ page }) => {
+  const api = sourceRow(API_KEY, 'automatonworks', 'E2E "TCG" Heated Battle', Math.floor(Date.now() / 1000));
+  const picker = await openPicker(page, [api], API_KEY);
+  await expect(picker.getByTestId('link-current').locator('.sub').first()).toHaveText('AutomatonWorks API');
+  const search = picker.getByLabel('Search');
+  await expect(search).toHaveAttribute('placeholder', 'Search Ennead by title');
+  await expect(picker.getByText('No Ennead item to link with.')).toBeVisible();
+  await search.fill('tcg');
+  await expect(picker.getByText('No Ennead item to link with.')).toBeVisible();
+  await expect(picker.getByRole('button', { name: 'Clear search' })).toHaveCount(0);
+  await page.unrouteAll({ behavior: 'ignoreErrors' });
 });
 
 test('Reset explains what is lost, then resets only the chosen game and updates the source report', async ({ page }) => {

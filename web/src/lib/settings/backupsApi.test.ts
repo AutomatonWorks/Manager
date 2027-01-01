@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { backupSize, backupWhen, clampWhole, describeCounts, SECTION_KEYS, sectionLabel } from './backupsApi';
+import { backupSize, backupWhen, clampWhole, SECTION_KEYS, sectionLabel, sectionSummary } from './backupsApi';
 
 
 describe('clampWhole', () => {
@@ -15,19 +15,23 @@ describe('clampWhole', () => {
   });
 });
 
-describe('describeCounts', () => {
-  it('lists each section with its counts, then the warnings', () => {
-    const text = describeCounts({
-      counts: { calendar: { set: 2, removed: 1, reset: 0 }, links: { set: 1 } },
-      warnings: ['1 link(s) skipped'],
-    });
-    expect(text).toBe(
-      'Calendar (reminders, edited events): set 2, removed 1, reset 0\nHeader links: set 1\n\nWarnings:\n1 link(s) skipped',
-    );
+describe('sectionSummary', () => {
+  it('keeps removals and resets distinct from the number of items restored', () => {
+    const counts = { set: 2, removed: 1, reset: 3 };
+    expect(sectionSummary('calendar', counts, false)).toBe('2 restored, 1 removed, 3 reset');
+    expect(sectionSummary('calendar', { ...counts, set: 0 }, true)).toBe('1 removed, 3 reset');
   });
 
-  it('leaves out the warnings block when there are none', () => {
-    expect(describeCounts({ counts: { prefs: { set: 1 } }, warnings: [] })).toBe('Refresh intervals and run timeouts: set 1');
+  it('describes clearing instead of interpreting the defaults as deletion counts', () => {
+    expect(sectionSummary('schedules', { set: 0 }, true)).toBe('Remove all schedules');
+    expect(sectionSummary('queuePresets', { set: 0 }, true)).toBe('Remove all presets');
+    expect(sectionSummary('prefs', { set: 4 }, true)).toBe('Reset to defaults');
+  });
+
+  it('names the units in the restore preview', () => {
+    expect(sectionSummary('links', { set: 1 }, false)).toBe('1 link');
+    expect(sectionSummary('calendarFilters', { off: 1, rules: 2, links: 0 }, false)).toBe('1 source off, 2 rules, 0 links');
+    expect(sectionSummary('notes', { set: 2, cards: 1 }, false)).toBe('2 games, 1 card');
   });
 });
 

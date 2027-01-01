@@ -30,6 +30,10 @@ export const live = $state({
   reachable: true,
   /** the tab came back after a sleep and is catching up */
   refreshing: false,
+  /** Retry now was pressed and the pass answering it has not ended */
+  retrying: false,
+  /** when this session's last good answer landed, in ms; 0 before the first */
+  lastGood: 0,
   /** "your action landed, the cards are catching up": the header spinner */
   busy: false,
   version: __APP_VERSION__,
@@ -39,7 +43,7 @@ export const live = $state({
     layout change near it. */
 export const clock = $state({ now: Date.now() / 1000 });
 
-let lastGood = 0;
+let passing = false;
 // The manager going away and answering again IS a restart from the tab's point of view (a deploy, a crash
 // recovery): reloading then picks up the new web app with no version to remember to bump.
 let wasDown = false;
@@ -56,7 +60,7 @@ function markReachable(ok: boolean): void {
     location.reload();
     return;
   }
-  lastGood = Date.now();
+  live.lastGood = Date.now();
 }
 
 /** The start got no answer: says so before the first poll does. wasDown stays as it is, or a manager that is only slow
@@ -68,6 +72,7 @@ export function startUnreachable(): void {
 
 async function pass(): Promise<void> {
   const editedSince = trackEdits();
+  passing = true;
   try {
     const [clients, pairs, dashboard, wolMacs, schedules] = await withDeadline(Promise.all([
       fetchClients(),
@@ -89,6 +94,9 @@ async function pass(): Promise<void> {
       return;
     }
     markReachable(false);
+  } finally {
+    passing = false;
+    live.retrying = false;
   }
 }
 
@@ -104,8 +112,19 @@ export async function refreshAfterAction(): Promise<void> {
   }
 }
 
+/** Joins a pass already on its way: refreshAll would queue a second one behind it. */
+export function retryNow(): void {
+  if (live.retrying) {
+    return;
+  }
+  live.retrying = true;
+  if (!passing) {
+    void refreshAll();
+  }
+}
+
 function onResume(): void {
-  if ((document.visibilityState !== 'visible') || ((Date.now() - lastGood) < RESUME_STALE_MS)) {
+  if ((document.visibilityState !== 'visible') || ((Date.now() - live.lastGood) < RESUME_STALE_MS)) {
     return;
   }
   const tell = setTimeout(() => {
@@ -122,6 +141,7 @@ function tick(): void {
 
 /** Starts the poll and the clock; returns the teardown. */
 export function startLive(): () => void {
+  live.lastGood = 0;
   void fetchHealth()
     .then((health) => {
       live.version = health.version;

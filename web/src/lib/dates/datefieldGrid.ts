@@ -1,6 +1,6 @@
 /* What each date field segment accepts and what its popup grid offers (Ultra's FIELD_CONFIGS in datefield.js). */
 
-import { weekdayMondayFirst, type SegmentKey } from './datefieldParts';
+import { weekdayMondayFirst, type CalendarDate, type SegmentKey } from './datefieldParts';
 
 export interface SegmentConfig {
   min: number;
@@ -34,6 +34,9 @@ export const WEEKDAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 /** Every grid runs small to large, so up/left go back one and down/right forward, like its arrows. */
 export const ARROW_STEPS: Record<string, number> = { ArrowUp: -1, ArrowLeft: -1, ArrowDown: 1, ArrowRight: 1 };
 
+/** The calendar popup's keys, in days: across a week row, or down a weekday column. */
+export const CALENDAR_STEPS: Record<string, number> = { ArrowUp: -7, ArrowLeft: -1, ArrowDown: 7, ArrowRight: 1 };
+
 const YEAR_WINDOW = 1; // the year grid: the set year and one either side
 const TOUCH_YEARS_BEFORE = 1;
 const TOUCH_YEARS_AFTER = 5;
@@ -46,6 +49,11 @@ export function formatSegment(key: SegmentKey, value: number): string {
 /** The label of a popup grid cell: months are named there, the field itself stays a number. */
 export function cellLabel(key: SegmentKey, value: number): string {
   return (key === 'm') ? MONTH_NAMES[value - 1].slice(0, MONTH_ABBREVIATION) : formatSegment(key, value);
+}
+
+/** "Tue 12 Jan" */
+export function shortDate({ y, m, d }: CalendarDate): string {
+  return `${WEEKDAYS[weekdayMondayFirst(y, m, d)]} ${d} ${cellLabel('m', m)}`;
 }
 
 export function clampSegment(key: SegmentKey, value: number, monthLength: number): number {

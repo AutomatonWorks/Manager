@@ -90,6 +90,8 @@ interface Rig {
   offers: OfferBody[];
   stops: string[];
   problems: string[];
+  /** whether each problem was a lost connection */
+  drops: boolean[];
   states: string[];
   answer: (reply: OfferReply) => void;
 }
@@ -99,6 +101,7 @@ function rig(deferAnswer: boolean): Rig {
   const offers: OfferBody[] = [];
   const stops: string[] = [];
   const problems: string[] = [];
+  const drops: boolean[] = [];
   const states: string[] = [];
   let release: (reply: OfferReply) => void = () => {};
   const api: VideoApi = {
@@ -123,9 +126,16 @@ function rig(deferAnswer: boolean): Rig {
         return pc as unknown as RTCPeerConnection;
       },
     },
-    { onState: (text) => void states.push(text), onTrack: () => {}, onProblem: (text) => void problems.push(text) },
+    {
+      onState: (text) => void states.push(text),
+      onTrack: () => {},
+      onProblem: (text, dropped) => {
+        problems.push(text);
+        drops.push(dropped);
+      },
+    },
   );
-  return { session, pcs, offers, stops, problems, states, answer: (reply) => release(reply) };
+  return { session, pcs, offers, stops, problems, drops, states, answer: (reply) => release(reply) };
 }
 
 async function settle(): Promise<void> {
@@ -205,6 +215,7 @@ describe('VideoSession', () => {
     expect(r.pcs[0].closed).toBe(true);
     expect(r.states.at(-1)).toBe('failed');
     expect(r.problems).toEqual(["Couldn't start the stream: bad answer"]);
+    expect(r.drops).toEqual([false]);
   });
 
   it('ends the stream once with the offline notice', async () => {
@@ -213,6 +224,7 @@ describe('VideoSession', () => {
     r.session.endOffline();
     r.session.endOffline();
     expect(r.problems).toEqual(['Gaming PC went offline.']);
+    expect(r.drops).toEqual([false]);
     expect(r.states.at(-1)).toBe('client went offline');
     expect(r.stops).toEqual(['s1']);
   });
@@ -226,5 +238,6 @@ describe('VideoSession', () => {
     pc.connectionState = 'failed';
     pc.onconnectionstatechange?.();
     expect(r.problems).toEqual(['Stream disconnected.', 'Stream failed.']);
+    expect(r.drops).toEqual([true, true]);
   });
 });

@@ -24,6 +24,13 @@
   flex: none;
 }
 
+.icon-count {
+  flex: none;
+  font-size: 13px;
+  color: var(--dim);
+  white-space: nowrap;
+}
+
 .icon-toolbar {
   display: flex;
   gap: 8px;
@@ -42,7 +49,6 @@
 
 .icon-toolbar button {
   flex: none;
-  font-size: 12.5px;
 }
 
 .icon-grid {
@@ -70,6 +76,29 @@
   background: var(--accent-bg);
 }
 
+.icon-message {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 12px;
+  font-size: 13px;
+  color: var(--dim);
+}
+
+.icon-message span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.icon-message button {
+  flex: none;
+}
+
+.icon-message .icon-problem {
+  color: var(--danger);
+}
+
 .icon-pager {
   display: flex;
   align-items: center;
@@ -87,9 +116,8 @@
 
 .icon-pager select,
 .icon-pager button {
-  font-size: 11.5px;
+  font-size: 13px;
   padding: 4px 9px;
-  color: var(--dim);
 }
 
 .icon-pager select {
@@ -98,7 +126,7 @@
 }
 
 .icon-pager-at {
-  font-size: 11.5px;
+  font-size: 13px;
   color: var(--dim);
   white-space: nowrap;
 }

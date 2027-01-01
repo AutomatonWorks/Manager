@@ -1,6 +1,7 @@
 /* The picker's list handling, kept apart from the component so it can be tested: paging, narrowing to a pack,
    the random spread the picker opens on, and the order of the pack list. */
 
+import { LOCALE } from '../calendar/rows/calendarRows';
 import { EMOJI_PREFIX } from './iconsValue';
 import type { PackMap } from './iconsApi';
 
@@ -8,6 +9,10 @@ export const PAGE_SIZES = [80, 160, 500, 1000];
 /** size of the random spread shown when no pack and no query is set */
 export const RANDOM_COUNT = 1000;
 const RANDOM_PACK_SHARE = 6;
+
+export function countLabel(count: number, noun: string): string {
+  return `${count.toLocaleString(LOCALE)} ${noun}${(count === 1) ? '' : 's'}`;
+}
 
 export function pageCount(total: number, pageSize: number): number {
   return Math.max(1, Math.ceil(total / pageSize));

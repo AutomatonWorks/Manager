@@ -92,5 +92,5 @@
 </div>
 
 {#if presetsOpen}
-  <QueuePresetsModal clientId={client.clientId} onclose={() => (presetsOpen = false)} />
+  <QueuePresetsModal {client} onclose={() => (presetsOpen = false)} />
 {/if}

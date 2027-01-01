@@ -1,10 +1,10 @@
 <script lang="ts">
-  /* The power button on an online card and its dropdown (Sleep, Hibernate, Shut down, Restart, as many as that PC can
-     do). Picking one only asks; lib/power.ts confirms, sends and watches. */
+  /* The power button on an online card and its dropdown (the PC's name, then Sleep and Hibernate apart from Shut down
+     and Restart, as many as that PC can do). Picking one only asks; lib/power.ts confirms, sends and watches. */
   import { type ClientInfo } from '../../lib/api';
   import { askPower } from '../../lib/controls/power';
   import { pop } from '../../lib/motion/transitions';
-  import { powerActionsOf, powerLabel, type PowerAction } from '../../lib/controls/powerText';
+  import { powerGroupsOf, powerLabel, type PowerAction } from '../../lib/controls/powerText';
 
   let { client }: { client: ClientInfo } = $props();
 
@@ -13,10 +13,11 @@
   let menuEl: HTMLDivElement | undefined = $state();
   let buttonEl: HTMLButtonElement | undefined = $state();
 
-  const actions = $derived(powerActionsOf(client));
+  const name = $derived(client.name || client.clientId);
+  const groups = $derived(powerGroupsOf(client));
 
   $effect(() => {
-    if (actions.length === 0) {
+    if (groups.length === 0) {
       open = false;
     }
   });
@@ -69,7 +70,7 @@
 
 <svelte:window onpointerdown={outside} onkeydown={keys} />
 
-{#if actions.length > 0}
+{#if groups.length > 0}
   <span class="power-anchor" bind:this={anchorEl}>
     <button
       class="icon power-btn"
@@ -84,11 +85,17 @@
       {@render icon('shutdown')}
     </button>
     {#if open}
-      <div class="power-menu" role="menu" bind:this={menuEl} transition:pop>
-        {#each actions as action (action)}
-          <button type="button" class="power-item" role="menuitem" onclick={() => pick(action)}>
-            {@render icon(action)}{powerLabel(action)}
-          </button>
+      <div class="power-menu" role="menu" aria-label="Power options for {name}" bind:this={menuEl} transition:pop>
+        <div class="power-host" aria-hidden="true">{name}</div>
+        {#each groups as group, index (group[0])}
+          {#if index > 0}
+            <div class="power-divider" role="separator"></div>
+          {/if}
+          {#each group as action (action)}
+            <button type="button" class="power-item" class:danger={action === 'shutdown'} role="menuitem" onclick={() => pick(action)}>
+              {@render icon(action)}{powerLabel(action)}
+            </button>
+          {/each}
         {/each}
       </div>
     {/if}

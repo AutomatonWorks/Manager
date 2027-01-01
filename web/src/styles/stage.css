@@ -180,30 +180,17 @@
   background: var(--panel2);
 }
 
-.stage-options {
-  display: flex;
+.zzz-inline .option-pair {
   margin-bottom: 10px;
 }
 
-.stage-options button {
+.zzz-inline .option-pair button {
   flex: 1;
   padding: 4px 2px;
   min-height: 46px;
-  border-radius: var(--radius) 0 0 var(--radius);
 }
 
-.stage-options button + button {
-  border-radius: 0 var(--radius) var(--radius) 0;
-}
-
-.stage-options button[aria-pressed='true'] {
-  color: var(--heading);
-  border-color: var(--accent);
-  background: var(--accent-bg);
-  font-weight: 700;
-}
-
-.zzz-inline:has(.stage-options) .num-wrap {
+.zzz-inline:has(.option-pair) .num-wrap {
   min-height: 46px;
 }
 

@@ -87,7 +87,13 @@
   text-decoration: underline;
 }
 
+#loginScreen:has(.login-help) {
+  overflow-y: auto;
+  align-items: safe center;
+}
+
 .login-help {
+  width: 100%;
   font-size: 13px;
   line-height: 1.5;
   color: var(--dim);
@@ -96,6 +102,28 @@
   border: 1px solid var(--line);
   border-radius: var(--radius);
   padding: 12px 15px;
+}
+
+.login-help strong {
+  display: block;
+  color: var(--warn);
+  font-weight: 500;
+  margin-bottom: 10px;
+}
+
+.login-help b {
+  color: var(--heading);
+}
+
+.login-help code {
+  display: block;
+  color: var(--heading);
+  background: var(--bg);
+  font-size: 12px;
+  border-radius: var(--radius);
+  padding: 6px 8px;
+  margin: 4px 0 10px;
+  overflow-wrap: anywhere;
 }
 
 .login-error {

@@ -158,12 +158,12 @@
 
 /* the calendar popup's previous / next month */
 .datefield-arrow {
-  background: var(--panel3);
-  border: none;
-  border-radius: 0;
-  color: var(--dim);
+  background: var(--panel2);
+  border: 1px solid var(--line2);
+  border-radius: var(--radius);
+  color: var(--fg);
   width: 34px;
-  height: 28px;
+  height: 30px;
   min-height: 0;
   cursor: pointer;
   display: flex;
@@ -173,8 +173,7 @@
 }
 
 .datefield-arrow:hover {
-  color: var(--fg);
-  background: var(--line2);
+  background: var(--panel3);
 }
 
 .datefield-arrow:active {
@@ -282,9 +281,40 @@
 .datefield-cal-grid {
   display: grid;
   grid-template-columns: repeat(7, 1fr);
+  /* always six weeks tall, so nothing moves from month to month */
+  grid-template-rows: auto repeat(6, 30px);
   gap: 4px;
 }
 
 .datefield-cal-grid .datefield-cell {
   width: auto;
+  height: 30px;
+  font-size: 14px;
+}
+
+.datefield-cal-grid .datefield-cell.today {
+  border: 2px solid var(--accent);
+}
+
+/* white is too faint on the dark theme's light blue */
+.datefield-cal-grid .datefield-cell.active {
+  color: var(--panel);
+}
+
+/* the picked day is today: today's outline moves inside the fill */
+.datefield-cal-grid .datefield-cell.active.today {
+  box-shadow: inset 0 0 0 2px var(--panel);
+}
+
+.datefield-cal-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 13px;
+}
+
+.datefield-cal-foot button {
+  height: 30px;
+  min-height: 0;
+  padding: 0 12px;
 }

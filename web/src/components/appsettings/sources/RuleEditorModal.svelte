@@ -29,14 +29,15 @@
     ['contains', 'Contains'],
     ['regex', 'Regex'],
   ];
-  const ACTIONS: [RuleAction, string, string][] = [
-    ['hide', 'Hide', 'Not shown anywhere and never notifies'],
-    ['mute', 'Mute', 'Shown as usual, never notifies'],
+  const ACTIONS: [RuleAction, string][] = [
+    ['hide', 'Hide'],
+    ['mute', 'Mute'],
   ];
 
   function save(): void {
     if (draft.text.trim() === '') {
-      error = 'The title text is required.';
+      error = 'Enter title text.';
+      textInput.focus();
       shake(textInput);
       return;
     }
@@ -82,41 +83,96 @@
     </div>
     <div class="field">
       <span>Title</span>
-      <div class="seg" role="group" aria-label="Title match">
-        {#each MATCHES as [key, label] (key)}
-          <button type="button" class="seg-btn" class:active={draft.match === key} aria-pressed={draft.match === key} onclick={() => (draft.match = key)}>{label}</button>
-        {/each}
+      <div class="rule-line">
+        <div class="option-pair" role="group" aria-label="Title match">
+          {#each MATCHES as [key, label] (key)}
+            <button type="button" aria-pressed={draft.match === key} onclick={() => (draft.match = key)}>{label}</button>
+          {/each}
+        </div>
+        <input type="text" aria-label="Title text" aria-invalid={error !== ''} aria-describedby={error ? 'ruleError' : 'matchHelp'}
+          oninput={() => (error = '')} bind:this={textInput} bind:value={draft.text}
+          placeholder={(draft.match === 'contains') ? 'e.g. tcg' : 'e.g. ^genius invokation'} />
       </div>
-      <input type="text" aria-label="Title text" aria-invalid={error !== ''} oninput={() => (error = '')} bind:this={textInput} placeholder={(draft.match === 'contains') ? 'e.g. tcg' : 'e.g. ^genius invokation'} bind:value={draft.text} />
+      {#if error}
+        <p id="ruleError" class="rem-error" role="alert">{error}</p>
+      {/if}
+      <p class="sub" id="matchHelp">
+        {draft.match === 'contains' ? 'Ignores case and punctuation.' : 'Python regex on the original title. Ignores case.'}
+      </p>
     </div>
-    <p class="sub rem-note match-note">
-      {(draft.match === 'contains')
-        ? 'Matches titles holding these words, ignoring case and punctuation.'
-        : 'A Python regular expression, case-insensitive, run on the title as published.'}
-    </p>
-    <div class="seg" role="group" aria-label="Action">
-      {#each ACTIONS as [key, label, tip] (key)}
-        <button type="button" class="seg-btn" class:active={draft.action === key} aria-pressed={draft.action === key} title={tip} onclick={() => (draft.action = key)}>{label}</button>
-      {/each}
+    <div class="field action">
+      <span id="ruleAction">Action</span>
+      <div class="rule-line">
+        <div class="option-pair" role="group" aria-labelledby="ruleAction" aria-describedby="actionHelp">
+          {#each ACTIONS as [key, label] (key)}
+            <button type="button" aria-pressed={draft.action === key} onclick={() => (draft.action = key)}>{label}</button>
+          {/each}
+        </div>
+        <p class="sub" id="actionHelp" aria-live="polite">
+          {draft.action === 'hide' ? 'Hide from the calendar and silence notifications.' : 'Keep visible without notifications.'}
+        </p>
+      </div>
     </div>
-    <p class="sub action-note">
-      Hide to keep an item out of the calendar.<br />
-      Mute to keep it shown but don't get notified.
-    </p>
-    <p class="rem-error" role="alert">{error}</p>
   </div>
   {#snippet foot()}
-    <button class="quiet" onclick={onclose}>Cancel</button>
-    <button class="primary" onclick={save}>{isNew ? 'Add' : 'Apply'}</button>
+    <span class="sub save-note">Save in Settings to activate.</span>
+    <button onclick={onclose}>Cancel</button>
+    <button class="primary" onclick={save}>{isNew ? 'Add rule' : 'Apply'}</button>
   {/snippet}
 </Modal>
 
 <style>
-  .match-note {
-    margin-bottom: 14px;
+  .field > span {
+    font-size: 14px;
+    color: var(--heading);
   }
 
-  .action-note {
-    margin: 8px 0 0;
+  .rule-line {
+    display: flex;
+    gap: 8px;
+  }
+
+  .rule-line input {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .action {
+    margin-bottom: 0;
+  }
+
+  .action .rule-line {
+    align-items: center;
+    gap: 12px;
+  }
+
+  .save-note {
+    margin-right: auto;
+    align-self: center;
+  }
+
+  @media (max-width: 540px) {
+    .field-row {
+      flex-wrap: wrap;
+      row-gap: 0;
+    }
+
+    .field-row .field {
+      flex-basis: 124px;
+    }
+
+    .rule-line, .action .rule-line {
+      flex-direction: column;
+      align-items: stretch;
+      gap: 6px;
+    }
+
+    .rule-line input {
+      flex: auto;
+    }
+
+    .save-note {
+      flex-basis: 100%;
+    }
   }
 </style>

@@ -74,6 +74,16 @@
   max-width: 440px;
 }
 
+#inputModal .modal {
+  max-width: 480px;
+}
+
+#confirmModal .modal-body,
+#inputModal .modal-body,
+#pickModal .modal-body {
+  padding-top: 4px;
+}
+
 /* the modal this one grew out of (lib/motion/windowGrow.ts), its border lying on the new one's */
 .modal:has(> .modal-ghost) {
   position: relative;
@@ -93,11 +103,6 @@
   visibility: hidden;
 }
 
-.pick-desc {
-  margin: 0 0 12px;
-  white-space: pre-line;
-}
-
 .pick-list {
   display: flex;
   flex-direction: column;
@@ -105,10 +110,29 @@
 }
 
 .pick-list button {
+  display: flex;
+  align-items: center;
+  gap: 12px;
   width: 100%;
   text-align: left;
   padding: 11px 14px;
   font-size: 14px;
+}
+
+.pick-name {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.pick-action {
+  flex: none;
+  color: var(--heading);
+  font-weight: 600;
+}
+
+.pick-action.danger {
+  color: var(--danger);
 }
 
 .modal-head {
@@ -123,6 +147,15 @@
   margin: 0;
   min-width: 0;
   overflow-wrap: anywhere;
+}
+
+/* the PC a dialog acts on, dim before the X */
+.modal-host {
+  flex: none;
+  max-width: 45%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 /* reaching the end of a modal's own scroll must not hand the gesture on to the page behind it */
@@ -150,6 +183,7 @@
 .confirm-desc {
   margin: 0;
   white-space: pre-line;
+  overflow-wrap: anywhere;
   font-size: 15.5px;
   color: var(--fg);
 }
@@ -244,9 +278,14 @@
   }
 
   #confirmModal .modal,
+  #inputModal .modal,
   #launchModal .modal,
   #pickModal .modal {
     max-width: none;
+  }
+
+  .modal-host {
+    max-width: 30%;
   }
 
   /* the grab handle: says "you can pull this down" (lib/sheetSwipe.ts) */

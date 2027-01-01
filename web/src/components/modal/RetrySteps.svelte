@@ -27,30 +27,57 @@
   }
 </script>
 
-<p>Choose the steps to run again on {client?.name}. Your queue stays unchanged.</p>
 {#each steps as step (step.step)}
   <label>
     <input type="checkbox" value={step.step} bind:group={selected} disabled={sending} />
-    <span><strong>{step.step}. {gameName(step.automaton)} {step.account}</strong>
-      <span>{step.mode}</span>
-      <span class="reason">{step.reason}</span>
-    </span>
+    <span><strong>{step.step}. {gameName(step.automaton)}</strong> {step.account}</span>
+    <span class="mode">{step.mode}</span>
+    {#if step.reason}<span class="reason">{step.reason}</span>{/if}
   </label>
 {/each}
-<p>Each selected step runs from the beginning. Games stay open and the PC stays awake.</p>
+<div class="notes">
+  <p>Steps restart from the beginning. Your queue stays unchanged.</p>
+  <p>Games stay open and the PC stays awake.</p>
+</div>
 <div class="actions">
   {#if unavailable}<span>{unavailable}</span>{/if}
   <button onclick={cancel} disabled={sending}>Cancel</button>
   <button class="primary" onclick={retry} disabled={sending || !!unavailable || !requests.length}>
-    Run selected ({requests.length})
+    Retry selected ({requests.length})
   </button>
 </div>
 
 <style>
-  label, .actions { display: flex; gap: 12px; align-items: center; }
-  label { cursor: pointer; border-top: 1px solid var(--line); padding: 12px 4px; overflow-wrap: anywhere; }
-  label:hover { background: var(--panel2); }
-  span { display: block; }
-  p, .reason { color: var(--dim); font-size: 13px; }
-  .actions { justify-content: flex-end; flex-wrap: wrap; padding: 8px 0; }
+  label {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) minmax(0, 40%);
+    align-items: baseline;
+    gap: 2px 10px;
+    padding: 8px;
+    border-top: 1px solid var(--line);
+    font-size: 14px;
+    overflow-wrap: anywhere;
+    cursor: pointer;
+  }
+
+  label:first-of-type { border-top: 0; }
+  label:has(:checked) { background: var(--accent-bg); }
+
+  @media (hover: hover) {
+    label:not(:has(:checked)):hover { background: var(--panel2); }
+  }
+
+  input { margin: 4px 0 0; align-self: start; }
+  .mode { text-align: right; }
+  .mode, .notes, .reason, .actions span { font-size: 13px; }
+  .mode, .notes { color: var(--dim); }
+  .reason { grid-column: 2 / -1; color: var(--urgent); }
+  .notes { padding: 10px 0; border-top: 1px solid var(--line); }
+  p { margin: 0; }
+  .actions { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 8px; }
+
+  @container (max-width: 440px) {
+    label { grid-template-columns: auto minmax(0, 1fr); }
+    .mode { grid-column: 2; text-align: left; }
+  }
 </style>

@@ -26,6 +26,26 @@ button:disabled {
   transform: none;
 }
 
+.option-pair {
+  display: flex;
+}
+
+.option-pair button {
+  flex: 1 0 auto;
+  border-radius: var(--radius) 0 0 var(--radius);
+}
+
+.option-pair button + button {
+  border-radius: 0 var(--radius) var(--radius) 0;
+}
+
+.option-pair button[aria-pressed='true'] {
+  color: var(--heading);
+  border-color: var(--accent);
+  background: var(--accent-bg);
+  font-weight: 700;
+}
+
 button.primary {
   background: var(--accent);
   border-color: var(--accent);

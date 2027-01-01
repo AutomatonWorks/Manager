@@ -33,15 +33,28 @@
    itself so an invisible overlay can never swallow clicks, re-enabled on the two bars that actually hold controls */
 .video-problem {
   position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 10px 12px;
+  width: max-content;
   max-width: min(460px, calc(100% - 32px));
-  margin: 0;
-  padding: 12px 18px;
+  padding: 12px 14px;
   border-radius: var(--radius);
   background: rgba(28, 30, 38, 0.92);
   color: #f3f5fb;
   font-size: 15px;
   text-align: center;
   overflow-wrap: anywhere;
+}
+
+.video-problem p {
+  margin: 0;
+  min-width: 0;
 }
 
 .video-chrome {
@@ -83,25 +96,50 @@
 }
 
 .video-top .state {
-  font-size: 12px;
+  font-size: 13px;
   color: #c8ccd6;
 }
 
+/* the player is dark in both themes, so its colours are its own */
+.video-top .state.live {
+  color: #7bd88f;
+  font-weight: 600;
+}
+
+.video-top .state.lost {
+  color: #ff8398;
+  font-weight: 600;
+}
+
 .video-bottom label {
-  font-size: 12px;
-  color: #c8ccd6;
+  font-size: 13px;
+  color: #f3f5fb;
   display: inline-flex;
   gap: 6px;
   align-items: center;
 }
 
+.video-bottom select,
+.video-problem button,
+.vbtn {
+  height: 36px;
+  min-height: 36px;
+  color: #f3f5fb;
+  background: rgba(14, 16, 22, 0.82);
+  border: 1px solid rgba(255, 255, 255, 0.42);
+  border-radius: var(--radius);
+}
+
 .video-bottom select {
-  background: rgba(28, 30, 38, 0.92);
-  color: #eee;
-  border: 1px solid #444;
-  border-radius: 8px;
-  padding: 4px 8px;
-  font-size: 12px;
+  padding: 0 8px;
+  font-size: 14px;
+  color-scheme: dark;
+}
+
+.video-problem button {
+  flex: none;
+  padding: 0 14px;
+  font-size: 14px;
 }
 
 .vbtn {
@@ -109,31 +147,34 @@
   align-items: center;
   justify-content: center;
   flex: none;
-  width: 34px;
-  height: 34px;
+  width: 36px;
   padding: 0;
-  font-size: 20px;
+  font-size: 22px;
   line-height: 1;
-  color: #f3f5fb;
-  background: rgba(255, 255, 255, 0.12);
-  border: none;
-  border-radius: 9px;
   cursor: pointer;
   transition: background 0.12s;
 }
 
+.video-bottom select:hover,
+.video-problem button:hover:enabled,
 .vbtn:hover {
-  background: rgba(255, 255, 255, 0.24);
+  background: rgba(52, 57, 72, 0.92);
+  border-color: rgba(255, 255, 255, 0.7);
 }
 
 .vbtn svg {
-  width: 17px;
-  height: 17px;
+  width: 19px;
+  height: 19px;
   display: block;
 }
 
 .vbtn.on {
-  background: rgba(110, 160, 255, 0.35);
+  background: #2c5fc9;
+  border-color: #9dbcff;
+}
+
+.vbtn.on:hover {
+  background: #386fdf;
 }
 
 .video-button-problem {
@@ -143,7 +184,8 @@
 
 .video-buttons {
   display: inline-flex;
-  gap: 10px;
+  flex: none;
+  gap: 8px;
   margin-left: auto;
 }
 
@@ -161,13 +203,16 @@
   width: 330px;
   max-width: calc(100% - 24px);
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  /* the left column holds the longer figures; the graphs of a row stay level when one of them wraps */
+  grid-template-columns: minmax(0, 5fr) minmax(0, 4fr);
+  align-items: end;
   column-gap: 12px;
   padding: 8px 10px;
-  border-radius: 10px;
-  background: rgba(10, 12, 18, 0.72);
+  border-radius: 4px;
+  background: rgba(10, 12, 18, 0.88);
   color: #e9ecf3;
-  font-size: 11px;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
   pointer-events: none;
 }
 
@@ -190,14 +235,25 @@
 .stream-stats .stat-head {
   display: flex;
   justify-content: space-between;
-  gap: 6px;
+  align-items: baseline;
+  column-gap: 6px;
   color: #aeb4c2;
   white-space: nowrap;
 }
 
-.stream-stats .stat-head b {
+/* .stat too: headings.css sizes the labels of every view */
+.stream-stats .stat .stat-head > span {
+  font-size: 13px;
+}
+
+.stream-stats .stat-value {
+  margin-left: auto;
+}
+
+.stream-stats .stat-value b {
   color: #fff;
-  font-weight: 600;
+  font-size: 14px;
+  font-weight: 700;
 }
 
 .stream-stats .spark {
@@ -230,6 +286,18 @@
   line-height: 1.5;
 }
 
+.stream-stats .stat-row {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  column-gap: 12px;
+}
+
+.stream-stats .stat-row > :last-child:not(:first-child) {
+  margin-left: auto;
+  text-align: right;
+}
+
 .stream-stats .route {
   color: #6fd08c;
 }
@@ -252,8 +320,46 @@
     padding-left: max(16px, env(safe-area-inset-left));
     padding-right: max(16px, env(safe-area-inset-right));
   }
+}
+
+/* a narrow phone: labels over the picks, so both and the buttons stay on one row down to 320px */
+@media (max-width: 480px) {
+  .video-bottom {
+    align-items: flex-end;
+    gap: 6px;
+    padding-left: max(10px, env(safe-area-inset-left));
+    padding-right: max(10px, env(safe-area-inset-right));
+  }
+
+  .video-bottom label {
+    flex: none;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 4px;
+  }
+
+  /* base size 0: it takes what the rest leaves instead of wrapping */
+  .video-bottom .video-quality {
+    flex: 1 1 0;
+    min-width: 0;
+    max-width: 160px;
+  }
 
   .video-bottom select {
-    max-width: 46vw;
+    width: 100%;
+    padding: 0 4px;
+  }
+
+  .video-bottom .spacer {
+    display: none;
+  }
+
+  .video-button-problem {
+    order: -1;
+    flex: 1 0 100%;
+  }
+
+  .video-buttons {
+    gap: 6px;
   }
 }

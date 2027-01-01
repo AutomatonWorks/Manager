@@ -3,7 +3,6 @@ h1, h2, h3, h4, h5, h6,
 .hdr-view,
 .cal-section,
 .cal-account-head,
-.cal-month-label,
 .cal-dow,
 .datefield-cal-head > span,
 .line-group-head,
@@ -35,7 +34,6 @@ h2, h3, h4, h5, h6,
 }
 
 .cal-account-head,
-.sub.cal-month-label,
 .cal-dow,
 .datefield-cal-head > span,
 .line-group-head .choice-col,
@@ -50,7 +48,6 @@ h2, h3, h4, h5, h6,
 }
 
 .th-title,
-.cal-month-label,
 .stream-stats .stat-head > span {
   font-weight: 600;
 }

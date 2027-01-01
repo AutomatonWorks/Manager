@@ -102,3 +102,35 @@ test('a click outside the day closes it, and an item opens its editor over the m
   await expect(panel).toHaveCount(0);
   await expect(dialog).toBeVisible();
 });
+
+test('Today goes back to this month without opening a day', async ({ page }) => {
+  const { dialog } = await openToday(page);
+  const title = dialog.getByTestId('cal-month');
+  const thisMonth = new Date().toLocaleString('en-GB', { month: 'long', year: 'numeric' });
+  await expect(title).toHaveText(thisMonth);
+  await dialog.getByRole('button', { name: 'Previous month' }).click();
+  await dialog.getByRole('button', { name: 'Previous month' }).click();
+  await expect(title).not.toHaveText(thisMonth);
+  await dialog.getByRole('button', { name: 'Today', exact: true }).click();
+  await expect(title).toHaveText(thisMonth);
+  await expect(page.getByTestId('cal-day-panel')).toHaveCount(0);
+});
+
+test('the filters say what they cover, and a desktop always shows names', async ({ page }) => {
+  const { dialog, cell } = await openToday(page);
+  const games = dialog.getByRole('group', { name: 'Filter by game' });
+  const types = dialog.getByRole('group', { name: 'Filter by type' });
+  await expect(games.getByRole('button', { name: 'All games', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  await expect(types.getByRole('button', { name: 'All types', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  await expect(dialog.getByRole('checkbox', { name: 'End dates' })).toBeChecked();
+  await expect(dialog.getByRole('checkbox', { name: 'Projected' })).toBeChecked();
+  await expect(dialog.getByRole('checkbox', { name: 'Names' })).toHaveCount(0);
+  await expect(cell.locator('.cal-chip').first()).toBeVisible();
+
+  await types.getByRole('button', { name: 'Notice' }).click();
+  await expect(cell.getByText(nameOf(0))).toHaveCount(0);
+  await types.getByRole('button', { name: 'All types' }).click();
+  await games.getByRole('button', { name: 'ZZZ' }).click();
+  await types.getByRole('button', { name: 'Reminder' }).click();
+  await expect(cell.getByText(nameOf(0))).toBeVisible();
+});
