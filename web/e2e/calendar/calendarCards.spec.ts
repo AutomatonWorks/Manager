@@ -5,7 +5,7 @@ import { makePayload, makeRow } from '../../src/lib/calendar/calendarFixture';
 
 const LONG_EVENT = 'An invented event whose name is far too long to share one line with its countdown';
 
-async function open(page: Page): Promise<void> {
+async function open(page: Page, withGenshin = false): Promise<void> {
   const now = Math.floor(Date.now() / 1000);
   const rows = [makeRow({ name: LONG_EVENT, startTime: now - 100, endTime: now + 200_000 })];
   const payload = makePayload(rows, {
@@ -21,6 +21,10 @@ async function open(page: Page): Promise<void> {
       amberH: 72,
     },
   });
+  if (withGenshin) {
+    payload.games.push({ ...payload.games[0]!, key: 'genshin', label: 'Genshin Impact', shortLabel: 'GI', order: 2 });
+    payload.banners.genshin = { ...payload.banners.zzz!, characters: { five: ['Layla'], four: [] }, next: null };
+  }
   await page.route('**/api/calendar', (route) =>
     route.fulfill({ json: { ...payload, now, accounts: { zzz: [{ id: '', name: '', nickname: '' }] } } }),
   );
@@ -42,18 +46,22 @@ test('a banner card shows its version, ranks and countdown', async ({ page }) =>
   await expect(card.locator('.banner-row.tier-4 .banner-sep')).toHaveCount(2);
 });
 
-test('a button swaps the running banners for the next ones and back', async ({ page }) => {
-  await open(page);
-  const section = page.locator('#bannersSection');
-  await section.getByRole('button', { name: 'Show next' }).click();
-  await expect(section.getByRole('heading', { name: 'Next Banners' })).toBeVisible();
-  await expect(section.locator('.banner-name')).toHaveText(['Next Agent', 'Next Helper', 'Next Engine']);
-  await expect(section.locator('.banner-ver')).toHaveText('v2.6');
-  await expect(section.locator('.banner-start')).toHaveText(/^Starts in 6d 22h \(.+\)$/);
-  await expect(section.locator('.banner-timer')).toHaveCount(0);
-  await section.getByRole('button', { name: 'Show current' }).click();
-  await expect(section.getByRole('heading', { name: 'Current Banners' })).toBeVisible();
-  await expect(section.locator('.banner-name').first()).toHaveText('Invented Agent');
+test('each game switches banners independently without showing start times', async ({ page }) => {
+  await open(page, true);
+  const cards = page.getByTestId('banner-card');
+  const zzz = cards.filter({ hasText: 'Zenless Zone Zero' });
+  const genshin = cards.filter({ hasText: 'Genshin Impact' });
+  await zzz.getByRole('button', { name: 'Show next' }).click();
+  await expect(zzz.locator('.banner-name')).toHaveText(['Next Agent', 'Next Helper', 'Next Engine']);
+  await expect(zzz.locator('.banner-ver')).toHaveText('v2.6');
+  await expect(zzz.locator('.cal-section').first()).toHaveText('Exclusive Channel');
+  await expect(genshin.locator('.banner-name')).toHaveText('Layla');
+  await expect(genshin.locator('.banner-timer')).toBeVisible();
+  await genshin.getByRole('button', { name: 'Show next' }).click();
+  await expect(genshin.getByText('No banners announced yet')).toBeVisible();
+  await zzz.getByRole('button', { name: 'Show current' }).click();
+  await expect(zzz.locator('.banner-name').first()).toHaveText('Invented Agent');
+  await expect(genshin.getByText('No banners announced yet')).toBeVisible();
 });
 
 test('a pull tracker with a page for the game shows on its banner card, and on a phone only in the menu', async ({ page }) => {

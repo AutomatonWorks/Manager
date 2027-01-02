@@ -1,13 +1,13 @@
 <script lang="ts">
   /* One game's banners, running or next (Ultra's bannerCard): the version, a countdown coloured by the game's banner
      thresholds, then the 5-star and 4-star characters, the 5-star weapons and a special banner with its own
-     countdown. Next has its start date instead of a countdown. One rank per line (gold 5-star, purple 4-star),
+     countdown. Only running banners show timers. One rank per line (gold 5-star, purple 4-star),
      names split by "|". A game between versions keeps its card, with a placeholder, so the row does not go lopsided. "Export pull history" runs on the PC that plays
-     the game (lib/gachaExport); the game's pull trackers sit at the right end of that row, except on a phone,
+     the game (lib/gachaExport); the game's pull trackers sit beside the version, except on a phone,
      where they stay in the drawer. */
   import { MediaQuery } from 'svelte/reactivity';
   import GameLinkIcons from '../../links/GameLinkIcons.svelte';
-  import { bannerRank, bannerStart, bannerTimer, bannerVersion, LIMITED_BANNER_NAME } from '../../../lib/calendar/banners/calendarBanners';
+  import { bannerRank, bannerTimer, bannerVersion, LIMITED_BANNER_NAME } from '../../../lib/calendar/banners/calendarBanners';
   import type { GameBanners } from '../../../lib/calendar/calendarTypes';
   import { GACHA_TERM, exportGacha } from '../../../lib/gacha/gachaExport.svelte';
   import { clock } from '../../../lib/dashboard/live.svelte';
@@ -19,18 +19,16 @@
     game: string;
     label: string;
     banners: GameBanners | null;
-    /** who comes next instead of who is running */
-    upcoming: boolean;
   }
 
-  let { game, label, banners, upcoming }: Props = $props();
+  let { game, label, banners }: Props = $props();
+  let upcoming = $state(false);
 
   const phone = new MediaQuery(PHONE);
   const trackers = $derived(phone.current ? [] : bannerLinksFor(headerLinks.links, game));
   const shown = $derived(upcoming ? (banners?.next ?? null) : banners);
   const version = $derived(bannerVersion(shown?.version ?? ''));
   const timer = $derived((banners === null) || upcoming ? null : bannerTimer(banners.endTime, banners.redH, banners.amberH, clock.now));
-  const startTime = $derived(upcoming ? (banners?.next?.startTime ?? null) : null);
   const special = $derived(upcoming ? null : (banners?.special ?? null));
   const specialTimer = $derived((special !== null) && (banners !== null) ? bannerTimer(special.endTime, banners.redH, banners.amberH, clock.now) : null);
   const featured = $derived(
@@ -60,18 +58,27 @@
 
 <div class="card banner-card" data-testid="banner-card">
   <h3>
-    {label}
-    {#if version !== ''}<span class="banner-ver">{version}</span>{/if}
-    {#if GACHA_TERM[game]}
-      <button
-        class="quiet banner-export"
-        title="Export your {GACHA_TERM[game]} history through stardb.gg (runs on the client PC)"
-        onclick={() => void exportGacha(game, label)}>Export pull history</button
-      >
-    {/if}
+    <span class="banner-title">
+      {label}
+      {#if version !== ''}<span class="banner-ver">{version}</span>{/if}
+    </span>
     {#if trackers.length > 0}
       <span class="banner-links" data-testid="banner-links"><GameLinkIcons entries={trackers} /></span>
     {/if}
+    <span class="banner-actions">
+      {#if GACHA_TERM[game]}
+        <button
+          class="quiet"
+          title="Export your {GACHA_TERM[game]} history through stardb.gg (runs on the client PC)"
+          onclick={() => void exportGacha(game, label)}>Export pull history</button
+        >
+      {/if}
+      <button
+        class="quiet banner-toggle"
+        aria-label="{upcoming ? 'Show current' : 'Show next'} banners for {label}"
+        onclick={() => (upcoming = !upcoming)}>{upcoming ? 'Show current' : 'Show next'}</button
+      >
+    </span>
   </h3>
   {#if (shown === null) || !featured}
     <div class="banner-empty">{upcoming ? 'No banners announced yet' : 'No limited banners available'}</div>
@@ -81,7 +88,6 @@
         <div class="cal-section">
           {LIMITED_BANNER_NAME[game] ?? 'Limited banners'}
           {#if timer !== null}<span class="banner-timer {timer.level}">{timer.text}</span>{/if}
-          {#if startTime !== null}<span class="banner-start">{bannerStart(startTime, clock.now)}</span>{/if}
         </div>
       {/if}
       {#if (shown.characters.five.length > 0) || (shown.characters.four.length > 0)}

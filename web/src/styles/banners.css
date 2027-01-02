@@ -39,14 +39,28 @@
   row-gap: 8px;
 }
 
-button.banner-export {
+.banner-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  white-space: nowrap;
+}
+
+.banner-actions {
+  display: flex;
+  flex-grow: 1;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.banner-actions button {
   white-space: nowrap;
   font-size: 11.5px;
-  padding: 2px 8px;
+  padding: 2px 6px;
   border-color: var(--line2);
 }
 
-button.banner-export:hover {
+.banner-actions button:hover {
   border-color: var(--accent-line);
 }
 
@@ -226,17 +240,10 @@ button.banner-export:hover {
   margin-left: auto;
 }
 
-.banner-start {
-  margin-left: auto;
-  color: var(--dim);
-  font-size: 13px;
-  font-weight: 400;
-  white-space: nowrap;
-}
-
 /* the same width for both texts */
 .banner-toggle {
-  min-width: 9.5em;
+  margin-left: auto;
+  min-width: 9em;
 }
 
 .banner-timer.green {
@@ -261,8 +268,56 @@ button.banner-export:hover {
 }
 
 @media (max-width: 640px) {
+  .banner-card h3 {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .banner-actions {
+    display: contents;
+  }
+
+  .banner-actions button {
+    justify-self: start;
+  }
+
+  .banner-toggle {
+    grid-area: 1 / 2;
+    align-self: start;
+  }
+
   /* under 16px mobile Safari zooms the page in on focus */
   #gachaModal textarea {
     font-size: 16px;
+  }
+}
+
+@media (max-width: 410px) {
+  .banner-card h3 {
+    column-gap: 6px;
+  }
+
+  .banner-title {
+    gap: 6px;
+    font-size: 14px;
+  }
+
+  .banner-ver {
+    padding-inline: 5px;
+  }
+}
+
+@media (max-width: 370px) {
+  .banner-card h3 {
+    font-family: system-ui, sans-serif;
+  }
+
+  .banner-title {
+    font-size: 13px;
+  }
+
+  .banner-actions .banner-toggle {
+    min-width: 0;
+    font-family: inherit;
   }
 }

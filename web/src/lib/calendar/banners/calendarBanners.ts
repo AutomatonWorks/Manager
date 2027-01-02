@@ -43,11 +43,6 @@ export function localEndLabel(endTime: number, now: number): string {
   return `${end.toLocaleDateString(LOCALE, { day: '2-digit', month: '2-digit' })} ${time}`;
 }
 
-/** "Starts in 4d 14h (05/01 18:00)". */
-export function bannerStart(startTime: number, now: number): string {
-  return `Starts in ${calDelta(Math.max(0, startTime - now))} (${localEndLabel(startTime, now)})`;
-}
-
 /** null when the banner has no end time. */
 export function bannerTimer(endTime: number | null, redH: number, amberH: number, now: number): BannerTimer | null {
   if (!endTime) {
