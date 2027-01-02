@@ -33,16 +33,13 @@ def test_HsrEndgameChallengesNameTheirModeAndKeepEnneadsKey():
         ("hsr:challenges:4:Hidden Stage", "Hidden Stage")]
 
 
-def test_GenshinDropsLuckyCoinFillerAndSplitsStygian():
+def test_GenshinDropsLuckyCoinFillerAndFilesStygianUnderChallenges():
     payload = {"events": [_Raw(1, "Coin Shop", special_reward={"name": "Lucky Coin"}),
                           _Raw(2, "Stygian Onslaught", end=NOW + (30 * DAY)),
                           _Raw(3, "Hard Thing", type_name="ActTypeHardChallenge")],
                "challenges": []}
-    items = {item["key"]: item for item in Ennead.ParseItems("genshin", payload)}
-    assert set(items) == {"genshin:challenges:2:Stygian Onslaught",
-                          "genshin:challenges:2:Stygian Onslaught Disturbance Outbreak",
-                          "genshin:challenges:3:Hard Thing"}
-    assert items["genshin:challenges:2:Stygian Onslaught Disturbance Outbreak"]["end_time"] == NOW + (10 * DAY)
+    assert [item["key"] for item in Ennead.ParseItems("genshin", payload)] == [
+        "genshin:challenges:2:Stygian Onslaught", "genshin:challenges:3:Hard Thing"]
 
 
 def test_ServerTimesUseTheRegionOffsetAndUtcTimesDoNot():
@@ -129,7 +126,7 @@ def test_AnUnknownOrMalformedDocumentIsRefused(game, document):
         AutomatonWorksApi.ParseDocument(game, document, 1, NOW)
 
 
-def test_ApiStygianIsAChallengeAndPairsWithEnneads():
+def test_ApiStygianPairsWithEnneadsAndItsOutbreakStandsAlone():
     window = {"start": {"utc": NOW}, "end": {"utc": NOW + (10 * DAY)}}
     document = AwDocument(game="gi", events=[
         {"id": "stygian-onslaught", "title": "Stygian Onslaught", **window},
@@ -140,9 +137,7 @@ def test_ApiStygianIsAChallengeAndPairsWithEnneads():
     assert {item["category"] for item in apiItems} == {"challenge"}
     enneadItems = Ennead.ParseItems("genshin", {"events": [_Raw(2, "Stygian Onslaught", end=NOW + (30 * DAY))]})
     pairs = MatchItems(enneadItems, apiItems)
-    assert {(ennead["name"], api["name"]) for ennead, api in pairs} == {
-        ("Stygian Onslaught", "Stygian Onslaught"),
-        ("Stygian Onslaught Disturbance Outbreak", "Stygian Onslaught: Disturbance Outbreak")}
+    assert [(ennead["name"], api["name"]) for ennead, api in pairs] == [("Stygian Onslaught", "Stygian Onslaught")]
 
 
 def test_ApiHsrEndgameModesAreChallengesAndPairByTheirOwnName():

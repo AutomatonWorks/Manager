@@ -16,7 +16,6 @@ ENNEAD_URLS = {
 }
 SECTIONS = ("events", "challenges")
 RENAMES = {"Abyssal Moon Spire": "Spiral Abyss"}
-DAY = 86400
 
 # Genshin: filler shop and lucky-draw events reward Lucky Coins and are dropped
 LUCKY_COIN = "Lucky Coin"
@@ -27,9 +26,6 @@ TCG_PREFIX = "TCG: "
 # Genshin files this combat challenge under events
 STYGIAN = "Stygian Onslaught"
 HARD_CHALLENGE_TYPE = "ActTypeHardChallenge"
-# "Disturbance Outbreak" is the first 10 days of Stygian Onslaught, shown as its own challenge
-STYGIAN_OUTBREAK = "Stygian Onslaught Disturbance Outbreak"
-STYGIAN_OUTBREAK_DAYS = 10
 # HSR: Ennead names an endgame challenge without its mode ("Fiction Made Truth"); the mode goes in front
 HSR_CHALLENGE_MODES = {"ChallengeTypeStory": "Pure Fiction", "ChallengeTypeBoss": "Apocalyptic Shadow",
                        "ChallengeTypeChasm": "Memory of Chaos"}
@@ -90,9 +86,6 @@ def ParseItems(game: str, payload: dict) -> list[dict]:
                 continue
             rawName = raw.get("name", "")
             items.append(_Item(game, itemSection, raw.get("id"), rawName, start, end, raw.get("type_name")))
-            if (game == "genshin") and (rawName == STYGIAN) and start:
-                items.append(_Item(game, "challenges", raw.get("id"), STYGIAN_OUTBREAK, start,
-                                   start + (STYGIAN_OUTBREAK_DAYS * DAY)))
     return items
 
 
