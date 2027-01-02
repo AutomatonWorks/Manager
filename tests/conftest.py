@@ -147,6 +147,14 @@ def liveServer(serverConfig: ServerConfig, tmp_path: Path) -> Iterator[LiveServe
     server.Stop()
 
 
+@pytest.hookimpl(tryfirst=True)
+def pytest_collection_modifyitems(items):
+    """Keep real server lifecycles on one worker, including tests that request liveServer through wired."""
+    for item in items:
+        if "liveServer" in item.fixturenames:
+            item.add_marker(pytest.mark.xdist_group("liveServer"))
+
+
 def pytest_xdist_auto_num_workers(config):
     """Whole folders run on up to 8 processes; named files stay in one, where starting workers costs more than it saves."""
     runsFolder = any(Path(argument).is_dir() for argument in config.args)

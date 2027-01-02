@@ -44,7 +44,7 @@ dev = [
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 pythonpath = ["tests"]
-addopts = "--import-mode=importlib -n auto"
+addopts = "--import-mode=importlib -n auto --dist=loadgroup"
 # a test still running after this long gets the stack of every thread printed, so a stall names where it waits
 faulthandler_timeout = 120
 
